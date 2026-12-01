@@ -43,6 +43,30 @@ Exit codes: `0` when every selected scenario passes, `1` on any failure, and
 missing or unreadable, when the suite has zero scenarios, when `--fx-filter`
 selects none, or when zero scenarios end up running. An empty run never passes.
 
+### A build without relmap
+
+`kdlith changelog` prints the release notes relmap rendered into the build. A
+binary built without relmap (none on `PATH` and `RELMAP_BIN` unset, or
+`RELMAP_BIN` set empty) embeds none and fails closed with `KDLITH-CHG001`. The
+`processing/changelog/notes` scenario does not guess which build it was handed,
+since a guess would pass a build whose embed broke; the run declares it through
+`KDLITH_FX_CHANGELOG`:
+
+| `KDLITH_FX_CHANGELOG`  | The scenario requires                                       |
+| ---------------------- | ----------------------------------------------------------- |
+| `absent`               | `KDLITH-CHG001` on every target, exit 1, stdout empty       |
+| unset, empty, or other | the embedded notes on every target, exit 0, stderr empty    |
+
+A run over a build without relmap therefore sets it:
+
+```sh
+RELMAP_BIN= cargo build -p kdlith-bin -p kdlith-fixtures
+KDLITH_FX_CHANGELOG=absent target/debug/kdlith-fixtures --fx-suite tests/fixtures --fx-kdlith target/debug/kdlith
+```
+
+Left unset over such a build, the scenario fails and says that kdlith reports
+`KDLITH-CHG001` and that `KDLITH_FX_CHANGELOG=absent` declares it.
+
 ## Layout
 
 A scenario is a directory that contains a `scenario.json` manifest. Discovery

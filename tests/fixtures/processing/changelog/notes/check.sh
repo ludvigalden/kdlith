@@ -28,6 +28,13 @@ fi
 
 "$K" changelog > out 2> err
 status=$?
+# A build without relmap the run did not declare still fails: guessing
+# the path from the binary would pass a build whose embed broke.
+if [ "$status" -ne 0 ] && [ -z "${KDLITH_FX_CHANGELOG:-}" ] && grep -q '^error\[KDLITH-CHG001\]' err; then
+    echo "kdlith reports KDLITH-CHG001: it was built without relmap, and the run did not declare that"
+    echo "set KDLITH_FX_CHANGELOG=absent to judge a build without relmap, or rebuild kdlith with relmap"
+    exit 1
+fi
 test "$status" -eq 0 || { echo "exit $status, expected 0:"; cat err; exit 1; }
 test ! -s err || { echo "stderr is not empty:"; cat err; exit 1; }
 printf '# Changelog\n\n## ' > want
