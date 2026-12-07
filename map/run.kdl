@@ -146,6 +146,28 @@ repo kdlith {
         needs kdlith.bins
     }
 
+    // ---- the reading crates stay lexical -------------------------------------
+
+    // Path confinement is lexical in the engine and the runtime; only
+    // the native backing (`StdFs`) resolves real paths, since
+    // `wasm32-wasip1` cannot. A canonicalize anywhere else is a finding.
+    parser canonicalize format=lines {
+        match #"^(?<path>pkg/rs/[^:]+):(?<line>\d+):(?<message>.*)$"#
+    }
+    action lexical-paths kind=lint {
+        about "No path is canonicalised in the engine or the runtime outside StdFs"
+        on repo
+        inputs "pkg/rs/engine/src/**" "pkg/rs/runtime/src/**"
+        check "sh" "-c" """
+            ! grep -rn --include='*.rs' 'canonicalize' pkg/rs/engine/src \
+            pkg/rs/runtime/src | grep -v '^pkg/rs/runtime/src/fs/std_fs.rs:'
+            """ {
+            ok 0
+            findings 1
+            parse kdlith.canonicalize
+        }
+    }
+
     // ---- the map and the changelog ------------------------------------------
 
     action vet-map kind=lint tool=kdlith.relmap {
