@@ -93,14 +93,17 @@ crate holds no compiled definition; each process recompiles the schema.
 per contributing document (`42_generated_crate_contract.md`). Nothing
 refers to a type in another crate: there is no extern-type concept. The
 generated `Cargo.toml` depends on `kdlith-diagnostic`, `kdlith-engine`,
-`kdlith-model`, and `kdlith-schema-kdl` only. The generator version is
-recorded in `kdlith-manifest`, but the crate version is set by hand, so
-a generated crate can carry a version that differs from its workspace.
+`kdlith-model`, and `kdlith-schema-kdl` only. `gen` writes the crate's
+`version` as its own `GENERATOR_VERSION`, and `gen --check` does not
+compare that value (`42_generated_crate_contract.md`), so a consumer's
+workspace version and the generated crate's version can differ.
 
 ### 2.4 Extension points
 
 `pkg/rs/parse` keeps a lossless syntax tree with spans and spellings,
-which `fmt` uses, so slicing an original subtree is cheap. The binder
+which `fmt` uses; the reading path does not build it, and reads through
+the pull parser's events with their spans (`05_workspace_architecture.md`,
+`43_formatter_contract.md`). The binder
 has pending and deferred payloads and kind-directed payloads
 (`62_kind_directed_payloads.md`) and open-world references, so "bind
 later, elsewhere" has precedent. `Item`, `Origin`, and provenance carry
@@ -113,10 +116,13 @@ in the repository.
 
 ### 2.5 WASI blockers
 
-Static survey; corrected from the first wasm32-wasip1 build. Until that
-build runs, every `std` claim in the table is from the documented
-behaviour of the target, and the table follows the lane's output
-(decision 9).
+Static survey, to be corrected from the WASI lane's runs. No build for
+`wasm32-wasip1` has run yet, so every `std` claim in the table is from
+the documented behaviour of the target, and the table follows the
+lane's output (decision 9). On that target `canonicalize`,
+`set_permissions`, thread spawning, and `process::Command` compile and
+fail only at run time, so a build alone finds none of them; the lane
+builds and runs (item F).
 
 The dependencies build for `wasm32-wasip1`: `regex`, `serde`,
 `serde_json`, `sha2`, and `clap`. `rustix` is not a dependency of the
@@ -133,18 +139,18 @@ is harmless on WASI.
 
 | #   | Where                                                                                            | What it does                                                         | Why it blocks                                                              | Fix                                                                                  |
 | --- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| B1  | `engine/src/locations.rs` (`canonicalize`, `canonical_dir`, several sites), `engine/src/sources.rs` | Resolve a location to a canonical path, then check `starts_with(root)` | `fs::canonicalize` is unsupported on `wasm32-wasip1`                       | Lexical normalisation plus a filesystem method that returns a confined path (A)      |
-| B2  | `runtime/src/imports.rs` (`canonical`)                                                           | Canonicalises entry and import paths as invocation identity          | Same                                                                       | Identity is a normalised `(source, relative)` key, not a host path (A)               |
+| B1  | `engine/src/locations.rs` (`canonicalize`, `canonical_dir`, several sites), `engine/src/sources.rs` | Resolve a location to a canonical path, then check `starts_with(root)` | `fs::canonicalize` is unsupported on `wasm32-wasip1`                       | Lexical normalisation, plus a per-tree backing whose `identity` and reads are confined (A) |
+| B2  | `runtime/src/imports.rs` (`canonical`)                                                           | Canonicalises entry and import paths as invocation identity          | Same                                                                       | Identity comes from the backing's `identity` method, not from `canonicalize` at the call site (A) |
 | B3  | `engine/src/data.rs` (restored record's asset place)                                             | `canonicalize(document)`                                             | Same                                                                       | Use the document's recorded place (A)                                                |
 | B4  | `engine/src/data.rs`, `documents.rs`, `locations.rs`, `digest.rs`, `compile/mod.rs`              | Direct `fs::read`, `read_to_string`, `metadata`, `read_dir`          | Work under a preopen but bypass any in-memory source; `imports_own` probes the disk for an import's target | Route through the trait (A) |
 | B5  | `engine/src/definition.rs` (`match_path`)                                                        | `env::current_dir()` to absolutise profile-match paths               | The WASI working directory depends on the preopens; results differ from native | Take the base as an input: the declared root (B)                                 |
-| B6  | `engine/src/data.rs` (scoped threads with a channel), `cli/src/fmt.rs`                           | `--threads N` binding and parallel `fmt`                             | Spawning a thread fails on wasip1; `available_parallelism` errors          | Gate on the wasm target family; fall back to the existing single-thread path         |
+| B6  | `engine/src/data.rs` (scoped threads with a channel), `cli/src/fmt.rs`                           | `--threads N` binding and parallel `fmt`                             | Spawning a thread fails on wasip1; `fmt` already falls back to one thread when `available_parallelism` errors, so the blocker is the scoped spawn | Gate on the wasm target family; fall back to the existing single-thread path |
 | B7  | `cli/src/fmt.rs` (atomic write)                                                                  | `set_permissions`, `symlink_metadata`, `canonicalize`                | `set_permissions` and `canonicalize` are unsupported                       | Only on the CLI write path; skip the permission copy on WASI                         |
 | B8  | `runtime/src/cache.rs`, `runtime/src/export.rs`                                                  | State directory, hidden part file plus `rename`, `read_dir`          | Functional under a preopen with the state directory mounted; no canonicalize | Keep; put behind the same trait so a host without a writable preopen uses a no-op or in-memory store |
 | B9  | `codegen/src/{workspace,manifest}.rs`, `emit.rs`                                                 | `gen` writes crates and reads the tree                               | Not needed at runtime                                                      | Keep `std::fs`; build and test on the host only; no WASI product crate depends on `kdlith-codegen` |
-| B10 | `pkg/rs/cli/build.rs`, `schema-kdl/build.rs`                                                     | Run relmap, canonicalize, copy the canonical schema into the output directory | Build scripts run on the host, so not a WASI blocker          | Document; consumers keep git or path pins                                            |
+| B10 | `pkg/rs/cli/build.rs`, `schema-kdl/build.rs`                                                     | `cli/build.rs` runs relmap and canonicalizes; `schema-kdl/build.rs` only copies the canonical schema into the output directory | Build scripts run on the host, so not a WASI blocker          | Document; consumers keep git or path pins                                            |
 | B11 | `cli/src/lib.rs` (`args_os`)                                                                     | Command line                                                         | Works under WASI                                                           | None                                                                                 |
-| B12 | `Rc`, `RefCell`, `OnceCell` throughout the engine                                                | Single-threaded design                                               | Fine for WASI; blocks a future multi-threaded host                         | None now; the trait takes no `Send` bound (A)                                        |
+| B12 | `Rc`, `RefCell`, `OnceCell` throughout the engine                                                | Single-threaded design                                               | Fine for WASI; the engine's `Rc` design stays                              | None; the filesystem seam is `Send + Sync` because `--threads` reads on workers (A)  |
 
 The CLI also reads files in `resolve.rs`, `read.rs`, `vet.rs`,
 `schema_hint.rs`, and lists a directory in `fmt.rs`; those join B4 on
@@ -163,72 +169,92 @@ three concrete backings. Confinement relies on `canonicalize` plus
 home.
 
 **Design.** A trait in `kdlith-runtime`, with the existing backings as
-implementations. The dependency graph is
-`diagnostic <- model <- parse <- format`, `runtime <- {diagnostic,
-model}`, `engine <- {diagnostic, model, parse, runtime}`,
-`schema-kdl <- {diagnostic, engine, runtime}`. Runtime sits below the
-engine, so the trait, `SourceId`, and `NormPath` live in
-`kdlith-runtime` and are reachable from the engine and from
+implementations. `05_workspace_architecture.md` gives the crate stack:
+`kdlith-runtime` depends on `kdlith-model` and `kdlith-diagnostic`,
+`kdlith-engine` depends on those two and on `kdlith-parse` and
+`kdlith-runtime`, and `kdlith-schema-kdl` depends on the engine and the
+runtime. Runtime sits below the engine, so the trait and `NormPath` live
+in `kdlith-runtime` and are reachable from the engine and from
 `kdlith-schema-kdl`. `Place` and the engine's `Home` stay
 engine-private: they describe where a document sits in the engine's
-terms and are built from a `SourceId` and a `NormPath`.
+terms and are built from the engine's existing source name and a
+`NormPath`.
 
-Resolution is lexical on a normalised `(source, relative)` pair. The one
-remaining defence against escape through links belongs to the
-implementation: `StdFs` checks real paths where the host can, and
-`MemFs` has no links.
+A backing is one instance per tree. Its methods take the tree-relative
+`NormPath` only; the table from a source name to its tree stays in the
+engine, origin and store trees included, which get a backing when they
+are located on first use. Resolution is lexical on the normalised
+relative path. The one remaining defence against escape through links
+belongs to the backing.
 
 ```rust
 // kdlith-runtime
-pub trait SourceFs {
+pub trait SourceFs: Send + Sync {
     /// Read a confined path; the caller bounds the size
     /// (MAX_DOCUMENT_BYTES).
-    fn read(&self, source: &SourceId, relative: &NormPath)
-        -> Result<Vec<u8>, FsError>;
-    fn kind(&self, source: &SourceId, relative: &NormPath)
-        -> Result<EntryKind, FsError>;
-    fn list(&self, source: &SourceId, relative: &NormPath)
-        -> Result<Vec<DirEntry>, FsError>;
+    fn read(&self, relative: &NormPath) -> Result<Vec<u8>, FsError>;
+    fn kind(&self, relative: &NormPath) -> Result<EntryKind, FsError>;
+    fn list(&self, relative: &NormPath) -> Result<Vec<DirEntry>, FsError>;
+    /// The key under which two spellings of one file are one
+    /// invocation.
+    fn identity(&self, relative: &NormPath) -> Result<Identity, FsError>;
     /// The host path a diagnostic may show; None for memory.
-    fn display(&self, source: &SourceId, relative: &NormPath)
-        -> Option<PathBuf> { None }
+    fn display(&self, relative: &NormPath) -> Option<PathBuf> { None }
 }
 
-pub struct StdFs;      // native: std::fs, confinement by canonicalize
-pub struct PreopenFs;  // WASI: std::fs, lexical confinement
-pub struct MemFs(BTreeMap<(SourceId, NormPath), Rc<str>>);
+pub struct StdFs;      // StdFs::new(root): std::fs, canonicalizes
+pub struct PreopenFs;  // PreopenFs::new(root): std::fs, checks links
+pub struct MemFs;      // MemFs from a map of path to Arc<str>
 ```
 
+The trait is `Send + Sync` and the engine holds each backing as an
+`Arc<dyn SourceFs>`, because `--threads` binds on workers that read
+documents (`40_engine_contract.md`, item 19) and the seam is crossed
+there. The engine's own `Rc` design stays; only the filesystem seam
+changes, and `MemFs` holds `Arc<str>` for it.
+
 `SourceTree::Dir` and `SourceTree::Embedded` stay as public
-constructors, since consumers use `SourceTree::embedded`; internally the
-tree becomes `Rc<dyn SourceFs>`. `ReadOptions` gains `with_fs`. The
-default is `StdFs` on native and `PreopenFs` when the target OS is
-WASI. Invocation identity (B2) becomes `(SourceId, NormPath)`. The shown
-spelling is unchanged (`$name/<path>`), so output stays byte-identical.
+constructors, since consumers use `SourceTree::embedded`; internally
+each tree gets one backing. `ReadOptions` gains `with_fs`. The default
+is `StdFs` on native and `PreopenFs` when the target OS is WASI.
+
+**Identity.** `identity` replaces the canonical path that names an
+invocation (B2). `StdFs` returns the canonical path, so two spellings
+through a link stay one invocation, `IMP002` and `IMP003` and replay
+are unchanged, and output is byte-identical. `MemFs` and `PreopenFs`
+return a lexical key. `Invocation`'s public fields keep compiling where
+they can: `path` holds the identity's path form, canonical on `StdFs`
+and lexical elsewhere, and `shown` is unchanged (`$name/<path>`).
 
 **Path confinement.** `NormPath::parse` rejects absolute paths,
 backslashes, and any `..` that leaves the root, as the existing
 `normalize` in `locations.rs` does. For links, `StdFs` canonicalises
-and compares as today. `PreopenFs` confines lexically, relies on the
-WASI preopen sandbox (the host refuses to leave a preopen), and fails
-closed on any link whose target is absolute or contains `..` (decision
-5).
+and compares as today. `PreopenFs` checks every component of a path
+with `symlink_metadata` and `read_link`, both available on wasip1, and
+refuses a link whose target is absolute or contains `..` with
+`KDLITH-LOC002`. It does not rely on the host's sandbox: Node's WASI is
+documented as not a security sandbox. Refusing the two link shapes that
+can leave a tree keeps native and WASI output byte-identical for every
+scenario that holds no such link (decision 5).
 
-**Diagnostics.** None new for resolution: `KDLITH-LOC001`, `LOC002`,
-and the unreadable-source error stand. One note joins: `KDLITH-LOC011`,
-"the filesystem backing cannot verify links; confinement is lexical",
-emitted once per reading on `PreopenFs`. Its severity is note; it never
-fails a run.
+**Diagnostics.** None new: `KDLITH-LOC001`, `LOC002`, and the
+unreadable-source error stand.
 
 **Acceptance.**
 
 1. The whole fixture suite passes unchanged on native with `StdFs`.
-2. The same suite, run with `MemFs` populated from each scenario's
-   directory, gives byte-identical stdout and stderr.
+2. The scenarios selected below, run with `MemFs` populated from each
+   scenario's directory, give byte-identical stdout and stderr. A
+   scenario is selected when everything it reads is a regular file
+   under its own directory and it writes nothing; the store, cache,
+   `fmt` write, directory-entry (`SRC001`), and real-link scenarios are
+   excluded.
 3. No `fs::canonicalize` remains in `engine` and `runtime` outside
    `StdFs`; a grep gate in the check enforces it.
 4. `cargo build --target wasm32-wasip1 -p kdlith-engine -p
-   kdlith-schema-kdl` passes.
+   kdlith-schema-kdl` passes. This is necessary, not sufficient: the
+   calls that fail on wasip1 compile there, so the WASI lane's runs
+   (item F) are the evidence.
 
 ## 4. Item B: in-memory documents anchored at a root
 
@@ -303,13 +329,35 @@ schema loam version="0" {
 
 **Semantics.** The foreign schema compiles as its own `Definition`: its
 own root name, version, profiles, and declarations. Its types are
-visible to the importer only as `NS.Type` and are never merged into the
+visible to the importer only as `NS.Name` and are never merged into the
 importer's declaration space, so a name clash is impossible. A foreign
 type may appear in a field's type expression (typed reuse) or be the
 target of a raw node (item D, the primary path).
 
+**When a `use` resolves.** A `use` that some type expression references
+(typed reuse) resolves when the schema compiles. A `use` referenced
+only by raw nodes resolves only when validation is asked for: `vet`, or
+a host that validates. `KDLITH-USE001` fires only when resolution is
+required. A generated loader needs a foreign schema's text only for
+typed reuse, and then gets it from the extern crate's own loader, never
+from a copy.
+
+**Qualified type names.** The type-expression grammar
+(`pkg/rs/engine/src/type_expr.rs`, whose name characters are
+`[A-Za-z0-9-]`) gains one form, `NS.Name`, with `.` as the separator.
+`.` is not a type-name character, so the form clashes with no existing
+name, and `as=` namespaces gate references, not type names, so they do
+not clash either. Typed reuse in the first release covers foreign value
+types: scalars, enums, and objects bound as values or properties. A
+foreign type that carries node bindings is not usable by typed reuse;
+the host uses a raw node. Its negative is a type expression naming such
+a type, which fails closed.
+
 **Resolution order.** The first hit wins; when none hits, the
-diagnostic names every layer tried.
+diagnostic names every layer tried. An explicit `$name/...` use names a
+source and has no layers: an unregistered source is `KDLITH-LOC003`, and
+a store missing the tree is `LOC006`, as today. The layers apply to the
+module-path form.
 
 1. A host-provided source: `ReadOptions::with_source("webprobe", tree)`
    or `--source webprobe=DIR`, the `$webprobe/` form. This is the only
@@ -321,7 +369,9 @@ diagnostic names every layer tried.
    sources plan` prints what to fetch and where.
 
 **Lock file.** `kdlith.lock` is a `kdlith-sources` document, the
-existing format, beside the schema's root document:
+existing format, beside the schema's root document. It is read together
+with a `--sources` manifest; a name declared in both is `KDLITH-LOC005`,
+the duplicate-source code.
 
 ```kdl
 sources {
@@ -332,51 +382,68 @@ sources {
 }
 ```
 
-This reuses the manifest, the store, and `LOC006`, `LOC007`, `LOC010`.
-The new parts are `use` resolving through it and `kdlith sources lock`,
-which writes the pin after the host has fetched. The module-path
-spelling is sugar for a manifest name (decision 4). A host such as
+A source name stays kebab-case, as `SourceName` in `sources.kdl`
+requires. The module-path spelling
+`github.com/<owner>/<repo>/<path>` resolves to the lock entry whose
+origin `git` is that repository and whose `path` prefixes `<path>`; the
+remainder is the path inside the source. In the example above,
+`github.com/ludvigalden/webprobe/schema/webprobe.kdl` resolves to
+`webprobe` and the file `webprobe.kdl`.
+
+This reuses the manifest, the store, and `LOC006`, `LOC007`, `LOC010`;
+a pin that does not match the tree read is `LOC007` as today. The new
+parts are `use` resolving through the lock and `kdlith sources lock`.
+`sources lock` writes only the pin: the digest of the tree as read from
+`origin/<key>` in the store. It never writes into the store. After
+locking, `kdlith sources plan` names the pinned destination
+`sha256/<digest>`, and the host places the tree there. A host such as
 relmap reads the same file to provision the store.
 
 **Versioning.** A `use` states the foreign schema version it was
-written against; a mismatch is an error. Within a version, a foreign
-addition is compatible and a removal is a version bump. The lock's
-digest is the reproducibility contract. `kdlith vet schema --check-use`
-re-reads each foreign schema and reports a changed digest as a warning
-carrying the digest to pin.
+written against; `version=` is compared with the foreign root's
+`version` and a mismatch is an error. `as=` is a free alias and is not
+compared with the root name. Within a version, a foreign addition is
+compatible and a removal is a version bump. The lock's digest is the
+reproducibility contract. `kdlith vet schema --check-use` re-reads each
+foreign schema and reports a changed digest as a warning carrying the
+digest to pin.
 
 **Foreign spans.** A foreign diagnostic keeps its own source name: the
 shown path is `$webprobe/flow.kdl:12:5`. For a host-document error
 inside an embedded subtree (item D), the primary label points at the
 host document and a secondary note reads "in webprobe schema,
-flow.kdl:12:5". The provenance origin gains `schema: Option<Rc<str>>`
-naming the namespace.
+flow.kdl:12:5". The foreign namespace goes on the typed origin and on
+that note; the provenance origin enum is not changed.
 
 **Diagnostics.**
 
-| Code            | Rejected construct                                                       |
-| --------------- | ------------------------------------------------------------------------ |
-| `KDLITH-USE001` | The foreign source resolved to nothing (lists the layers tried)          |
-| `KDLITH-USE002` | The foreign root's name or version differs from the `use`                |
-| `KDLITH-USE003` | A foreign type named without its namespace                               |
-| `KDLITH-USE004` | A `use` cycle: schemas that use each other                               |
-| `KDLITH-USE005` | The pin does not match the tree read (text shared with `LOC007`)         |
+| Code            | Condition                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `KDLITH-USE001` | A module-path `use` that resolution requires, where no layer yields a candidate (lists the layers) |
+| `KDLITH-USE002` | The foreign root's `version` differs from the `use`'s `version=`                                 |
+| `KDLITH-USE003` | A foreign type named without its namespace                                                       |
+| `KDLITH-USE004` | A `use` cycle: schemas that use each other                                                       |
+| `KDLITH-USE005` | `vet schema --check-use`: a foreign schema's digest differs from the pin (warning, `use-digest-drift`) |
 
-The `USE` area is new in `pkg/rs/diagnostic/src/registry.rs`; the
-current ceilings are `LOC010`, `IMP008`, and `GEN009`.
+A code's severity is fixed for life (`registry.rs`), so the drift
+warning has a code of its own. The `USE` area is new in
+`pkg/rs/diagnostic/src/registry.rs` and needs an `AreaDefinition` there
+(name, owner, scope); the current ceilings are `LOC010`, `IMP008`, and
+`GEN009`.
 
 **Meta-schema change.** A node `use` with role `schema-use` in
-`pkg/kdl/schemas/schema/documents.kdl`, beside `import`. It regenerates
+`pkg/kdl/schemas/schema/documents.kdl`, beside `import`, and the
+`NS.Name` form in the `type-expression` validator. Both regenerate
 `kdlith-schema-kdl` (oracle scenario `codegen/gen-meta-schema-oracle`)
-and follows `90_changing_the_meta_schema.md`. The change is additive and
+and follow `90_changing_the_meta_schema.md`. The change is additive and
 the meta-schema stays `version="0"` (decision 1).
 
 **Acceptance.** A schema using a foreign schema vets with the foreign
 schema resolved by (a) a `$name` source, (b) a workspace directory, and
-(c) lock plus store. Unresolved, mismatched-version, unqualified,
-cyclic, and mismatched-pin negatives each fire their code. A type
-reference `webprobe.Document` compiles. The same vet runs under WASI
-through (a).
+(c) lock plus store. Unresolved, mismatched-version, unqualified, and
+cyclic negatives each fire their code, and a digest-drift check fires
+`USE005` as a warning. A type reference `webprobe.Document` compiles.
+The same vet runs under WASI through (a).
 
 ## 6. Item D: raw subtrees
 
@@ -385,40 +452,63 @@ Effort M to L.
 **Problem.** A host must embed a foreign document, in the foreign
 syntax, and hand it on unmodified, with spans for diagnostics.
 
-**Design.** A binding role `raw` on a node declaration. The binder does
-not bind the node's children; it records the subtree.
+**Design.** Raw is a node binding, not a processing role: `Role`
+(`bindings.kdl`) names processing, and structure and role are separate.
+The shape is a built-in field type `raw-kdl` and a node binding `raw`
+that fills a field of that type from the node's children. The binder
+does not bind those children; it records the subtree. The `schema`
+child (a `use` namespace) and the `document` child (the foreign root
+rule, defaulting to the foreign schema's document rule) are new. The
+spelling below is indicative; the item's implementer finalises it with
+fixtures, and this record fixes the shape.
 
 ```kdl
-node probe role=raw type=RawKdl parent=op {
-    schema "webprobe"   // optional: a `use` namespace, validated at vet
-    document "webprobe" // the foreign root node
+node probe parent=op {
+    raw flow {          // fills field `flow`, of type raw-kdl
+        schema "webprobe"   // optional: a `use` namespace, validated at vet
+        document "webprobe" // the foreign root rule
+    }
 }
 ```
+
+The raw value lives in `kdlith-model` as a value variant that carries
+`text: String` (or `Arc<str>`) and its span, so it travels in `Item` and
+`BoundItem` across threads; it holds no `Rc`. The engine's typed API
+exposes a `RawKdl` built from it:
 
 ```rust
 // kdlith-engine, re-exported by generated crates
 pub struct RawKdl {
-    pub text: Rc<str>,   // verbatim KDL of the node's children
+    pub text: Arc<str>,  // verbatim KDL of the node's children
     pub span: ByteSpan,  // in the host document
-    pub origin: Origin,  // provenance origin: host document, invocation
+    pub origin: Origin,  // typed origin: host document, namespace
     pub schema: Option<RawSchema>, // namespace, root, digest, when validated
 }
 ```
 
-The text is sliced from the retained document text by the syntax tree's
-span, preserving comments and spellings. The roundtrip is exact: the
-text equals the source slice byte for byte.
+The text is the node's children; a variant that would keep the node
+line too is not taken. It is sliced from the
+retained document text by the pull parser's event spans, preserving
+comments and spellings; the reading path does not build the lossless
+tree (`05_workspace_architecture.md`, `43_formatter_contract.md`). The
+roundtrip is exact: the text equals the source slice byte for byte. The
+provenance origin enum (`pkg/rs/model/src/origin.rs`) is not changed;
+`origin` here is the typed origin, which already carries `namespace`.
 
 **Validation is optional.** With `schema` set and the foreign
 `Definition` loaded (item C), `vet` runs a nested reader over the slice
-as an in-memory `Source` with an offset base. Foreign diagnostics are
-rebased onto host coordinates and tagged with the namespace. Imports
-inside the slice resolve under the foreign schema's own locations rule,
-relative to the host document's directory (item B). A raw node without
-`schema` is unvalidated and costs nothing beyond the slice.
+as an in-memory `Source` with an offset base, against the `document`
+rule. A foreign diagnostic inside the slice keeps its own code, for
+example `KDLITH-BND001`; its spans are rebased onto host coordinates and
+a note names the foreign schema. Imports inside the slice resolve under
+the foreign schema's own locations rule, relative to the host
+document's directory (item B). A raw node without `schema` is
+unvalidated and costs nothing beyond the slice.
 
 `export` emits `{kind:"raw", text, span}` for the item in NDJSON.
-`kdlith fmt` leaves a raw subtree verbatim, always (decision 6).
+`kdlith fmt` with a schema emits a raw-bound node byte for byte, its
+lines not reindented even when its parent's indentation changes
+(decision 6; `43_formatter_contract.md`).
 
 **Raw subtree compared with regenerating the foreign types.**
 
@@ -429,25 +519,36 @@ relative to the host document's directory (item B). A raw node without
 | Typed access in the host | None, deliberately; the host forwards | Full, though rarely needed |
 | Vet quality | The same schema validates; diagnostics rebased | The same |
 | WASI size | The foreign `Definition` compiles at vet only | Larger always |
-| Cost to build | A binder role, a nested reader, span rebasing | Nothing new, but it needs C's namespaces anyway |
+| Cost to build | A node binding, a nested reader, span rebasing | Nothing new, but it needs C's namespaces anyway |
 
-Typed reuse, a field of foreign type, stays allowed by item C for the few
-places a host must read foreign values. It generates as a reference to
-the foreign crate (item E), never as a regenerated copy.
+Typed reuse, a field of foreign value type, stays allowed by item C for
+the few places a host must read foreign values. It generates as a
+reference to the foreign crate (item E), never as a regenerated copy.
 
 **Diagnostics.**
 
-| Code            | Rejected construct                                                              |
-| --------------- | ------------------------------------------------------------------------------- |
-| `KDLITH-RAW001` | A raw node that has a binding in addition to `role=raw`                         |
-| `KDLITH-RAW002` | `schema` names no `use` namespace                                               |
-| `KDLITH-RAW003` | The foreign document rule rejects the slice; carries the rebased foreign code   |
-| `KDLITH-RAW004` | The foreign schema is unavailable at vet; a note under `--allow-unvalidated-raw` |
+| Code            | Condition                                                                         |
+| --------------- | --------------------------------------------------------------------------------- |
+| `KDLITH-RAW001` | A raw-bound node that also declares child bindings or fields of its own           |
+| `KDLITH-RAW002` | `schema` names no `use` namespace                                                 |
+| `KDLITH-RAW003` | The foreign schema is unavailable at vet (error)                                  |
+| `KDLITH-RAW004` | The foreign schema is unavailable under `--allow-unvalidated-raw` (note)          |
+
+A code's severity is fixed for life, so the error and its note are two
+codes, each with its own fixture. The `RAW` area is new in
+`registry.rs` and needs an `AreaDefinition` (name, owner, scope).
+
+**Meta-schema change.** `Role` is untouched. The `raw` node-binding
+member, the built-in type name `raw-kdl`, and the `schema` and
+`document` children move the canonical digest and the oracle; they
+regenerate `kdlith-schema-kdl` and follow `90_changing_the_meta_schema.md`.
+The change is additive (decision 1).
 
 **Acceptance.** The roundtrip is byte-identical. A deliberate error in
-the embedded document is reported at its host line and column, with the
-foreign schema named. Each `RAW` code has a negative. `fmt` of a host
-document containing a raw subtree leaves the slice unchanged.
+the embedded document is reported at its host line and column with its
+own code and the foreign schema named. Each `RAW` code has a negative.
+`fmt` of a host document containing a raw subtree leaves the slice
+unchanged, including when its parent's indentation changes.
 
 ## 7. Items E, F, and G
 
@@ -471,10 +572,13 @@ coherent.
   extern crate's `kdlith-manifest` records the same definition and
   version, and otherwise refuses (`KDLITH-GEN010`). Inline
   regeneration of a foreign schema is a documented non-goal.
-- **Version coherence.** `--crate-version` sets the generated crate's
-  version; its default is the `[workspace.package].version` of the
-  workspace under `--kdlith-workspace`, so a generated crate never
-  carries a hand-set version. The manifest records each used schema as a
+- **Version coherence.** `gen` writes `version = GENERATOR_VERSION`,
+  which a consumer's workspace version can differ from. `--crate-version`
+  is opt-in and sets the generated crate's version to the value the
+  consumer passes. With no flag the bytes are unchanged, so no existing
+  generated crate drifts, and kdlith reads no TOML (it links no TOML
+  library, `42_generated_crate_contract.md`). `gen --check` stays blind
+  to the version value. The manifest records each used schema as a
   provenance line, `#@ use webprobe version="0" digest="sha256:..."`, so
   `gen --check` fails when a used schema's digest changed.
 - **One kdlith revision.** The engine types inside a generated crate
@@ -483,8 +587,11 @@ coherent.
   the engine types must be the same crate (decision 8).
 
 **Diagnostics.** `KDLITH-GEN010`: extern crate records a different
-definition or version. `KDLITH-GEN011`: extern crate not found in the
-workspace. `KDLITH-GEN012`: a typed `use` with no `--extern`.
+definition or version. `KDLITH-GEN011`: extern crate not found;
+`--extern NS=CRATE` names a crate among the `--kdlith-workspace`
+members or, with `--extern-path NS=DIR`, a crate directory, and neither
+finding it is `GEN011`. `KDLITH-GEN012`: a typed `use` with no
+`--extern`.
 
 **Acceptance.** `gen --check` is clean on each generated crate. A
 changed foreign schema makes the host's check fail until the host is
@@ -493,11 +600,15 @@ without the foreign crate present when only raw nodes are used.
 
 ### 7.2 Item F: the WASI build lane
 
-Effort S to M. It starts as soon as A lands, as a compile-only lane;
-B and the gate items follow.
+Effort S to M. It starts as soon as A lands. The lane builds and runs a
+smoke scenario under Node's WASI from the start, because on
+`wasm32-wasip1` `canonicalize`, `set_permissions`, thread spawning, and
+`Command` compile and fail at run time, so a compile-only lane finds
+nothing. B and the gate items follow.
 
 **Design.** The repository's `map/run.kdl` gains a build action for the
-target, in the shape of ctxmod's WASI lane:
+target, in the shape of ctxmod's WASI lane, and a test action that runs
+the result:
 
 ```kdl
 action wasi kind=build tool=rust.cargo {
@@ -511,21 +622,41 @@ action wasi kind=build tool=rust.cargo {
         ok 0
         findings 101
         parse rust.diagnostics
+        capture key="target.name" value="executable" {
+            where "reason" equals="compiler-artifact"
+            where "executable" exists=#true
+        }
     }
 }
-action wasi-fixtures kind=test tool=node.node { needs kdlith.bins kdlith.wasi }
+action wasi-fixtures kind=test tool=node.node {
+    about "Runs the WASI scenarios under Node's WASI"
+    on repo
+    run "tests/tools/kdlith-wasi/run.sh" "{capture.wasi.kdlith-wasi}" \
+            "{capture.bins.kdlith-fixtures}" "tests/fixtures/wasi" "-Z" \
+            "unstable-options" "--format" "json" {
+        ok 0
+        findings 1 101
+        parse rust.libtest-json path="tests/fixtures/{name}"
+    }
+    needs kdlith.bins kdlith.wasi
+}
 ```
 
-- A new crate `tools/kdlith-wasi` is a WASI command: `vet schema|data`,
-  `read`, and `export` over `PreopenFs` with a stdin entry (item B). It
-  has no `gen`, no threaded `fmt`, no `kdlith-codegen`, and no `clap`.
-  It is what the fixture lane drives and a reference for a host's own
-  WASI entry.
-- The fixture lane reuses the harness through a launcher script under
-  `tests/tools/`, as ctxmod's WASI lane does. It runs a subset of
-  `tests/fixtures/processing` and the scenarios under
-  `tests/fixtures/wasi/`. Native and WASI output are byte-identical for
-  the shared scenarios.
+- `kdlith-cli` builds for `wasm32-wasip1` with code generation (and the
+  threaded `fmt` path) behind a default cargo feature. There is no
+  second front end: `tools/kdlith-wasi` is the CLI with that feature
+  off, a WASI command with `vet schema|data`, `read`, and `export` over
+  `PreopenFs` and a stdin entry (item B). It has no `gen`, no threaded
+  `fmt`, and no `kdlith-codegen`. `clap` stays, since it builds for
+  WASI; its size is a G5 concern. One front end is what makes
+  byte-identical output achievable. The crate is what the fixture lane
+  drives and a reference for a host's own WASI entry.
+- The launcher script under `tests/tools/kdlith-wasi/` is given the
+  captured `.wasm`, the harness binary, and the scenario directory, and
+  runs the harness against the module under Node's WASI, as ctxmod's
+  WASI lane does. It runs a subset of `tests/fixtures/processing` and
+  the scenarios under `tests/fixtures/wasi/`. Native and WASI output
+  are byte-identical for the shared scenarios.
 - The `wasm32-wasip1` target and the WASI runtime come from the map's
   tool provisioning; nothing installs in a session.
 
@@ -551,8 +682,11 @@ typical WASI memory limits.
 `uuid`, `zero-padded`), and length bounds; numbers have bounds. A host
 wants named semantic types: `duration`, `byte-size`, `url`,
 `http-method`, `glob`, `regex`, `timestamp`, `selector`. Each joins
-`StringFormat` as a format name with a precise grammar, written in the
-meta-schema's `types.kdl`, for example `string Url { format url }`.
+`StringFormat` as a format name with a precise grammar, for example
+`string Url { format url }`. A new `StringFormat` member is a
+meta-schema change (`types.kdl`) and follows
+`90_changing_the_meta_schema.md`; the grammars themselves are
+implemented in Rust.
 Integers with bounds (`integer Port { min 1 max 65535 }`) need no new
 mechanism. Each new format ships its grammar, a positive, and negative
 fixtures; a value failing its format raises the code the existing
@@ -564,18 +698,20 @@ policies, and link-time resolution exist. A host-shaped fixture, a
 pipeline referring to ops and fetchers, confirms that
 `explicit-or-context` suits the scoping.
 
-**G4. JSON projection of a type** (M). A verb `kdlith export schema
---type NAME [--format json-schema]` and an engine API
-`Definition::json_schema(type_name) -> serde_json::Value`. The target is
-JSON Schema draft 2020-12, as a tool `input_schema` wants.
+**G4. JSON projection of a type** (M). `export` takes positional
+documents and has no subcommands, so the projection gets a verb of its
+own; the name is settled when it is built, and this record proposes
+`kdlith schema json --type NAME`. An engine API
+`Definition::json_schema(type_name) -> serde_json::Value` backs it. The
+target is JSON Schema draft 2020-12, as a tool `input_schema` wants.
 
 | KDL construct                 | JSON Schema                                         |
 | ----------------------------- | --------------------------------------------------- |
 | object                        | `properties` and `required`                         |
 | `optional<T>`                 | dropped from `required`                             |
-| `nullable<T>`                 | `type: ["T", "null"]`                               |
+| `nullable<T>`                 | `type: [T, "null"]` for a primitive T, else `anyOf: [<T>, {"type":"null"}]` |
 | list                          | `array`                                             |
-| map                           | `additionalProperties`                              |
+| map, `ordered-map`            | `additionalProperties`                              |
 | enum                          | `enum`                                              |
 | string pattern, length, format | `pattern`, `minLength`, `maxLength`, `format`      |
 | union                         | `oneOf`                                             |
@@ -585,11 +721,12 @@ JSON Schema draft 2020-12, as a tool `input_schema` wants.
 | codec, asset                  | the wire type, with a `description`                 |
 
 The JSON form of a value is the projection of its KDL value, and
-`read data --as json` applying it closes the loop.
+`read data --as json` applying it closes the loop. `--as json` does not
+exist on `read data` today; it is new work in this item.
 
 **G5. Startup and size on WASI** (M). (i) Every process recompiles the
-schema. A serialised `Definition` (`kdlith export definition --binary`
-and `Definition::from_snapshot`) built by `gen`, with a digest guard so
+schema. A serialised `Definition` (a verb proposed as `kdlith schema
+snapshot`, and `Definition::from_snapshot`) built by `gen`, with a digest guard so
 a stale snapshot is detected, removes that cost. It is built only if the
 first WASI startup measurement justifies it (decision 7). (ii) Size:
 build `regex` without default features where the pattern grammar
@@ -598,6 +735,10 @@ optimisation and `wasm-opt` in the lane, and track the `.wasm` size as a
 number the lane reports. (iii) The `Rc`-based engine is fine on wasip1.
 
 ## 8. Decisions
+
+These follow the plan this record was written from where it made a
+recommendation, and are open to revision by the owner through review of
+this record.
 
 1. **`use` is a new schema-level node, distinct from `import`.** It is
    an additive meta-schema change, and the meta-schema stays
@@ -613,19 +754,23 @@ number the lane reports. (iii) The `Rc`-based engine is fine on wasip1.
    the store. It is the one lock, not a second one in `map/`, so a
    pin has one source of truth.
 4. **Named sources (`$name/...`) are the contract.** The module-path
-   spelling `github.com/<owner>/<repo>/<path>` is sugar resolving to a
-   manifest name, and `KDLITH_WORKSPACE_DIRS` lookup is native only. A
-   WASI host supplies bytes under a name; a second naming scheme would
-   have no meaning there.
-5. **WASI link confinement.** `PreopenFs` confines lexically, relies on
-   the WASI preopen sandbox, and fails closed on any link whose target
-   is absolute or contains `..`. It notes `KDLITH-LOC011` once per
-   reading. Documents may be authored by an untrusted agent, and
-   refusing the two link shapes that can leave a tree closes the case the
-   sandbox does not.
-6. **`kdlith fmt` leaves a raw subtree verbatim, always.** That keeps
-   the slice safe for hashing and pass-through, and formatting would
-   need the foreign schema's layout loaded.
+   spelling `github.com/<owner>/<repo>/<path>` is sugar resolving to
+   the lock entry whose origin is that repository and whose `path`
+   prefixes `<path>`, and `KDLITH_WORKSPACE_DIRS` lookup is native only.
+   A WASI host supplies bytes under a name; a second naming scheme
+   would have no meaning there.
+5. **WASI link confinement.** `PreopenFs` checks every path component
+   with `symlink_metadata` and `read_link` and refuses a link whose
+   target is absolute or contains `..` with `KDLITH-LOC002`. It does not
+   rely on the host's sandbox, which Node's WASI documents as not a
+   security sandbox. Documents may be authored by an untrusted agent,
+   and refusing the two link shapes that can leave a tree closes the
+   case without a note and without making native and WASI output differ.
+6. **`kdlith fmt` with a schema emits a raw-bound node byte for byte.**
+   Its lines are not reindented even when its parent's indentation
+   changes. That keeps the slice safe for hashing and pass-through, and
+   reformatting it would need the foreign schema's layout loaded.
+   Schema-less `fmt` cannot know a node is raw and is not covered.
 7. **Serialised definitions (G5) are built only if the first WASI
    startup measurement justifies them.** They add a second source of
    truth beside the schema text, which the digest guard only mitigates.
@@ -633,15 +778,15 @@ number the lane reports. (iii) The `Rc`-based engine is fine on wasip1.
    subtrees are the primary path.** Consumers that link several
    generated crates pin one kdlith revision, since the engine types must
    be one crate.
-9. **The WASI `std` behaviours are verified by the build lane,** and
-   the blocker table in 2.5 follows its output rather than the
+9. **The WASI `std` behaviours are verified by the build lane's runs,**
+   and the blocker table in 2.5 follows its output rather than the
    documentation it was surveyed from.
 
 ## 9. Sequencing and milestones
 
-1. **A**, with a compile-only WASI lane wired beside it. The lane fails
-   until B1 to B5 land, which is how the real blocker list is found
-   early.
+1. **A**, with a WASI lane that builds and runs a smoke scenario wired
+   beside it. The lane fails until B1 to B5 land, which is how the real
+   blocker list is found early.
 2. **B and the blockers.** B needs A's `Place`. It lets a host drop its
    stdin temporary copy and lets another tool's WASI path for
    canonicalising paths rest on kdlith once it takes the new revision.
@@ -661,19 +806,28 @@ pin the same one.
 Each change lands the scenarios below with its code, following the
 coverage rule in `90_changing_the_meta_schema.md`: one positive per
 mechanism, one negative per new code, recorded in
-`tests/fixtures/COVERAGE.md`. Names are proposals under
-`tests/fixtures/`; a scenario follows the layout of its neighbours.
+`tests/fixtures/COVERAGE.md`. Every new code's negative lands under
+`tests/fixtures/invalid/` (`10_meta_schema_files.md`), except codegen
+and CLI codes, which follow their existing directories. A scenario that
+only the WASI lane runs lives under `tests/fixtures/wasi/`, never under
+`processing/`. Names are proposals; a scenario follows the layout of its
+neighbours.
 
 ### A. Source abstraction
 
-- `processing/fs/memfs-suite`: the suite's scenarios run with `MemFs`
-  populated from each scenario's directory give byte-identical stdout
-  and stderr to `StdFs`.
+- `processing/fs/memfs-suite`: the selected scenarios (acceptance 2:
+  regular files only, nothing written, no store, cache, `fmt` write,
+  directory-entry, or real-link scenario) run with `MemFs` populated
+  from each scenario's directory give byte-identical stdout and stderr
+  to `StdFs`.
 - `processing/fs/identity-named`: a cycle and a repeat across a named
-  source are diagnosed by `(source, relative)` identity, with the same
-  shown spelling as before.
-- `processing/fs/preopen-link-note`: a reading on `PreopenFs` emits
-  `KDLITH-LOC011` once (runs in the WASI lane only).
+  source are diagnosed by the backing's identity, with the same shown
+  spelling as before.
+- Unit tests of `StdFs` and `PreopenFs` in `kdlith-runtime` (a committed
+  fixture cannot plant a link, per `COVERAGE.md` "Source imports"): a
+  link whose target is absolute, and one containing `..`, are refused
+  with `KDLITH-LOC002`; two spellings through an in-tree link are one
+  identity on `StdFs`.
 
 ### B. Anchored in-memory documents
 
@@ -690,13 +844,15 @@ mechanism, one negative per new code, recorded in
   path.
 - `processing/import/stdin-escape` (negative): `..` leaving the root is
   `KDLITH-LOC002`.
-- `processing/import/stdin-home-missing` (negative): a home directory
+- `invalid/data/stdin-home-missing` (negative): a home directory
   absent from its source is `KDLITH-LOC012`.
 - `processing/import/stdin-unanchored`: without a home, an import
   inside the document still fails closed with `KDLITH-LOC001`.
 
 ### F. WASI lane
 
+- `wasi/smoke`: a vet and a read of a small document under Node's WASI,
+  the lane's first scenario.
 - `wasi/shared-processing`: the shared subset of the processing
   scenarios, with native and WASI output compared byte for byte.
 - `wasi/stdin-anchored-imports`: stdin plus relative, rooted, and named
@@ -704,8 +860,8 @@ mechanism, one negative per new code, recorded in
 - `wasi/embedded-sources`: embedded named sources, no preopen needed.
 - `wasi/cycle`: an import cycle is diagnosed identically on both
   targets.
-- `wasi/escape`: an escape attempt by `..` and by a link with an
-  absolute target is refused (`LOC002`, and the closed link case).
+- `wasi/escape`: an escape attempt by `..` is refused (`LOC002`); the
+  link cases are the unit tests of A.
 - `wasi/pinned-store-tree`: a store tree with a matching pin reads, and
   a mismatched pin is `LOC007`.
 - `wasi/large-stdin`: a document over `MAX_DOCUMENT_BYTES` on stdin is
@@ -718,20 +874,35 @@ mechanism, one negative per new code, recorded in
 - `schemas/vet/use-source`: a `use` resolved by a `$name` source.
 - `schemas/vet/use-workspace-dir`: a `use` resolved through
   `KDLITH_WORKSPACE_DIRS` (native only).
-- `schemas/vet/use-lock-store`: a `use` resolved through `kdlith.lock`
-  and a store tree.
+- `schemas/vet/use-lock-store`: a module-path `use` resolved through
+  `kdlith.lock` and a store tree, by the lock entry whose origin and
+  `path` prefix match.
 - `schemas/vet/use-qualified-type`: a `webprobe.Document`-style
-  qualified type compiles and binds.
-- `schemas/vet/use-unresolved` (negative): `KDLITH-USE001`, naming each
-  layer tried.
-- `schemas/vet/use-root-mismatch` (negative): `KDLITH-USE002`.
-- `schemas/vet/use-unqualified` (negative): `KDLITH-USE003`.
-- `schemas/vet/use-cycle` (negative): `KDLITH-USE004`.
-- `schemas/vet/use-pin-mismatch` (negative): `KDLITH-USE005`.
+  qualified type, a foreign value type, compiles and binds.
+- `schemas/vet/use-raw-only`: a `use` referenced only by a raw node
+  compiles without its source, and resolves when `vet` validates.
+- `schemas/vet/use-alias-free`: `as=` differing from the foreign root's
+  name is accepted; only `version=` is compared.
+- `invalid/schemas/use-typed-reuse-node-binding` (negative): a type
+  expression naming a foreign type that carries node bindings fails
+  closed; the host uses a raw node.
+- `invalid/schemas/use-unresolved` (negative): `KDLITH-USE001` for a
+  module-path `use` no layer resolves, naming each layer tried.
+- `invalid/schemas/use-source-unregistered` (negative): an explicit
+  `$name/...` use with no registered source is `KDLITH-LOC003`.
+- `invalid/schemas/use-root-mismatch` (negative): `KDLITH-USE002`, a
+  `version=` that differs from the foreign root's.
+- `invalid/schemas/use-unqualified` (negative): `KDLITH-USE003`.
+- `invalid/schemas/use-cycle` (negative): `KDLITH-USE004`.
+- `invalid/schemas/use-digest-drift` (negative): `vet schema
+  --check-use` reports `KDLITH-USE005` as a warning carrying the digest
+  to pin.
+- `invalid/schemas/use-duplicate-source` (negative): a name declared in
+  both `kdlith.lock` and a `--sources` manifest is `KDLITH-LOC005`.
 - `processing/sources/lock-write`: `kdlith sources lock` writes the pin
-  after the tree is placed, and a second run changes nothing.
-- `processing/sources/check-use-drift`: `vet schema --check-use`
-  reports a changed digest as a warning with the digest to pin.
+  and nothing into the store; `sources plan` then names
+  `sha256/<digest>`; the tree is placed there and the source reads; a
+  second `lock` changes nothing.
 
 ### D. Raw subtrees
 
@@ -739,16 +910,23 @@ mechanism, one negative per new code, recorded in
   source slice, comments and spellings kept.
 - `processing/raw/validated-ok`: a slice valid under the foreign schema
   vets clean.
-- `processing/raw/nested-error-rebased` (negative): an error inside the
-  slice is reported at the host's line and column with the foreign
-  schema named (`KDLITH-RAW003`).
-- `processing/raw/binding-and-role` (negative): `KDLITH-RAW001`.
-- `processing/raw/unknown-namespace` (negative): `KDLITH-RAW002`.
-- `processing/raw/foreign-unavailable` (negative): `KDLITH-RAW004`, and
-  its note form under `--allow-unvalidated-raw`.
+- `invalid/data/raw-nested-error-rebased` (negative): an error inside
+  the slice keeps its foreign code (`KDLITH-BND001`) and is reported at
+  the host's line and column with a note naming the foreign schema.
+- `invalid/schemas/raw-binding-and-children` (negative): a raw-bound
+  node that also declares child bindings or fields is `KDLITH-RAW001`.
+- `invalid/schemas/raw-unknown-namespace` (negative): `schema` names no
+  `use`, `KDLITH-RAW002`.
+- `invalid/data/raw-foreign-unavailable` (negative): `KDLITH-RAW003`
+  when `vet` validates and the foreign schema is unavailable.
+- `invalid/data/raw-foreign-unavailable-allowed` (negative):
+  `KDLITH-RAW004` as a note under `--allow-unvalidated-raw`.
 - `processing/raw/export`: `export` emits `{kind:"raw", text, span}`.
-- `format/raw-verbatim`: `fmt` of a host document leaves the raw slice
+- `format/raw-verbatim`: `fmt` with a schema leaves the raw slice
   untouched and `--check` reports no change for it.
+- `format/raw-verbatim-reindented`: the raw node's parent changes
+  indentation under `fmt`, and the slice's lines are emitted byte for
+  byte, not reindented.
 
 ### E. Code generation
 
@@ -757,10 +935,11 @@ mechanism, one negative per new code, recorded in
 - `codegen/gen-schema-raw-only`: a host with only raw nodes generates a
   crate that builds without the foreign crate.
 - `codegen/gen-schema-extern-mismatch` (negative): `KDLITH-GEN010`.
-- `codegen/gen-schema-extern-missing` (negative): `KDLITH-GEN011`.
+- `codegen/gen-schema-extern-missing` (negative): `KDLITH-GEN011`, for
+  a crate neither among the workspace members nor at `--extern-path`.
 - `codegen/gen-schema-use-without-extern` (negative): `KDLITH-GEN012`.
 - `codegen/gen-schema-crate-version`: `--crate-version` sets the
-  version, and the default follows the workspace.
+  version, and with no flag the bytes are unchanged.
 - `codegen/gen-schema-check-foreign-drift` (negative): `gen --check`
   fails, `KDLITH-GEN002`, when a used schema's digest changed.
 
@@ -774,12 +953,14 @@ mechanism, one negative per new code, recorded in
 - `schemas/vet/reference-pipeline-scope`: a host-shaped fixture, a
   pipeline referring to ops and fetchers under `explicit-or-context`.
 - `processing/export/json-schema-object`, `-optional`, `-nullable`,
-  `-list`, `-map`, `-enum`, `-string-constraints`, `-union`,
-  `-reference`, `-secret`, `-raw`, `-codec-asset`: one scenario per
-  construct in the G4 table, each checked against the expected schema
-  text.
-- `processing/export/json-schema-unknown-type` (negative): an unknown
-  `--type` fails closed.
+  `-nullable-object`, `-list`, `-map`, `-enum`, `-string-constraints`,
+  `-union`, `-reference`, `-secret`, `-raw`, `-codec-asset`: one
+  scenario per construct in the G4 table, each checked against the
+  expected schema text.
+- `invalid/export/json-schema-unknown-type` (negative): an unknown
+  `--type` fails closed with `KDLITH-EXP003`.
+- `processing/export/read-data-as-json`: the new `read data --as json`
+  yields the projection of the KDL value.
 - `processing/export/definition-snapshot` (only if G5 is built): a
   snapshot reads as the compiled schema does, and a stale digest is
   detected.
