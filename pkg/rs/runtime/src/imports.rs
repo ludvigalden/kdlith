@@ -191,7 +191,10 @@ fn encode_value(out: &mut Vec<u8>, value: &Value) {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Invocation {
-    /// The canonical path, the source's identity in the session.
+    /// The document's identity in the session, as its backing gives it
+    /// ([`crate::SourceFs::identity`]): its real path natively, a
+    /// lexical key under the other backings, the shown spelling for a
+    /// document held in memory.
     pub path: PathBuf,
     /// The path as written, joined onto its importer's shown directory.
     pub shown: String,
@@ -338,6 +341,24 @@ impl Invocations {
             });
         }
         self.push(canonical, shown, context, None, Repeated::Reject)
+    }
+
+    /// Invoke an entry document the host already located, identified
+    /// by `identity` (see [`Invocation::path`]) and shown as `shown`:
+    /// the same registration [`Invocations::enter_root`] gives.
+    pub fn enter_root_at(
+        &mut self,
+        identity: PathBuf,
+        shown: String,
+        context: Context,
+    ) -> Result<InvocationId, ImportFailure> {
+        if let Some(first) = self.find(&identity) {
+            return Err(ImportFailure::Repeated {
+                target: shown,
+                first,
+            });
+        }
+        self.push(identity, shown, context, None, Repeated::Reject)
     }
 
     /// Invoke an entry document held in memory, shown as `shown`: the
@@ -555,18 +576,30 @@ fn index(at: usize) -> InvocationId {
     InvocationId(u32::try_from(at).unwrap_or(u32::MAX))
 }
 
+/// A document's identity, located through the default host backing
+/// (see [`crate::fs::default_host`]): it must name a file.
 fn canonical(path: &Path, shown: &str) -> Result<PathBuf, ImportFailure> {
-    let resolved = std::fs::canonicalize(path).map_err(|error| ImportFailure::Unresolved {
+    let unresolved = |reason: String| ImportFailure::Unresolved {
         target: shown.to_owned(),
-        reason: error.to_string(),
-    })?;
-    if resolved.is_file() {
-        Ok(resolved)
-    } else {
-        Err(ImportFailure::Unresolved {
-            target: shown.to_owned(),
-            reason: "not a file".to_owned(),
-        })
+        reason,
+    };
+    let host = crate::fs::default_host();
+    let located = host
+        .locate(path)
+        .map_err(|error| unresolved(error.to_string()))?;
+    let dir = located.parent().unwrap_or(Path::new(""));
+    let name = located
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let file = crate::fs::NormPath::parse(&name).map_err(|error| unresolved(error.to_string()))?;
+    let tree = host.tree(dir);
+    match tree.kind(&file) {
+        Ok(crate::fs::EntryKind::File) => tree
+            .identity(&file)
+            .map_err(|error| unresolved(error.to_string())),
+        Ok(_) => Err(unresolved("not a file".to_owned())),
+        Err(error) => Err(unresolved(error.to_string())),
     }
 }
 

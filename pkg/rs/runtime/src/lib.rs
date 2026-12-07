@@ -4,6 +4,7 @@ mod cache;
 mod context;
 mod export;
 mod frame;
+pub mod fs;
 mod handlers;
 mod imports;
 mod processor;
@@ -24,6 +25,10 @@ pub use context::{
     HeaderEffects, NamespaceId, Scope, SlotId, SlotValue, stable_hash, stable_hash_step,
 };
 pub use export::{Delivery, ExportWriter, write_ndjson};
+pub use fs::{
+    DirEntry, EntryKind, FsError, FsErrorKind, HostFs, MemFs, NormPath, PathError, PreopenFs,
+    PreopenHost, SourceFs, StdFs, StdHost, default_host,
+};
 pub use handlers::{HandlerCall, HandlerEffect, HandlerFn, Handlers};
 pub use imports::{
     Admission, ImportFailure, Invocation, InvocationId, InvocationIdentity, Invocations,

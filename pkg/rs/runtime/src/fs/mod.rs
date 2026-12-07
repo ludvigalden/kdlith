@@ -1,0 +1,362 @@
+//! The filesystem backings a reading reads its documents through. Each
+//! tree a reading resolves against (the project root, a directory or
+//! embedded named source, a store tree) is one backing, and a document
+//! is named in it by a normalised path under its root. Resolution is
+//! lexical; the one defence it cannot give, against an escape through a
+//! link, belongs to the backing: [`StdFs`] compares real paths,
+//! [`PreopenFs`] refuses the link shapes that can leave a tree, and
+//! [`MemFs`] has no links.
+
+mod mem;
+mod preopen;
+mod std_fs;
+
+use std::cell::RefCell;
+use std::fmt;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+pub use mem::MemFs;
+pub use preopen::{PreopenFs, PreopenHost};
+pub use std_fs::{StdFs, StdHost};
+
+/// A path under a tree's root, normalised lexically: `/`-separated, no
+/// empty or `.` segment, and no `..`. The empty path is the root.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NormPath(Arc<str>);
+
+/// Why a path is not a normalised path under a root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PathError {
+    /// It starts at `/`.
+    Absolute,
+    /// It separates with a backslash.
+    Backslash,
+    /// A `..` leaves the root.
+    Leaves,
+}
+
+impl fmt::Display for PathError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            PathError::Absolute => "it is absolute",
+            PathError::Backslash => "it uses a backslash; paths separate with /",
+            PathError::Leaves => "a .. leaves the root",
+        })
+    }
+}
+
+impl std::error::Error for PathError {}
+
+impl NormPath {
+    /// The root of a tree.
+    pub fn root() -> Self {
+        Self(Arc::from(""))
+    }
+
+    /// `path` with `.` and empty segments dropped and each `..` taking
+    /// back the segment before it. An absolute path, a backslash, or a
+    /// `..` that would leave the root is refused.
+    pub fn parse(path: &str) -> Result<Self, PathError> {
+        if path.starts_with('/') {
+            return Err(PathError::Absolute);
+        }
+        if path.contains('\\') {
+            return Err(PathError::Backslash);
+        }
+        let mut segments: Vec<&str> = Vec::new();
+        for segment in path.split('/') {
+            match segment {
+                "" | "." => {}
+                ".." => {
+                    segments.pop().ok_or(PathError::Leaves)?;
+                }
+                other => segments.push(other),
+            }
+        }
+        Ok(Self(Arc::from(segments.join("/"))))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn is_root(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// `rest`, read from this path as a directory, normalised.
+    pub fn join(&self, rest: &str) -> Result<Self, PathError> {
+        if self.is_root() {
+            Self::parse(rest)
+        } else {
+            Self::parse(&format!("{}/{rest}", self.0))
+        }
+    }
+
+    /// The directory holding this path; the root's is the root.
+    pub fn parent(&self) -> Self {
+        match self.0.rsplit_once('/') {
+            Some((dir, _)) => Self(Arc::from(dir)),
+            None => Self::root(),
+        }
+    }
+
+    /// The last segment; empty for the root.
+    pub fn file_name(&self) -> &str {
+        self.0.rsplit_once('/').map_or(&self.0, |(_, name)| name)
+    }
+
+    /// The segments, outermost first; none for the root.
+    pub fn segments(&self) -> impl Iterator<Item = &str> {
+        self.0.split('/').filter(|segment| !segment.is_empty())
+    }
+
+    /// `root` joined with this path as the host spells it.
+    pub fn under(&self, root: &Path) -> PathBuf {
+        let mut path = root.to_path_buf();
+        path.extend(self.segments());
+        path
+    }
+}
+
+impl fmt::Debug for NormPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", &*self.0)
+    }
+}
+
+impl fmt::Display for NormPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// What a path names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum EntryKind {
+    File,
+    Dir,
+    /// A link, as a listing reports it; [`SourceFs::kind`] follows it.
+    Link,
+    /// Anything else: a device, a socket, a pipe.
+    Other,
+}
+
+/// One entry of a directory, as a listing reports it: links are not
+/// followed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DirEntry {
+    pub name: String,
+    pub kind: EntryKind,
+}
+
+impl DirEntry {
+    pub fn new(name: impl Into<String>, kind: EntryKind) -> Self {
+        Self {
+            name: name.into(),
+            kind,
+        }
+    }
+}
+
+/// Why a backing could not serve a path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FsErrorKind {
+    /// Nothing is there.
+    NotFound,
+    /// The path leaves its tree through a link.
+    Outside,
+    /// Anything else the backing reports.
+    Other,
+}
+
+/// A backing's failure, with the message a diagnostic shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct FsError {
+    pub kind: FsErrorKind,
+    pub message: String,
+}
+
+impl FsError {
+    pub fn new(kind: FsErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+
+    pub fn not_found(message: impl Into<String>) -> Self {
+        Self::new(FsErrorKind::NotFound, message)
+    }
+
+    pub fn outside(message: impl Into<String>) -> Self {
+        Self::new(FsErrorKind::Outside, message)
+    }
+
+    pub fn other(message: impl Into<String>) -> Self {
+        Self::new(FsErrorKind::Other, message)
+    }
+}
+
+impl From<std::io::Error> for FsError {
+    fn from(error: std::io::Error) -> Self {
+        let kind = match error.kind() {
+            std::io::ErrorKind::NotFound => FsErrorKind::NotFound,
+            _ => FsErrorKind::Other,
+        };
+        Self::new(kind, error.to_string())
+    }
+}
+
+impl fmt::Display for FsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for FsError {}
+
+/// One tree of files a reading reads through, addressed by normalised
+/// paths under its root; it serves nothing outside the tree. A
+/// reading's workers read through it too, hence `Send + Sync`.
+pub trait SourceFs: Send + Sync {
+    /// The bytes of a confined file; the caller bounds the size
+    /// (`MAX_DOCUMENT_BYTES`), asking [`SourceFs::size`] first.
+    fn read(&self, relative: &NormPath) -> Result<Vec<u8>, FsError>;
+
+    /// What a confined path names, links followed inside the tree; a
+    /// link whose target leaves the tree is [`FsErrorKind::Outside`].
+    fn kind(&self, relative: &NormPath) -> Result<EntryKind, FsError>;
+
+    /// The entries of a confined directory, links not followed.
+    fn list(&self, relative: &NormPath) -> Result<Vec<DirEntry>, FsError>;
+
+    /// The identity of a confined path in a reading: two paths with
+    /// one identity are one document (a repeat, a cycle, a replay).
+    /// [`StdFs`] gives the real path, so two spellings of one file
+    /// through a link are one document; the other backings give a
+    /// lexical key.
+    fn identity(&self, relative: &NormPath) -> Result<PathBuf, FsError>;
+
+    /// The host path a diagnostic may show; `None` for memory.
+    fn display(&self, _relative: &NormPath) -> Option<PathBuf> {
+        None
+    }
+
+    /// The size of a file in bytes, when the backing knows it without
+    /// reading it.
+    fn size(&self, _relative: &NormPath) -> Option<u64> {
+        None
+    }
+}
+
+/// The host side of a reading's backing: how it locates a path the
+/// invocation names (the project root, an entry document, a directory
+/// source, a store tree) and opens a directory it located as a tree.
+pub trait HostFs: Send + Sync {
+    /// The path a reading identifies the host path `path` by: its real
+    /// path where the host can give one, else `path` normalised
+    /// lexically. A path that names nothing is
+    /// [`FsErrorKind::NotFound`].
+    fn locate(&self, path: &Path) -> Result<PathBuf, FsError>;
+
+    /// The tree rooted at the directory `located`, a path
+    /// [`HostFs::locate`] gave.
+    fn tree(&self, located: &Path) -> Arc<dyn SourceFs>;
+}
+
+/// `path` with `.` dropped and each `..` taking back the component
+/// before it; a `..` at the root of an absolute path stays at the root,
+/// and a leading `..` of a relative path is kept.
+pub fn lexical(path: &Path) -> PathBuf {
+    let mut out: Vec<Component<'_>> = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => match out.last() {
+                Some(Component::Normal(_)) => {
+                    out.pop();
+                }
+                Some(Component::RootDir | Component::Prefix(_)) => {}
+                _ => out.push(component),
+            },
+            other => out.push(other),
+        }
+    }
+    if out.is_empty() {
+        return PathBuf::from(".");
+    }
+    out.iter().collect()
+}
+
+thread_local! {
+    static DEFAULT: RefCell<Option<Arc<dyn HostFs>>> = const { RefCell::new(None) };
+}
+
+/// The host backing a reading uses when its options name none:
+/// [`StdHost`], or [`PreopenHost`] when the target OS is WASI.
+pub fn default_host() -> Arc<dyn HostFs> {
+    if let Some(host) = DEFAULT.with(|default| default.borrow().clone()) {
+        return host;
+    }
+    #[cfg(target_os = "wasi")]
+    {
+        Arc::new(PreopenHost)
+    }
+    #[cfg(not(target_os = "wasi"))]
+    {
+        Arc::new(StdHost)
+    }
+}
+
+/// Run `f` with `host` as this thread's default host backing: every
+/// reading on the thread whose options name none reads through it. A
+/// test seam: the fixture harness runs the suite over a [`MemFs`] so.
+#[doc(hidden)]
+pub fn with_default_host<T>(host: Arc<dyn HostFs>, f: impl FnOnce() -> T) -> T {
+    let previous = DEFAULT.with(|default| default.borrow_mut().replace(host));
+    let out = f();
+    DEFAULT.with(|default| *default.borrow_mut() = previous);
+    out
+}
+
+/// The entry kind of a file type, links not followed.
+fn listed_kind(kind: std::fs::FileType) -> EntryKind {
+    if kind.is_symlink() {
+        EntryKind::Link
+    } else if kind.is_dir() {
+        EntryKind::Dir
+    } else if kind.is_file() {
+        EntryKind::File
+    } else {
+        EntryKind::Other
+    }
+}
+
+/// The entry kind of metadata, links followed.
+fn followed_kind(meta: &std::fs::Metadata) -> EntryKind {
+    if meta.is_dir() {
+        EntryKind::Dir
+    } else if meta.is_file() {
+        EntryKind::File
+    } else {
+        EntryKind::Other
+    }
+}
+
+/// A directory's entries as the host lists them, links not followed.
+fn list_dir(dir: &Path) -> Result<Vec<DirEntry>, FsError> {
+    let mut entries = Vec::new();
+    for entry in std::fs::read_dir(dir)?.flatten() {
+        let kind = entry.file_type().map_or(EntryKind::Other, listed_kind);
+        let name = entry.file_name().to_string_lossy().into_owned();
+        entries.push(DirEntry::new(name, kind));
+    }
+    Ok(entries)
+}
