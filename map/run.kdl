@@ -104,6 +104,27 @@ repo kdlith {
         needs kdlith.bins
     }
 
+    // The same suite with every kdlith run reading through the
+    // in-memory filesystem backing: each scenario must pass unchanged,
+    // so its streams are byte for byte the native ones; the harness
+    // leaves out, as ignored, the classes its `mem_excluded` rule names.
+    action fixtures-mem kind=test {
+        about "Runs the fixture suite over the in-memory filesystem backing"
+        on repo
+        slots 2
+        timeout "1h"
+        attach "tools/kdlith" "tests/tools/kdlith-fixtures"
+        inputs "tests/fixtures/**" "pkg/kdl/**"
+        run "{capture.bins.kdlith-fixtures}" "--fx-suite" "tests/fixtures" "--fx-kdlith" \
+                "{capture.bins.kdlith}" "--fx-scratch-root" "{scratch}" "--fx-fs" "mem" "-Z" \
+                "unstable-options" "--format" "json" {
+            ok 0
+            findings 1 101
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.bins
+    }
+
     // The heavy tier, on request (`--with heavy`): every scenario, the
     // heavy ones included.
     action fixtures-heavy kind=test {

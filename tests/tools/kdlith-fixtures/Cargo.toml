@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 kdlith-cli = { workspace = true }
 kdlith-codegen = { workspace = true }
+kdlith-runtime = { workspace = true }
 libtest-mimic = { workspace = true }
 rustix = { workspace = true }
 serde_json = { workspace = true }

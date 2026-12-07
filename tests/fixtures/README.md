@@ -32,6 +32,7 @@ Harness options:
 | `--fx-filter <substring>` | Run only scenarios whose name contains the substring                         |
 | `--fx-list`               | Print the selected scenario names and their count, then exit without running |
 | `--fx-keep-failed`        | Keep the scratch copy of each failed scenario and print where it is          |
+| `--fx-fs <std\|mem>`      | `mem`: run every kdlith invocation over an in-memory filesystem backing      |
 
 Value options accept `--fx-x value` or `--fx-x=value`. An unknown `--fx-*`
 option, a missing or empty value, or a repeated option is a usage error. Every
@@ -169,6 +170,23 @@ the local source and in a named one (`pattern-*`), `pattern-threads`
 pinning that `--threads` streams what `pattern-local` streams. Most share
 `processing/locations/schema.kdl`, whose locations rule admits the star
 pattern.
+
+`processing/fs/` holds the filesystem-backing scenarios:
+`identity-named` pins that a document's identity is its tree's, so a
+cycle and a repeat inside a named source are diagnosed through any
+spelling that reaches the document, shown as `$name/`.
+
+`--fx-fs mem` runs the whole suite with every kdlith invocation going
+through the `fx-kdlith-embedded` helper over a `MemFs`: the scenario's
+materialized copy, the committed `pkg/kdl` corpus, and every directory
+an argument names outside the copy are read into memory before kdlith
+starts, and the reading reads nothing else from disk. Each scenario
+must pass unchanged, so its streams are byte for byte the native
+ones. Two classes are left out by rule (`mem_excluded` in `src/outcome.rs`) and reported
+as ignored: codegen oracles, which drive cargo and the binary rather
+than a reading, and scenarios whose committed files pin the host's own
+error text (`(os error N)`), which the in-memory backing words
+differently.
 
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports

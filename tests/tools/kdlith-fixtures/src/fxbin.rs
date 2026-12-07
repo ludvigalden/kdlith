@@ -32,11 +32,19 @@ pub(crate) fn dispatch_helper(argv0: &OsStr, argv: &[OsString]) -> Option<ExitCo
     }
 }
 
-/// `fx-kdlith-embedded NAME=DIR... -- ARGS...`: run the kdlith command
-/// line ARGS through the CLI library with each DIR embedded as the source
-/// NAME. A tree that cannot be loaded exits 3, which kdlith never uses.
+/// The first argument of the embedded helper that makes it read
+/// through the in-memory backing (`--fx-fs mem`).
+pub(crate) const MEM_FLAG: &str = "--fx-mem";
+
+/// `fx-kdlith-embedded [--fx-mem] NAME=DIR... -- ARGS...`: run the
+/// kdlith command line ARGS through the CLI library with each DIR
+/// embedded as the source NAME. With `--fx-mem` the reading's default
+/// host backing is a `MemFs` mounting the working directory and every
+/// directory an argument names outside it (see [`mem_host`]). A tree
+/// that cannot be loaded exits 3, which kdlith never uses.
 fn fx_kdlith_embedded(argv: &[OsString]) -> ExitCode {
-    let mut args = argv.iter().skip(1);
+    let mut args = argv.iter().skip(1).peekable();
+    let mem = args.next_if(|arg| *arg == MEM_FLAG).is_some();
     let mut sources = Vec::new();
     for arg in args.by_ref() {
         if arg == "--" {
@@ -57,8 +65,98 @@ fn fx_kdlith_embedded(argv: &[OsString]) -> ExitCode {
             }
         }
     }
-    let command = std::iter::once(OsString::from("kdlith")).chain(args.cloned());
-    kdlith_cli::run_with_sources(command, sources).into()
+    let rest: Vec<OsString> = args.cloned().collect();
+    let command = std::iter::once(OsString::from("kdlith")).chain(rest.iter().cloned());
+    if !mem {
+        return kdlith_cli::run_with_sources(command, sources).into();
+    }
+    match mem_host(&rest) {
+        Ok(host) => kdlith_runtime::fs::with_default_host(std::sync::Arc::new(host), || {
+            kdlith_cli::run_with_sources(command, sources)
+        })
+        .into(),
+        Err(message) => {
+            eprintln!("{EMBEDDED_HELPER}: {message}");
+            ExitCode::from(3)
+        }
+    }
+}
+
+/// The in-memory host a `--fx-mem` run reads through: the working
+/// directory (the scenario's materialized copy), the committed KDL
+/// corpus (`pkg/kdl` beside the suite), and the directory of
+/// every path an argument names outside it (a `{fx-suite}` file, a
+/// `NAME=DIR` source), each mounted at its real path with every file
+/// and directory under it, read before kdlith starts.
+fn mem_host(args: &[OsString]) -> Result<kdlith_runtime::MemFs, String> {
+    let cwd = std::env::current_dir()
+        .and_then(std::fs::canonicalize)
+        .map_err(|e| format!("cannot locate the working directory: {e}"))?;
+    let mut mounts = vec![cwd.clone()];
+    // The committed KDL corpus beside the suite: a meta-schema
+    // definition's own imports reach it from wherever it is named.
+    if let Some(corpus) = std::env::var_os(ENV_SUITE)
+        .and_then(|suite| std::fs::canonicalize(Path::new(&suite).join("../../pkg/kdl")).ok())
+    {
+        mounts.push(corpus);
+    }
+    for arg in args.iter().filter_map(|arg| arg.to_str()) {
+        let candidates = [Some(arg), arg.split_once('=').map(|(_, value)| value)];
+        for candidate in candidates.into_iter().flatten() {
+            let Ok(real) = std::fs::canonicalize(cwd.join(candidate)) else {
+                continue;
+            };
+            let dir = if real.is_dir() {
+                real
+            } else {
+                match real.parent() {
+                    Some(parent) => parent.to_path_buf(),
+                    None => continue,
+                }
+            };
+            if !mounts.iter().any(|mount| dir.starts_with(mount)) {
+                mounts.retain(|mount| !mount.starts_with(&dir));
+                mounts.push(dir);
+            }
+        }
+    }
+    let mut host = kdlith_runtime::MemFs::new().with_base(&cwd);
+    for mount in &mounts {
+        mount_dir(&mut host, mount)?;
+    }
+    Ok(host)
+}
+
+/// Hold every file and directory under `root` at its real path. A link
+/// or a special file is left out: the in-memory backing has none.
+fn mount_dir(host: &mut kdlith_runtime::MemFs, root: &Path) -> Result<(), String> {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        let key = dir
+            .to_str()
+            .ok_or_else(|| format!("{} has no UTF-8 key", dir.display()))?;
+        host.insert_dir(key);
+        let read =
+            std::fs::read_dir(&dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+        for item in read {
+            let item = item.map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+            let path = item.path();
+            let kind = item
+                .file_type()
+                .map_err(|e| format!("cannot stat {}: {e}", path.display()))?;
+            if kind.is_dir() {
+                pending.push(path);
+            } else if kind.is_file() {
+                let Some(key) = path.to_str() else {
+                    continue;
+                };
+                let bytes = std::fs::read(&path)
+                    .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+                host.insert(key, &bytes);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Every regular file under `root`, keyed by its `/`-separated path

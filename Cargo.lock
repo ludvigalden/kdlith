@@ -282,6 +282,7 @@ version = "0.3.2"
 dependencies = [
  "kdlith-cli",
  "kdlith-codegen",
+ "kdlith-runtime",
  "libtest-mimic",
  "rustix",
  "serde_json",

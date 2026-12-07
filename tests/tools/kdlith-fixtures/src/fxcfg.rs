@@ -16,6 +16,16 @@ pub(crate) struct FxOptions {
     pub(crate) heavy: bool,
     pub(crate) list: bool,
     pub(crate) keep_failed: bool,
+    /// `--fx-fs mem`: every kdlith run reads through an in-memory
+    /// backing populated from the scenario's directory.
+    pub(crate) fs: Option<String>,
+}
+
+impl FxOptions {
+    /// Whether the run reads through the in-memory backing.
+    pub(crate) fn mem(&self) -> bool {
+        self.fs.as_deref() == Some("mem")
+    }
 }
 
 /// Split argv into the harness options and the trial-runner arguments
@@ -48,6 +58,21 @@ pub(crate) fn parse(argv: &[String]) -> Result<(FxOptions, Vec<String>), String>
                     opts.keep_failed = true;
                 } else {
                     opts.heavy = true;
+                }
+            }
+            "--fx-fs" => {
+                let value = match inline {
+                    Some(v) => v,
+                    None => iter
+                        .next()
+                        .cloned()
+                        .ok_or_else(|| format!("{name} needs a value"))?,
+                };
+                if !matches!(value.as_str(), "std" | "mem") {
+                    return Err(format!("{name} takes std or mem, not {value:?}"));
+                }
+                if opts.fs.replace(value).is_some() {
+                    return Err(format!("{name} given more than once"));
                 }
             }
             "--fx-suite" | "--fx-kdlith" | "--fx-scratch-root" | "--fx-filter" => {
