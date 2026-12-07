@@ -350,8 +350,8 @@ name, and `as=` namespaces gate references, not type names, so they do
 not clash either. Typed reuse in the first release covers foreign value
 types: scalars, enums, and objects bound as values or properties. A
 foreign type that carries node bindings is not usable by typed reuse;
-the host uses a raw node. Its negative is a type expression naming such
-a type, which fails closed.
+the host uses a raw node. A type expression naming such a type is
+`KDLITH-USE006`.
 
 **Resolution order.** The first hit wins; when none hits, the
 diagnostic names every layer tried. An explicit `$name/...` use names a
@@ -424,6 +424,7 @@ that note; the provenance origin enum is not changed.
 | `KDLITH-USE003` | A foreign type named without its namespace                                                       |
 | `KDLITH-USE004` | A `use` cycle: schemas that use each other                                                       |
 | `KDLITH-USE005` | `vet schema --check-use`: a foreign schema's digest differs from the pin (warning, `use-digest-drift`) |
+| `KDLITH-USE006` | A type expression names a foreign type that carries node bindings; typed reuse covers value types only |
 
 A code's severity is fixed for life (`registry.rs`), so the drift
 warning has a code of its own. The `USE` area is new in
@@ -736,9 +737,9 @@ number the lane reports. (iii) The `Rc`-based engine is fine on wasip1.
 
 ## 8. Decisions
 
-These follow the plan this record was written from where it made a
-recommendation, and are open to revision by the owner through review of
-this record.
+These settle the questions the design left open. Each follows the
+recommendation made when the work was planned, where one was made, and
+stays open to revision through review of this record.
 
 1. **`use` is a new schema-level node, distinct from `import`.** It is
    an additive meta-schema change, and the meta-schema stays
@@ -884,8 +885,8 @@ neighbours.
 - `schemas/vet/use-alias-free`: `as=` differing from the foreign root's
   name is accepted; only `version=` is compared.
 - `invalid/schemas/use-typed-reuse-node-binding` (negative): a type
-  expression naming a foreign type that carries node bindings fails
-  closed; the host uses a raw node.
+  expression naming a foreign type that carries node bindings is
+  `KDLITH-USE006`; the host uses a raw node.
 - `invalid/schemas/use-unresolved` (negative): `KDLITH-USE001` for a
   module-path `use` no layer resolves, naming each layer tried.
 - `invalid/schemas/use-source-unregistered` (negative): an explicit
