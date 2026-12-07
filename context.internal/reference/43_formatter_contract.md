@@ -26,6 +26,12 @@ guarantees, how it decides, and where each decision lives.
   event stream from both texts. A failure is `KDLITH-FMT002` and
   nothing is written. A file is replaced by writing beside it and
   renaming over it.
+- **Raw subtrees stay as written.** With a schema, a node bound as raw
+  (`44_hosts_sources_and_foreign_schemas.md`, item D) is emitted byte for
+  byte: its lines are not reindented, even when its parent's
+  indentation changes, and the read-back check compares them as text.
+  Without a schema the formatter cannot know a node is raw, and lays it
+  out like any other.
 
 ## Where it lives
 

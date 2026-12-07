@@ -94,6 +94,8 @@ Under `context.internal/reference/`:
   `42_generated_crate_contract.md`
 - what `fmt` guarantees, how the layout is decided, and where the
   schema's rules enter — `43_formatter_contract.md`
+- how hosts read sources, stdin documents, foreign schemas, and raw
+  subtrees, and the WASI lane — `44_hosts_sources_and_foreign_schemas.md`
 - one code per rejected construct, rendering, and the registry
   history — `50_diagnostic_registry.md`
 - contribution scope, merge, and payload resolution —
