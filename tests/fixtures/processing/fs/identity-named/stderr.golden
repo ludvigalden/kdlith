@@ -1,0 +1,6 @@
+error[KDLITH-IMP002]: import cycle: $lib/core/a.kdl -> $lib/core/b.kdl -> $lib/core/a.kdl
+  --> $lib/core/b.kdl:2:1
+  help: Break the cycle by removing one of the imports
+error[KDLITH-IMP003]: $lib/core/b.kdl is already imported in this session
+  --> map/entry.kdl:2:1
+  help: Import the source once, or declare repeated=coalesce or repeated=instantiate on the request
