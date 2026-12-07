@@ -6,19 +6,20 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_model::{SourceKind, SourceSet, SourceUse};
-use kdlith_runtime::{stable_hash, stable_hash_step};
+use kdlith_runtime::{HostFs, NormPath, SourceFs, stable_hash, stable_hash_step};
 use serde_json::{Value as Json, json};
 
 use crate::diag::{
     SOURCE_INTEGRITY, SOURCE_INVALID, SOURCE_NOT_MATERIALISED, SOURCE_OVERRIDDEN, SOURCE_UNKNOWN,
     SOURCE_UNPINNED, record,
 };
-use crate::digest::{files_digest, set_fingerprint, tree_digest};
+use crate::digest::{digest_tree, files_digest, set_fingerprint};
 use crate::locations::{
-    LocalRoot, SourceTree, Sources, admit_tree, canonical_dir, is_source_name, portable,
+    LocalRoot, SourceTree, Sources, admit_tree, is_source_name, open_dir, portable,
 };
 use crate::manifest::{
     Declared, Layer, Override, SourceOrigin, Spot, describe_origin, origin_key, read_manifest,
@@ -27,18 +28,16 @@ use crate::manifest::{
 
 /// A named source as a reading resolves against it.
 pub(crate) enum Tree {
-    /// The directory's canonical path.
-    Dir(PathBuf),
-    Embedded(BTreeMap<String, Rc<str>>),
+    /// The directory as the host backing located it, and the tree.
+    Dir(PathBuf, Arc<dyn SourceFs>),
+    /// The embedded files, and the tree serving them.
+    Embedded(BTreeMap<String, Rc<str>>, Arc<dyn SourceFs>),
     /// A tree the store holds, located on the source's first use.
     Origin(Rc<OriginTree>),
 }
 
-/// A located tree.
-pub(crate) enum View<'t> {
-    Dir(&'t Path),
-    Embedded(&'t BTreeMap<String, Rc<str>>),
-}
+/// A located store tree: its directory and the tree.
+type Located = (PathBuf, Arc<dyn SourceFs>);
 
 /// One named source of the set.
 pub(crate) struct Entry {
@@ -65,7 +64,7 @@ pub(crate) struct OriginTree {
     /// `origin/<key>`.
     relative: String,
     store: Option<PathBuf>,
-    located: OnceCell<Result<PathBuf, Box<DiagnosticRecord>>>,
+    located: OnceCell<Result<Located, Box<DiagnosticRecord>>>,
 }
 
 impl OriginTree {
@@ -94,14 +93,24 @@ impl OriginTree {
     /// The tree's canonical directory, checked once against its pin:
     /// absent is `KDLITH-LOC006`, a digest other than the pin
     /// `KDLITH-LOC007`.
-    fn locate(&self, name: &str, origin: &str) -> Result<&Path, Box<DiagnosticRecord>> {
-        match self.located.get_or_init(|| self.check(name, origin)) {
-            Ok(dir) => Ok(dir),
+    fn locate(
+        &self,
+        host: &dyn HostFs,
+        name: &str,
+        origin: &str,
+    ) -> Result<(), Box<DiagnosticRecord>> {
+        match self.located.get_or_init(|| self.check(host, name, origin)) {
+            Ok(_) => Ok(()),
             Err(failure) => Err(failure.clone()),
         }
     }
 
-    fn check(&self, name: &str, origin: &str) -> Result<PathBuf, Box<DiagnosticRecord>> {
+    fn check(
+        &self,
+        host: &dyn HostFs,
+        name: &str,
+        origin: &str,
+    ) -> Result<Located, Box<DiagnosticRecord>> {
         let target = self.target();
         let absent = |reason: &str| {
             let fetch = format!(
@@ -120,10 +129,11 @@ impl OriginTree {
         let Some(store) = &self.store else {
             return Err(absent("no store is given (--store DIR)"));
         };
-        let dir = canonical_dir(&store.join(&self.relative))
+        let (dir, tree) = open_dir(host, &store.join(&self.relative))
             .map_err(|_| absent("the store holds no tree there"))?;
         if let Some(pinned) = &self.pinned {
-            let digest = tree_digest(&dir).unwrap_or_else(|reason| format!("no digest ({reason})"));
+            let digest = digest_tree(tree.as_ref(), &NormPath::root())
+                .unwrap_or_else(|reason| format!("no digest ({reason})"));
             if &digest != pinned {
                 return Err(Box::new(record(
                     SOURCE_INTEGRITY,
@@ -132,12 +142,13 @@ impl OriginTree {
                 )));
             }
         }
-        Ok(dir)
+        Ok((dir, tree))
     }
 }
 
 /// What a reading's source set is made from.
 pub(crate) struct SourceInputs<'a> {
+    pub(crate) host: Arc<dyn HostFs>,
     pub(crate) root: Option<&'a Path>,
     pub(crate) registered: &'a [(String, SourceTree)],
     pub(crate) manifest: Option<&'a Path>,
@@ -160,8 +171,9 @@ impl Sources {
         let spelled = inputs
             .root
             .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
-        let canonical = match canonical_dir(&spelled) {
-            Ok(canonical) => Some(canonical),
+        let host = inputs.host.clone();
+        let canonical = match open_dir(host.as_ref(), &spelled) {
+            Ok(located) => Some(located),
             Err(reason) => {
                 let subject = "(project root)";
                 failures.push(record(SOURCE_INVALID, &[subject, &reason], origin));
@@ -175,7 +187,7 @@ impl Sources {
             } else if named.contains_key(name) {
                 Some("the source is registered more than once".to_owned())
             } else {
-                match admit_tree(tree) {
+                match admit_tree(host.as_ref(), name, tree) {
                     Ok(tree) => {
                         named.insert(name.clone(), Entry::new(tree, None, None));
                         None
@@ -189,7 +201,7 @@ impl Sources {
         }
         let mut overrides: Vec<Override> = Vec::new();
         if let Some(path) = inputs.manifest {
-            match read_manifest(path, origin) {
+            match read_manifest(host.as_ref(), path, origin) {
                 Ok(manifest) => {
                     for decl in manifest.sources {
                         let entry = match named.get(&decl.name) {
@@ -199,9 +211,15 @@ impl Sources {
                             }
                             Some(_) => Err("the source is declared more than once".to_owned()),
                             None => match decl.declared {
-                                Declared::Dir(dir) => canonical_dir(&dir).map(|dir| {
-                                    Entry::new(Tree::Dir(dir), Some(decl.spot.clone()), None)
-                                }),
+                                Declared::Dir(dir) => {
+                                    open_dir(host.as_ref(), &dir).map(|(dir, tree)| {
+                                        Entry::new(
+                                            Tree::Dir(dir, tree),
+                                            Some(decl.spot.clone()),
+                                            None,
+                                        )
+                                    })
+                                }
                                 Declared::Origin { origin, pinned } => {
                                     let tree =
                                         Rc::new(OriginTree::new(origin, pinned, inputs.store));
@@ -230,7 +248,7 @@ impl Sources {
             }
         }
         if let Some(path) = inputs.overlay {
-            match read_overrides(path, origin) {
+            match read_overrides(host.as_ref(), path, origin) {
                 Ok(found) => overrides.extend(found),
                 Err(records) => failures.extend(records),
             }
@@ -242,7 +260,7 @@ impl Sources {
             layer: Layer::Cli,
             spot: None,
         }));
-        let mut layered: BTreeMap<String, Vec<(Override, PathBuf)>> = BTreeMap::new();
+        let mut layered: BTreeMap<String, Vec<(Override, Located)>> = BTreeMap::new();
         let mut seen = HashSet::new();
         for found in overrides {
             let reason = if !is_source_name(&found.name) {
@@ -255,7 +273,7 @@ impl Sources {
                     found.layer.name()
                 ))
             } else {
-                canonical_dir(&found.dir)
+                open_dir(host.as_ref(), &found.dir)
             };
             match reason {
                 Ok(dir) => layered
@@ -271,7 +289,7 @@ impl Sources {
                 }
             }
         }
-        let Some(canonical) = canonical.filter(|_| failures.is_empty()) else {
+        let Some((canonical, root)) = canonical.filter(|_| failures.is_empty()) else {
             return Err(failures);
         };
         let mut warnings = Vec::new();
@@ -286,14 +304,15 @@ impl Sources {
                 continue;
             };
             let declared = entry.identity();
-            entry.tree = Tree::Dir(dir);
+            entry.tree = Tree::Dir(dir.0, dir.1);
             entry.overridden = Some((winner.layer, winner.written.clone()));
             warnings.push(overridden(&name, &winner, &declared, &shadowed, origin));
         }
         Ok((
             Self {
                 fingerprint: fingerprint(&canonical, &named),
-                root: Rc::new(LocalRoot::project(canonical)),
+                root: Rc::new(LocalRoot::project(canonical, root)),
+                host,
                 named,
                 used: RefCell::new(BTreeSet::new()),
             },
@@ -314,19 +333,18 @@ impl Sources {
             return Ok(());
         };
         if let Tree::Origin(tree) = &entry.tree {
-            tree.locate(name, origin)?;
+            tree.locate(self.host.as_ref(), name, origin)?;
         }
         self.used.borrow_mut().insert(name.to_owned());
         Ok(())
     }
 
     /// The tree backing `name`, once located.
-    pub(crate) fn view(&self, name: &str) -> Option<View<'_>> {
+    pub(crate) fn view(&self, name: &str) -> Option<Arc<dyn SourceFs>> {
         match &self.named.get(name)?.tree {
-            Tree::Dir(root) => Some(View::Dir(root)),
-            Tree::Embedded(files) => Some(View::Embedded(files)),
+            Tree::Dir(_, tree) | Tree::Embedded(_, tree) => Some(tree.clone()),
             Tree::Origin(tree) => match tree.located.get()? {
-                Ok(dir) => Some(View::Dir(dir)),
+                Ok((_, tree)) => Some(tree.clone()),
                 Err(_) => None,
             },
         }
@@ -425,7 +443,7 @@ impl Entry {
     fn new(tree: Tree, spot: Option<Spot>, origin: Option<Rc<OriginTree>>) -> Self {
         let declared = match (&origin, &tree) {
             (Some(_), _) => SourceKind::Origin,
-            (None, Tree::Embedded(_)) => SourceKind::Embedded,
+            (None, Tree::Embedded(..)) => SourceKind::Embedded,
             _ => SourceKind::Dir,
         };
         Self {
@@ -444,16 +462,16 @@ impl Entry {
     /// does not hold has none.
     fn read_identity(&self) -> Result<&str, &str> {
         let identity = self.identity.get_or_init(|| match &self.tree {
-            Tree::Dir(dir) => tree_digest(dir),
-            Tree::Embedded(files) => files_digest(
+            Tree::Dir(_, tree) => digest_tree(tree.as_ref(), &NormPath::root()),
+            Tree::Embedded(files, _) => files_digest(
                 files
                     .iter()
                     .map(|(key, text)| (key.as_str(), text.as_bytes())),
             ),
             Tree::Origin(tree) => match tree.located.get() {
-                Some(Ok(dir)) => match &tree.pinned {
+                Some(Ok((_, located))) => match &tree.pinned {
                     Some(pinned) => Ok(pinned.clone()),
-                    None => tree_digest(dir),
+                    None => digest_tree(located.as_ref(), &NormPath::root()),
                 },
                 _ => Err("the store holds no checked tree".to_owned()),
             },
@@ -465,9 +483,9 @@ impl Entry {
     fn usage(&self, name: &str) -> SourceUse {
         let pinned = self.overridden.is_none()
             && match &self.tree {
-                Tree::Embedded(_) => true,
+                Tree::Embedded(..) => true,
                 Tree::Origin(tree) => tree.pinned.is_some(),
-                Tree::Dir(_) => false,
+                Tree::Dir(..) => false,
             };
         let identity = self.read_identity().ok().map(str::to_owned);
         let mut usage =
@@ -484,7 +502,7 @@ impl Entry {
     /// What an override displaces, as `KDLITH-LOC009` names it.
     fn identity(&self) -> String {
         match &self.tree {
-            Tree::Embedded(files) => {
+            Tree::Embedded(files, _) => {
                 let files = files
                     .iter()
                     .map(|(key, text)| (key.as_str(), text.as_bytes()));
@@ -497,32 +515,32 @@ impl Entry {
                 Some(pinned) => format!("pinned {pinned}"),
                 None => "unpinned".to_owned(),
             },
-            Tree::Dir(_) => "unpinned".to_owned(),
+            Tree::Dir(..) => "unpinned".to_owned(),
         }
     }
 
     fn kind(&self) -> &'static str {
         match (&self.origin, &self.tree) {
             (Some(_), _) => "origin",
-            (None, Tree::Embedded(_)) => "embedded",
+            (None, Tree::Embedded(..)) => "embedded",
             _ => "dir",
         }
     }
 
     /// The digest of the tree a reading reads: the override's, else the
     /// declared tree's; `None` for an origin the store does not hold.
-    fn digest(&self) -> Option<Result<String, String>> {
+    fn digest(&self, host: &dyn HostFs) -> Option<Result<String, String>> {
         Some(match &self.tree {
-            Tree::Dir(dir) => tree_digest(dir),
-            Tree::Embedded(files) => files_digest(
+            Tree::Dir(_, tree) => digest_tree(tree.as_ref(), &NormPath::root()),
+            Tree::Embedded(files, _) => files_digest(
                 files
                     .iter()
                     .map(|(key, text)| (key.as_str(), text.as_bytes())),
             ),
             Tree::Origin(tree) => {
                 let store = tree.store.as_ref()?;
-                let dir = canonical_dir(&store.join(&tree.relative)).ok()?;
-                tree_digest(&dir)
+                let (_, located) = open_dir(host, &store.join(&tree.relative)).ok()?;
+                digest_tree(located.as_ref(), &NormPath::root())
             }
         })
     }
@@ -581,11 +599,11 @@ fn fingerprint(root: &Path, named: &BTreeMap<String, Entry>) -> u64 {
         hash = stable_hash_step(hash, b"\0");
         hash = stable_hash_step(hash, name.as_bytes());
         match &entry.tree {
-            Tree::Dir(path) => {
+            Tree::Dir(path, _) => {
                 hash = stable_hash_step(hash, b"\0dir\0");
                 hash = stable_hash_step(hash, portable(path.as_os_str()).as_bytes());
             }
-            Tree::Embedded(files) => {
+            Tree::Embedded(files, _) => {
                 hash = stable_hash_step(hash, b"\0embedded");
                 for (key, text) in files {
                     hash = stable_hash_step(hash, b"\0");
@@ -620,10 +638,9 @@ pub fn plan_sources(options: &crate::ReadOptions) -> Result<SourcesReport, Vec<D
     let (sources, warnings) = Sources::admit(&options.source_inputs(), ORIGIN)?;
     let lines = origins(&sources)
         .map(|(name, tree)| {
-            let materialised = tree
-                .store
-                .as_ref()
-                .is_some_and(|store| store.join(&tree.relative).is_dir());
+            let materialised = tree.store.as_ref().is_some_and(|store| {
+                open_dir(sources.host.as_ref(), &store.join(&tree.relative)).is_ok()
+            });
             json!({
                 "source": name,
                 "origin": tree.origin,
@@ -654,9 +671,9 @@ pub fn verify_sources(
             tree.pinned.clone(),
             tree.store.as_deref(),
         );
-        let (status, digest) = match checked.check(name, ORIGIN) {
-            Ok(dir) => {
-                let digest = tree_digest(&dir).ok();
+        let (status, digest) = match checked.check(sources.host.as_ref(), name, ORIGIN) {
+            Ok((_, located)) => {
+                let digest = digest_tree(located.as_ref(), &NormPath::root()).ok();
                 (
                     if tree.pinned.is_some() {
                         "verified"
@@ -668,11 +685,11 @@ pub fn verify_sources(
             }
             Err(failure) => {
                 let mismatch = failure.code == SOURCE_INTEGRITY;
-                let digest = tree
-                    .store
-                    .as_ref()
-                    .filter(|_| mismatch)
-                    .and_then(|store| tree_digest(&store.join(&tree.relative)).ok());
+                let digest = tree.store.as_ref().filter(|_| mismatch).and_then(|store| {
+                    let (_, located) =
+                        open_dir(sources.host.as_ref(), &store.join(&tree.relative)).ok()?;
+                    digest_tree(located.as_ref(), &NormPath::root()).ok()
+                });
                 records.push(*failure);
                 (if mismatch { "mismatch" } else { "absent" }, digest)
             }
@@ -696,7 +713,7 @@ pub fn list_sources(options: &crate::ReadOptions) -> Result<SourcesReport, Vec<D
     let (sources, mut records) = Sources::admit(&options.source_inputs(), ORIGIN)?;
     let mut lines = Vec::new();
     for (name, entry) in &sources.named {
-        let digest = match entry.digest() {
+        let digest = match entry.digest(sources.host.as_ref()) {
             Some(Ok(digest)) => Json::String(digest),
             Some(Err(reason)) => {
                 records.push(record(
@@ -710,7 +727,7 @@ pub fn list_sources(options: &crate::ReadOptions) -> Result<SourcesReport, Vec<D
         };
         let pinned = match (&entry.origin, &entry.tree) {
             (Some(tree), _) => pin(tree),
-            (None, Tree::Embedded(_)) => digest.clone(),
+            (None, Tree::Embedded(..)) => digest.clone(),
             _ => Json::Bool(false),
         };
         let overridden = match &entry.overridden {
@@ -768,7 +785,7 @@ pub fn declared_source(
         )]);
     };
     let overridden = match (&entry.overridden, &entry.tree) {
-        (Some(_), Tree::Dir(dir)) => Some(dir.clone()),
+        (Some(_), Tree::Dir(dir, _)) => Some(dir.clone()),
         _ => None,
     };
     let source = DeclaredSource {

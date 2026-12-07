@@ -11,9 +11,10 @@ use sha2::{Digest, Sha256};
 
 use crate::diag::{SOURCE_INVALID, located, record};
 use crate::digest::{hex, is_digest};
-use crate::documents::read_text;
+use crate::documents::read_host_text;
 use crate::locations::{is_source_name, normalize};
 use crate::syntax::{ParsedDocument, SyntaxNode};
+use kdlith_runtime::HostFs;
 
 pub use kdlith_model::SourceOrigin;
 
@@ -108,8 +109,12 @@ pub(crate) struct Manifest {
 
 /// Read the sources manifest at `path`: one `sources` node holding
 /// `source` and `override` nodes.
-pub(crate) fn read_manifest(path: &Path, origin: &str) -> Result<Manifest, Vec<DiagnosticRecord>> {
-    let mut reader = FileReader::open(path, Layer::Manifest, origin)?;
+pub(crate) fn read_manifest(
+    host: &dyn HostFs,
+    path: &Path,
+    origin: &str,
+) -> Result<Manifest, Vec<DiagnosticRecord>> {
+    let mut reader = FileReader::open(host, path, Layer::Manifest, origin)?;
     reader.root("sources", true);
     reader.finish().map(|reader| Manifest {
         sources: reader.sources,
@@ -120,10 +125,11 @@ pub(crate) fn read_manifest(path: &Path, origin: &str) -> Result<Manifest, Vec<D
 /// Read the overrides file at `path`: one `overrides` node holding
 /// `override` nodes.
 pub(crate) fn read_overrides(
+    host: &dyn HostFs,
     path: &Path,
     origin: &str,
 ) -> Result<Vec<Override>, Vec<DiagnosticRecord>> {
-    let mut reader = FileReader::open(path, Layer::Overlay, origin)?;
+    let mut reader = FileReader::open(host, path, Layer::Overlay, origin)?;
     reader.root("overrides", false);
     reader.finish().map(|reader| reader.overrides)
 }
@@ -140,9 +146,15 @@ struct FileReader<'o> {
 }
 
 impl<'o> FileReader<'o> {
-    fn open(path: &Path, layer: Layer, origin: &'o str) -> Result<Self, Vec<DiagnosticRecord>> {
+    fn open(
+        host: &dyn HostFs,
+        path: &Path,
+        layer: Layer,
+        origin: &'o str,
+    ) -> Result<Self, Vec<DiagnosticRecord>> {
         let shown = path.display().to_string();
-        let text = read_text(path, &shown, "document size", origin).map_err(|r| vec![*r])?;
+        let text =
+            read_host_text(host, path, &shown, "document size", origin).map_err(|r| vec![*r])?;
         let document = ParsedDocument::parse(shown, &text).map_err(|r| vec![*r])?;
         Ok(Self {
             document: Rc::new(document),

@@ -186,9 +186,9 @@ fn imports_own(document: &input::DocumentInput, own: &[&str]) -> bool {
             || std::path::PathBuf::from(&import.path),
             |dir| dir.join(&import.path),
         );
-        let small = std::fs::metadata(&target)
-            .is_ok_and(|meta| meta.len() <= crate::documents::MAX_DOCUMENT_BYTES);
-        small && std::fs::read_to_string(&target).is_ok_and(|text| own.contains(&text.as_str()))
+        let host = kdlith_runtime::default_host();
+        crate::documents::read_host_text(host.as_ref(), &target, "", "document size", "")
+            .is_ok_and(|text| own.contains(&text.as_str()))
     })
 }
 

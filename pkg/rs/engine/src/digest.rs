@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use kdlith_runtime::{EntryKind, NormPath, SourceFs};
 use sha2::{Digest, Sha256};
 
 /// The digest of `bytes`, written `sha256:<hex>`.
@@ -64,31 +65,37 @@ pub(crate) fn set_fingerprint<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a 
     format!("sha256:{}", hex(&hasher.finalize()))
 }
 
-/// The canonical digest of the directory tree at `root`.
+/// The canonical digest of the directory tree at `root`, read through
+/// the default host backing.
 pub fn tree_digest(root: &Path) -> Result<String, String> {
+    let host = kdlith_runtime::default_host();
+    let located = host.locate(root).map_err(|error| error.message)?;
+    digest_tree(host.tree(&located).as_ref(), &NormPath::root())
+}
+
+/// The canonical digest of the directory `at` of `tree`.
+pub(crate) fn digest_tree(tree: &dyn SourceFs, at: &NormPath) -> Result<String, String> {
     let mut files = Vec::new();
-    let mut pending = vec![root.to_path_buf()];
+    let mut pending = vec![at.clone()];
+    let skip = if at.is_root() {
+        0
+    } else {
+        at.as_str().len() + 1
+    };
     while let Some(dir) = pending.pop() {
-        let read = std::fs::read_dir(&dir).map_err(|error| error.to_string())?;
-        for entry in read {
-            let entry = entry.map_err(|error| error.to_string())?;
-            let kind = entry.file_type().map_err(|error| error.to_string())?;
-            let path = entry.path();
-            let relative = path
-                .strip_prefix(root)
-                .ok()
-                .and_then(|relative| relative.to_str())
-                .map(|relative| relative.replace(std::path::MAIN_SEPARATOR, "/"))
-                .ok_or_else(|| format!("the path {} is not UTF-8", path.display()))?;
-            if kind.is_dir() {
-                pending.push(path);
-            } else if kind.is_file() {
-                let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-                files.push((relative, bytes));
-            } else if kind.is_symlink() {
-                return Err(format!("the tree holds a link at {relative}"));
-            } else {
-                return Err(format!("the tree holds a special file at {relative}"));
+        for entry in tree.list(&dir).map_err(|error| error.message)? {
+            let path = dir
+                .join(&entry.name)
+                .map_err(|_| format!("the name {:?} has no canonical line", entry.name))?;
+            let relative = path.as_str()[skip..].to_owned();
+            match entry.kind {
+                EntryKind::Dir => pending.push(path),
+                EntryKind::File => {
+                    let bytes = tree.read(&path).map_err(|error| error.message)?;
+                    files.push((relative, bytes));
+                }
+                EntryKind::Link => return Err(format!("the tree holds a link at {relative}")),
+                _ => return Err(format!("the tree holds a special file at {relative}")),
             }
         }
     }

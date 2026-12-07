@@ -10,18 +10,20 @@ use std::sync::{Arc, Mutex, mpsc};
 use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_model::{ImportRequest, Item, SourceDocument, SourceId};
 use kdlith_runtime::{
-    Admission, Context, ContributionRecord, Derivation, Handlers, ImportFailure, InvocationId,
-    InvocationIdentity, Invocations, MAX_INVOCATIONS, SlotId, SlotValue, snapshot_key, stable_hash,
-    stable_hash_step,
+    Admission, Context, ContributionRecord, Derivation, Handlers, HostFs, ImportFailure,
+    InvocationId, InvocationIdentity, Invocations, MAX_INVOCATIONS, NormPath, SlotId, SlotValue,
+    SourceFs, snapshot_key, stable_hash, stable_hash_step,
 };
 
 use crate::bind::{BindingSession, dispatch_scope};
 use crate::definition::{Definition, DefinitionKind, ProfileSelection};
 use crate::diag::{UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, record};
 use crate::digest::{bytes_hex, lines_digest};
-use crate::documents::{import_failure, read_text};
+use crate::documents::{host_file, import_failure, read_host_text, read_text};
 use crate::list::record_identity;
-use crate::locations::{DeclaredLocations, Home, Importer, Place, SourceTree, Sources, Target};
+use crate::locations::{
+    DeclaredLocations, Home, Importer, Place, SourceTree, Sources, Target, norm,
+};
 use crate::names::Sym;
 use crate::resolution::{SharedContributionResolver, failure_record, resolve};
 use crate::snapshot_store::{SnapshotLoad, load_snapshot};
@@ -64,6 +66,18 @@ pub struct ReadOptions {
     max_invocations: Option<usize>,
     threads: Option<usize>,
     demand: Option<Vec<String>>,
+    host: Option<Backing>,
+}
+
+/// The host backing a reading's options name, held as the options are
+/// cloned and printed.
+#[derive(Clone)]
+struct Backing(Arc<dyn HostFs>);
+
+impl std::fmt::Debug for Backing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Backing")
+    }
 }
 
 impl ReadOptions {
@@ -222,6 +236,26 @@ impl ReadOptions {
         self
     }
 
+    /// Read every document, directory, and tree through `host`: how the
+    /// reading locates the paths it is given (the root, the entries,
+    /// directory sources, the store) and opens each directory as a tree.
+    /// Without one, the reading uses [`kdlith_runtime::default_host`]:
+    /// [`kdlith_runtime::StdHost`] natively, and
+    /// [`kdlith_runtime::PreopenHost`] when the target OS is WASI.
+    #[must_use]
+    pub fn with_fs(mut self, host: Arc<dyn HostFs>) -> Self {
+        self.host = Some(Backing(host));
+        self
+    }
+
+    /// The host backing the reading reads through.
+    pub fn fs(&self) -> Arc<dyn HostFs> {
+        match &self.host {
+            Some(Backing(host)) => host.clone(),
+            None => kdlith_runtime::default_host(),
+        }
+    }
+
     /// Whether these options demand some record types alone.
     pub(crate) fn demands(&self) -> bool {
         self.demand.is_some()
@@ -230,6 +264,7 @@ impl ReadOptions {
     /// What the reading's source set is made from.
     pub(crate) fn source_inputs(&self) -> crate::sources::SourceInputs<'_> {
         crate::sources::SourceInputs {
+            host: self.fs(),
             root: self.root.as_deref(),
             registered: &self.sources,
             manifest: self.manifest.as_deref(),
@@ -711,9 +746,11 @@ impl<'d> DataReader<'d> {
         let mut failed = before.failed;
         // The restored record's assets resolve in its document's source,
         // as a replay of the whole document would resolve them.
-        let place = std::fs::canonicalize(document)
+        let place = sources
+            .host
+            .locate(document)
             .ok()
-            .map(|canonical| sources.entry_place(&canonical, &shown, true));
+            .map(|located| sources.entry_place(&located, &shown, true));
         loop {
             match session.next_item() {
                 Ok(Some(item)) => {
@@ -748,7 +785,8 @@ impl<'d> DataReader<'d> {
         options: &ReadOptions,
     ) -> Option<(String, String, ProfileSelection)> {
         let def = self.def;
-        let text = read_text(entry, shown, "document size", ORIGIN).ok()?;
+        let host = options.fs();
+        let text = read_host_text(host.as_ref(), entry, shown, "document size", ORIGIN).ok()?;
         let selection = options.selection(def, shown);
         let profiles = selection_fingerprint(def, &selection);
         let key = snapshot_key(shown, stable_hash(text.as_bytes()), profiles);
@@ -795,7 +833,9 @@ impl<'d> DataReader<'d> {
         let threads = options.threads.unwrap_or(1);
         // A handler or a resolver is the consuming program's code: it
         // runs in document order, on the reading's own thread.
+        // A WASI target binds on the reading's own thread.
         let alone = threads < 2
+            || cfg!(target_os = "wasi")
             || !mode.follow
             || !self.handlers.is_empty()
             || self.resolver.is_some()
@@ -850,9 +890,12 @@ impl<'d> DataReader<'d> {
         let mut confined = vec![true; entries.len()];
         let declared = (def.kind == DefinitionKind::MetaSchema).then(|| {
             let mut declared = DeclaredLocations::default();
+            let host = options.fs();
             for (entry, confined) in entries.iter().zip(confined.iter_mut()) {
                 let text = match entry {
-                    EntrySource::Path(path) => std::fs::read_to_string(path).ok(),
+                    EntrySource::Path(path) => {
+                        read_host_text(host.as_ref(), path, "", "document size", ORIGIN).ok()
+                    }
                     EntrySource::Memory { text, .. } => Some((*text).to_owned()),
                 };
                 *confined = text.is_some_and(|text| declared.scan(&text));
@@ -969,10 +1012,15 @@ impl<'d> DataReader<'d> {
                 .invocations
                 .select_profiles(selection_fingerprint(def, &reading.selection));
             let entered = match entry {
-                EntrySource::Path(path) => reading
-                    .invocations
-                    .enter_root(path, Context::new(layout.clone()))
-                    .inspect(|id| reading.place_entry(*id, confined)),
+                EntrySource::Path(path) => match reading.locate_entry(path, &shown, confined) {
+                    Ok((place, identity)) => reading
+                        .invocations
+                        .enter_root_at(identity, shown.clone(), Context::new(layout.clone()))
+                        .inspect(|id| {
+                            reading.places.insert(*id, place);
+                        }),
+                    Err(failure) => Err(failure),
+                },
                 EntrySource::Memory { text, .. } => reading
                     .invocations
                     .enter_root_in_memory(&shown, Context::new(layout.clone()))
@@ -1137,7 +1185,8 @@ impl<'a> Ahead<'a> {
 /// binding reads of the reading.
 struct Prebinding<'a> {
     def: &'a Definition,
-    path: PathBuf,
+    tree: Arc<dyn SourceFs>,
+    relative: NormPath,
     shown: String,
     context: Option<Context>,
     selection: ProfileSelection,
@@ -1152,7 +1201,13 @@ struct Prebinding<'a> {
 impl Prebinding<'_> {
     fn run(self) -> Prebound {
         let def = self.def;
-        let text = read_text(&self.path, &self.shown, "document size", ORIGIN)?;
+        let text = read_text(
+            self.tree.as_ref(),
+            &self.relative,
+            &self.shown,
+            "document size",
+            ORIGIN,
+        )?;
         let mut read = Read::of(text);
         let context = self
             .context
@@ -1430,14 +1485,14 @@ impl Reading<'_, '_> {
     /// its turn, when one did.
     fn visit(&mut self, id: InvocationId, ahead: Option<Prebound>) {
         if let Some(invocation) = self.invocations.get(id) {
-            let (path, shown) = (invocation.path.clone(), invocation.shown.clone());
+            let shown = invocation.shown.clone();
             let context = invocation.context.project(&self.slots).ok();
             // A document held in memory reads its own text; every other
-            // invocation reads from disk.
+            // invocation reads through its source's tree.
             let read = match (ahead, self.held.remove(&id)) {
                 (Some(ahead), _) => ahead,
                 (None, Some(held)) => Ok(Read::of(held.as_ref().to_owned())),
-                (None, None) => read_text(&path, &shown, "document size", ORIGIN).map(Read::of),
+                (None, None) => self.read_placed(id, &shown).map(Read::of),
             };
             match read {
                 Ok(read) => self.read(id, &shown, read, context),
@@ -1951,10 +2006,12 @@ impl Reading<'_, '_> {
             if let Some(ahead) = self.ahead.as_ref().filter(|_| targets.len() > 1) {
                 while next < targets.len() && next <= at + ahead.width {
                     let ahead_of = &targets[next];
-                    let waiting = ahead_of.text.is_none().then(|| {
+                    let tree = self.sources.tree(&ahead_of.place.home);
+                    let waiting = tree.map(|tree| {
                         ahead.start(Prebinding {
                             def: self.reader.def,
-                            path: ahead_of.resolved.clone(),
+                            tree,
+                            relative: norm(&ahead_of.place.relative),
                             shown: ahead_of.shown.clone(),
                             context: context.project(&self.slots).ok(),
                             selection: self.selection.clone(),
@@ -1978,9 +2035,6 @@ impl Reading<'_, '_> {
             match admitted {
                 Ok(Admission::Invoke(id)) => {
                     self.places.insert(id, target.place.clone());
-                    if let Some(text) = &target.text {
-                        self.held.insert(id, text.clone());
-                    }
                     // A worker that is gone leaves the document to its
                     // turn.
                     let ahead = waiting.and_then(|waiting| waiting.recv().ok());
@@ -1998,17 +2052,63 @@ impl Reading<'_, '_> {
         }
     }
 
-    /// Place an entry document read from disk in its source: the local
-    /// source under the project root, else one rooted at its own
-    /// directory; a meta-schema definition document stays unconfined.
-    fn place_entry(&mut self, id: InvocationId, confined: bool) {
-        let Some(invocation) = self.invocations.get(id) else {
-            return;
+    /// Locate an entry document named on the invocation and place it
+    /// in its source: the local source under the project root, else
+    /// one rooted at its own directory; a meta-schema definition
+    /// document stays unconfined. The place and the document's
+    /// identity, or why the entry cannot be read.
+    fn locate_entry(
+        &self,
+        path: &Path,
+        shown: &str,
+        confined: bool,
+    ) -> Result<(Place, PathBuf), ImportFailure> {
+        let unresolved = |reason: String| ImportFailure::Unresolved {
+            target: shown.to_owned(),
+            reason,
         };
-        let place = self
-            .sources
-            .entry_place(&invocation.path, &invocation.shown, confined);
-        self.places.insert(id, place);
+        let host = self.sources.host.clone();
+        let located = host
+            .locate(path)
+            .map_err(|error| unresolved(error.message))?;
+        let (tree, file) =
+            host_file(host.as_ref(), &located).map_err(|error| unresolved(error.message))?;
+        match tree.kind(&file) {
+            Ok(kdlith_runtime::EntryKind::File) => {}
+            Ok(_) => return Err(unresolved("not a file".to_owned())),
+            Err(error) => return Err(unresolved(error.message)),
+        }
+        let identity = tree
+            .identity(&file)
+            .map_err(|error| unresolved(error.message))?;
+        Ok((
+            self.sources.entry_place(&located, shown, confined),
+            identity,
+        ))
+    }
+
+    /// The text of a placed invocation's document, read through its
+    /// source's tree.
+    fn read_placed(&self, id: InvocationId, shown: &str) -> Result<String, Box<DiagnosticRecord>> {
+        let place = self.places.get(&id);
+        let tree = place.and_then(|place| self.sources.tree(&place.home));
+        match (place, tree) {
+            (Some(place), Some(tree)) => read_text(
+                tree.as_ref(),
+                &norm(&place.relative),
+                shown,
+                "document size",
+                ORIGIN,
+            ),
+            _ => Err(Box::new(
+                record(
+                    crate::diag::SOURCE_UNREADABLE,
+                    &[shown, "the document belongs to no source"],
+                    ORIGIN,
+                )
+                .with_source(shown),
+            )),
+        }
     }
 
     /// The targets a request's location resolves to, from the importing
@@ -2022,7 +2122,6 @@ impl Reading<'_, '_> {
             let invocation = self.invocations.get(id)?;
             Some(Importer {
                 place,
-                file: &invocation.path,
                 shown: &invocation.shown,
             })
         });
