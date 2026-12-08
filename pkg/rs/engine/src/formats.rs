@@ -132,7 +132,7 @@ pub(crate) fn url(text: &str) -> Check {
             return Err("an IPv6 host opened with [ is closed with ]".to_owned());
         };
         let (literal, after) = (&inner[..close], &inner[close + 1..]);
-        ipv6_shape(literal)?;
+        ipv6_literal(literal)?;
         match after {
             "" => (&authority[..close + 2], None),
             _ => match after.strip_prefix(':') {
@@ -209,18 +209,16 @@ fn hostname(host: &str) -> Check {
     Ok(())
 }
 
-/// The shape of an IPv6 literal: hex digits, `:` and `.`, with at
-/// least two colons. Its groups are not counted.
-fn ipv6_shape(literal: &str) -> Check {
-    let colons = literal.bytes().filter(|b| *b == b':').count();
-    if colons < 2
-        || !literal
-            .bytes()
-            .all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.')
-    {
-        return Err(format!("{literal:?} is not the shape of an IPv6 literal"));
-    }
-    Ok(())
+/// The text between the brackets of an IPv6 host: an address as
+/// `std::net::Ipv6Addr` parses it (RFC 4291 text forms, an embedded
+/// IPv4 tail included). A zone identifier (`%25eth0`) is rejected: a
+/// zone names an interface of one machine, which no URL a document
+/// carries can mean.
+fn ipv6_literal(literal: &str) -> Check {
+    literal
+        .parse::<std::net::Ipv6Addr>()
+        .map(|_| ())
+        .map_err(|_| format!("{literal:?} is not an IPv6 address"))
 }
 
 /// The characters of a path, query, or fragment: unreserved, sub-delims,
@@ -408,9 +406,25 @@ fn glob_class(chars: &[char], open: usize) -> Result<usize, String> {
     }
 }
 
+thread_local! {
+    /// The last regex that failed to compile and its message. A value
+    /// that fails to decode is classified right after, and reads this
+    /// instead of compiling the same text again.
+    static LAST_REGEX_FAILURE: std::cell::RefCell<Option<(String, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// A regular expression the engine's regex support compiles, as the
 /// text stands: no anchors are added around it, as a `pattern` adds.
 pub(crate) fn regex(text: &str) -> Check {
+    if let Some(reason) = LAST_REGEX_FAILURE.with(|last| {
+        last.borrow()
+            .as_ref()
+            .filter(|(failed, _)| failed == text)
+            .map(|(_, reason)| reason.clone())
+    }) {
+        return Err(reason);
+    }
     crate::pattern::compile(text).map(|_| ()).map_err(|error| {
         let message = error.to_string();
         let detail = message
@@ -418,7 +432,10 @@ pub(crate) fn regex(text: &str) -> Check {
             .rev()
             .find_map(|line| line.trim().strip_prefix("error: "))
             .unwrap_or(message.trim());
-        format!("the regular expression does not compile: {detail}")
+        let reason = format!("the regular expression does not compile: {detail}");
+        LAST_REGEX_FAILURE
+            .with(|last| *last.borrow_mut() = Some((text.to_owned(), reason.clone())));
+        reason
     })
 }
 

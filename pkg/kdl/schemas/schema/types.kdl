@@ -147,9 +147,9 @@ schema schema version="0" {
             variant asset AssetType
         }
 
-        // A string type: a pattern validates the whole string; a semantic
-        // format such as a locale tag uses a registered validator rather
-        // than an approximate pattern.
+        // A string type: a pattern validates the whole string; a format
+        // outside StringFormat, such as a locale tag, uses a registered
+        // validator rather than an approximate pattern.
         object StringType {
             field name TypeName
             field parameters "optional<list<TypeName>>"

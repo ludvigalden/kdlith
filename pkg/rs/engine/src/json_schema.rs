@@ -574,7 +574,10 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
             Some("date-time"),
             "An RFC 3339 date-time with seconds and a mandatory offset, uppercase T and Z (kdlith format timestamp).",
         ),
-        StringFormat::Regex => named(Some("regex"), "A regular expression (kdlith format regex)."),
+        StringFormat::Regex => named(
+            None,
+            "Rust regex crate syntax, not ECMA-262: (?i), (?P<n>), \\z and [[:alpha:]] are valid (kdlith format regex).",
+        ),
         StringFormat::Glob => named(
             None,
             "A glob of *, **, ?, [...] classes and {a,b} alternations, with backslash escapes (kdlith format glob).",

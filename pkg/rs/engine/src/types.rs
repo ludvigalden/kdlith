@@ -425,7 +425,16 @@ impl StringFormat {
                 width.is_some_and(|width| text.len() as u64 == width)
                     && text.bytes().all(|b| b.is_ascii_digit())
             }
-            _ => false,
+            // The semantic formats are checked by `semantic_check`; a new
+            // lexical format fails to compile until it has a rule here.
+            StringFormat::Duration
+            | StringFormat::ByteSize
+            | StringFormat::Url
+            | StringFormat::HttpMethod
+            | StringFormat::Glob
+            | StringFormat::Regex
+            | StringFormat::Timestamp
+            | StringFormat::Selector => false,
         }
     }
 }
