@@ -23,6 +23,7 @@ change raw-subtrees {
     commit "082a7e03f4007c414e7fcc99266c38ed288dd5cc"
     commit "15b2a86089798d3f68cae67146b94bedb266b79f"
     commit "eccfc4a1d86e2fb97132306350a2fe3c294916cd"
+    commit "9924acab1fa9c930e1904fd288907f3f1bb7299c"
     detail """
         A node may bind its children block raw, as raw FIELD with schema NS and an \
         optional profile, where NS is a schema the host uses. The field is typed \
