@@ -1,0 +1,38 @@
+// String types and what the projection keeps of them: a pattern with a
+// length bound (anchored whole-string), a kebab-case format and a uuid
+// format, a zero-padded width, a format with a pattern, and a validator.
+schema strings version="1" {
+    types {
+        string Code {
+            pattern "[A-Z]{2}[0-9]+"
+            min-length 3
+        }
+        string Slug {
+            format kebab-case
+        }
+        string Id {
+            format uuid
+        }
+        string Day {
+            format zero-padded width=2
+        }
+        string ShortSlug {
+            format kebab-case
+            pattern ".{1,8}"
+        }
+        string Expr {
+            validator type-expression version="0"
+        }
+        object Row {
+            field code Code
+            field slug Slug
+            field id Id
+            field day Day
+            field short "optional<ShortSlug>"
+            field expr "optional<Expr>"
+        }
+    }
+    node row role=record type=Row {
+        field code arg=0
+    }
+}

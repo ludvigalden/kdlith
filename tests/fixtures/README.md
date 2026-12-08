@@ -361,6 +361,15 @@ the goldens with it. `invalid/export/` holds the `KDLITH-EXP001`-`003`
 negative controls and the REF001 failure of the default complete
 scope.
 
+`processing/export/json-schema-*` hold the `export schema` scenarios: each
+runs the verb over its own `schema.kdl` and pins the JSON Schema it prints
+byte for byte (the output is deterministic: `$defs` in name order, every
+other member in declaration order). `json-schema-foreign` and
+`json-schema-foreign-root` use a schema through `--source probe=foreign`
+and pin the qualified `ns.Type` keys. `invalid/export/json-schema-*` pin
+`KDLITH-SCH001` (unknown type) and `KDLITH-EXP004` (generic declaration),
+and `processing/cli/cli003-export-schema-format` the `--format` rejection.
+
 `format/` holds the `fmt` scenarios. The `file-*` scenarios pin the
 schema-less layout: `file-layout` rewrites a document written every
 which way in place and `file-stdout` prints the same bytes, leaving the

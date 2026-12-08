@@ -1,0 +1,20 @@
+// References project to strings: a ref<T> of a declared type, a list of
+// them, and a map keyed by one.
+schema shelf version="1" {
+    types {
+        object Group {
+            field name String
+        }
+        object Setting {
+            field target "ref<Group>"
+            field extra "list<ref<Group>>"
+            field by_group "map<ref<Group>, String>"
+        }
+    }
+    node group role=declaration type=Group {
+        field name arg=0
+    }
+    node setting role=record type=Setting {
+        field target arg=0
+    }
+}

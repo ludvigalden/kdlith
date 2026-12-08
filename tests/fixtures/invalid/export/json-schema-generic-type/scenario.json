@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "export schema --type naming a generic declaration is rejected with KDLITH-EXP004: its parameters have no JSON Schema until an instantiation fixes them",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Pair"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

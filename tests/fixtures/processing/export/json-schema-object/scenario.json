@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects an object: required and optional members, nullable, list, map, ordered-map, enum, ref, and union members, each nested type reached through a $ref into $defs in name order",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Deploy"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

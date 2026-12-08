@@ -1,0 +1,57 @@
+// An object whose members take each shape the projection maps: a
+// described required string, an enum, a nested object, an optional
+// integer, a nullable string, a list, a named map, an inline ordered
+// map, a nullable ref, a list of union variants, and a field with a
+// fallback, which is not required.
+schema deploy version="1" {
+    types {
+        enum Mode {
+            member fast
+            member safe
+        }
+        object Target {
+            field host String
+            field port "optional<U64>"
+        }
+        map Labels {
+            key-type String
+            value-type String
+        }
+        object Repo {
+            field remote String
+            field branch "nullable<String>"
+        }
+        object Link {
+            field href String
+        }
+        union Source {
+            variant git Repo
+            variant url Link
+        }
+        object Deploy {
+            field name String description="The deployment's name"
+            field mode Mode
+            field target Target
+            field replicas "optional<Integer>"
+            field note "nullable<String>"
+            field level "nullable<Mode>"
+            field tags "list<String>"
+            field labels Labels
+            field env "ordered-map<String, Decimal>"
+            field owner "nullable<ref<Target>>"
+            field sources "list<Source>"
+            field retries "optional<U64>" {
+                fallback 3
+            }
+            field dry_run Bool {
+                fallback #false
+            }
+        }
+    }
+    node target role=declaration type=Target {
+        field host arg=0
+    }
+    node deploy role=record type=Deploy {
+        field name arg=0
+    }
+}

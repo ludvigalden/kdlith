@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "export schema --type naming a type the schema does not declare is rejected with KDLITH-SCH001 and prints no schema",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Nope"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

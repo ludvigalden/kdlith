@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects an instantiation named as the schema renders it, with its arguments substituted, and percent-encodes it in a $ref",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Holder"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

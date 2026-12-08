@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema ends a self-referential type at a $ref: the root is inline and also kept in $defs because a member refers back to it",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Branch"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
