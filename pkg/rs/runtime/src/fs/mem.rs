@@ -239,4 +239,8 @@ impl HostFs for MemFs {
         let bytes = self.files.get(&self.host_key(path))?;
         u64::try_from(bytes.len()).ok()
     }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        self.base.clone()
+    }
 }

@@ -329,6 +329,14 @@ pub trait HostFs: Send + Sync {
 
     /// The size of the host file `path`, when the host knows it.
     fn file_size(&self, path: &Path) -> Option<u64>;
+
+    /// The directory the host reads a relative path from, as the
+    /// reading gives it a lexical base: profile match rules compare an
+    /// entry's path made absolute from it. `None` when the host has
+    /// none, and a relative path then stays relative.
+    fn working_dir(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// `path` with `.` dropped and each `..` taking back the component
@@ -362,15 +370,28 @@ thread_local! {
 /// The host backing a reading uses when its options name none:
 /// [`StdHost`], or [`PreopenHost`] when the target OS is WASI.
 pub fn default_host() -> Arc<dyn HostFs> {
+    default_host_at(None)
+}
+
+/// [`default_host`] for a reading that declares the root `base`: where
+/// the target OS is WASI, whose working directory is emulated from `/`
+/// and says nothing of where the launcher stands, a relative path is
+/// read from `base` when it is absolute. A native host keeps its real
+/// working directory, whatever `base` is.
+pub fn default_host_at(base: Option<&Path>) -> Arc<dyn HostFs> {
     if let Some(host) = DEFAULT.with(|default| default.borrow().clone()) {
         return host;
     }
     #[cfg(target_os = "wasi")]
     {
-        Arc::new(PreopenHost)
+        Arc::new(match base {
+            Some(base) if base.is_absolute() => PreopenHost::at(base),
+            _ => PreopenHost::new(),
+        })
     }
     #[cfg(not(target_os = "wasi"))]
     {
+        let _ = base;
         Arc::new(StdHost)
     }
 }

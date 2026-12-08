@@ -96,4 +96,8 @@ impl HostFs for StdHost {
     fn file_size(&self, path: &Path) -> Option<u64> {
         std_file_size(path)
     }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        std::env::current_dir().ok()
+    }
 }

@@ -220,16 +220,20 @@ fn a_host_locates_a_path_through_its_links() {
         base.join("a/back"),
     ];
     for spelling in &spellings {
-        let wasi = super::PreopenHost.locate(spelling).unwrap();
+        let wasi = super::PreopenHost::new().locate(spelling).unwrap();
         let native = StdHost.locate(spelling).unwrap();
         assert_eq!(wasi, native, "{}", spelling.display());
         assert_eq!(wasi, tree.join("file.kdl"), "{}", spelling.display());
     }
     // A loop and a missing path fail as natively.
-    let wasi = super::PreopenHost.locate(&tree.join("loop1")).unwrap_err();
+    let wasi = super::PreopenHost::new()
+        .locate(&tree.join("loop1"))
+        .unwrap_err();
     let native = StdHost.locate(&tree.join("loop1")).unwrap_err();
     assert_eq!(wasi, native);
-    let wasi = super::PreopenHost.locate(&tree.join("nope")).unwrap_err();
+    let wasi = super::PreopenHost::new()
+        .locate(&tree.join("nope"))
+        .unwrap_err();
     assert_eq!(wasi.kind, FsErrorKind::NotFound);
 }
 
@@ -362,7 +366,7 @@ fn a_bounded_read_stops_at_its_bound() {
     let zero = Path::new("/dev/zero");
     assert_eq!(StdHost.read_file_prefix(zero, 7).unwrap(), vec![0u8; 7]);
     assert_eq!(
-        super::PreopenHost.read_file_prefix(zero, 3).unwrap(),
+        super::PreopenHost::new().read_file_prefix(zero, 3).unwrap(),
         vec![0u8; 3]
     );
     let mut mem = MemFs::new();

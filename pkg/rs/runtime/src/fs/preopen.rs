@@ -145,12 +145,32 @@ fn resolve_links(
     Ok(at(&resolved))
 }
 
+/// What a relative host path is read from. A WASI process has no
+/// working directory of its own: wasi-libc emulates one from `/`,
+/// whatever the launcher stood in. So the launcher's own, which it
+/// gives as `PWD`, is taken where the guest can reach it (a launcher
+/// that preopens `/`, or a parent of it); else the base the host was
+/// given, the root a reading declares; else the emulated one, which a
+/// launcher that preopens `.` reads its relative paths through.
+fn working_dir(base: Option<&Path>) -> Option<PathBuf> {
+    launcher_dir()
+        .or_else(|| base.map(Path::to_path_buf))
+        .or_else(|| std::env::current_dir().ok())
+}
+
+/// The launcher's working directory (`PWD`), when it is an absolute
+/// path to a directory the guest can open.
+fn launcher_dir() -> Option<PathBuf> {
+    let pwd = PathBuf::from(std::env::var_os("PWD")?);
+    (pwd.is_absolute() && std::fs::metadata(&pwd).is_ok_and(|meta| meta.is_dir())).then_some(pwd)
+}
+
 /// A host path with its links resolved, as a real path is given: a
-/// relative path is read from the working directory, and a path that
-/// names nothing fails.
-fn host_resolved(path: &Path, hops: &mut usize) -> Result<PathBuf, FsError> {
-    let path = match std::env::current_dir() {
-        Ok(dir) if path.is_relative() => dir.join(path),
+/// relative path is read from `base` (the host's working directory
+/// without one), and a path that names nothing fails.
+fn host_resolved(path: &Path, base: Option<&Path>, hops: &mut usize) -> Result<PathBuf, FsError> {
+    let path = match working_dir(base) {
+        Some(dir) if path.is_relative() => dir.join(path),
         _ => path.to_path_buf(),
     };
     let root = path
@@ -198,7 +218,7 @@ impl PreopenFs {
                     "{} resolves through a link out of its tree",
                     relative.under(&self.root).display()
                 ));
-                match host_resolved(&at, &mut hops) {
+                match host_resolved(&at, None, &mut hops) {
                     Err(error) if error.kind == FsErrorKind::NotFound => Err(error),
                     Err(error) if error.message == loop_error().message => Err(error),
                     _ => Err(outside),
@@ -238,13 +258,39 @@ impl SourceFs for PreopenFs {
 /// The WASI host: a path is located with its links resolved component
 /// by component, as a native host gives its real path (from the
 /// working directory when it is relative), and a directory opens as a
-/// [`PreopenFs`].
-#[derive(Clone, Copy, Debug, Default)]
-pub struct PreopenHost;
+/// [`PreopenFs`]. The working directory of a WASI process is emulated
+/// from `/` and says nothing of where its launcher stands, so a relative
+/// path is read from the launcher's own (`PWD`) where the guest reaches
+/// it, else from the base a host may be given ([`PreopenHost::at`]):
+/// the root a reading declares.
+#[derive(Clone, Debug, Default)]
+pub struct PreopenHost {
+    base: Option<PathBuf>,
+}
+
+impl PreopenHost {
+    /// A host reading relative paths from the process's working
+    /// directory.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// A host reading relative paths from `base`, an absolute path the
+    /// launcher preopened.
+    pub fn at(base: impl Into<PathBuf>) -> Self {
+        Self {
+            base: Some(base.into()),
+        }
+    }
+}
 
 impl HostFs for PreopenHost {
     fn locate(&self, path: &Path) -> Result<PathBuf, FsError> {
-        host_resolved(path, &mut 0)
+        host_resolved(path, self.base.as_deref(), &mut 0)
+    }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        working_dir(self.base.as_deref())
     }
 
     fn tree(&self, located: &Path) -> Arc<dyn SourceFs> {
