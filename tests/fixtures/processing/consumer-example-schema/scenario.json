@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "The consumer module's minimal schema example (authoring/examples/shop_schema.kdl) vets clean, so the example every consumer is pointed to cannot drift from the meta-schema",
+  "args": [
+    "vet",
+    "schema",
+    "{fx-suite}/../../context/profiles/usage/packages/authoring/examples/shop_schema.kdl"
+  ],
+  "expect": {
+    "exit": 0
+  }
+}
