@@ -281,9 +281,21 @@ fn not_reusable(foreign: &Definition, name: Sym, ns: &str, referenced: bool) -> 
     if !decl.parameters.is_empty() {
         return Some("it is generic".to_owned());
     }
-    let reached = reachable(foreign, name);
+    not_reusable_reached(foreign, name, ns, 0)
+}
+
+/// The node-binding test of [`not_reusable`] over every type `name`
+/// reaches in `foreign`, continuing into the schemas `foreign` itself
+/// uses through the qualified names it reaches.
+fn not_reusable_reached(foreign: &Definition, name: Sym, ns: &str, depth: usize) -> Option<String> {
+    let (reached, nested) = reachable(foreign, name);
     for (_, node) in foreign.bindings.iter() {
-        let mut bound = node.ty.filter(|ty| reached.contains(ty));
+        // The bound type as the message spells it: this schema's own, or
+        // one of a schema it uses that a case of its node selects.
+        let mut bound = node
+            .ty
+            .filter(|ty| reached.contains(ty))
+            .map(|ty| format!("{ns}.{}", foreign.names.resolve(ty)));
         let selected = node
             .cases
             .iter()
@@ -293,16 +305,54 @@ fn not_reusable(foreign: &Definition, name: Sym, ns: &str, referenced: bool) -> 
             if bound.is_some() {
                 break;
             }
-            let mut names = BTreeSet::new();
-            leaves(ty, &mut names);
-            bound = names.into_iter().find(|n| reached.contains(n));
+            let (mut names, mut qualified) = (BTreeSet::new(), BTreeSet::new());
+            leaves(ty, &mut names, &mut qualified);
+            bound = names
+                .into_iter()
+                .find(|n| reached.contains(n))
+                .map(|ty| format!("{ns}.{}", foreign.names.resolve(ty)))
+                .or_else(|| {
+                    qualified
+                        .into_iter()
+                        .find(|q| nested.contains(q))
+                        .map(|(n, t)| {
+                            format!("{}.{}", foreign.names.resolve(n), foreign.names.resolve(t))
+                        })
+                });
         }
         if let Some(ty) = bound {
             return Some(format!(
-                "{ns}.{} is bound by node {}",
-                foreign.names.resolve(ty),
+                "{ty} is bound by node {}",
                 foreign.names.resolve(node.name)
             ));
+        }
+    }
+    // A use chain is acyclic once resolved (`KDLITH-USE004`); the bound
+    // only guards against a definition built some other way.
+    if depth >= 32 {
+        return None;
+    }
+    for (namespace, qualified) in nested {
+        let Some(resolved) = foreign
+            .uses
+            .iter()
+            .find(|decl| decl.namespace == namespace)
+            .and_then(|decl| decl.resolved.as_ref())
+        else {
+            continue;
+        };
+        let used = resolved.definition.as_ref();
+        let Some(sym) = resolved
+            .types
+            .get(&qualified)
+            .copied()
+            .or_else(|| used.names.get(foreign.names.resolve(qualified)))
+        else {
+            continue;
+        };
+        let inner = foreign.names.resolve(namespace);
+        if let Some(reason) = not_reusable_reached(used, sym, inner, depth + 1) {
+            return Some(reason);
         }
     }
     None
@@ -310,9 +360,11 @@ fn not_reusable(foreign: &Definition, name: Sym, ns: &str, referenced: bool) -> 
 
 /// The declared types `name` reaches in `foreign`, itself included:
 /// through object fields, union variants, map keys and values, and
-/// codec outputs and captures, at any depth.
-fn reachable(foreign: &Definition, name: Sym) -> BTreeSet<Sym> {
+/// codec outputs and captures, at any depth; and the qualified names
+/// (namespace, name) of the schemas `foreign` uses that they write.
+fn reachable(foreign: &Definition, name: Sym) -> (BTreeSet<Sym>, BTreeSet<(Sym, Sym)>) {
     let mut seen = BTreeSet::new();
+    let mut nested = BTreeSet::new();
     let mut queue = vec![name];
     while let Some(next) = queue.pop() {
         if !seen.insert(next) {
@@ -326,52 +378,47 @@ fn reachable(foreign: &Definition, name: Sym) -> BTreeSet<Sym> {
             continue;
         };
         let mut names = BTreeSet::new();
+        let mut leaf = |ty: &TypeExpr| leaves(ty, &mut names, &mut nested);
         match &decl.kind {
-            TypeKind::Object(object) => {
-                object.fields.iter().for_each(|f| leaves(&f.ty, &mut names))
-            }
-            TypeKind::Union(union) => union
-                .variants
-                .iter()
-                .for_each(|v| leaves(&v.ty, &mut names)),
+            TypeKind::Object(object) => object.fields.iter().for_each(|f| leaf(&f.ty)),
+            TypeKind::Union(union) => union.variants.iter().for_each(|v| leaf(&v.ty)),
             TypeKind::Map(map) => {
-                leaves(&map.key, &mut names);
-                leaves(&map.value, &mut names);
+                leaf(&map.key);
+                leaf(&map.value);
             }
             TypeKind::Codec(codec) => {
-                leaves(&codec.output, &mut names);
-                codec
-                    .captures
-                    .iter()
-                    .for_each(|c| leaves(&c.ty, &mut names));
+                leaf(&codec.output);
+                codec.captures.iter().for_each(|c| leaf(&c.ty));
             }
             _ => {}
         }
         queue.extend(names.into_iter().filter(|n| !seen.contains(n)));
     }
-    seen
+    (seen, nested)
 }
 
-/// The bare names a type expression writes.
-fn leaves(ty: &TypeExpr, names: &mut BTreeSet<Sym>) {
+/// The bare names a type expression writes, and its qualified ones.
+fn leaves(ty: &TypeExpr, names: &mut BTreeSet<Sym>, qualified: &mut BTreeSet<(Sym, Sym)>) {
     match ty {
         TypeExpr::Named(name) => {
             names.insert(*name);
         }
         TypeExpr::Instantiation(head, args) => {
             names.insert(*head);
-            args.iter().for_each(|arg| leaves(arg, names));
+            args.iter().for_each(|arg| leaves(arg, names, qualified));
         }
         TypeExpr::Ref(inner)
         | TypeExpr::Optional(inner)
         | TypeExpr::Nullable(inner)
-        | TypeExpr::List(inner) => leaves(inner, names),
+        | TypeExpr::List(inner) => leaves(inner, names, qualified),
         TypeExpr::Map(key, value) | TypeExpr::OrderedMap(key, value) => {
-            leaves(key, names);
-            leaves(value, names);
+            leaves(key, names, qualified);
+            leaves(value, names, qualified);
         }
-        TypeExpr::Union(members) => members.iter().for_each(|m| leaves(m, names)),
-        TypeExpr::Foreign(..) => {}
+        TypeExpr::Union(members) => members.iter().for_each(|m| leaves(m, names, qualified)),
+        TypeExpr::Foreign(namespace, name) => {
+            qualified.insert((*namespace, *name));
+        }
     }
 }
 
