@@ -1,0 +1,3 @@
+error[KDLITH-BND003]: use.path expects UsePath, found string "probe.kdl"
+  --> host.kdl:2:9
+  help: Supply a value of the declared type

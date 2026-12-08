@@ -1,0 +1,3 @@
+sources {
+    source probe dir="probe"
+}

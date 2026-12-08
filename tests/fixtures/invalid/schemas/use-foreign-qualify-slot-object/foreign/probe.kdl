@@ -1,0 +1,14 @@
+schema probe version="0" {
+    types {
+        string Code {
+            pattern "^[A-Za-z0-9._-]+$"
+        }
+        enum Kind {
+            member alpha
+            member beta
+        }
+        object Size {
+            field width U64
+        }
+    }
+}

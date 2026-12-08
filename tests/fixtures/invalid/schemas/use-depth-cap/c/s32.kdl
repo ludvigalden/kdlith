@@ -1,0 +1,3 @@
+schema s32 version="0" {
+    use "$c/s33.kdl" as=s33 version="0"
+}

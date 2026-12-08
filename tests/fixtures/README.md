@@ -248,10 +248,16 @@ origin key in their locks are computed by the sources recipe above.
 `KDLITH-USE006`, the `KDLITH-SCH001` names a use cannot supply, and the
 `KDLITH-LOC003`, `KDLITH-LOC005` and `KDLITH-LOC007` lock and pin
 refusals; `invalid/data/use-foreign-value-member` a foreign enum member
-in data, and `invalid/codegen/gen-typed-use` `KDLITH-GEN012`.
-`processing/sources/lock-*` drive `kdlith sources lock` (a lock written,
-left unchanged, repinned) and the plan form reading a lock instead of
-`--sources`.
+in data, and `invalid/codegen/gen-typed-use` `KDLITH-GEN012`. Further
+`schemas/vet/use-*` pin an explicit `--lock`, transitive uses through
+the lock and through workspace checkouts (a lock inside a used tree
+ignored), `--scope local` resolving nothing, an unpinned lock entry's
+`KDLITH-LOC010`, a malformed lock beside a schema with no use left
+unread, and a used schema's strings and enums in string-only positions;
+`invalid/schemas/use-depth-cap` is a generated chain of 34 schemas, each
+using the next. `processing/sources/lock-*` drive `kdlith sources lock`
+(a lock written, left unchanged, repinned, a source on one line, CRLF
+line endings) and the plan form reading a lock instead of `--sources`.
 
 `schemas/vet/import-source-pattern/` holds a schema whose own import is a
 pattern in a named source (`$parts/*.kdl`) and the two documents it

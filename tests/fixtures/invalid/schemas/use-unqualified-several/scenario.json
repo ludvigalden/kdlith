@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A bare name two used schemas declare is one KDLITH-USE003 naming both schemas and both qualified spellings, not a record per schema",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "--source",
+    "alt=alt",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

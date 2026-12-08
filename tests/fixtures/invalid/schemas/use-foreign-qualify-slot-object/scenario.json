@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A qualify-from slot typed with a used schema's object type is refused once the use resolved, as a local object type is: KDLITH-SCH022",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

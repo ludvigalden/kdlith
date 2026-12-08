@@ -1,0 +1,8 @@
+schema alpha version="0" {
+    use "github.com/example/probe/schema/probe.kdl" as=probe version="0"
+    types {
+        object Frame {
+            field viewport "probe.Viewport"
+        }
+    }
+}

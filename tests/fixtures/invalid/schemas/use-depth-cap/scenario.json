@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A use chain longer than 32 schemas is refused as a cycle, KDLITH-USE004, though no schema repeats: the cap catches loops identities cannot see; the chain is 34 schemas, each using the next",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "c=c",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

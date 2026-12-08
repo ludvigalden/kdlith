@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Typed reuse is judged across nested uses: a.Wrap reaches b.Shape, a type of the schema a itself uses, which a node of a selects by a case, so a.Wrap is not a value type, KDLITH-USE006 naming b.Shape and the node",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "a=a",
+    "--source",
+    "b=b",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

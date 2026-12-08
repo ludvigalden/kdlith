@@ -1,0 +1,3 @@
+error[KDLITH-USE003]: type Viewport is not declared here; used schemas probe and alt declare it as probe.Viewport or alt.Viewport
+  --> host.kdl:5:9
+  help: Name the type with its use namespace, NAMESPACE.TypeName

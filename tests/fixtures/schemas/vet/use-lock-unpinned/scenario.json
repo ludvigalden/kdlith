@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An unpinned kdlith.lock entry is read from the store at origin/<key> and noted as any unpinned origin is, KDLITH-LOC010 carrying the digest to pin it by; a note never fails the run",
+  "args": [
+    "vet",
+    "schema",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

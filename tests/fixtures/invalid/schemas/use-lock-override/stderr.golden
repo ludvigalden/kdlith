@@ -1,0 +1,3 @@
+error[KDLITH-LOC005]: source probe is invalid: a lock holds no overrides
+  --> kdlith.lock:6:5
+  help: Register or declare each source once under a kebab name, backed by a directory that exists or by normalized embedded keys; override only a declared source, once per layer, with dir= alone

@@ -1,0 +1,12 @@
+schema host version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    use "$alt/probe.kdl" as=alt version="0"
+    types {
+        object Check {
+            field viewport Viewport
+        }
+    }
+    node check role=record type=Check {
+        field viewport arg=0
+    }
+}

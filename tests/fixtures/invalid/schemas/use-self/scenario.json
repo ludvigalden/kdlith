@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A schema whose use names its own root document is a cycle at the first level: the using schema is keyed by its document's identity as every located use is, so KDLITH-USE004 shows host.kdl -> $here/host.kdl",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "here=.",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

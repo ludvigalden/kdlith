@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The $name/ twin of use-host-source-pin: a $probe/ use of a source the host registers, whose name kdlith.lock pins, is checked against the pin as the module-path spelling is; --source probe holds a tree digesting otherwise, KDLITH-LOC007",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=probe",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

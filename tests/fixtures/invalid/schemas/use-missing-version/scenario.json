@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A use without version= is refused as any node missing a required property is, KDLITH-BND004: no code of its own",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

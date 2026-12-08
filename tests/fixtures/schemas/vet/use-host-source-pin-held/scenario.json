@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A $probe/ use of a source the host registers and kdlith.lock pins reads when the tree digests to the pin: the use line names the source layer and the checked digest",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=probe",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

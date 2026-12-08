@@ -1,0 +1,3 @@
+schema host version="1" {
+    use "$c/s0.kdl" as=s0 version="0"
+}

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Under --scope local no use resolves: the module-path use that use-unresolved fails with KDLITH-USE001 loads, the qualified names unjudged, and no use line is printed",
+  "args": [
+    "vet",
+    "schema",
+    "--scope",
+    "local",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

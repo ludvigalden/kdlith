@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "Transitive module-path uses resolve through the KDLITH_WORKSPACE_DIRS checkouts as the root's do, and a kdlith.lock inside a used tree is ignored (this one does not even parse): one lock per root",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "env": {
+    "KDLITH_WORKSPACE_DIRS": "ws"
+  },
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

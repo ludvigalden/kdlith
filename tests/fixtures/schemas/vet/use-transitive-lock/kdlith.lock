@@ -1,0 +1,10 @@
+sources {
+    source alpha {
+        origin git="https://github.com/example/alpha" rev="0123456789abcdef0123456789abcdef01234567" path="schema"
+        pinned "sha256:b77ff659d8423e5f027169d0f63ef6bd6ff33e69df76facaf5ff7372f6fee25b"
+    }
+    source probe {
+        origin git="https://github.com/example/probe" rev="0123456789abcdef0123456789abcdef01234567" path="schema"
+        pinned "sha256:5b88a5a0387bba747b6fe274862306ce5d894718d906bd24d1cf67e6b65363a6"
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use whose path climbs out of its repository with .. is KDLITH-LOC002 naming the source its repository stands for, as the $name/ spelling is (use-path-escape-named), not KDLITH-USE001",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,17 @@
+schema a version="0" {
+    use "$b/b.kdl" as=b version="0"
+    types {
+        object Wrap {
+            field shape "b.Shape"
+        }
+        object Holder {
+            field kind String
+        }
+    }
+    node holder role=record type=Holder {
+        field kind property=kind
+        cases {
+            case property=kind equals=shape type="b.Shape"
+        }
+    }
+}

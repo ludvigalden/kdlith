@@ -1,0 +1,8 @@
+schema b version="0" {
+    types {
+        object Shape {
+            field kind String
+            field sides U64
+        }
+    }
+}

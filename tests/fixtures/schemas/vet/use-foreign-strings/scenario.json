@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A used schema's string and enum types serve wherever a schema requires a type that admits only strings: probe.Code as a qualify-from slot, as an ordinal-derived field and as a value-from-path field, probe.Kind as an ordinal key; the checks ask the used schema once its use resolved, and nothing is refused",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
