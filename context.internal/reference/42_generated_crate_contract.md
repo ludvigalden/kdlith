@@ -229,17 +229,38 @@ the digest H pins for P does not move when Q changes.
 - `foreign::typed_uses` walks the used definition's typed uses,
   transitively (bounded at 32 like the engine's use chain), each as its
   path of namespaces below the used schema (`q`, `q.r`).
+- Every `#@ use` line carries the digest of the definition the use
+  resolves to beside its tree digest: `#@ use NS version="V"
+  digest="sha256:…" definition="…"` (the canonical summary's FNV-1a
+  digest, as `#@ digest` records a crate's own).
 - Every generated crate's manifest records each extern use's own typed
-  uses after it, `#@ use p.q version="V" digest="…"`: the path, the
-  version the use states and its tree digest, as for a direct use. A
-  crate's manifest therefore lists its whole typed-use closure, and the
-  check is inductive: H requires P's crate's manifest to carry a `#@ use
-  q …` line (the path relative to P) equal to Q's line as it resolves
-  in H's run, else `KDLITH-GEN010` with the namespace written as the
-  full path (`p.q`) and the reason that the crate was generated against
-  another tree (or records no such use). H's `gen --check` reports the
-  manifest changed once anything below a used schema changed, which
-  closes the gap the `#@ use` digest left before.
+  uses after it, `#@ use p.q version="V" digest="…" definition="…"`:
+  the path, then the same fields as for a direct use. A crate's
+  manifest therefore lists its whole typed-use closure, and the check is
+  inductive: H requires P's crate's manifest to carry a `#@ use q …`
+  line (the path relative to P) whose version and definition digest are
+  Q's as Q resolves in H's run, else `KDLITH-GEN010` with the namespace
+  written as the full path (`p.q`), the reason that the crate was
+  generated against another definition (or records no such use, or no
+  definition digest for it), and the bottom-up order in its help line.
+  The tree digest is not compared there: an unrelated file in Q's tree,
+  or Q read through a link in one run (the `summary:` fallback) and
+  without in the other, changes no type, and each use below Q is
+  compared on its own line. H's own lines keep the tree digest, so
+  `gen --check` on H stays as sensitive to Q's tree as to P's.
+- After a change below a used schema, the host's `gen --check` reports
+  `KDLITH-GEN010` (P's crate records the old Q) until the crates between
+  are regenerated bottom up, Q's first, then P's; only then does it
+  report `KDLITH-GEN002`, the host's manifest and processors module
+  changed, until the host is regenerated. This closes the gap the
+  `#@ use` digest left before.
+- A use lattice is recorded per path, not per schema: a diamond (P uses
+  Q and R, both use S) gives `q.s` and `r.s` lines of their own. There
+  is no cap and no dedupe: each path resolves on its own and can resolve
+  to another definition, so collapsing paths by schema would lose a
+  check, and the paths are already unique. The line count is the number
+  of typed-use paths, which can grow exponentially in a pathological
+  lattice; the engine's depth bound of 32 is the only limit.
 - The runtime check covers the closure the same way: the host's
   `Declarations::uses` lists `("p", digest)` then `("p.q", digest)`, the
   definition digest each path resolved to at generation, and
@@ -248,15 +269,27 @@ the digest H pins for P does not move when Q changes.
   kebab-case, so `.` never occurs in one and the path is unambiguous. A
   changed Q is refused up front as `KDLITH-GEN003` (`use p.q: …`) even
   though P's own digest is unchanged.
-- `--extern q=CRATE` for a namespace H declares no use of, but a
-  transitive typed use has, is accepted rather than warned about: it is
-  located (`KDLITH-GEN011`) and must record Q as it resolves now
-  (`KDLITH-GEN010`), and when the crate of the use above it is known
-  (H's extern crate for P, or one an `--extern` named for a use between),
-  that crate's `Cargo.toml` must list it among its dependencies, else
-  `KDLITH-GEN015`. It adds nothing to the generated crate. When H
-  declares a use of that namespace itself, the `--extern` is that use's
-  and no transitive check applies to it.
+- An `--extern` may name the crate of a transitive typed use, by its
+  full path (`--extern p.q=CRATE`, `--extern-path p.q=DIR`) or by its
+  own namespace (`--extern q=CRATE`). The bare name stands for every
+  path ending in that namespace and must fit each; a path's own
+  `--extern` wins over it, which is how `p.r` and `p.q.r`, two schemas
+  that are both `r`, are named apart. The CLI checks each segment of the
+  namespace as kebab-case (`parse_extern`, `KDLITH-CLI001`, exit 2); a
+  well-formed one that names no use warns, as before. The crate is
+  located (`KDLITH-GEN011`) and must record the use's schema as it
+  resolves now (`KDLITH-GEN010`), and when the crate of the use above it
+  is known (H's extern crate for P, or one an `--extern` named for a use
+  between), that crate's `Cargo.toml` must list it among its
+  dependencies, else `KDLITH-GEN015`. It adds nothing to the generated
+  crate. When H declares a use of a bare namespace itself, the bare
+  `--extern` is that use's and no transitive check applies to it.
+- `foreign::dependency_names` reads a `Cargo.toml` without a TOML
+  library: the plain `name = …` keys of `[dependencies]` and the
+  `[dependencies.NAME]` tables, as generated crates spell them. A
+  quoted key, a `package =` rename and a `[target.….dependencies]`
+  table are missed, so a hand-written crate above that spells its
+  dependency so can be refused with a false `KDLITH-GEN015`.
 
 Rejected alternatives: requiring `--extern` for every transitive use
 (H would carry a dependency and aliases it never names, and the flag

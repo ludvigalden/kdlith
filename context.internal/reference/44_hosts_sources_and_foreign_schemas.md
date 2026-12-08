@@ -922,8 +922,10 @@ without the foreign crate present when only raw nodes are used.
   definition digest does not move when a schema it uses changes; the
   manifest and the reader therefore also record each used schema's own
   typed uses, transitively, by their path (`#@ use p.q …`, `("p.q",
-  digest)`), and the extern crate's manifest must record them as they
-  resolve now (`KDLITH-GEN010`). The host names a transitively used
+  digest)`), and the extern crate's manifest must record their version
+  and definition digest as they resolve now (`KDLITH-GEN010`; every
+  `#@ use` line carries `definition="…"` beside the tree digest for
+  this). The host names a transitively used
   schema's types only through the used schema's crate, so it needs no
   `--extern` for them (`42_generated_crate_contract.md`, "Transitive
   uses").

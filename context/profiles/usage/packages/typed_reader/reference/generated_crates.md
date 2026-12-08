@@ -192,24 +192,42 @@ the host declares its own use of `units`, which needs its own
 
 The extern crate's manifest records each of its schema's typed uses,
 transitively, as `#@ use` lines (`#@ use units …` in `probe-kdl`'s,
-`#@ use units.si …` below it, and so on), and `gen schema` requires
-each to match what that use resolves to now, else `KDLITH-GEN010`
-naming the path (`probe.units`). Regenerate the crates from the bottom
-up: `units-kdl`, then `probe-kdl`, then the host. The host records the
-same uses under its own, `#@ use probe.units …`, so `gen --check` on the
-host reports its manifest changed when a schema anywhere below changed,
-and its reader pins the definition digest of each (`probe.units` beside
-`probe`): a used schema's own digest does not cover the schemas it
-uses, so this pin is what refuses a changed `units` at run time
-(`KDLITH-GEN003`, `use probe.units: …`).
+`#@ use units.si …` below it, and so on), each with the use's version,
+the digest of its tree and the digest of its definition. `gen schema`
+requires each to record the version and definition digest that use
+resolves to now, else `KDLITH-GEN010` naming the path (`probe.units`);
+a change in the tree that leaves the definition alone is not refused
+there. The host records the same uses under its own, `#@ use
+probe.units …`, and its reader pins the definition digest of each
+(`probe.units` beside `probe`): a used schema's own digest does not
+cover the schemas it uses, so this pin is what refuses a changed
+`units` at run time (`KDLITH-GEN003`, `use probe.units: …`).
 
-An `--extern` may still name the crate of such a use, by the use's own
-namespace (`--extern units=units-kdl`), when the host declares no use of
-that namespace: it adds nothing to the generated crate and is checked
+After `units` changes, regenerate the crates from the bottom up:
+`units-kdl`, then `probe-kdl`, then the host. Until `probe-kdl` is
+regenerated, `gen schema` and `gen --check` on the host report
+`KDLITH-GEN010` (`probe-kdl` still records the old `units`); once it
+is, `gen --check` reports `KDLITH-GEN002`, the host's manifest and
+processors module changed, until the host is regenerated. Each path is
+recorded on its own: a schema two used schemas both use appears once
+per path.
+
+An `--extern` may still name the crate of such a use, by its path
+(`--extern probe.units=units-kdl`, and `--extern-path probe.units=DIR`)
+or by the use's own namespace (`--extern units=units-kdl`) when the host
+declares no use of that namespace. The bare namespace stands for every
+path ending in it and must fit each; a path's own `--extern` wins, so
+two different schemas that are both `units` at different paths are
+named apart by their paths. Each segment must be a kebab-case
+namespace, else the flag is a usage error (`KDLITH-CLI001`, exit 2).
+Such an `--extern` adds nothing to the generated crate and is checked
 as any extern crate is (`KDLITH-GEN011`, `KDLITH-GEN010` against the
 schema the use resolves to), and the crate above it (the extern crate of
 the host's use, or of a use an `--extern` named in turn) must depend on
-it, else `KDLITH-GEN015`.
+it, else `KDLITH-GEN015`. kdlith reads that dependency from the plain
+`[dependencies]` lines a generated crate writes; a hand-written crate
+that names it with a quoted key, a `package =` rename or a target table
+is not seen to depend on it.
 
 ## Workspace dependencies
 
