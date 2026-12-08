@@ -1,0 +1,14 @@
+release kdlith version="0.5.0" channel=stable {
+    summary "Schema uses, raw subtrees, extern crates"
+    paragraph """
+        A schema uses another's types by namespace, pinned by kdlith.lock. Raw \
+        subtrees embed another schema's syntax; generated hosts reuse its crate; types \
+        export as JSON Schema; eight string formats validate; confined opens follow no \
+        link.
+        """
+    includes confined-open-no-follow construct-non-exhaustive export-json-schema \
+            extern-crates extern-refusal-codes one-meta-schema-compile raw-subtrees \
+            regex-json-schema-description schema-uses selector-full-grammar \
+            semantic-string-formats source-input-non-exhaustive transitive-typed-uses \
+            wasi-module-size
+}
