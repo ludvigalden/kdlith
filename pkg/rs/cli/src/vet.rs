@@ -235,6 +235,8 @@ pub struct DataOptions {
     scope: CheckScope,
     max_invocations: Option<u32>,
     threads: Option<u32>,
+    stdin_name: Option<String>,
+    stdin_unanchored: bool,
 }
 
 impl DataOptions {
@@ -254,6 +256,8 @@ impl DataOptions {
             scope: CheckScope::Complete,
             max_invocations: None,
             threads: None,
+            stdin_name: None,
+            stdin_unanchored: false,
         }
     }
 
@@ -314,6 +318,16 @@ impl DataOptions {
     #[must_use]
     pub fn with_threads(mut self, threads: Option<u32>) -> Self {
         self.threads = threads;
+        self
+    }
+
+    /// The same options naming the document an entry `-` reads from
+    /// standard input `name`, or `-` when it is `None`, anchored in the
+    /// root unless `unanchored`.
+    #[must_use]
+    pub fn with_stdin_name(mut self, name: Option<String>, unanchored: bool) -> Self {
+        self.stdin_name = name;
+        self.stdin_unanchored = unanchored;
         self
     }
 
@@ -433,6 +447,22 @@ impl DataOptions {
         options
     }
 
+    /// [`DataOptions::read_options`] for a reading of `entries`: where
+    /// one is `-`, standard input is read now, bounded as a file is, and
+    /// given as the document it names, anchored in the root. A failure
+    /// is reported and its exit returned.
+    pub(crate) fn read_options_for(&self, entries: &[&Path]) -> Result<ReadOptions, ExitStatus> {
+        let options = self.read_options();
+        if !entries
+            .iter()
+            .any(|entry| *entry == Path::new(kdlith_engine::STDIN_ENTRY))
+        {
+            return Ok(options);
+        }
+        crate::stdin::document(self.stdin_name.as_deref(), !self.stdin_unanchored)
+            .map(|source| options.with_stdin(source))
+    }
+
     /// The reader options: the named profile or profile set, the root
     /// and sources, and the invocation bound.
     pub(crate) fn read_options(&self) -> ReadOptions {
@@ -525,6 +555,10 @@ pub(crate) fn stream_data_then(
             );
         }
     };
+    let read_options = match options.read_options_for(entries) {
+        Ok(read_options) => read_options,
+        Err(status) => return finish(Some(&definition), &[], None, status),
+    };
     let reader = options.reader(&definition);
     let mut records: Vec<DiagnosticRecord> = Vec::new();
     let mut out = stdout();
@@ -541,7 +575,7 @@ pub(crate) fn stream_data_then(
         }
         written &= render(&mut out, &item).is_ok();
     };
-    let read = reader.read_entry_contexts(entries, &options.read_options(), &mut sink);
+    let read = reader.read_entry_contexts(entries, &read_options, &mut sink);
     // Every item reaches stdout before any diagnostic reaches stderr.
     written &= std::io::Write::flush(&mut out).is_ok();
     drop(out);

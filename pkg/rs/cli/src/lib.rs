@@ -16,6 +16,7 @@ mod report;
 mod resolve;
 mod schema_hint;
 mod sources;
+mod stdin;
 mod usage;
 mod vet;
 
@@ -465,7 +466,8 @@ impl LocationArgs {
 
 /// The profile selection and value resolution every data verb shares:
 /// one explicit profile, or a listed profile set (the two exclude each
-/// other), and the one file computed defaults resolve from.
+/// other), the one file computed defaults resolve from, and the name
+/// standard input takes as an entry.
 #[derive(Args, Clone)]
 struct ProfileArgs {
     /// The profile the invocation binds; excludes --profiles
@@ -492,6 +494,17 @@ struct ProfileArgs {
     /// an allocator that scales across threads
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     threads: Option<u32>,
+    /// The name the document an entry `-` reads from standard input is
+    /// shown under, and takes in the project root: a relative path whose
+    /// directory its relative imports resolve from, as a file of that
+    /// name there would (default -)
+    #[arg(long = "stdin-name", value_name = "NAME")]
+    stdin_name: Option<String>,
+    /// Read the document an entry `-` names as belonging to no source:
+    /// only its $name/ locations resolve, and any other import inside
+    /// it fails closed (KDLITH-LOC001)
+    #[arg(long = "stdin-unanchored")]
+    stdin_unanchored: bool,
 }
 
 impl ProfileArgs {
@@ -522,7 +535,8 @@ impl ProfileArgs {
             .with_profiles(set)
             .with_resolver(resolver)
             .with_max_invocations(self.max_invocations)
-            .with_threads(self.threads))
+            .with_threads(self.threads)
+            .with_stdin_name(self.stdin_name, self.stdin_unanchored))
     }
 }
 

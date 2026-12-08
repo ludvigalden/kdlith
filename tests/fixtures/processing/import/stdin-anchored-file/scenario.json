@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "The file entry the stdin-anchored scenario is pinned against: data.kdl holds the document that scenario feeds on standard input, imports its sibling part.kdl, and gives the stream both scenarios hold byte for byte",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

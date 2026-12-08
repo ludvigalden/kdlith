@@ -28,6 +28,21 @@ declared source on the command line; each override is a
 warning; a note, such as an unpinned source's `KDLITH-LOC010`, never
 fails it.
 
+## Standard input
+
+An entry `-` on the data verbs (`vet data`, `inspect data`, `read data`,
+`list items`, `cache refresh`, `export`) is the document on standard
+input, read once and bounded as a file is (`KDLITH-SRC003` past 16 MiB,
+`KDLITH-SRC002` when it is not UTF-8). It is anchored at the project
+root: `--stdin-name NAME` (default `-`, the spelling `fmt` shows it
+under) is the path it is shown as, and the place a file of that name
+has in the root, so its relative, `/`-rooted, and `$name/` imports
+resolve as from that file, a cycle back to the file is `KDLITH-IMP002`,
+and `NAME`'s directory must exist (`KDLITH-LOC012`). The digest derives
+from the text. `--stdin-unanchored` leaves it belonging to no source:
+only `$name/` imports resolve, and any other fails closed
+(`KDLITH-LOC001`). A file that is itself named `-` is spelled `./-`.
+
 ## Profiles and scope
 
 `--profiles NAME[,NAME...]` names a profile set; `--profile NAME`

@@ -171,6 +171,18 @@ pinning that `--threads` streams what `pattern-local` streams. Most share
 `processing/locations/schema.kdl`, whose locations rule admits the star
 pattern.
 
+`processing/import/stdin-*` holds the scenarios that read a data document from
+standard input (a `-` entry, fed by the manifest's `stdin` file) and anchor it
+at the project root under `--stdin-name`: the document takes the place a file
+of that name has there, so `stdin-anchored` gives the items, spans, and exit
+code of its file twin `stdin-anchored-file` byte for byte, a relative
+(`stdin-anchored-relative`), `/`-rooted (`stdin-anchored-rooted`), or `$name/`
+(`stdin-anchored-named`) import resolves as from the file, and a cycle back to
+the document is `KDLITH-IMP002` (`stdin-anchored-cycle`).
+`stdin-unanchored` reads it with `--stdin-unanchored`, as a document of no
+source, whose imports fail closed. `invalid/data/stdin-escape` and
+`invalid/data/stdin-home-missing` pin `KDLITH-LOC002` and `KDLITH-LOC012`.
+
 `processing/fs/` holds the filesystem-backing scenarios:
 `identity-named` pins that a document's identity is its tree's, so a
 cycle and a repeat inside a named source are diagnosed through any
@@ -491,6 +503,7 @@ is a load error, and a load error fails the scenario rather than skipping it.
 | `description`    | no       | string           | Free-form description                              |
 | `kind`           | no       | string           | `"codegen-oracle"` selects the multi-step kind below; absent means the single-invocation shape |
 | `args`           | yes*     | array of strings | The arguments passed to the binary (see below)     |
+| `stdin`          | no       | string           | A file of the scenario whose bytes the run gets on standard input (below) |
 | `source-embedded` | no      | array of strings | `NAME=DIR` pairs: run the scenario as an embedded-equivalence pair (below) |
 | `expect`         | one of*  | object           | Positive control                                   |
 | `expect-invalid` | one of*  | object           | Negative control                                   |
@@ -521,6 +534,20 @@ codegen-oracle manifest may also use `{fx-repo}`, below). Any other
 fails the scenario instead of reaching the binary as a literal path. The
 expansion is plain text substitution: the harness interprets nothing
 else in `args`.
+
+### Standard input: `stdin`
+
+`"stdin": "FILE"` names a committed file inside the scenario directory,
+read when the manifest loads (a missing file is a load error), whose bytes
+the run gets on standard input; without the key standard input is empty.
+The file is an ordinary file of the scenario's copy too, so it can stand
+beside a twin that names the same text as a file entry (`processing/import/stdin-anchored`
+against `processing/import/stdin-anchored-file`). Every run of the scenario
+gets it, through the binary and through the `fx-kdlith-embedded` helper
+(the `--fx-fs mem` lane and an embedded-equivalence pair alike). A `-`
+entry reads it: `kdlith vet data --stdin-name data.kdl -` binds it as a
+document anchored at the project root under that name, and
+`kdlith fmt file -` formats it.
 
 ### Embedded-equivalence pair: `source-embedded`
 

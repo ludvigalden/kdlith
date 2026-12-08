@@ -100,7 +100,10 @@ fn export_with(
         Ok(definition) => definition,
         Err(records) => return report_all(&records),
     };
-    let mut read_options = options.read_options();
+    let mut read_options = match options.read_options_for(entries) {
+        Ok(read_options) => read_options,
+        Err(status) => return status,
+    };
     if let Some(policy) = policy {
         read_options = read_options.with_output_policy(policy);
     }

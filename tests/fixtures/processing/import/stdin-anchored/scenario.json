@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A document read from standard input (an entry -) and anchored at the project root by --stdin-name takes the place a file of that name there has: its sibling import part.kdl resolves, and the items, spans, and exit code are those of the file entry data.kdl (stdin-anchored-file), byte for byte",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "data.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

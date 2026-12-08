@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A location leaving the root is KDLITH-LOC002 from an anchored document as from a file: ../outside.kdl, written in a document read from standard input and anchored at the root, leaves the root through a .. whatever lies beyond it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "entry.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

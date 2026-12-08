@@ -69,7 +69,11 @@ fn refresh(args: CacheRefreshArgs) -> ExitStatus {
     };
     let entries: Vec<&Path> = args.files.iter().map(PathBuf::as_path).collect();
     let reader = options.reader(&def);
-    let derived = match derive_state(&reader, &entries, &options.read_options()) {
+    let read_options = match options.read_options_for(&entries) {
+        Ok(read_options) => read_options,
+        Err(status) => return status,
+    };
+    let derived = match derive_state(&reader, &entries, &read_options) {
         Ok(derived) => derived,
         Err(error) => {
             eprintln!("kdlith: {error}");

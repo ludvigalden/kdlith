@@ -1,0 +1,25 @@
+{
+  "binary": "kdlith",
+  "description": "A location with a leading / in an anchored document resolves from the root of its source, wherever its home directory is: /lib/part.kdl written in a document anchored at map/ names lib/part.kdl, not map/lib/part.kdl",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "map/entry.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"expression\":\"/lib/part.kdl\",\"targets\":[\"lib/part.kdl\"],",
+      "{\"item\":\"document\",\"data\":{\"source\":1,\"path\":\"lib/part.kdl\"}}\n"
+    ],
+    "stdout-not-contains": [
+      "\"item\":\"diagnostic\"",
+      "beside-home"
+    ]
+  }
+}

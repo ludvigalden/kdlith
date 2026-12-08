@@ -44,14 +44,15 @@ pub(crate) fn execute(
     source: &Path,
 ) -> Result<(), String> {
     let args = expand_args(&invocation.args, env.suite);
+    let stdin = invocation.stdin.as_ref().map(|file| file.bytes.as_slice());
     let mut failures = Vec::new();
     let helper_path = env.bin_dir.join(EMBEDDED_HELPER);
     let output = if invocation.embedded.is_empty() && env.mem {
         let mut helper = vec![MEM_FLAG.to_owned(), "--".to_owned()];
         helper.extend(args);
-        spawn(&helper_path, &helper, cwd, env)?
+        spawn(&helper_path, &helper, cwd, env, stdin)?
     } else if invocation.embedded.is_empty() {
-        spawn(env.kdlith, &args, cwd, env)?
+        spawn(env.kdlith, &args, cwd, env, stdin)?
     } else {
         // The pair: the same command line, its sources registered as
         // directories through the binary, then as embedded files through
@@ -72,11 +73,11 @@ pub(crate) fn execute(
         let dir_run = if env.mem {
             let mut mem = vec![MEM_FLAG.to_owned(), "--".to_owned()];
             mem.extend(sourced);
-            spawn(&helper_path, &mem, cwd, env)?
+            spawn(&helper_path, &mem, cwd, env, stdin)?
         } else {
-            spawn(env.kdlith, &sourced, cwd, env)?
+            spawn(env.kdlith, &sourced, cwd, env, stdin)?
         };
-        let embedded_run = spawn(&helper_path, &helper, cwd, env)?;
+        let embedded_run = spawn(&helper_path, &helper, cwd, env, stdin)?;
         let names: Vec<&str> = invocation
             .embedded
             .iter()
@@ -99,14 +100,22 @@ pub(crate) fn execute(
     }
 }
 
-/// Run `program` over `args` in `cwd` under the run's environment.
-fn spawn(program: &Path, args: &[String], cwd: &Path, env: &RunEnv<'_>) -> Result<Output, String> {
+/// Run `program` over `args` in `cwd` under the run's environment, with
+/// `stdin` as its standard input (empty without it).
+fn spawn(
+    program: &Path,
+    args: &[String],
+    cwd: &Path,
+    env: &RunEnv<'_>,
+    stdin: Option<&[u8]>,
+) -> Result<Output, String> {
     let mut path = OsString::from(env.bin_dir.as_os_str());
     if let Some(inherited) = std::env::var_os("PATH") {
         path.push(":");
         path.push(inherited);
     }
-    Command::new(program)
+    let failed = |e: std::io::Error| format!("cannot run {}: {e}", program.display());
+    let mut child = Command::new(program)
         .args(args)
         .current_dir(cwd)
         .env("PATH", path)
@@ -114,9 +123,31 @@ fn spawn(program: &Path, args: &[String], cwd: &Path, env: &RunEnv<'_>) -> Resul
         .env(ENV_KDLITH, env.kdlith)
         .env(ENV_SCRATCH, env.scratch)
         .env(ENV_SCENARIO, cwd)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("cannot run {}: {e}", program.display()))
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(failed)?;
+    // The input is written while the output is read, so a child that
+    // answers before it has read everything cannot block either side.
+    let writer = stdin.zip(child.stdin.take()).map(|(bytes, mut pipe)| {
+        let bytes = bytes.to_vec();
+        std::thread::spawn(move || {
+            use std::io::Write as _;
+            // A child that stops reading closes the pipe; that is its
+            // verdict, not a harness fault.
+            let _ = pipe.write_all(&bytes);
+        })
+    });
+    let output = child.wait_with_output().map_err(failed)?;
+    if let Some(writer) = writer {
+        let _ = writer.join();
+    }
+    Ok(output)
 }
 
 /// Where the embedded run departs from the `--source` run: its exit

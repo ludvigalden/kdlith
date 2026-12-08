@@ -1,0 +1,26 @@
+{
+  "binary": "kdlith",
+  "description": "A relative import of an anchored document resolves beside its home directory: --stdin-name map/entry.kdl puts the document in map/, so part.kdl names map/part.kdl and never the part.kdl of the root; the document and the import show the anchored paths",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "map/entry.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "{\"item\":\"document\",\"data\":{\"source\":0,\"path\":\"map/entry.kdl\"}}\n",
+      "\"expression\":\"part.kdl\",\"targets\":[\"map/part.kdl\"],",
+      "{\"item\":\"document\",\"data\":{\"source\":1,\"path\":\"map/part.kdl\"}}\n{\"item\":\"record\",\"data\":{\"node\":{\"source\":1,\"index\":0},\"type_name\":\"Part\",\"fields\":[{\"name\":\"id\",\"value\":{\"kind\":\"string\",\"value\":\"beside-home\"},\"origin\":0}]"
+    ],
+    "stdout-not-contains": [
+      "\"item\":\"diagnostic\"",
+      "at-root"
+    ]
+  }
+}

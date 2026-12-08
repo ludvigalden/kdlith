@@ -26,7 +26,7 @@ pub(crate) const REPO_PLACEHOLDER: &str = "{fx-repo}";
 pub(crate) enum Scenario {
     /// The single-invocation shape: one processor run judged by stream
     /// assertions and an optional scratch check.
-    Invoke(Invocation),
+    Invoke(Box<Invocation>),
     /// The codegen-oracle shape: ordered steps over processor
     /// generation, every judgement a plain harness-side comparison.
     Oracle(CodegenOracle),
@@ -48,6 +48,9 @@ impl Scenario {
 #[derive(Debug)]
 pub(crate) struct Invocation {
     pub(crate) args: Vec<String>,
+    /// The committed file whose bytes the run gets as its standard
+    /// input; without one the run's standard input is empty.
+    pub(crate) stdin: Option<GoldenFile>,
     /// The `source-embedded` pairs (name, scenario directory): the run is
     /// made with each as a `--source` and as an embedded source, and the
     /// two runs must agree byte for byte.
@@ -266,6 +269,7 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
             "description",
             "heavy",
             "args",
+            "stdin",
             "source-embedded",
             "expect",
             "expect-invalid",
@@ -280,6 +284,11 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
         Some(v) => string_array(v, "args")?,
     };
     check_placeholders(&args)?;
+    let stdin = match root.get("stdin") {
+        None => None,
+        Some(Value::String(s)) => Some(golden_file(dir, s, "stdin")?),
+        Some(_) => return Err(format!("{MANIFEST}: \"stdin\" must be a string")),
+    };
     let embedded = match root.get("source-embedded") {
         None => Vec::new(),
         Some(v) => source_embedded(dir, v)?,
@@ -299,13 +308,14 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
         (Some(v), None) => positive(dir, v)?,
         (None, Some(v)) => (invalid(dir, v)?, None),
     };
-    Ok(Scenario::Invoke(Invocation {
+    Ok(Scenario::Invoke(Box::new(Invocation {
         args,
+        stdin,
         embedded,
         expectation,
         scratch_check,
         heavy,
-    }))
+    })))
 }
 
 /// Load the codegen-oracle shape.
