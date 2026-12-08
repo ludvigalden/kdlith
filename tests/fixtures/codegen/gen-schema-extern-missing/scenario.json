@@ -1,0 +1,32 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "gen schema refuses, KDLITH-GEN011, an --extern crate it cannot find, and writes nothing: under --kdlith-workspace the crate must be a member beside the output crate (a sibling named otherwise does not count), without --kdlith-workspace nothing searches the members, and an --extern-path must name a directory holding a crate of that name; the same crate, outside the members, is found at its --extern-path",
+  "form": "schema",
+  "entrypoint": "inputs/host.kdl",
+  "crate": "host-kdl",
+  "sources": [
+    "probe=inputs/foreign"
+  ],
+  "steps": [
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "run.sh"
+        ],
+        "stdout-contains": [
+          "error[KDLITH-GEN011]: extern crate probe-kdl for namespace probe is not found: no member of the workspace beside crates/host-kdl is named probe-kdl",
+          "error[KDLITH-GEN011]: extern crate probe-kdl for namespace probe is not found: no --extern-path names its directory, and only --kdlith-workspace searches the workspace members",
+          "error[KDLITH-GEN011]: extern crate probe-kdl for namespace probe is not found: ../absent holds no crate (no Cargo.toml with a package name)",
+          "error[KDLITH-GEN011]: extern crate probe-kdl for namespace probe is not found: ../other-kdl holds the crate other-kdl, not probe-kdl",
+          "plan: schema crate host-kdl -> crates/host-kdl (11 owned files, dry run)",
+          "exit=1\n"
+        ],
+        "stdout-not-contains": [
+          "generated schema crate host-kdl"
+        ]
+      }
+    }
+  ]
+}

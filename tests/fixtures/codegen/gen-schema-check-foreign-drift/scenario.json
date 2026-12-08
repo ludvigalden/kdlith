@@ -1,0 +1,28 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "gen --check fails, KDLITH-GEN002, when a used schema's digest changed: the host crate was generated, then the used schema gained an enum member and its own crate was regenerated (so GEN010 has nothing to say), and the host's check reports its manifest changed, nothing else, since the host reuses the type without declaring it, until the host is regenerated; after that the check is current",
+  "form": "schema",
+  "entrypoint": "inputs/host.kdl",
+  "crate": "host-kdl",
+  "sources": [
+    "probe=inputs/foreign"
+  ],
+  "steps": [
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "run.sh"
+        ],
+        "stdout-contains": [
+          "exit=0\nok: schema crate host-kdl at crates/host-kdl is current (11 owned files)\nexit=0\nerror[KDLITH-GEN002]: kdlith-manifest is changed\n  help: Re-run generation without --check\nexit=1\nok: generated schema crate host-kdl at crates/host-kdl (11 owned files)\nexit=0\nok: schema crate host-kdl at crates/host-kdl is current (11 owned files)\nexit=0\n"
+        ],
+        "stdout-not-contains": [
+          "src/",
+          "Cargo.toml is changed"
+        ]
+      }
+    }
+  ]
+}

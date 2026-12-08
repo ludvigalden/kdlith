@@ -1,0 +1,32 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "gen schema refuses, KDLITH-GEN010, an extern crate whose kdlith-manifest does not record the definition the used schema resolves to now, and writes nothing: the crate was generated from another schema (a different name), from another version of it, from the schema before it changed (a different digest), or without --record-digest (no digest at all); each refusal names what the crate records and what the schema resolves to, and a crate generated from the schema as it stands is accepted",
+  "form": "schema",
+  "entrypoint": "inputs/host.kdl",
+  "crate": "host-kdl",
+  "sources": [
+    "probe=inputs/foreign"
+  ],
+  "steps": [
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "run.sh"
+        ],
+        "stdout-contains": [
+          "error[KDLITH-GEN010]: extern crate probe-kdl for namespace probe records definition \"other\" version=\"0\" digest=\"63241196d368cb2a\", and used schema probe resolves to definition \"probe\" version=\"0\" digest=\"63241196d368cb2a\": the crate was generated from a schema of another name",
+          "error[KDLITH-GEN010]: extern crate probe-kdl for namespace probe records definition \"probe\" version=\"1\" digest=\"63241196d368cb2a\", and used schema probe resolves to definition \"probe\" version=\"0\" digest=\"63241196d368cb2a\": the crate was generated from another version of the schema",
+          "error[KDLITH-GEN010]: extern crate probe-kdl for namespace probe records definition \"probe\" version=\"0\" digest=\"0000000000000000\", and used schema probe resolves to definition \"probe\" version=\"0\" digest=\"63241196d368cb2a\": the schema changed since the crate was generated",
+          "error[KDLITH-GEN010]: extern crate probe-kdl for namespace probe records definition \"probe\" version=\"0\" digest=none, and used schema probe resolves to definition \"probe\" version=\"0\" digest=\"63241196d368cb2a\": the crate records no digest: regenerate it with --record-digest",
+          "plan: schema crate host-kdl -> crates/host-kdl (11 owned files, dry run)",
+          "exit=1\n"
+        ],
+        "stdout-not-contains": [
+          "generated schema crate host-kdl"
+        ]
+      }
+    }
+  ]
+}
