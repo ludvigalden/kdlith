@@ -55,6 +55,9 @@ pub(crate) struct Invocation {
     /// made with each as a `--source` and as an embedded source, and the
     /// two runs must agree byte for byte.
     pub(crate) embedded: Vec<(String, String)>,
+    /// The `env` entries (name, value) the run sets, values with the
+    /// suite placeholder expanded at run time.
+    pub(crate) env: Vec<(String, String)>,
     pub(crate) expectation: Expectation,
     /// A declared scratch check: violations the harness itself must
     /// plant and then classify in the materialized copy.
@@ -271,6 +274,7 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
             "args",
             "stdin",
             "source-embedded",
+            "env",
             "expect",
             "expect-invalid",
         ],
@@ -293,6 +297,10 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
         None => Vec::new(),
         Some(v) => source_embedded(dir, v)?,
     };
+    let env = match root.get("env") {
+        None => Vec::new(),
+        Some(v) => env_vars(v)?,
+    };
 
     let (expectation, scratch_check) = match (root.get("expect"), root.get("expect-invalid")) {
         (Some(_), Some(_)) => {
@@ -312,6 +320,7 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
         args,
         stdin,
         embedded,
+        env,
         expectation,
         scratch_check,
         heavy,
@@ -867,6 +876,29 @@ fn scratch_check(dir: &Path, value: &Value) -> Result<ScratchCheck, String> {
         plants.push(Plant { path, kind });
     }
     Ok(ScratchCheck { plants })
+}
+
+/// Parse `env`: an object of string values, each the value its name
+/// is set to for the run; only the suite placeholder may appear in one.
+fn env_vars(value: &Value) -> Result<Vec<(String, String)>, String> {
+    let Value::Object(map) = value else {
+        return Err(format!("{MANIFEST}: \"env\" must be an object"));
+    };
+    let mut vars = Vec::with_capacity(map.len());
+    for (name, value) in map {
+        let Value::String(value) = value else {
+            return Err(format!(
+                "{MANIFEST}: \"env\" entry {name:?} must be a string"
+            ));
+        };
+        if value.replace(SUITE_PLACEHOLDER, "").contains("{fx-") {
+            return Err(format!(
+                "{MANIFEST}: \"env\" entry {name:?} has an unknown placeholder; only {SUITE_PLACEHOLDER} is supported"
+            ));
+        }
+        vars.push((name.clone(), value.clone()));
+    }
+    Ok(vars)
 }
 
 /// Parse `source-embedded`: a non-empty array of `NAME=DIR` strings,
