@@ -382,9 +382,31 @@ pub(crate) fn unqualified(cx: &mut Cx<'_>, site: Site, name: Sym) -> bool {
         return false;
     };
     let spelled = cx.names.resolve(name).to_owned();
-    for (schema, qualified) in declared {
-        cx.diags
-            .error(USE_UNQUALIFIED, site, &[&spelled, &schema, &qualified]);
+    // One record names every spelling the used schemas offer.
+    let schemas: Vec<&str> = declared.iter().map(|(schema, _)| schema.as_str()).collect();
+    let spellings: Vec<&str> = declared.iter().map(|(_, q)| q.as_str()).collect();
+    let (schema, qualified) = (or_list(&schemas, "and"), or_list(&spellings, "or"));
+    let message = if declared.len() == 1 {
+        None
+    } else {
+        Some(format!(
+            "type {spelled} is not declared here; used schemas {schema} declare it as {qualified}"
+        ))
+    };
+    match message {
+        None => cx
+            .diags
+            .error(USE_UNQUALIFIED, site, &[&spelled, &schema, &qualified]),
+        Some(message) => cx.diags.error_with_message(USE_UNQUALIFIED, site, &message),
     }
     true
+}
+
+/// `a`, `a and b`, `a, b and c` (with `or` in place of `and` as asked).
+fn or_list(items: &[&str], last: &str) -> String {
+    match items {
+        [] => String::new(),
+        [one] => (*one).to_owned(),
+        [init @ .., tail] => format!("{} {last} {tail}", init.join(", ")),
+    }
 }
