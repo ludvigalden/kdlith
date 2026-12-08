@@ -15,6 +15,8 @@ mod digest;
 mod documents;
 mod export;
 mod extensions;
+#[cfg(all(test, unix))]
+mod fs_tests;
 mod link;
 mod list;
 mod locations;
@@ -57,8 +59,8 @@ pub use compile::input::{
     VariantInput,
 };
 pub use compile::{
-    META_SCHEMA_VERSION, check_reserved_name, compile_meta_schema, compile_meta_schema_input,
-    compile_schema_input,
+    META_SCHEMA_VERSION, check_reserved_name, check_reserved_name_with, compile_meta_schema,
+    compile_meta_schema_input, compile_schema_input,
 };
 pub use data::{
     BoundResult, DataReader, EntryContext, ReadOptions, RecordContext, Restored, Source,
@@ -71,7 +73,7 @@ pub use definition::{
     SlotDecl, SlotDuplicates, SourceContextDecl, SourceContextMode, SourceFieldDecl, match_path,
 };
 pub use diag::Site;
-pub use digest::tree_digest;
+pub use digest::{tree_digest, tree_digest_with};
 pub use documents::MAX_DOCUMENT_BYTES;
 pub use export::{Emit, ExportOutcome, export, export_read, export_under};
 pub use extensions::{
@@ -96,6 +98,10 @@ pub use kdlith_runtime::{
     Delivery, FieldProvenance, HandlerCall, HandlerEffect, HandlerFn, Handlers, Provenance,
     SlotValue, SourceRevision, SourceRevisions, export_line,
 };
+/// The host backing a reading reads through ([`ReadOptions::with_fs`]),
+/// and the one it reads through when its options name none: a host
+/// reads the files an invocation names through it too.
+pub use kdlith_runtime::{HostFs, default_host};
 pub use link::{
     BoundReference, DuplicateDeclaration, IdentityIndex, IndexedDeclaration, Link, LinkInputs,
     LinkOutcome, LinkReport, ReferenceLinks, SiblingFill, SiblingWindow, UnmetQualifier,

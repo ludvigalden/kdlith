@@ -135,6 +135,17 @@ pub fn check_reserved_name(
     input: &DefinitionInput,
     own: &[&str],
 ) -> Result<(), Vec<DiagnosticRecord>> {
+    check_reserved_name_with(input, own, kdlith_runtime::default_host().as_ref())
+}
+
+/// [`check_reserved_name`], an import of `own` read through `host`: the
+/// backing the definition's reading read through
+/// ([`crate::ReadOptions::fs`]).
+pub fn check_reserved_name_with(
+    input: &DefinitionInput,
+    own: &[&str],
+    host: &dyn kdlith_runtime::HostFs,
+) -> Result<(), Vec<DiagnosticRecord>> {
     let Some((document, span)) = input
         .documents
         .iter()
@@ -145,7 +156,7 @@ pub fn check_reserved_name(
     let owned = input
         .documents
         .iter()
-        .any(|document| own.contains(&document.text.as_str()) || imports_own(document, own));
+        .any(|document| own.contains(&document.text.as_str()) || imports_own(document, own, host));
     let describes_root = input
         .documents
         .iter()
@@ -173,7 +184,11 @@ pub fn check_reserved_name(
 
 /// Whether `document` imports a document of `own` by a literal path,
 /// resolved beside the document as its imports resolve.
-fn imports_own(document: &input::DocumentInput, own: &[&str]) -> bool {
+fn imports_own(
+    document: &input::DocumentInput,
+    own: &[&str],
+    host: &dyn kdlith_runtime::HostFs,
+) -> bool {
     let dir = std::path::Path::new(&document.path).parent();
     document.constructs.iter().any(|located| {
         let input::Construct::Import(import) = &located.item else {
@@ -186,8 +201,7 @@ fn imports_own(document: &input::DocumentInput, own: &[&str]) -> bool {
             || std::path::PathBuf::from(&import.path),
             |dir| dir.join(&import.path),
         );
-        let host = kdlith_runtime::default_host();
-        crate::documents::read_host_text(host.as_ref(), &target, "", "document size", "")
+        crate::documents::read_host_text(host, &target, "", "document size", "")
             .is_ok_and(|text| own.contains(&text.as_str()))
     })
 }

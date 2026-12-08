@@ -11,18 +11,18 @@ use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_model::{ImportRequest, Item, SourceDocument, SourceId};
 use kdlith_runtime::{
     Admission, Context, ContributionRecord, Derivation, Handlers, HostFs, ImportFailure,
-    InvocationId, InvocationIdentity, Invocations, MAX_INVOCATIONS, NormPath, SlotId, SlotValue,
-    SourceFs, snapshot_key, stable_hash, stable_hash_step,
+    InvocationId, InvocationIdentity, Invocations, MAX_INVOCATIONS, SlotId, SlotValue,
+    snapshot_key, stable_hash, stable_hash_step,
 };
 
 use crate::bind::{BindingSession, dispatch_scope};
 use crate::definition::{Definition, DefinitionKind, ProfileSelection};
 use crate::diag::{UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, record};
 use crate::digest::{bytes_hex, lines_digest};
-use crate::documents::{host_file, import_failure, read_host_text, read_text};
+use crate::documents::{import_failure, read_host_text, read_opened};
 use crate::list::record_identity;
 use crate::locations::{
-    DeclaredLocations, Home, Importer, Place, SourceTree, Sources, Target, norm,
+    DeclaredLocations, Home, Importer, Opened, Place, SourceTree, Sources, Target,
 };
 use crate::names::Sym;
 use crate::resolution::{SharedContributionResolver, failure_record, resolve};
@@ -974,6 +974,7 @@ impl<'d> DataReader<'d> {
             entering: if armed { Some(&mut enter) } else { None },
             profiling: &mut declare as Profiling<'_>,
             invocations: Invocations::new()
+                .with_host(options.fs())
                 .with_limit(options.max_invocations.unwrap_or(MAX_INVOCATIONS))
                 .with_schema_fingerprint(self.schema_fingerprint()),
             slots: def.plan.context.layout.slots().collect(),
@@ -1185,8 +1186,7 @@ impl<'a> Ahead<'a> {
 /// binding reads of the reading.
 struct Prebinding<'a> {
     def: &'a Definition,
-    tree: Arc<dyn SourceFs>,
-    relative: NormPath,
+    opened: Opened,
     shown: String,
     context: Option<Context>,
     selection: ProfileSelection,
@@ -1201,13 +1201,7 @@ struct Prebinding<'a> {
 impl Prebinding<'_> {
     fn run(self) -> Prebound {
         let def = self.def;
-        let text = read_text(
-            self.tree.as_ref(),
-            &self.relative,
-            &self.shown,
-            "document size",
-            ORIGIN,
-        )?;
+        let text = read_opened(&self.opened, &self.shown, "document size", ORIGIN)?;
         let mut read = Read::of(text);
         let context = self
             .context
@@ -2006,12 +2000,11 @@ impl Reading<'_, '_> {
             if let Some(ahead) = self.ahead.as_ref().filter(|_| targets.len() > 1) {
                 while next < targets.len() && next <= at + ahead.width {
                     let ahead_of = &targets[next];
-                    let tree = self.sources.tree(&ahead_of.place.home);
-                    let waiting = tree.map(|tree| {
+                    let opened = self.sources.opened(&ahead_of.place).ok();
+                    let waiting = opened.map(|opened| {
                         ahead.start(Prebinding {
                             def: self.reader.def,
-                            tree,
-                            relative: norm(&ahead_of.place.relative),
+                            opened,
                             shown: ahead_of.shown.clone(),
                             context: context.project(&self.slots).ok(),
                             selection: self.selection.clone(),
@@ -2067,46 +2060,33 @@ impl Reading<'_, '_> {
             target: shown.to_owned(),
             reason,
         };
+        // The entry is the host file the host located: its identity,
+        // and the path it is read by.
         let host = self.sources.host.clone();
         let located = host
             .locate(path)
             .map_err(|error| unresolved(error.message))?;
-        let (tree, file) =
-            host_file(host.as_ref(), &located).map_err(|error| unresolved(error.message))?;
-        match tree.kind(&file) {
+        match host.file_kind(&located) {
             Ok(kdlith_runtime::EntryKind::File) => {}
             Ok(_) => return Err(unresolved("not a file".to_owned())),
             Err(error) => return Err(unresolved(error.message)),
         }
-        let identity = tree
-            .identity(&file)
-            .map_err(|error| unresolved(error.message))?;
-        Ok((
-            self.sources.entry_place(&located, shown, confined),
-            identity,
-        ))
+        let place = self.sources.entry_place(&located, shown, confined);
+        Ok((place, located))
     }
 
     /// The text of a placed invocation's document, read through its
     /// source's tree.
     fn read_placed(&self, id: InvocationId, shown: &str) -> Result<String, Box<DiagnosticRecord>> {
-        let place = self.places.get(&id);
-        let tree = place.and_then(|place| self.sources.tree(&place.home));
-        match (place, tree) {
-            (Some(place), Some(tree)) => read_text(
-                tree.as_ref(),
-                &norm(&place.relative),
-                shown,
-                "document size",
-                ORIGIN,
-            ),
-            _ => Err(Box::new(
-                record(
-                    crate::diag::SOURCE_UNREADABLE,
-                    &[shown, "the document belongs to no source"],
-                    ORIGIN,
-                )
-                .with_source(shown),
+        let opened = match self.places.get(&id) {
+            Some(place) => self.sources.opened(place),
+            None => Err("the document belongs to no source".to_owned()),
+        };
+        match opened {
+            Ok(opened) => read_opened(&opened, shown, "document size", ORIGIN),
+            Err(reason) => Err(Box::new(
+                record(crate::diag::SOURCE_UNREADABLE, &[shown, &reason], ORIGIN)
+                    .with_source(shown),
             )),
         }
     }

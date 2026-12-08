@@ -3,7 +3,6 @@
 //! registered diagnostic.
 
 use std::path::Path;
-use std::sync::Arc;
 
 use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_runtime::{FsError, HostFs, ImportFailure, NormPath, SourceFs};
@@ -12,30 +11,27 @@ use crate::diag::{
     IMPORT_CYCLE, IMPORT_REPEATED, LOCATION_UNRESOLVED, SOURCE_LIMIT, SOURCE_NOT_UTF8,
     SOURCE_UNREADABLE, record,
 };
+use crate::locations::Opened;
 
 /// A document larger than this is refused before it is read.
 pub const MAX_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
 
-/// The text of the document `relative` of `tree`, shown as `shown`.
-/// `limit` names the size bound in its diagnostic; `origin` is the
-/// document's role.
-pub(crate) fn read_text(
-    tree: &dyn SourceFs,
-    relative: &NormPath,
+/// The text of a document whose size is `size`, when the backing knows
+/// it, and whose bytes `read` reads, shown as `shown`. `limit` names the
+/// size bound in its diagnostic; `origin` is the document's role.
+fn text_of(
+    size: Option<u64>,
+    read: impl FnOnce() -> Result<Vec<u8>, FsError>,
     shown: &str,
     limit: &str,
     origin: &str,
 ) -> Result<String, Box<DiagnosticRecord>> {
     let located = |record: DiagnosticRecord| Box::new(record.with_source(shown));
-    if tree
-        .size(relative)
-        .is_some_and(|size| size > MAX_DOCUMENT_BYTES)
-    {
+    if size.is_some_and(|size| size > MAX_DOCUMENT_BYTES) {
         let max = MAX_DOCUMENT_BYTES.to_string();
         return Err(located(record(SOURCE_LIMIT, &[limit, &max], origin)));
     }
-    let bytes = tree
-        .read(relative)
+    let bytes = read()
         .map_err(|error| located(record(SOURCE_UNREADABLE, &[shown, &error.message], origin)))?;
     String::from_utf8(bytes).map_err(|error| {
         let at = error.utf8_error().valid_up_to().to_string();
@@ -43,8 +39,26 @@ pub(crate) fn read_text(
     })
 }
 
-/// The text of the document the host path `path` names, read through
-/// `host` as [`read_text`] reads a tree's.
+/// The text of the document `relative` of `tree`, shown as `shown`.
+pub(crate) fn read_text(
+    tree: &dyn SourceFs,
+    relative: &NormPath,
+    shown: &str,
+    limit: &str,
+    origin: &str,
+) -> Result<String, Box<DiagnosticRecord>> {
+    text_of(
+        tree.size(relative),
+        || tree.read(relative),
+        shown,
+        limit,
+        origin,
+    )
+}
+
+/// The text of the host file `path`, read through `host` by its own
+/// path, whatever its name: a document the invocation names, a
+/// manifest, an overrides file.
 pub(crate) fn read_host_text(
     host: &dyn HostFs,
     path: &Path,
@@ -52,28 +66,26 @@ pub(crate) fn read_host_text(
     limit: &str,
     origin: &str,
 ) -> Result<String, Box<DiagnosticRecord>> {
-    let unreadable = |reason: &str| {
-        Box::new(record(SOURCE_UNREADABLE, &[shown, reason], origin).with_source(shown))
-    };
-    let located = host
-        .locate(path)
-        .map_err(|error| unreadable(&error.message))?;
-    let (tree, file) = host_file(host, &located).map_err(|error| unreadable(&error.message))?;
-    read_text(tree.as_ref(), &file, shown, limit, origin)
+    text_of(
+        host.file_size(path),
+        || host.read_file(path),
+        shown,
+        limit,
+        origin,
+    )
 }
 
-/// The tree holding the located host file `located`, and its name there.
-pub(crate) fn host_file(
-    host: &dyn HostFs,
-    located: &Path,
-) -> Result<(Arc<dyn SourceFs>, NormPath), FsError> {
-    let dir = located.parent().unwrap_or(Path::new(""));
-    let name = located
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let file = NormPath::parse(&name).map_err(|error| FsError::other(error.to_string()))?;
-    Ok((host.tree(dir), file))
+/// The text of a placed document, from where it is read.
+pub(crate) fn read_opened(
+    opened: &Opened,
+    shown: &str,
+    limit: &str,
+    origin: &str,
+) -> Result<String, Box<DiagnosticRecord>> {
+    match opened {
+        Opened::Tree(tree, relative) => read_text(tree.as_ref(), relative, shown, limit, origin),
+        Opened::Host(host, path) => read_host_text(host.as_ref(), path, shown, limit, origin),
+    }
 }
 
 /// An import the invocation stack refused, as its registered diagnostic.
