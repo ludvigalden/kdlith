@@ -123,10 +123,11 @@ and `process::Command` compile and fail only at run time, so a build
 alone finds none of them; the lane builds and runs (item F). The state
 now:
 
-- The CLI builds for the target as `kdlith-wasi`: 3.18 MB (3,177,128
+- The CLI builds for the target as `kdlith-wasi`: 3.18 MB (3,181,789
   bytes) release with the size profile of the `wasi` action
-  (`opt-level = "z"`, `lto`, `strip`, one codegen unit); the same build
-  without the profile is 6.3 MB.
+  (`opt-level = "z"`, `lto`, `strip`, one codegen unit, `panic =
+  "abort"`); the same build without the profile is 6.3 MB. 2.7 has the
+  sizes by change.
 - The shared fixture subset runs on it under Node's WASI with `/`
   preopened, and every scenario's stdout, stderr, exit code and files
   equal the native goldens byte for byte. The subset is every scenario
@@ -232,6 +233,55 @@ save at most about 25 ms per call, need `serde` on about a hundred
 engine types and a drift check against the schema text, and add a
 second source of truth. Reconsider when a host measures a startup budget
 that the current cost misses.
+
+### 2.7 Size of the WASI module
+
+The module's size is tracked by the byte count the `wasi-fixtures` lane
+prints first in its log (`kdlith-wasi.wasm: N bytes`, also `wc -c` of the
+file `relmap run kdlith.wasi --with wasi` builds). The `vet data` time
+is the median of 15 runs of a small schema and document under the
+lane's launcher (`tests/tools/kdlith-wasi/kdlith-wasi.mjs`) on one
+machine; the runs differ by a few milliseconds, so only a trend counts.
+
+| Build                                                     | Bytes     | `vet data` |
+| --------------------------------------------------------- | --------- | ---------- |
+| Before: size profile, `regex` with default features       | 3,443,481 | 122 ms     |
+| `regex` without its `perf` features                       | 3,183,038 | 119 ms     |
+| and `panic = "abort"` in the size profile                 | 3,181,789 | 114 ms     |
+
+Done:
+
+- `regex` keeps `std` and `unicode` and drops the default `perf`
+  features (`perf-dfa`, `perf-onepass`, `perf-backtrack`, `perf-inline`,
+  `perf-literal`, `perf-cache`). They change only how fast a match runs,
+  never which patterns compile or what they match, and the saving is 8%.
+  The engine's patterns are small and run on short strings, and the
+  `vet data` time did not rise.
+- `panic = "abort"` saves about 1.2 kB. A panic already ends the module
+  with a trap on `wasm32-wasip1`, and the launcher reports it as a native
+  panic, so no behaviour changes; the size profile stays the build's only
+  place for it.
+- `opt-level = "z"`, `lto`, `strip` and one codegen unit were already in
+  the profile.
+
+Measured and not done:
+
+- Dropping the Unicode features of `regex` (keeping only `unicode-case`
+  and `unicode-perl`) would save a further 227 kB (7%), but it changes
+  which patterns are accepted: `\p{...}` classes, scripts and ages stop
+  compiling. The `regex` string format documents Rust `regex` syntax, so
+  a schema may use them; the features stay.
+- `clap` without its `color` feature saves 7.5 kB (0.2%) and changes the
+  workspace's native binary too (forced colour), so it stays.
+
+Not done:
+
+- A `kdlith-wasi` without `clap` would need a second argument parser
+  for nine verbs and their shared inputs, with the same usage text and
+  error messages the fixtures pin. That is a rewrite of the CLI's front
+  end, not a feature switch; the saving is not measured.
+- `wasm-opt` is not a tool relmap's map provides, so no post-link pass
+  was tried.
 
 ## 3. Item A: the source abstraction
 
