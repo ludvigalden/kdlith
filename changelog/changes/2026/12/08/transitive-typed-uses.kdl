@@ -2,8 +2,8 @@ change transitive-typed-uses {
     summary "A change below a used schema is caught at every depth"
     category fixed
     impact public
-    touches "pkg/rs/engine" "pkg/rs/codegen" "pkg/rs/cli" "input:fixtures" "context" \
-            "context.internal"
+    touches "pkg/rs/engine" "pkg/rs/codegen" "pkg/rs/cli" "pkg/rs/diagnostic" \
+            "input:fixtures" "context" "context.internal"
     commit "d15eb3b260bae60fa0646daf7453864eca239b1e"
     commit "0e929ea2a7d23a135db9f05543cf5110ee81862b"
     commit "c26cecde95b7dab4daf4e3b38b5fee42d6a8762c"
