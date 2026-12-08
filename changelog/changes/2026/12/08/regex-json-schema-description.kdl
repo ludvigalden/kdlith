@@ -1,0 +1,13 @@
+change regex-json-schema-description {
+    summary "A regex format's JSON Schema says it is a Rust regular expression"
+    category changed
+    impact public
+    touches "pkg/rs/engine" "input:fixtures" "context" "context.internal"
+    commit "eebb302afd26d12058fd932ca52a26ae1dbaaa11"
+    commit "96eb4ce31c6d3c8c97aca5e57f07383fbc87bcb7"
+    detail """
+        A field with the regex format exports a description naming the regex crate's \
+        syntax. It still carries no JSON Schema format keyword, because the keyword \
+        means an ECMA-262 pattern and the two dialects differ in both directions.
+        """
+}

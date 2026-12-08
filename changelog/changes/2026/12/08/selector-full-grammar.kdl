@@ -1,0 +1,17 @@
+change selector-full-grammar {
+    summary "The selector format accepts the full Selectors Level 4 grammar"
+    category changed
+    impact public
+    touches "pkg/rs/engine" "input:meta-schema" "input:fixtures" "context" \
+            "context.internal"
+    commit "b89d19f3bd35b24568f2a8ad3abafe142096da05"
+    commit "3d43a8080a24c51560a90a29c3bc353e79eaabfe"
+    detail """
+        The selector format, which validated a documented subset, now checks every \
+        syntactic form of Selectors Level 4: namespaces, attribute flags, escapes, \
+        functional pseudo-classes and pseudo-elements, nesting and the column \
+        combinator. Pseudo-class and pseudo-element names are not checked, only their \
+        syntax. A pseudo-element ends its selector, and comments are skipped inside a \
+        compound.
+        """
+}
