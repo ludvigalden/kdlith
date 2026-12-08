@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "The consumer module's minimal data example (data/examples/shop_data.kdl) vets clean against the minimal schema example (authoring/examples/shop_schema.kdl)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/../../context/profiles/usage/packages/authoring/examples/shop_schema.kdl",
+    "{fx-suite}/../../context/profiles/usage/packages/data/examples/shop_data.kdl"
+  ],
+  "expect": {
+    "exit": 0
+  }
+}

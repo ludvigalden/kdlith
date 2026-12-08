@@ -1,19 +1,25 @@
 schema shop version="1" {
     types {
-        string Sku pattern="^[A-Z]{2}[0-9]{4}$"
+        string Sku {
+            pattern "^[A-Z]{2}[0-9]{4}$"
+        }
         enum Mode {
-            variant light
-            variant dark
+            member light
+            member dark
+        }
+        object Label {
+            field text String
         }
         object Card {
             field title String
             field mode "optional<Mode>"
-            field labels "map<String>"
+            field labels "list<Label>"
         }
     }
-    node catalog role=container
-    node deck role=record type=Card {
-        parents catalog
+    node catalog role=container {
+        children deck
+    }
+    node deck role=record type=Card parent=catalog {
         field title arg=0
         field mode property=mode
         field labels {
@@ -23,14 +29,14 @@ schema shop version="1" {
         }
         children label min-occurs=0 max-occurs=2
     }
-    node label type=String {
+    node label role=record type=Label parent=deck {
         field text arg=0
     }
     context {
         slot region String
     }
     node set-region role=context-control {
-        field region arg=0
+        field region String arg=0
         effects target=following {
             set region field=region
         }
