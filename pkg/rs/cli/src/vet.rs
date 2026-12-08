@@ -481,8 +481,19 @@ impl DataOptions {
         extensions: &Extensions,
     ) -> Result<Definition, Vec<DiagnosticRecord>> {
         let governing = self.governing(extensions)?;
+        self.load_schema_under(&governing, schema, extensions)
+    }
+
+    /// [`DataOptions::load_schema`] under a governing meta-schema the
+    /// caller already compiled.
+    fn load_schema_under(
+        &self,
+        governing: &Definition,
+        schema: &Path,
+        extensions: &Extensions,
+    ) -> Result<Definition, Vec<DiagnosticRecord>> {
         load_schema_with(
-            &governing,
+            governing,
             &[schema],
             extensions,
             CheckScope::Complete,
@@ -563,6 +574,7 @@ impl DataOptions {
     fn raw_options(
         &self,
         schema: Option<&Path>,
+        governing: &Definition,
         definition: &Definition,
         extensions: &Extensions,
         read_options: ReadOptions,
@@ -571,11 +583,9 @@ impl DataOptions {
             return read_options;
         }
         let read_options = read_options.with_raw_validation(self.raw);
-        match (schema, self.governing(extensions)) {
-            (Some(file), Ok(governing)) => {
-                with_raw_uses(&governing, &[file], extensions, definition, read_options)
-            }
-            _ => read_options,
+        match schema {
+            Some(file) => with_raw_uses(governing, &[file], extensions, definition, read_options),
+            None => read_options,
         }
     }
 
@@ -657,12 +667,17 @@ pub(crate) fn stream_data_then(
     ) -> ExitStatus,
 ) -> ExitStatus {
     let extensions = options.extensions();
-    let loaded = match schema {
-        None => options.governing(&extensions),
-        Some(file) => options.load_schema(file, &extensions),
-    };
-    let definition = match loaded {
-        Ok(definition) => definition,
+    // The governing meta-schema compiles once and serves the schema
+    // load and the raw-use resolution alike.
+    let governed = options.governing(&extensions).and_then(|governing| {
+        let loaded = match schema {
+            Some(file) => Some(options.load_schema_under(&governing, file, &extensions)?),
+            None => None,
+        };
+        Ok((governing, loaded))
+    });
+    let (governing, loaded) = match governed {
+        Ok(pair) => pair,
         Err(records) => {
             return schema_hint::on_failure(
                 schema,
@@ -671,17 +686,20 @@ pub(crate) fn stream_data_then(
             );
         }
     };
+    let definition = loaded.as_ref().unwrap_or(&governing);
     let read_options = match options.read_options_for(entries) {
-        Ok(read_options) => options.raw_options(schema, &definition, &extensions, read_options),
-        Err(status) => return finish(Some(&definition), &[], None, status),
+        Ok(read_options) => {
+            options.raw_options(schema, &governing, definition, &extensions, read_options)
+        }
+        Err(status) => return finish(Some(definition), &[], None, status),
     };
-    let reader = options.reader(&definition);
+    let reader = options.reader(definition);
     let mut records: Vec<DiagnosticRecord> = Vec::new();
     let mut out = stdout();
     let mut written = true;
     let gating = options.scope == CheckScope::Complete;
     let linking = gating || report_links;
-    let mut inputs = LinkInputs::new(&definition);
+    let mut inputs = LinkInputs::new(definition);
     let mut sink = |item: Item| {
         if let Item::Diagnostic(record) = &item {
             records.push((**record).clone());
@@ -729,7 +747,7 @@ pub(crate) fn stream_data_then(
         report,
         documents: &inputs.documents,
     });
-    let status = finish(Some(&definition), &contexts, linked, status);
+    let status = finish(Some(definition), &contexts, linked, status);
     schema_hint::on_failure(schema, entries, status)
 }
 
