@@ -31,6 +31,10 @@ pub(crate) struct RunEnv<'a> {
     /// Whether kdlith reads through the in-memory backing
     /// (`--fx-fs mem`): every run goes through the embedded helper.
     pub(crate) mem: bool,
+    /// Whether `--fx-kdlith` runs kdlith's WASI build (`--fx-fs wasi`):
+    /// an embedded pair then runs the native helper first and the
+    /// WASI run last, so the files judged are the WASI build's.
+    pub(crate) wasi: bool,
 }
 
 /// Run the processor in `cwd` with the invocation's argv and judge it.
@@ -57,7 +61,7 @@ pub(crate) fn execute(
         // The pair: the same command line, its sources registered as
         // directories through the binary, then as embedded files through
         // the helper. Any difference fails before the expectation is
-        // judged against the embedded run.
+        // judged against the last of the two runs.
         let mut sourced = args.clone();
         let mut helper = Vec::with_capacity(args.len() + invocation.embedded.len() + 2);
         if env.mem {
@@ -70,14 +74,27 @@ pub(crate) fn execute(
         }
         helper.push("--".to_owned());
         helper.extend(args);
-        let dir_run = if env.mem {
-            let mut mem = vec![MEM_FLAG.to_owned(), "--".to_owned()];
-            mem.extend(sourced);
-            spawn(&helper_path, &mem, cwd, env, stdin)?
-        } else {
-            spawn(env.kdlith, &sourced, cwd, env, stdin)?
+        let run_dir = || {
+            if env.mem {
+                let mut mem = vec![MEM_FLAG.to_owned(), "--".to_owned()];
+                mem.extend(sourced.clone());
+                spawn(&helper_path, &mem, cwd, env, stdin)
+            } else {
+                spawn(env.kdlith, &sourced, cwd, env, stdin)
+            }
         };
-        let embedded_run = spawn(&helper_path, &helper, cwd, env, stdin)?;
+        // Both runs leave their files in the one copy, so the last run
+        // is the one whose files are judged: the embedded run, or under
+        // `--fx-fs wasi` the WASI build's directory run (the streams
+        // judged are the embedded run's either way, since a directory
+        // run's sources digest names directories, not embedded files).
+        let (dir_run, embedded_run) = if env.wasi {
+            let embedded_run = spawn(&helper_path, &helper, cwd, env, stdin)?;
+            (run_dir()?, embedded_run)
+        } else {
+            let dir_run = run_dir()?;
+            (dir_run, spawn(&helper_path, &helper, cwd, env, stdin)?)
+        };
         let names: Vec<&str> = invocation
             .embedded
             .iter()

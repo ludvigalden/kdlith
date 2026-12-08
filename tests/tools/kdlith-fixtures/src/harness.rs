@@ -222,6 +222,7 @@ fn run_trials(
                 keep_failed: opts.keep_failed,
                 kept: Arc::clone(&kept),
                 mem: opts.mem(),
+                wasi: opts.wasi(),
             };
             let excluded = (opts.mem() && outcome::mem_excluded(&entry.dir).is_some())
                 || (opts.wasi() && outcome::wasi_excluded(&entry.dir).is_some());
@@ -264,6 +265,7 @@ struct TrialCtx {
     keep_failed: bool,
     kept: Arc<Mutex<Vec<PathBuf>>>,
     mem: bool,
+    wasi: bool,
 }
 
 impl TrialCtx {
@@ -282,6 +284,7 @@ impl TrialCtx {
             bin_dir: &self.run_dir.bin_dir(),
             root_fd: &self.root_fd,
             mem: self.mem,
+            wasi: self.wasi,
         };
         let result = match &scenario {
             crate::scenario::Scenario::Invoke(invocation) => {
