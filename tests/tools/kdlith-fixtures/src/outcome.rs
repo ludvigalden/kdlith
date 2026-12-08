@@ -563,6 +563,46 @@ pub(crate) fn mem_excluded(dir: &Path) -> Option<&'static str> {
     None
 }
 
+// ---- the `--fx-fs wasi` subset ---------------------------------------------
+
+/// Why a scenario is outside the WASI subset, or `None` when it runs:
+/// `--fx-kdlith` is then a launcher running kdlith's WASI build under
+/// Node's WASI, and the scenario's streams, exit and files must be byte
+/// for byte those the native goldens pin. The rule: a scenario that
+/// reads and writes files under its own directory through the verbs
+/// the WASI build has runs; one that needs more is out.
+pub(crate) fn wasi_excluded(dir: &Path) -> Option<&'static str> {
+    // A manifest that fails to load runs, and fails loudly, as ever.
+    let scenario = crate::scenario::load(dir).ok()?;
+    match &scenario {
+        crate::scenario::Scenario::Oracle(_) => {
+            return Some("a codegen oracle drives cargo and the kdlith binary, not a reading");
+        }
+        crate::scenario::Scenario::Invoke(invocation) => {
+            if invocation.args.first().map(String::as_str) == Some("gen") {
+                return Some("the WASI build has no gen (it writes and builds a crate)");
+            }
+        }
+    }
+    if pins_errno(dir) {
+        return Some(
+            "a golden pins the host's own error number (os error N), which WASI numbers differently",
+        );
+    }
+    None
+}
+
+/// Whether a file of the scenario pins an errno (`(os error N)`): the
+/// number is the host's, and WASI's `ENOENT` is not Linux's.
+fn pins_errno(dir: &Path) -> bool {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    read.flatten().any(|entry| {
+        std::fs::read_to_string(entry.path()).is_ok_and(|text| text.contains("(os error "))
+    })
+}
+
 /// Why a run's command does disk access of the CLI's own, which the
 /// host backing does not serve (it reads; it does not write or keep a
 /// store), so the `--fx-fs mem` run stays in the scenario's copy:

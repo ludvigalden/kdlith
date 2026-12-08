@@ -23,7 +23,7 @@ pub(crate) const EXIT_USAGE: u8 = 2;
 
 const USAGE: &str = "usage: kdlith-fixtures --fx-suite <dir> --fx-kdlith <path> \
 [--fx-scratch-root <dir>] [--fx-filter <substr>] [--fx-heavy] [--fx-list] \
-[--fx-keep-failed] [--fx-fs std|mem] [libtest-mimic options]";
+[--fx-keep-failed] [--fx-fs std|mem|wasi] [libtest-mimic options]";
 
 /// Run the harness CLI over argv and return the process exit code.
 pub(crate) fn run(argv: &[String]) -> u8 {
@@ -223,7 +223,8 @@ fn run_trials(
                 kept: Arc::clone(&kept),
                 mem: opts.mem(),
             };
-            let excluded = opts.mem() && outcome::mem_excluded(&entry.dir).is_some();
+            let excluded = (opts.mem() && outcome::mem_excluded(&entry.dir).is_some())
+                || (opts.wasi() && outcome::wasi_excluded(&entry.dir).is_some());
             Trial::test(entry.name, move || ctx.run()).with_ignored_flag(excluded)
         })
         .collect();
