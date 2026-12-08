@@ -237,7 +237,10 @@ repo kdlith {
     // finds neither. The two uses that remain are gated off the WASI
     // target (the engine's `--threads` binding by `cfg!(target_os =
     // "wasi")`, the CLI's threaded `fmt` by the `codegen` feature the
-    // WASI build leaves off) and are named here; any other is a finding.
+    // WASI build leaves off) and carry the marker comment `// wasi-closure:
+    // gated` on their line or the line before; any other is a finding, in those files too.
+    // A bare `spawn(` after `use std::thread::spawn` is caught at the
+    // `use`; a spawn through a re-export of another crate is not.
     // The gate fails closed like the one above.
     action wasi-closure kind=lint {
         about """
@@ -247,13 +250,18 @@ repo kdlith {
         on repo
         inputs "pkg/rs/*/src/**"
         check "sh" "-c" """
-            found=$(grep -rnE --include='*.rs' 'thread::(spawn|scope|Builder)|process::Command|Command::new' pkg/rs/engine/src pkg/rs/runtime/src pkg/rs/cli/src pkg/rs/schema-kdl/src pkg/rs/model/src pkg/rs/parse/src pkg/rs/format/src pkg/rs/diagnostic/src)
+            found=$(grep -rnE --include='*.rs' 'thread::[^;]*(spawn|scope|Builder)|process::[^;]*Command|Command::new' pkg/rs/engine/src pkg/rs/runtime/src pkg/rs/cli/src pkg/rs/schema-kdl/src pkg/rs/model/src pkg/rs/parse/src pkg/rs/format/src pkg/rs/diagnostic/src)
             status=$?
             if [ "$status" -gt 1 ]; then
                 echo "wasi-closure: grep failed with exit $status" >&2
                 exit 2
             fi
-            found=$(echo "$found" | grep -v -e '^$' -e '^pkg/rs/engine/src/data.rs:[0-9]*: *std::thread::scope(' -e '^pkg/rs/cli/src/fmt.rs:[0-9]*: *std::thread::scope(')
+            # A use is allowed by the marker on its line or on the line before.
+            found=$(echo "$found" | grep -v '^$' | while IFS=: read -r file line rest; do
+                if ! (sed -n "$line"p "$file"; sed -n "$((line - 1))"p "$file") | grep -q '// wasi-closure: gated$'; then
+                    echo "$file:$line:$rest"
+                fi
+            done)
             if [ -n "$found" ]; then
                 echo "$found"
                 exit 1

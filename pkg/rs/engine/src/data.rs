@@ -961,6 +961,7 @@ impl<'d> DataReader<'d> {
         }
         let (jobs, queue) = mpsc::channel::<Job<'d>>();
         let queue = Mutex::new(queue);
+        // wasi-closure: gated
         std::thread::scope(|scope| {
             for _ in 1..threads {
                 scope.spawn(|| {
