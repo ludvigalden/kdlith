@@ -21,8 +21,8 @@ use crate::definition::Definition;
 use crate::diag::UNKNOWN_TYPE;
 use crate::names::Sym;
 use crate::types::{
-    AssetDecl, Builtin, CodecDecl, Constraint, FormatRule, ObjectType, Sensitivity, StringFormat,
-    StringType, TextLayout, TypeDecl, TypeExpr, TypeId, TypeKind, UnionType,
+    AssetDecl, Builtin, CodecDecl, Constraint, FormatRule, ObjectType, RAW_KDL, Sensitivity,
+    StringFormat, StringType, TextLayout, TypeDecl, TypeExpr, TypeId, TypeKind, UnionType,
 };
 
 /// The dialect a projection declares in `$schema`.
@@ -46,7 +46,8 @@ impl Definition {
     /// a union a `oneOf` of its variants, and a secret field is
     /// `writeOnly`. A string type's pattern is anchored whole-string, as
     /// the engine matches it. A codec or asset projects to its wire
-    /// type, a string, with a `description`.
+    /// type, a string, with a `description`; a raw-kdl field is a string
+    /// with `contentMediaType` `application/kdl`.
     ///
     /// # Errors
     ///
@@ -222,8 +223,10 @@ impl Projector {
         id: TypeId,
         key: &str,
     ) -> Result<Json, Box<DiagnosticRecord>> {
-        if let TypeKind::Builtin(builtin) = declared(scope, id)?.kind {
-            return Ok(builtin_schema(builtin));
+        match declared(scope, id)?.kind {
+            TypeKind::Builtin(builtin) => return Ok(builtin_schema(builtin)),
+            TypeKind::RawKdl => return Ok(raw_kdl_schema()),
+            _ => {}
         }
         if self.defs.contains_key(key) {
             self.referenced.insert(key.to_owned());
@@ -254,13 +257,12 @@ impl Projector {
                 "type": "string",
                 "enum": enumeration.members.iter().map(|member| json!(member.name)).collect::<Vec<_>>(),
             }),
-            TypeKind::Object(object) => self.object(scope, object)?,
+            TypeKind::Object(object) => self.object(scope, decl.name, object)?,
             TypeKind::Union(union) => self.union(scope, union)?,
             TypeKind::Map(map) => self.map(scope, &map.key, &map.value)?,
             TypeKind::Codec(codec) => codec_schema(scope, codec),
             TypeKind::Asset(asset) => asset_schema(asset),
-            // A raw node projects to its text, and is one arm here:
-            // `{"type": "string", "contentMediaType": "application/kdl"}`.
+            TypeKind::RawKdl => raw_kdl_schema(),
         };
         self.defs.insert(key.to_owned(), body);
         Ok(())
@@ -269,6 +271,7 @@ impl Projector {
     fn object(
         &mut self,
         scope: Scope<'_>,
+        owner: Sym,
         object: &ObjectType,
     ) -> Result<Json, Box<DiagnosticRecord>> {
         let mut properties = Map::new();
@@ -277,6 +280,11 @@ impl Projector {
             let (inner, optional) = strip_optional(&field.ty);
             let mut schema = self.expr(scope, inner)?;
             if let Json::Object(members) = &mut schema {
+                if is_raw_kdl(scope, inner)
+                    && let Some(description) = raw_description(scope, owner, field.name)
+                {
+                    members.insert("description".to_owned(), json!(description));
+                }
                 if let Some(description) = &field.description {
                     members.insert("description".to_owned(), json!(description));
                 }
@@ -384,6 +392,49 @@ fn declared<'d>(scope: Scope<'d>, id: TypeId) -> Result<&'d TypeDecl, Box<Diagno
         .types
         .get(id)
         .ok_or_else(|| unknown_type(&format!("#{}", id.index())))
+}
+
+/// The projection of a raw subtree: its text, a KDL document's children.
+fn raw_kdl_schema() -> Json {
+    json!({"type": "string", "contentMediaType": "application/kdl"})
+}
+
+fn is_raw_kdl(scope: Scope<'_>, ty: &TypeExpr) -> bool {
+    matches!(ty, TypeExpr::Named(sym) if scope.def.names.resolve(*sym) == RAW_KDL)
+}
+
+/// What the raw bindings that fill `field` of the object type `owner`
+/// agree on: `KDL validated by used schema NS (profile P)`. Nothing
+/// when no binding names a schema, or when the bindings disagree.
+fn raw_description(scope: Scope<'_>, owner: Sym, field: Sym) -> Option<String> {
+    let mut named: Option<(Sym, Option<Sym>)> = None;
+    for (_, decl) in scope.def.bindings.iter() {
+        if decl.ty != Some(owner) {
+            continue;
+        }
+        let Some((filled, schema, profile)) = crate::compile::raw_binding(decl) else {
+            continue;
+        };
+        if filled.name != field {
+            continue;
+        }
+        let schema = schema?;
+        match named {
+            None => named = Some((schema, profile)),
+            Some(earlier) if earlier == (schema, profile) => {}
+            Some(_) => return None,
+        }
+    }
+    let (schema, profile) = named?;
+    let names = &scope.def.names;
+    Some(match profile {
+        Some(profile) => format!(
+            "KDL validated by used schema {} (profile {})",
+            names.resolve(schema),
+            names.resolve(profile)
+        ),
+        None => format!("KDL validated by used schema {}", names.resolve(schema)),
+    })
 }
 
 fn builtin_schema(builtin: Builtin) -> Json {
