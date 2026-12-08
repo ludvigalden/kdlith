@@ -9,6 +9,7 @@ repo kdlith {
 
     import "$relmap/profiles/core/tools.kdl"
     import "$relmap/profiles/rust/tools.kdl"
+    import "$relmap/profiles/node/tools.kdl"
     import "$relmap/profiles/security/tools.kdl"
 
     // Everything; the fixture corpus holds Cargo crates that are data
@@ -82,6 +83,28 @@ repo kdlith {
         }
     }
 
+    // The CLI as a WASI command (wasm32-wasip1): kdlith-cli without code
+    // generation and the threaded `fmt` path. The action fixes its target,
+    // so `rust.check` and the native builds keep theirs:
+    // `relmap run kdlith.wasi --with wasi`.
+    action wasi kind=build tool=rust.cargo {
+        about "Builds kdlith as a WASI command (wasm32-wasip1)"
+        on repo
+        exclusive "cargo-build-dir"
+        label "wasi"
+        option target about="The target the build is for" fixed="wasm32-wasip1"
+        run "cargo" "build" "--locked" "--release" "--message-format=json" "--target" \
+                "{option.target}" "-p" "kdlith-wasi" {
+            ok 0
+            findings 101
+            parse rust.diagnostics
+            capture key="target.name" value="executable" {
+                where "reason" equals="compiler-artifact"
+                where "executable" exists=#true
+            }
+        }
+    }
+
     // ---- tests --------------------------------------------------------------
 
     // The harness is a libtest-mimic program: one JSON event stream,
@@ -123,6 +146,25 @@ repo kdlith {
             parse rust.libtest-json path="tests/fixtures/{name}"
         }
         needs kdlith.bins
+    }
+
+    // The WASI smoke: the WASI build over a small committed scenario under
+    // Node's WASI, its streams and exit code compared with goldens made by
+    // the native build. On request, with the build.
+    action wasi-smoke kind=test tool=node.node {
+        about "Runs the WASI smoke scenario against the WASI build"
+        on repo
+        timeout "10m"
+        attach "tools/kdlith-wasi" "tests/tools/kdlith-wasi"
+        inputs "tests/fixtures/wasi/**"
+        label "wasi"
+        run "node" "--no-warnings" "tests/tools/kdlith-wasi/smoke.mjs" \
+                "{capture.wasi.kdlith-wasi}" "tests/fixtures/wasi/smoke" {
+            ok 0
+            findings 1
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.wasi
     }
 
     // The heavy tier, on request (`--with heavy`): every scenario, the

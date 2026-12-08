@@ -1,0 +1,37 @@
+// The WASI smoke schema: a context slot, a record reading it, an
+// importable record, and a source-import node, so one run exercises
+// the relative import and the binding.
+schema smoke version="1" {
+    types {
+        string Locale {
+            format kebab-case
+        }
+        object Part {
+            field id String
+        }
+        object Stamp {
+            field at Locale
+        }
+    }
+    context {
+        slot locale Locale namespace=defaults
+    }
+    node part role=record type=Part {
+        field id arg=0
+    }
+    node stamp role=record type=Stamp {
+        field at context=locale
+    }
+    node locale role=context-control {
+        field value Locale arg=0
+        effects target=following {
+            set locale field=value
+        }
+    }
+    node use role=source-import {
+        field path String arg=0
+    }
+    document {
+        following locale part stamp use
+    }
+}
