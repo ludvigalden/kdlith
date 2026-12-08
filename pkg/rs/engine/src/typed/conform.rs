@@ -37,6 +37,7 @@ impl fmt::Display for Disagreement {
 pub(crate) fn run<T>(def: &Definition, declarations: &Declarations<T>) -> Vec<Disagreement> {
     let mut found = Vec::new();
     root(&mut found, def, declarations);
+    uses(&mut found, def, declarations);
     types(&mut found, def, declarations);
     nodes(&mut found, def, declarations);
     slots(&mut found, def, declarations);
@@ -62,6 +63,38 @@ fn root<T>(found: &mut Vec<Disagreement>, def: &Definition, declarations: &Decla
             "definition",
             format!("reads {ours}, given {theirs}"),
         ));
+    }
+}
+
+/// A reused type is the extern crate's own, so it is only as right as
+/// the definition that crate was generated from: the used schema
+/// resolved now must be that definition.
+fn uses<T>(found: &mut Vec<Disagreement>, def: &Definition, declarations: &Declarations<T>) {
+    for (namespace, digest) in declarations.uses {
+        let subject = format!("use {namespace}");
+        let current = def
+            .uses
+            .iter()
+            .find(|decl| def.names.resolve(decl.namespace) == *namespace)
+            .and_then(|decl| decl.resolved.as_ref());
+        match current {
+            None => found.push(Disagreement::new(
+                subject,
+                "reused from an extern crate, but the definition has no resolved use of it",
+            )),
+            Some(resolved) => {
+                let now = resolved.definition.digest();
+                if now != *digest {
+                    found.push(Disagreement::new(
+                        subject,
+                        format!(
+                            "its reused types were generated from definition digest {digest}, \
+                             and the used schema resolves to digest {now}"
+                        ),
+                    ));
+                }
+            }
+        }
     }
 }
 
