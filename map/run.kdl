@@ -96,6 +96,7 @@ repo kdlith {
         env CARGO_PROFILE_RELEASE_LTO "true"
         env CARGO_PROFILE_RELEASE_STRIP "symbols"
         env CARGO_PROFILE_RELEASE_CODEGEN_UNITS "1"
+        env CARGO_PROFILE_RELEASE_PANIC "abort"
         exclusive "cargo-build-dir"
         label "wasi"
         option target about="The target the build is for" fixed="wasm32-wasip1"
