@@ -1,3 +1,5 @@
+// The first release the relmap workflow publishes: its tag and archives are
+// built at the commit that last touched this record.
 release kdlith version="0.5.0" channel=stable {
     summary "Schema uses, raw subtrees, extern crates"
     paragraph """
