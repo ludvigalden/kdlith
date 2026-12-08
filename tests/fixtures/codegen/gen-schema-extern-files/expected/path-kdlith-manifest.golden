@@ -6,7 +6,7 @@
 #@ crate host-kdl
 #@ definition "host" version="1"
 #@ packaging path
-#@ use probe version="0" digest="sha256:5b88a5a0387bba747b6fe274862306ce5d894718d906bd24d1cf67e6b65363a6"
+#@ use probe version="0" digest="sha256:5b88a5a0387bba747b6fe274862306ce5d894718d906bd24d1cf67e6b65363a6" definition="63241196d368cb2a"
 Cargo.toml
 kdlith-manifest
 src/bindings/host_kdl.rs

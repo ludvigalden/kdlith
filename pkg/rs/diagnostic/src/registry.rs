@@ -1263,9 +1263,9 @@ pub const CODES: &[CodeDefinition] = &[
         label: "extern-crate-mismatch",
         severity: Severity::Error,
         exit_class: 1,
-        trigger: "gen schema finds that the extern crate named for a namespace records, in its kdlith-manifest, a different definition than the used schema resolves to now: another name, another version, another digest, or none recorded; or its #@ use line for one of the used schema's own typed uses records another version or tree digest than that use resolves to now, or none",
+        trigger: "gen schema finds that the extern crate named for a namespace records, in its kdlith-manifest, a different definition than the used schema resolves to now: another name, another version, another digest, or none recorded; or its #@ use line for one of the used schema's own typed uses records another version or definition digest than that use resolves to now, or none",
         message_template: "extern crate <crate> for namespace <namespace> records <recorded>, and used schema <used> resolves to <expected>: <reason>",
-        correction: "Regenerate the extern crate from the used schema as it resolves now (with --record-digest), or point the use at the schema the extern crate was generated from",
+        correction: "Regenerate the extern crate from the used schema as it resolves now (with --record-digest), or point the use at the schema the extern crate was generated from; for a used schema's own use, regenerate the crates from the bottom up, that use's schema's crate first, then each crate above it, then this one",
         retired: false,
     },
     CodeDefinition {

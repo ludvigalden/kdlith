@@ -1,7 +1,7 @@
 {
   "binary": "kdlith",
   "kind": "codegen-oracle",
-  "description": "gen schema --extern writes the reuse into the generated crate and nowhere else, pinned byte for byte in both spellings of the dependency: under --kdlith-workspace the extern crate is a member found beside the output crate and is named { workspace = true }, under --kdlith-path it is the crate --extern-path names and is named { path = ... } verbatim; either way Cargo.toml carries the dependency after the kdlith ones and the --crate-version, the types module re-exports each type the schema reuses under its namespaced alias after the glob re-exports (ProbeSize before ProbeViewport) and declares none of them, and the manifest records the digest of the used schema's tree on a use line after the packaging line",
+  "description": "gen schema --extern writes the reuse into the generated crate and nowhere else, pinned byte for byte in both spellings of the dependency: under --kdlith-workspace the extern crate is a member found beside the output crate and is named { workspace = true }, under --kdlith-path it is the crate --extern-path names and is named { path = ... } verbatim; either way Cargo.toml carries the dependency after the kdlith ones and the --crate-version, the types module re-exports each type the schema reuses under its namespaced alias after the glob re-exports (ProbeSize before ProbeViewport) and declares none of them, and the manifest records the digest of the used schema's tree and of its compiled definition on a use line after the packaging line",
   "form": "schema",
   "entrypoint": "inputs/host.kdl",
   "crate": "host-kdl",

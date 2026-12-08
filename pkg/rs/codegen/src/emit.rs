@@ -182,7 +182,7 @@ impl Emission<'_> {
         if self.kind == DefinitionKind::MetaSchema {
             files.push(("build.rs".to_owned(), self.build_rs()));
         }
-        let uses: Vec<(String, String, String)> = self
+        let uses: Vec<(String, String, String, String)> = self
             .plan
             .externs
             .iter()
@@ -191,12 +191,14 @@ impl Emission<'_> {
                     ext.namespace.clone(),
                     ext.version.clone(),
                     ext.digest.clone(),
+                    ext.definition_digest.clone(),
                 ))
                 .chain(ext.transitive.iter().map(|pin| {
                     (
                         format!("{}.{}", ext.namespace, pin.path),
                         pin.version.clone(),
                         pin.digest.clone(),
+                        pin.definition_digest.clone(),
                     )
                 }))
             })

@@ -480,7 +480,11 @@ fn check_definition(
 
 /// The `KDLITH-GEN010` refusal of an extern crate whose manifest does
 /// not record one of the used schema's own typed uses as it resolves
-/// now: the crate's types were generated against another schema there.
+/// now: the crate's types were generated against another definition
+/// there. The use is compared by its version and definition digest,
+/// not its tree digest: a change in the tree that leaves the definition
+/// alone (an unrelated file, a link read one way or the other) changes
+/// no type, and each use below it is compared on its own line.
 fn check_use(
     crate_name: &str,
     namespace: &str,
@@ -488,15 +492,30 @@ fn check_use(
     pin: &TransitiveUse,
     used: &Definition,
 ) -> Result<(), Error> {
-    let expected = use_line(&pin.path, &pin.version, &pin.digest);
+    let expected = format!(
+        "use {} version={} definition={}",
+        pin.path,
+        crate::manifest::quoted(&pin.version),
+        crate::manifest::quoted(&pin.definition_digest)
+    );
     let found = recorded.iter().find(|(path, _)| *path == pin.path);
     let reason = match found {
-        Some((_, line)) if *line == expected => return Ok(()),
-        Some(_) => {
-            "the crate was generated against another tree of the schema this use names: \
-             regenerate it, after that schema's own crate"
-        }
         None => "the crate records no such use: regenerate it with this kdlith",
+        Some((_, line)) => match (field(line, "version"), field(line, "definition")) {
+            (_, None) => {
+                "the crate records no definition digest for this use: regenerate it with \
+                 this kdlith"
+            }
+            (Some(version), Some(digest))
+                if version == pin.version && digest == pin.definition_digest =>
+            {
+                return Ok(());
+            }
+            _ => {
+                "the crate was generated against another definition of the schema this use \
+                 names: regenerate the crates from the bottom up, that schema's own crate first"
+            }
+        },
     };
     let shown = found.map_or_else(|| format!("no use {}", pin.path), |(_, line)| line.clone());
     let label = format!("{namespace}.{}", pin.path);
@@ -506,13 +525,35 @@ fn check_use(
     )))
 }
 
-/// A manifest's `#@ use` line, without its `#@ ` prefix.
-pub(crate) fn use_line(path: &str, version: &str, digest: &str) -> String {
+/// A manifest's `#@ use` line, without its `#@ ` prefix: the path, the
+/// version the use states, the digest of its tree, and the digest of the
+/// definition it resolves to.
+pub(crate) fn use_line(path: &str, version: &str, digest: &str, definition: &str) -> String {
     format!(
-        "use {path} version={} digest={}",
+        "use {path} version={} digest={} definition={}",
         crate::manifest::quoted(version),
-        crate::manifest::quoted(digest)
+        crate::manifest::quoted(digest),
+        crate::manifest::quoted(definition)
     )
+}
+
+/// The value of the quoted field `key="…"` of a provenance line.
+fn field(line: &str, key: &str) -> Option<String> {
+    let start = line.find(&format!(" {key}=\""))? + key.len() + 2;
+    let rest = &line[start..];
+    let mut end = None;
+    let mut escaped = false;
+    for (at, c) in rest.char_indices().skip(1) {
+        match c {
+            '\\' if !escaped => escaped = true,
+            '"' if !escaped => {
+                end = Some(at);
+                break;
+            }
+            _ => escaped = false,
+        }
+    }
+    unquote(&rest[..=end?])
 }
 
 /// The `KDLITH-GEN012` refusal of a typed use no `--extern` names.
@@ -622,7 +663,11 @@ fn package_name(dir: &Path) -> Option<String> {
 
 /// The names of the crates the crate at `dir` depends on: the keys of
 /// its `Cargo.toml`'s `[dependencies]` table, and the tables named
-/// `[dependencies.NAME]`, as a generated manifest spells them.
+/// `[dependencies.NAME]`, as a generated manifest spells them. kdlith
+/// links no TOML library, so this reads a generated crate's plain lines
+/// only: a quoted key, a `package =` rename and a `[target.….dependencies]`
+/// table are missed, and a hand-written crate spelling its dependency so
+/// can be refused as not depending on it (`KDLITH-GEN015`).
 fn dependency_names(dir: &Path) -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(dir.join("Cargo.toml")) else {
         return Vec::new();
@@ -655,9 +700,8 @@ fn recorded_uses(manifest: &Path) -> Vec<(String, String)> {
     };
     text.lines()
         .filter_map(|line| line.strip_prefix("#@ "))
-        .filter(|line| line.starts_with("use "))
         .filter_map(|line| {
-            let path = line["use ".len()..].split(' ').next()?;
+            let path = line.strip_prefix("use ")?.split(' ').next()?;
             Some((path.to_owned(), line.to_owned()))
         })
         .collect()
