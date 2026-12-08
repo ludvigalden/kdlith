@@ -390,6 +390,19 @@ pub fn default_host_at(base: Option<&Path>) -> Arc<dyn HostFs> {
     if let Some(host) = DEFAULT.with(|default| default.borrow().clone()) {
         return host;
     }
+    platform_host_at(base)
+}
+
+/// The platform's own host backing, whatever a thread's default is:
+/// [`StdHost`], or [`PreopenHost`] when the target OS is WASI. What
+/// writes to the real filesystem (`fmt`) resolves links through it, not
+/// through a reading's host, which an embedder may have replaced by one
+/// with no links.
+pub fn platform_host() -> Arc<dyn HostFs> {
+    platform_host_at(None)
+}
+
+fn platform_host_at(base: Option<&Path>) -> Arc<dyn HostFs> {
     #[cfg(target_os = "wasi")]
     {
         Arc::new(match base {

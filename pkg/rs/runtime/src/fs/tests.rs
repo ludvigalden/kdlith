@@ -405,3 +405,54 @@ fn a_host_follows_a_link_to_the_file_it_names() {
     }
     assert!(preopen.follow_link(&base.join("n.kdl")).is_err());
 }
+
+#[test]
+fn the_platform_host_follows_a_link_whatever_the_default_host_is() {
+    let scratch = Scratch::new();
+    let base = &scratch.0;
+    write(&base.join("real/x.kdl"), "x\n");
+    symlink("real/x.kdl", base.join("l.kdl")).unwrap();
+    let mem: Arc<dyn HostFs> = Arc::new(MemFs::new());
+    with_default_host(mem, || {
+        // A reading's host here has no links: the write path must not
+        // ask it, or `fmt` would replace the link by a file.
+        assert_eq!(
+            default_host().follow_link(&base.join("l.kdl")).unwrap(),
+            base.join("l.kdl")
+        );
+        let followed = super::platform_host()
+            .follow_link(&base.join("l.kdl"))
+            .unwrap();
+        assert_eq!(
+            std::fs::canonicalize(followed).unwrap(),
+            base.join("real/x.kdl")
+        );
+    });
+}
+
+#[test]
+fn a_link_in_a_linked_directory_is_taken_beside_the_directory_it_is_in() {
+    // `alias -> deep/real`, `deep/real/l.kdl -> ../x.kdl`: the target is
+    // `deep/x.kdl`, not `./x.kdl` beside the spelling `alias/l.kdl`.
+    let scratch = Scratch::new();
+    let base = &scratch.0;
+    write(&base.join("x.kdl"), "outer\n");
+    write(&base.join("deep/x.kdl"), "inner\n");
+    write(&base.join("deep/real/other.kdl"), "o\n");
+    symlink("deep/real", base.join("alias")).unwrap();
+    symlink("../x.kdl", base.join("deep/real/l.kdl")).unwrap();
+    let preopen = super::PreopenHost::new();
+    for host in [&StdHost as &dyn HostFs, &preopen] {
+        let followed = host.follow_link(&base.join("alias/l.kdl")).unwrap();
+        assert_eq!(
+            std::fs::canonicalize(followed).unwrap(),
+            base.join("deep/x.kdl")
+        );
+    }
+    // A relative spelling keeps its `..` and is resolved the same way.
+    let at = std::env::current_dir().unwrap();
+    std::env::set_current_dir(base).unwrap();
+    let followed = preopen.follow_link(Path::new("alias/l.kdl")).unwrap();
+    std::env::set_current_dir(at).unwrap();
+    assert_eq!(followed, Path::new("deep/x.kdl"));
+}

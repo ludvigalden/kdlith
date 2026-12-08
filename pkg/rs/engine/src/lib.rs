@@ -105,7 +105,9 @@ pub use kdlith_runtime::{
 /// The host backing a reading reads through ([`ReadOptions::with_fs`]),
 /// and the one it reads through when its options name none: a host
 /// reads the files an invocation names through it too.
-pub use kdlith_runtime::{HostFs, NormPath, PathError, default_host, default_host_at};
+pub use kdlith_runtime::{
+    HostFs, NormPath, PathError, default_host, default_host_at, platform_host,
+};
 pub use link::{
     BoundReference, DuplicateDeclaration, IdentityIndex, IndexedDeclaration, Link, LinkInputs,
     LinkOutcome, LinkReport, ReferenceLinks, SiblingFill, SiblingWindow, UnmetQualifier,

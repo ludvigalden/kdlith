@@ -304,6 +304,7 @@ fn format_all(jobs: &[Job<'_>], options: &Options) -> Vec<Outcome> {
         return jobs.iter().map(|job| one(job, options)).collect();
     }
     let chunk = jobs.len().div_ceil(threads);
+    // wasi-closure: gated
     std::thread::scope(|scope| {
         let handles: Vec<_> = jobs
             .chunks(chunk)
@@ -330,7 +331,11 @@ fn read(path: &Path) -> Result<String, Box<DiagnosticRecord>> {
         let mut bytes = Vec::new();
         std::io::stdin().read_to_end(&mut bytes).map(|_| bytes)
     } else {
-        std::fs::read(path)
+        // Through the platform's host, which on WASI resolves the links of
+        // the path as a native host does (the write goes where this reads).
+        kdlith_engine::platform_host()
+            .read_file(path)
+            .map_err(std::io::Error::other)
     }
     .map_err(|error| Box::new(source_error("KDLITH-SRC001", &[&shown, &error.to_string()])))?;
     String::from_utf8(bytes).map_err(|error| {
@@ -385,7 +390,7 @@ fn copy_permissions(_staged: &Path, _permissions: std::fs::Permissions) -> std::
 /// permissions, then renamed over it.
 fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     // A symbolic link stays a link: the file it names is replaced.
-    let resolved = kdlith_engine::default_host()
+    let resolved = kdlith_engine::platform_host()
         .follow_link(path)
         .map_err(std::io::Error::other)?;
     let path = resolved.as_path();
