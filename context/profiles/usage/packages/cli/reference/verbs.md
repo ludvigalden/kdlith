@@ -156,6 +156,30 @@ themselves, and a consumer generating anywhere else passes
 `gen schema` additionally takes `--root`, `--source`, and
 `--handler`.
 
+Both forms take `--crate-version VER`, which writes the crate's
+`version` (`2.3.4` verbatim) or, as `workspace`, `version.workspace =
+true`, so the crate carries no version of its own; `workspace` needs
+`--kdlith-workspace` (otherwise the run is refused before anything is
+written), and with no flag the generator's own version is written, as
+before. `--record-digest` records the definition's digest in the
+manifest, which a crate needs before another `gen schema` can name it
+with `--extern`.
+
+`gen schema --extern NAMESPACE=CRATE` (repeatable) reuses the types a
+used schema's `as=` namespace names in typed fields from that schema's
+own generated crate. The generated crate depends on CRATE, re-exports
+each reused type as `pub use <crate>::types::Name as NamespaceName`, and
+never declares it again. CRATE is a member of the `--kdlith-workspace`
+workspace, found among the directories beside `--out` and named
+`{ workspace = true }`, or the crate at `--extern-path NAMESPACE=DIR`,
+read relative to `--out` and written verbatim as `{ path = "DIR" }`. A
+typed use no `--extern` names is `KDLITH-GEN012`; a crate found nowhere
+is `KDLITH-GEN011`; a crate whose manifest records another definition
+than the used schema resolves to now (another name, version or digest,
+or no digest) is `KDLITH-GEN010`. A use only raw bindings and
+validation name needs no `--extern`, and generates as if it were not
+there.
+
 `gen workspace --sources FILE [--root DIR] [--kdlith-source NAME]`
 checks a consuming cargo workspace against the kdlith source the
 sources manifest declares (default name `kdlith`): it prints the

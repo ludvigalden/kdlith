@@ -113,8 +113,10 @@ own because a code's severity is fixed); the `use` node's malformed
 forms reuse `BND003`/`BND004`, an unknown namespace or foreign name
 `SCH001`, a use path leaving its tree `LOC002` (on both spellings: one
 code for one rejected construct), and the lock's refusals
-`LOC005`–`LOC007`. `GEN012` joins
-with them for a typed use a generated crate cannot carry yet. The `RAW` area joins with raw subtrees:
+`LOC005`–`LOC007`. `GEN010`–`GEN012` join
+them for the codegen side: an extern crate recording another definition
+than the used schema resolves to (`GEN010`), an extern crate found
+nowhere (`GEN011`), and a typed use no `--extern` names (`GEN012`). The `RAW` area joins with raw subtrees:
 `RAW001` (a raw-bound declaration that also binds or constrains its
 children), `RAW002` (a raw binding naming no use), `RAW003` (a used
 schema `vet data` cannot have) and `RAW004` (the same under

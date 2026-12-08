@@ -82,8 +82,10 @@ generation faults (`GEN001` unowned overwrite, `GEN002` drift,
 a source that cannot pin the kdlith crates, `GEN008` a default
 sibling packaging that resolves to no kdlith crate beside the output,
 `GEN009` the warning for a `.cargo/config.toml` an earlier kdlith
-wrote, `GEN012` a schema whose types reuse a used schema's, which a
-generated crate cannot carry yet);
+wrote, `GEN010` an extern crate whose manifest records another
+definition than the used schema resolves to, `GEN011` an extern crate
+found nowhere, `GEN012` a schema whose types reuse a used schema's with
+no `--extern` naming its crate);
 argument faults (`CLI001`–`CLI004`, exit 2, before any document is
 read); syntax faults (`SYN…` from the KDL parser); export faults
 (`EXP002` provisional delivery); changelog faults (`CHG001` a binary

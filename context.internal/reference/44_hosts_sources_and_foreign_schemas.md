@@ -91,7 +91,8 @@ crate holds no compiled definition; each process recompiles the schema.
 
 `kdlith gen schema` writes a crate from one `Definition`, one module
 per contributing document (`42_generated_crate_contract.md`). Nothing
-refers to a type in another crate: there is no extern-type concept. The
+refers to a type in another crate: there is no extern-type concept (item E
+adds one, 7.1). The
 generated `Cargo.toml` depends on `kdlith-diagnostic`, `kdlith-engine`,
 `kdlith-model`, and `kdlith-schema-kdl` only. `gen` writes the crate's
 `version` as its own `GENERATOR_VERSION`, and `gen --check` does not
@@ -692,7 +693,8 @@ unchanged, including when its parent's indentation changes.
 
 ### 7.1 Item E: code generation with imported schemas
 
-Effort M.
+Effort M. Built as specified below; the rulings made while building it
+follow the design.
 
 **Problem.** `gen schema` for a host must not duplicate a foreign
 schema's generated types, and generated crate versions must stay
@@ -705,36 +707,70 @@ coherent.
   the foreign crate.
 - **Typed foreign reuse** (item C) generates an extern reference.
   `gen schema --extern webprobe=webprobe-kdl` maps the namespace to an
-  existing generated crate. The host crate emits a `pub use` of the
-  foreign type and depends on the foreign crate. `gen` checks that the
-  extern crate's `kdlith-manifest` records the same definition and
-  version, and otherwise refuses (`KDLITH-GEN010`). Inline
+  existing generated crate. The host crate emits a `pub use` of each
+  reused foreign type and depends on the foreign crate. `gen` checks
+  that the extern crate's `kdlith-manifest` records the same definition,
+  version and digest, and otherwise refuses (`KDLITH-GEN010`). Inline
   regeneration of a foreign schema is a documented non-goal.
-- **Version coherence.** `gen` writes `version = GENERATOR_VERSION`,
-  which a consumer's workspace version can differ from. `--crate-version`
-  is opt-in and sets the generated crate's version to the value the
-  consumer passes. With no flag the bytes are unchanged, so no existing
-  generated crate drifts, and kdlith reads no TOML (it links no TOML
-  library, `42_generated_crate_contract.md`). `gen --check` stays blind
-  to the version value. The manifest records each used schema as a
-  provenance line, `#@ use webprobe version="0" digest="sha256:..."`, so
-  `gen --check` fails when a used schema's digest changed.
+- **Version coherence.** `--crate-version` sets the generated crate's
+  version: a literal, or `workspace` for `version.workspace = true`.
+  With no flag the bytes are unchanged, so no existing generated crate
+  drifts, and kdlith reads no TOML (it links no TOML library,
+  `42_generated_crate_contract.md`). `gen --check` stays blind to the
+  generator version alone. The manifest records each reused schema as a
+  provenance line, `#@ use webprobe version="0" digest="sha256:..."`,
+  so `gen --check` fails when a used schema's digest changed.
 - **One kdlith revision.** The engine types inside a generated crate
   come from `kdlith-engine`. A consumer that links several generated
   crates into one binary pins one kdlith revision for all of them, since
   the engine types must be the same crate (decision 8).
 
 **Diagnostics.** `KDLITH-GEN010`: extern crate records a different
-definition or version. `KDLITH-GEN011`: extern crate not found;
-`--extern NS=CRATE` names a crate among the `--kdlith-workspace`
-members or, with `--extern-path NS=DIR`, a crate directory, and neither
-finding it is `GEN011`. `KDLITH-GEN012`: a typed `use` with no
-`--extern`.
+definition (name, version or digest, or no digest). `KDLITH-GEN011`:
+extern crate not found; `--extern NS=CRATE` names a crate among the
+`--kdlith-workspace` members or, with `--extern-path NS=DIR`, a crate
+directory, and neither finding it is `GEN011`. `KDLITH-GEN012`: a typed
+`use` with no `--extern`.
 
 **Acceptance.** `gen --check` is clean on each generated crate. A
 changed foreign schema makes the host's check fail until the host is
 regenerated and re-pinned. The generated host crate builds with and
 without the foreign crate present when only raw nodes are used.
+
+**As built.**
+
+- The flags are `--extern NS=CRATE` and `--extern-path NS=DIR`
+  (repeatable, the second only beside the first for its namespace),
+  `--crate-version VER` and `--record-digest`, on `gen schema` (the last
+  two on both forms). The refusals are `KDLITH-GEN010`/`GEN011` through
+  the codegen library's rejected-definition error, so they print as
+  every diagnostic does.
+- The extern crate's definition is compared by the compiled
+  definition's own digest, not the used schema's tree digest: the tree
+  digest of a schema generated from a file has no tree to name, while
+  the definition digest is what a used schema and the crate generated
+  from it both compute. The crate carries it only when generated with
+  `--record-digest` (`#@ digest "…"` after the definition line), so that
+  no existing manifest moves. The `#@ use` line records the tree
+  digest, as the design says, because that is what a lock pins.
+- The workspace members are the directories beside `--out`, matched by
+  the package name in their `Cargo.toml`: kdlith reads no workspace
+  manifest, so it cannot expand a `members` list.
+- A default of the workspace's own version needs a reader of the
+  workspace manifest, which kdlith has none of and which would also
+  change every `--kdlith-workspace` crate already generated. The
+  spelling `--crate-version workspace` writes `version.workspace = true`
+  instead, so no crate carries a hand-set version and nothing moves
+  until a consumer asks.
+- Only a typed use reaches the extern machinery: a schema whose uses are
+  raw-only or untyped generates as if they were absent, whatever
+  `--extern` says, and a typed use is `KDLITH-GEN012` without one.
+- The generated reader's conformance check names a reused type by its
+  own name; the declared side renders it unqualified for that
+  comparison, and the host's definition keeps `probe.Viewport`.
+- A reused type inside an inline union is not supported: the union's
+  members must be disjoint by value shape, which a foreign type's is
+  not known as here, so generation fails closed.
 
 ### 7.2 Item F: the WASI build lane
 
