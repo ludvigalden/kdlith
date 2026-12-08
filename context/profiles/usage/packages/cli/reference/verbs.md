@@ -13,7 +13,8 @@ schema `use`, transitively, and after the `ok:` line prints one line
 per use, in declaration order:
 `use probe: schema probe version 0 at $probe/probe.kdl via=store digest=sha256:…`
 (`via` is `source`, `workspace`, or `store`; `digest` is the checked
-pin, or the tree's digest). `--check-use` also digests each pinned
+pin, or the tree's digest, or `none (REASON)` for a tree that has none,
+such as one holding a link). `--check-use` also digests each pinned
 use's tree as read without its pin (the host source, else the
 workspace checkout, else the store's `origin/<key>`) and warns
 `KDLITH-USE005` where it differs from the `kdlith.lock` pin;

@@ -111,5 +111,7 @@ The `USE` area joins with schema uses: `USE001`–`USE004` and `USE006`
 (errors) and `USE005` (the `--check-use` drift warning, a code of its
 own because a code's severity is fixed); the `use` node's malformed
 forms reuse `BND003`/`BND004`, an unknown namespace or foreign name
-`SCH001`, and the lock's refusals `LOC005`–`LOC007`. `GEN012` joins
+`SCH001`, a use path leaving its tree `LOC002` (on both spellings: one
+code for one rejected construct), and the lock's refusals
+`LOC005`–`LOC007`. `GEN012` joins
 with them for a typed use a generated crate cannot carry yet.

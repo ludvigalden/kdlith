@@ -55,7 +55,9 @@ source the host registers under the repository's name (or the name a
 directory, and the store through `kdlith.lock`; kdlith never fetches.
 `version=` is the used schema's root version this schema was written
 against (a difference is `KDLITH-USE002`); `as=` is a free alias, a
-kebab name unique among the schema's uses. Both are required.
+kebab name unique among the schema's uses. Both are required. A path
+that leaves its tree, by `..` or through a link, is `KDLITH-LOC002` on
+both spellings, as any location leaving its source is.
 
 ```kdl
 schema "host" version="0" {

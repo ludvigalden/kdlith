@@ -468,7 +468,10 @@ requires. The module-path spelling
 origin `git` is that repository and whose `path` prefixes `<path>`; the
 remainder is the path inside the source. In the example above,
 `github.com/ludvigalden/webprobe/schema/webprobe.kdl` resolves to
-`webprobe` and the file `webprobe.kdl`. Any `HOST/OWNER/REPO/PATH`
+`webprobe` and the file `webprobe.kdl`. A path that leaves its tree, by
+`..` or through a link, is `KDLITH-LOC002` on this spelling as on
+`$name/`, never `USE001`: one code for one rejected construct. Any
+`HOST/OWNER/REPO/PATH`
 module path is accepted, not only GitHub's.
 
 There is one lock, the root's. A used schema's own uses resolve against
@@ -1031,7 +1034,7 @@ neighbours.
 - `codegen/gen-schema-extern-mismatch` (negative): `KDLITH-GEN010`.
 - `codegen/gen-schema-extern-missing` (negative): `KDLITH-GEN011`, for
   a crate neither among the workspace members nor at `--extern-path`.
-- `codegen/gen-schema-use-without-extern` (negative): `KDLITH-GEN012`.
+- `invalid/codegen/gen-typed-use` (negative): `KDLITH-GEN012`.
 - `codegen/gen-schema-crate-version`: `--crate-version` sets the
   version, and with no flag the bytes are unchanged.
 - `codegen/gen-schema-check-foreign-drift` (negative): `gen --check`
