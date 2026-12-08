@@ -1,0 +1,13 @@
+change cli-codegen-feature {
+    summary "Build kdlith-cli without code generation for wasm32-wasip1"
+    category added
+    impact public
+    touches "pkg/rs/cli" "tools/kdlith-wasi"
+    commit "41a0df21cd65b7fdfeb0ef7b8ae3cff7aeb1722c"
+    detail """
+        kdlith-cli's code generation and its threaded fmt sit behind a default codegen \
+        feature. Without it, as in the new kdlith-wasi command built for \
+        wasm32-wasip1, kdlith gen reports that it is unavailable as a usage error and \
+        fmt formats on one thread. A default build is unchanged.
+        """
+}
