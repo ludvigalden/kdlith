@@ -11,15 +11,15 @@ use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_model::{ImportRequest, Item, SourceDocument, SourceId};
 use kdlith_runtime::{
     Admission, Context, ContributionRecord, Derivation, Handlers, HostFs, ImportFailure,
-    InvocationId, InvocationIdentity, Invocations, MAX_INVOCATIONS, SlotId, SlotValue,
+    InvocationId, InvocationIdentity, Invocations, MAX_INVOCATIONS, NormPath, SlotId, SlotValue,
     snapshot_key, stable_hash, stable_hash_step,
 };
 
 use crate::bind::{BindingSession, dispatch_scope};
 use crate::definition::{Definition, DefinitionKind, ProfileSelection};
-use crate::diag::{UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, record};
+use crate::diag::{SOURCE_LIMIT, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, record};
 use crate::digest::{bytes_hex, lines_digest};
-use crate::documents::{import_failure, read_host_text, read_opened};
+use crate::documents::{MAX_DOCUMENT_BYTES, import_failure, read_host_text, read_opened};
 use crate::list::record_identity;
 use crate::locations::{
     DeclaredLocations, Home, Importer, Opened, Place, SourceTree, Sources, Target,
@@ -67,6 +67,7 @@ pub struct ReadOptions {
     threads: Option<usize>,
     demand: Option<Vec<String>>,
     host: Option<Backing>,
+    stdin: Option<Source>,
 }
 
 /// The host backing a reading's options name, held as the options are
@@ -252,7 +253,29 @@ impl ReadOptions {
     pub fn fs(&self) -> Arc<dyn HostFs> {
         match &self.host {
             Some(Backing(host)) => host.clone(),
-            None => kdlith_runtime::default_host(),
+            None => kdlith_runtime::default_host_at(self.root.as_deref()),
+        }
+    }
+
+    /// Give the document an entry spelled [`STDIN_ENTRY`] (`-`) names:
+    /// held in memory, read from no file. A host that takes its
+    /// document from its standard input reads it, bounded by
+    /// [`crate::MAX_DOCUMENT_BYTES`] as a file is, and gives it here,
+    /// anchored ([`Source::at`]) where its imports should resolve.
+    /// Without one, `-` names a file of that name.
+    #[must_use]
+    pub fn with_stdin(mut self, source: Source) -> Self {
+        self.stdin = Some(source);
+        self
+    }
+
+    /// The entry `path` as the reading takes it: the document given as
+    /// standard input when `path` is [`STDIN_ENTRY`] and one was given,
+    /// else the file.
+    pub(crate) fn entry<'a>(&'a self, path: &'a Path) -> EntrySource<'a> {
+        match &self.stdin {
+            Some(stdin) if path == Path::new(STDIN_ENTRY) => EntrySource::of(stdin),
+            _ => EntrySource::Path(path),
         }
     }
 
@@ -292,22 +315,42 @@ impl ReadOptions {
     /// Select `def`'s profiles for the entry the reading shows as
     /// `shown`, under these options.
     fn selection(&self, def: &Definition, shown: &str) -> ProfileSelection {
-        def.select_profile_at(
+        def.select_profile_in(
             self.profile.as_deref(),
             &self.profiles,
             shown,
             self.root.as_deref(),
+            self.fs().working_dir().as_deref(),
+        )
+    }
+
+    /// The profiles selected for a document anchored in the local source
+    /// at `relative`, as a file there selects them.
+    fn selection_relative(&self, def: &Definition, relative: &str) -> ProfileSelection {
+        def.select_profile_in(
+            self.profile.as_deref(),
+            &self.profiles,
+            relative,
+            Some(Path::new(".")),
+            None,
         )
     }
 }
+
+/// The entry that names the document [`ReadOptions::with_stdin`] gives:
+/// the one spelling `-` the command line uses for its standard input.
+pub const STDIN_ENTRY: &str = "-";
 
 /// A data document held in memory instead of read from disk: the path
 /// its provenance shows, and its text. The revision digest and
 /// invocation identity derive from the text exactly as a file
 /// reading's do, so a `Source` holding a file's bytes and that file
 /// read as an entry produce one reading. A document held in memory
-/// belongs to no source: only its `$name/` locations resolve, and any
-/// other import inside it fails closed (`KDLITH-LOC001`).
+/// belongs to no source unless it is anchored ([`Source::at`]): only
+/// its `$name/` locations resolve, and any other import inside it
+/// fails closed (`KDLITH-LOC001`). An anchored document takes the place
+/// a file of its shown name would have there, so every location
+/// resolves as it would from that file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Source {
@@ -315,6 +358,23 @@ pub struct Source {
     pub shown: String,
     /// The document's text, as a file reading would read it.
     pub text: String,
+    /// Where the document sits in a source, when it is anchored.
+    pub home: Option<SourceHome>,
+}
+
+/// Where an in-memory document sits: the directory of a source it is
+/// read as if it were a file of, named by its shown name. The
+/// directory must exist in its source (`KDLITH-LOC012`, checked once
+/// before anything is read).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SourceHome {
+    /// As a file of `dir` of the local source: the project root
+    /// ([`ReadOptions::with_root`]), or the current directory without
+    /// one.
+    LocalAt { dir: NormPath },
+    /// As a file of `dir` of the named source `source`.
+    Named { source: String, dir: NormPath },
 }
 
 impl Source {
@@ -322,15 +382,50 @@ impl Source {
         Self {
             shown: shown.into(),
             text: text.into(),
+            home: None,
         }
     }
+
+    /// The same document anchored at `home`.
+    #[must_use]
+    pub fn at(mut self, home: SourceHome) -> Self {
+        self.home = Some(home);
+        self
+    }
 }
+
+/// An entry document as a scan of its invocation spelling gives it: its
+/// text, snapshot key, profile selection, and the place and identity an
+/// anchored document takes.
+type Scanned = (String, String, ProfileSelection, Option<(Place, PathBuf)>);
 
 /// An entry as the reading locates it: a document on disk, or one held
 /// in memory under the spelling its provenance shows.
 pub(crate) enum EntrySource<'a> {
     Path(&'a Path),
-    Memory { shown: &'a str, text: &'a str },
+    Memory {
+        shown: &'a str,
+        text: &'a str,
+        home: Option<&'a SourceHome>,
+    },
+}
+
+impl<'a> EntrySource<'a> {
+    /// The spelling the entry's provenance shows.
+    pub(crate) fn shown(&self) -> String {
+        match self {
+            EntrySource::Path(path) => path.display().to_string(),
+            EntrySource::Memory { shown, .. } => (*shown).to_owned(),
+        }
+    }
+
+    pub(crate) fn of(source: &'a Source) -> Self {
+        EntrySource::Memory {
+            shown: &source.shown,
+            text: &source.text,
+            home: source.home.as_ref(),
+        }
+    }
 }
 
 /// One bound result a reading cached: the invocation identity it is
@@ -531,22 +626,18 @@ impl<'d> DataReader<'d> {
     /// Read as [`DataReader::read`] does, over documents held in memory
     /// instead of read from disk: each `Source`'s text binds as its
     /// shown path's document would, with the same revision digest and
-    /// provenance. An in-memory document belongs to no source: only its
-    /// `$name/` locations resolve, any other fails closed
-    /// (`KDLITH-LOC001`).
+    /// provenance. An in-memory document belongs to no source unless it is
+    /// anchored ([`Source::at`]): only its `$name/` locations resolve,
+    /// any other fails closed (`KDLITH-LOC001`). An anchored one is read
+    /// as the file of its shown name in its home directory, which must
+    /// exist (`KDLITH-LOC012`, before anything is read).
     pub fn read_sources(
         &self,
         sources: &[Source],
         options: &ReadOptions,
         sink: &mut dyn FnMut(Item),
     ) -> Result<bool, ReadError> {
-        let entries: Vec<EntrySource> = sources
-            .iter()
-            .map(|source| EntrySource::Memory {
-                shown: &source.shown,
-                text: &source.text,
-            })
-            .collect();
+        let entries: Vec<EntrySource> = sources.iter().map(EntrySource::of).collect();
         self.read_inner(&entries, options, sink, Sides::none(), Mode::plain(true))
             .map(|outcome| outcome.failed)
     }
@@ -666,16 +757,21 @@ impl<'d> DataReader<'d> {
         sink: &mut dyn FnMut(Item),
     ) -> Result<Restored, ReadError> {
         let def = self.def;
-        let Some((document, earlier)) = entries.split_last() else {
+        // Each entry is what the reading names it: a file, or `-`, the
+        // document held in memory, which is its own text and place.
+        let named: Vec<EntrySource> = entries.iter().map(|entry| options.entry(entry)).collect();
+        let Some((document, earlier)) = named.split_last() else {
             return Ok(Restored::Miss);
         };
         // A reading that rejects its sources reports it; so does replay.
         let Ok((sources, _)) = Sources::admit(&options.source_inputs(), ORIGIN) else {
             return Ok(Restored::Miss);
         };
-        let chain: Vec<String> = entries.iter().map(|e| e.display().to_string()).collect();
-        let shown = document.display().to_string();
-        let Some((text, key, selection)) = self.scanned(document, &shown, options) else {
+        let chain: Vec<String> = named.iter().map(EntrySource::shown).collect();
+        let shown = chain.last().cloned().unwrap_or_default();
+        let Some((text, key, selection, anchored)) =
+            self.scanned(document, &shown, options, &sources)
+        else {
             return Ok(Restored::Miss);
         };
         let (record, snapshot) = match load_snapshot(state, &key, identity) {
@@ -717,15 +813,11 @@ impl<'d> DataReader<'d> {
                 sink(item);
             }
         };
-        let earlier: Vec<EntrySource> = earlier
-            .iter()
-            .map(|entry| EntrySource::Path(entry))
-            .collect();
         let mode = Mode {
             resolving: false,
             ..Mode::plain(true)
         };
-        let before = self.read_inner(&earlier, options, &mut tap, Sides::none(), mode)?;
+        let before = self.read_inner(earlier, options, &mut tap, Sides::none(), mode)?;
         let source = SourceId(u32::try_from(before.entered).unwrap_or(u32::MAX));
         let Some((scope, enclosing)) = dispatch_scope(def, &text, record.node) else {
             return Ok(Restored::Miss);
@@ -746,11 +838,14 @@ impl<'d> DataReader<'d> {
         let mut failed = before.failed;
         // The restored record's assets resolve in its document's source,
         // as a replay of the whole document would resolve them.
-        let place = sources
-            .host
-            .locate(document)
-            .ok()
-            .map(|located| sources.entry_place(&located, &shown, true));
+        let place = match (document, anchored) {
+            (EntrySource::Path(path), _) => sources
+                .host
+                .locate(path)
+                .ok()
+                .map(|located| sources.entry_place(&located, &shown, true)),
+            (_, anchored) => anchored.map(|(place, _)| place),
+        };
         loop {
             match session.next_item() {
                 Ok(Some(item)) => {
@@ -780,17 +875,41 @@ impl<'d> DataReader<'d> {
     /// them; `None` when the text cannot be read.
     fn scanned(
         &self,
-        entry: &Path,
+        entry: &EntrySource<'_>,
         shown: &str,
         options: &ReadOptions,
-    ) -> Option<(String, String, ProfileSelection)> {
+        sources: &Sources,
+    ) -> Option<Scanned> {
         let def = self.def;
-        let host = options.fs();
-        let text = read_host_text(host.as_ref(), entry, shown, "document size", ORIGIN).ok()?;
-        let selection = options.selection(def, shown);
+        let (text, selection, anchored) = match entry {
+            EntrySource::Path(path) => {
+                let host = options.fs();
+                let text =
+                    read_host_text(host.as_ref(), path, shown, "document size", ORIGIN).ok()?;
+                (text, options.selection(def, shown), None)
+            }
+            // A document held in memory is its own text, selected as a
+            // read selects it, from the place its home gives it.
+            EntrySource::Memory { text, home, .. } => {
+                if text.len() as u64 > MAX_DOCUMENT_BYTES {
+                    return None;
+                }
+                let anchored = match home {
+                    Some(home) => Some(sources.anchor(home, shown, ORIGIN).ok()?),
+                    None => None,
+                };
+                let selection = match &anchored {
+                    Some((place, _)) if matches!(place.home, Home::Local(_)) => {
+                        options.selection_relative(def, &place.relative)
+                    }
+                    _ => options.selection(def, shown),
+                };
+                ((*text).to_owned(), selection, anchored)
+            }
+        };
         let profiles = selection_fingerprint(def, &selection);
         let key = snapshot_key(shown, stable_hash(text.as_bytes()), profiles);
-        Some((text, key, selection))
+        Some((text, key, selection, anchored))
     }
 
     /// Read the named entry documents only, giving each import request
@@ -813,10 +932,7 @@ impl<'d> DataReader<'d> {
         sink: &mut dyn FnMut(Item),
         mode: Mode,
     ) -> Result<Outcome, ReadError> {
-        let entries: Vec<EntrySource> = entries
-            .iter()
-            .map(|entry| EntrySource::Path(entry))
-            .collect();
+        let entries: Vec<EntrySource> = entries.iter().map(|entry| options.entry(entry)).collect();
         self.read_inner(&entries, options, sink, Sides::none(), mode)
     }
 
@@ -845,6 +961,7 @@ impl<'d> DataReader<'d> {
         }
         let (jobs, queue) = mpsc::channel::<Job<'d>>();
         let queue = Mutex::new(queue);
+        // wasi-closure: gated
         std::thread::scope(|scope| {
             for _ in 1..threads {
                 scope.spawn(|| {
@@ -919,6 +1036,30 @@ impl<'d> DataReader<'d> {
                 return Ok(Outcome::failed_early());
             }
         };
+        // Each anchored in-memory entry's home is checked once, before
+        // anything is read (`KDLITH-LOC012`), every failure reported.
+        let mut anchors: Vec<Option<(Place, PathBuf)>> = Vec::with_capacity(entries.len());
+        let mut unanchored = false;
+        for entry in entries {
+            anchors.push(match entry {
+                EntrySource::Memory {
+                    shown,
+                    home: Some(home),
+                    ..
+                } => match sources.anchor(home, shown, ORIGIN) {
+                    Ok(anchored) => Some(anchored),
+                    Err(failure) => {
+                        sink(Item::Diagnostic(failure));
+                        unanchored = true;
+                        None
+                    }
+                },
+                _ => None,
+            });
+        }
+        if unanchored {
+            return Ok(Outcome::failed_early());
+        }
         // A demand is checked before anything is read.
         let skips = match &options.demand {
             Some(demand) => Some(Arc::<[bool]>::from(
@@ -982,6 +1123,7 @@ impl<'d> DataReader<'d> {
             skips,
             ahead,
             held: HashMap::new(),
+            anchored: HashMap::new(),
             seen: HashSet::new(),
             bound: HashMap::new(),
             results: Vec::new(),
@@ -998,17 +1140,19 @@ impl<'d> DataReader<'d> {
             broken: None,
         };
         let layout = self.def.plan.context.layout.clone();
-        for (entry, confined) in entries.iter().zip(confined) {
+        for ((entry, confined), anchored) in entries.iter().zip(confined).zip(anchors) {
             // Selected once per entry document, before any of its nodes
             // binds, from the explicit name or set and the entry's
             // root-relative source path — never from its content. The
             // documents its imports reach bind under this selection.
-            let shown = match entry {
-                EntrySource::Path(path) => path.display().to_string(),
-                EntrySource::Memory { shown, .. } => (*shown).to_owned(),
-            };
+            let shown = entry.shown();
             reading.chain.push(shown.clone());
-            reading.selection = options.selection(def, &shown);
+            reading.selection = match &anchored {
+                Some((place, _)) if matches!(place.home, Home::Local(_)) => {
+                    options.selection_relative(def, &place.relative)
+                }
+                _ => options.selection(def, &shown),
+            };
             reading
                 .invocations
                 .select_profiles(selection_fingerprint(def, &reading.selection));
@@ -1022,12 +1166,31 @@ impl<'d> DataReader<'d> {
                         }),
                     Err(failure) => Err(failure),
                 },
-                EntrySource::Memory { text, .. } => reading
-                    .invocations
-                    .enter_root_in_memory(&shown, Context::new(layout.clone()))
-                    .inspect(|id| {
-                        reading.held.insert(*id, Rc::from(*text));
-                    }),
+                EntrySource::Memory { text, .. } => {
+                    let context = Context::new(layout.clone());
+                    // An anchored document is invoked by the identity
+                    // a file of its place has, an unanchored one by
+                    // its shown spelling.
+                    match anchored {
+                        Some((place, identity)) => {
+                            let text: Rc<str> = Rc::from(*text);
+                            reading.anchored.insert(identity.clone(), text.clone());
+                            reading
+                                .invocations
+                                .enter_root_at(identity, shown.clone(), context)
+                                .inspect(|id| {
+                                    reading.places.insert(*id, place);
+                                    reading.held.insert(*id, text);
+                                })
+                        }
+                        None => reading
+                            .invocations
+                            .enter_root_in_memory(&shown, context)
+                            .inspect(|id| {
+                                reading.held.insert(*id, Rc::from(*text));
+                            }),
+                    }
+                }
             };
             match entered {
                 Ok(id) => reading.visit(id, None),
@@ -1422,6 +1585,11 @@ struct Reading<'r, 'd> {
     /// the invocation binds it: an entry given in memory, or a file of
     /// an embedded source. It is never read from disk.
     held: HashMap<InvocationId, Rc<str>>,
+    /// The text of each anchored in-memory entry, by the identity of the
+    /// file it stands in for, for the whole reading: an import that
+    /// resolves to that identity reads this text and never the file on
+    /// disk, whichever invocation it is, and no worker prebinds it.
+    anchored: HashMap<PathBuf, Rc<str>>,
     /// Every invocation semantics the reading has bound without keeping
     /// its result. A second invocation of the same semantics is kept,
     /// so a third replays: only a document invoked repeatedly ever costs
@@ -1485,6 +1653,14 @@ impl Reading<'_, '_> {
             // invocation reads through its source's tree.
             let read = match (ahead, self.held.remove(&id)) {
                 (Some(ahead), _) => ahead,
+                // Bounded as a file is, at its turn, so the invocation
+                // is registered as a file's is.
+                (None, Some(held)) if held.len() as u64 > MAX_DOCUMENT_BYTES => {
+                    let max = MAX_DOCUMENT_BYTES.to_string();
+                    Err(Box::new(
+                        record(SOURCE_LIMIT, &["document size", &max], ORIGIN).with_source(&shown),
+                    ))
+                }
                 (None, Some(held)) => Ok(Read::of(held.as_ref().to_owned())),
                 (None, None) => self.read_placed(id, &shown).map(Read::of),
             };
@@ -2000,7 +2176,13 @@ impl Reading<'_, '_> {
             if let Some(ahead) = self.ahead.as_ref().filter(|_| targets.len() > 1) {
                 while next < targets.len() && next <= at + ahead.width {
                     let ahead_of = &targets[next];
-                    let opened = self.sources.opened(&ahead_of.place).ok();
+                    // An anchored in-memory document is read from its
+                    // text, never prebound from the file at its place.
+                    let opened = self
+                        .sources
+                        .opened(&ahead_of.place)
+                        .ok()
+                        .filter(|_| !self.anchored.contains_key(&ahead_of.resolved));
                     let waiting = opened.map(|opened| {
                         ahead.start(Prebinding {
                             def: self.reader.def,
@@ -2028,6 +2210,9 @@ impl Reading<'_, '_> {
             match admitted {
                 Ok(Admission::Invoke(id)) => {
                     self.places.insert(id, target.place.clone());
+                    if let Some(text) = self.anchored.get(&target.resolved) {
+                        self.held.insert(id, text.clone());
+                    }
                     // A worker that is gone leaves the document to its
                     // turn.
                     let ahead = waiting.and_then(|waiting| waiting.recv().ok());

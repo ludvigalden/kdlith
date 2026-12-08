@@ -258,7 +258,10 @@ impl Context {
     pub fn fingerprint(&self) -> u64 {
         let mut hash = stable_hash(b"kdlith-context");
         for slot in self.layout.slots() {
-            hash = stable_hash_step(hash, &slot.index().to_le_bytes());
+            // Eight bytes whatever the target's pointer width: the cache
+            // key is the same on `wasm32` as on a 64-bit host.
+            let index = u64::try_from(slot.index()).unwrap_or(u64::MAX);
+            hash = stable_hash_step(hash, &index.to_le_bytes());
             match self.slots.get(slot.index()).and_then(Option::as_ref) {
                 Some(held) => {
                     hash = stable_hash_step(hash, b"=");

@@ -430,6 +430,16 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Pin the source with the digest given to have its tree checked on every reading",
         retired: false,
     },
+    CodeDefinition {
+        code: "KDLITH-LOC012",
+        label: "document-home-missing",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "a document held in memory is anchored at a directory its source does not hold: the directory is absent, or names a file; it is checked once, before any document is read, and the source of a named anchor must be registered",
+        message_template: "document <document> is anchored at <directory> in <source>: <reason>",
+        correction: "Anchor the document at a directory its source holds, or read it unanchored",
+        retired: false,
+    },
     // DLC
     CodeDefinition {
         code: "KDLITH-DLC001",

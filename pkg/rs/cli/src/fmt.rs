@@ -304,6 +304,7 @@ fn format_all(jobs: &[Job<'_>], options: &Options) -> Vec<Outcome> {
         return jobs.iter().map(|job| one(job, options)).collect();
     }
     let chunk = jobs.len().div_ceil(threads);
+    // wasi-closure: gated
     std::thread::scope(|scope| {
         let handles: Vec<_> = jobs
             .chunks(chunk)
@@ -330,7 +331,11 @@ fn read(path: &Path) -> Result<String, Box<DiagnosticRecord>> {
         let mut bytes = Vec::new();
         std::io::stdin().read_to_end(&mut bytes).map(|_| bytes)
     } else {
-        std::fs::read(path)
+        // Through the platform's host, which on WASI resolves the links of
+        // the path as a native host does (the write goes where this reads).
+        kdlith_engine::platform_host()
+            .read_file(path)
+            .map_err(std::io::Error::other)
     }
     .map_err(|error| Box::new(source_error("KDLITH-SRC001", &[&shown, &error.to_string()])))?;
     String::from_utf8(bytes).map_err(|error| {
@@ -364,17 +369,31 @@ fn one(job: &Job<'_>, options: &Options) -> Outcome {
     }
 }
 
+/// Give the staged file the permissions of the file it replaces. WASI has
+/// no call to set them, so the staged file keeps the ones it was created
+/// with.
+#[cfg(not(target_os = "wasi"))]
+fn copy_permissions(staged: &Path, permissions: std::fs::Permissions) -> std::io::Result<()> {
+    std::fs::set_permissions(staged, permissions)
+}
+
+#[cfg(target_os = "wasi")]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the same signature as the native one"
+)]
+fn copy_permissions(_staged: &Path, _permissions: std::fs::Permissions) -> std::io::Result<()> {
+    Ok(())
+}
+
 /// Replace `path` with `text` in one step: written beside it, given its
 /// permissions, then renamed over it.
 fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     // A symbolic link stays a link: the file it names is replaced.
-    let resolved;
-    let path = if std::fs::symlink_metadata(path)?.file_type().is_symlink() {
-        resolved = std::fs::canonicalize(path)?;
-        resolved.as_path()
-    } else {
-        path
-    };
+    let resolved = kdlith_engine::platform_host()
+        .follow_link(path)
+        .map_err(std::io::Error::other)?;
+    let path = resolved.as_path();
     let permissions = std::fs::metadata(path)?.permissions();
     let name = path
         .file_name()
@@ -384,7 +403,7 @@ fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     let written = std::fs::File::create(&staged).and_then(|mut file| {
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
-        std::fs::set_permissions(&staged, permissions)
+        copy_permissions(&staged, permissions)
     });
     match written.and_then(|()| std::fs::rename(&staged, path)) {
         Ok(()) => Ok(()),

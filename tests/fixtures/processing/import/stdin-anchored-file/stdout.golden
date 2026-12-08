@@ -1,0 +1,8 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"import","data":{"node":{"source":0,"index":0},"expression":"part.kdl","targets":["part.kdl"],"namespace":null,"project":[],"repeated":"reject","site":{"source":0,"span":{"start":{"offset":0,"line":1,"column":1},"end":{"offset":3,"line":1,"column":4}}},"origin":0}}
+{"item":"document","data":{"source":1,"path":"part.kdl"}}
+{"item":"record","data":{"node":{"source":1,"index":0},"type_name":"Part","fields":[{"name":"id","value":{"kind":"string","value":"sibling"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":1,"scope":null}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Part","fields":[{"name":"id","value":{"kind":"string","value":"entry"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:af847be38edef6f48b3288b62da54b9d211162d6c9951ec9c90984b12ac2aeef","overridden":false}]}}

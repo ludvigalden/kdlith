@@ -17,7 +17,10 @@ pub(crate) struct FxOptions {
     pub(crate) list: bool,
     pub(crate) keep_failed: bool,
     /// `--fx-fs mem`: every kdlith run reads through an in-memory
-    /// backing populated from the scenario's directory.
+    /// backing populated from the scenario's directory. `--fx-fs wasi`:
+    /// `--fx-kdlith` is a launcher running kdlith's WASI build, and the
+    /// scenarios that build cannot run (see `outcome::wasi_excluded`)
+    /// are ignored.
     pub(crate) fs: Option<String>,
 }
 
@@ -25,6 +28,11 @@ impl FxOptions {
     /// Whether the run reads through the in-memory backing.
     pub(crate) fn mem(&self) -> bool {
         self.fs.as_deref() == Some("mem")
+    }
+
+    /// Whether `--fx-kdlith` runs kdlith's WASI build.
+    pub(crate) fn wasi(&self) -> bool {
+        self.fs.as_deref() == Some("wasi")
     }
 }
 
@@ -68,8 +76,8 @@ pub(crate) fn parse(argv: &[String]) -> Result<(FxOptions, Vec<String>), String>
                         .cloned()
                         .ok_or_else(|| format!("{name} needs a value"))?,
                 };
-                if !matches!(value.as_str(), "std" | "mem") {
-                    return Err(format!("{name} takes std or mem, not {value:?}"));
+                if !matches!(value.as_str(), "std" | "mem" | "wasi") {
+                    return Err(format!("{name} takes std, mem or wasi, not {value:?}"));
                 }
                 if opts.fs.replace(value).is_some() {
                     return Err(format!("{name} given more than once"));

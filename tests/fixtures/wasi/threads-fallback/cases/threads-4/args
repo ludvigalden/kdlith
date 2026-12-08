@@ -1,0 +1,7 @@
+vet
+data
+--threads
+4
+--schema
+schema.kdl
+data.kdl

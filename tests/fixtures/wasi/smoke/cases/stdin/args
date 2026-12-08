@@ -1,0 +1,7 @@
+vet
+data
+--schema
+schema.kdl
+--stdin-name
+data.kdl
+-

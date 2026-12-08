@@ -329,6 +329,22 @@ pub trait HostFs: Send + Sync {
 
     /// The size of the host file `path`, when the host knows it.
     fn file_size(&self, path: &Path) -> Option<u64>;
+
+    /// The file the host path `path` names when it is a symbolic link,
+    /// `path` itself when it is not: where a write that must replace the
+    /// file a link names (`fmt`) puts its staged copy. The default has
+    /// no links.
+    fn follow_link(&self, path: &Path) -> Result<PathBuf, FsError> {
+        Ok(path.to_path_buf())
+    }
+
+    /// The directory the host reads a relative path from, as the
+    /// reading gives it a lexical base: profile match rules compare an
+    /// entry's path made absolute from it. `None` when the host has
+    /// none, and a relative path then stays relative.
+    fn working_dir(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// `path` with `.` dropped and each `..` taking back the component
@@ -362,15 +378,41 @@ thread_local! {
 /// The host backing a reading uses when its options name none:
 /// [`StdHost`], or [`PreopenHost`] when the target OS is WASI.
 pub fn default_host() -> Arc<dyn HostFs> {
+    default_host_at(None)
+}
+
+/// [`default_host`] for a reading that declares the root `base`: where
+/// the target OS is WASI, whose working directory is emulated from `/`
+/// and says nothing of where the launcher stands, a relative path is
+/// read from `base` when it is absolute. A native host keeps its real
+/// working directory, whatever `base` is.
+pub fn default_host_at(base: Option<&Path>) -> Arc<dyn HostFs> {
     if let Some(host) = DEFAULT.with(|default| default.borrow().clone()) {
         return host;
     }
+    platform_host_at(base)
+}
+
+/// The platform's own host backing, whatever a thread's default is:
+/// [`StdHost`], or [`PreopenHost`] when the target OS is WASI. What
+/// writes to the real filesystem (`fmt`) resolves links through it, not
+/// through a reading's host, which an embedder may have replaced by one
+/// with no links.
+pub fn platform_host() -> Arc<dyn HostFs> {
+    platform_host_at(None)
+}
+
+fn platform_host_at(base: Option<&Path>) -> Arc<dyn HostFs> {
     #[cfg(target_os = "wasi")]
     {
-        Arc::new(PreopenHost)
+        Arc::new(match base {
+            Some(base) if base.is_absolute() => PreopenHost::at(base),
+            _ => PreopenHost::new(),
+        })
     }
     #[cfg(not(target_os = "wasi"))]
     {
+        let _ = base;
         Arc::new(StdHost)
     }
 }

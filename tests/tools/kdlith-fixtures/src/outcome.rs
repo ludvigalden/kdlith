@@ -31,6 +31,11 @@ pub(crate) struct RunEnv<'a> {
     /// Whether kdlith reads through the in-memory backing
     /// (`--fx-fs mem`): every run goes through the embedded helper.
     pub(crate) mem: bool,
+    /// Whether `--fx-kdlith` runs kdlith's WASI build (`--fx-fs wasi`):
+    /// an embedded pair then runs the native helper first, renews the
+    /// scenario copy, and runs the WASI build last, so the files judged
+    /// are the WASI build's alone.
+    pub(crate) wasi: bool,
 }
 
 /// Run the processor in `cwd` with the invocation's argv and judge it.
@@ -44,19 +49,20 @@ pub(crate) fn execute(
     source: &Path,
 ) -> Result<(), String> {
     let args = expand_args(&invocation.args, env.suite);
+    let stdin = invocation.stdin.as_ref().map(|file| file.bytes.as_slice());
     let mut failures = Vec::new();
     let helper_path = env.bin_dir.join(EMBEDDED_HELPER);
     let output = if invocation.embedded.is_empty() && env.mem {
         let mut helper = vec![MEM_FLAG.to_owned(), "--".to_owned()];
         helper.extend(args);
-        spawn(&helper_path, &helper, cwd, env)?
+        spawn(&helper_path, &helper, cwd, env, stdin)?
     } else if invocation.embedded.is_empty() {
-        spawn(env.kdlith, &args, cwd, env)?
+        spawn(env.kdlith, &args, cwd, env, stdin)?
     } else {
         // The pair: the same command line, its sources registered as
         // directories through the binary, then as embedded files through
         // the helper. Any difference fails before the expectation is
-        // judged against the embedded run.
+        // judged against the last of the two runs.
         let mut sourced = args.clone();
         let mut helper = Vec::with_capacity(args.len() + invocation.embedded.len() + 2);
         if env.mem {
@@ -69,14 +75,29 @@ pub(crate) fn execute(
         }
         helper.push("--".to_owned());
         helper.extend(args);
-        let dir_run = if env.mem {
-            let mut mem = vec![MEM_FLAG.to_owned(), "--".to_owned()];
-            mem.extend(sourced);
-            spawn(&helper_path, &mem, cwd, env)?
-        } else {
-            spawn(env.kdlith, &sourced, cwd, env)?
+        let run_dir = || {
+            if env.mem {
+                let mut mem = vec![MEM_FLAG.to_owned(), "--".to_owned()];
+                mem.extend(sourced.clone());
+                spawn(&helper_path, &mem, cwd, env, stdin)
+            } else {
+                spawn(env.kdlith, &sourced, cwd, env, stdin)
+            }
         };
-        let embedded_run = spawn(&helper_path, &helper, cwd, env)?;
+        // Both runs write into the one copy. Under `--fx-fs wasi` the
+        // native helper runs first, then the copy is materialized
+        // afresh, so the files judged are the WASI build's alone (the
+        // streams judged are the embedded run's either way, since a
+        // directory run's sources digest names directories, not
+        // embedded files).
+        let (dir_run, embedded_run) = if env.wasi {
+            let embedded_run = spawn(&helper_path, &helper, cwd, env, stdin)?;
+            rematerialize(cwd, source)?;
+            (run_dir()?, embedded_run)
+        } else {
+            let dir_run = run_dir()?;
+            (dir_run, spawn(&helper_path, &helper, cwd, env, stdin)?)
+        };
         let names: Vec<&str> = invocation
             .embedded
             .iter()
@@ -99,14 +120,37 @@ pub(crate) fn execute(
     }
 }
 
-/// Run `program` over `args` in `cwd` under the run's environment.
-fn spawn(program: &Path, args: &[String], cwd: &Path, env: &RunEnv<'_>) -> Result<Output, String> {
+/// Replace the scenario copy at `cwd` with a fresh copy of `source`, so
+/// nothing an earlier run wrote is seen by the next.
+fn rematerialize(cwd: &Path, source: &Path) -> Result<(), String> {
+    let left = crate::cleanrun::remove_tree(cwd);
+    if !left.is_empty() {
+        return Err(format!(
+            "cannot clear {}: {}",
+            cwd.display(),
+            left.join(", ")
+        ));
+    }
+    std::fs::create_dir(cwd).map_err(|e| format!("cannot create {}: {e}", cwd.display()))?;
+    crate::scratch::copy_tree(source, cwd)
+}
+
+/// Run `program` over `args` in `cwd` under the run's environment, with
+/// `stdin` as its standard input (empty without it).
+fn spawn(
+    program: &Path,
+    args: &[String],
+    cwd: &Path,
+    env: &RunEnv<'_>,
+    stdin: Option<&[u8]>,
+) -> Result<Output, String> {
     let mut path = OsString::from(env.bin_dir.as_os_str());
     if let Some(inherited) = std::env::var_os("PATH") {
         path.push(":");
         path.push(inherited);
     }
-    Command::new(program)
+    let failed = |e: std::io::Error| format!("cannot run {}: {e}", program.display());
+    let mut child = Command::new(program)
         .args(args)
         .current_dir(cwd)
         .env("PATH", path)
@@ -114,9 +158,31 @@ fn spawn(program: &Path, args: &[String], cwd: &Path, env: &RunEnv<'_>) -> Resul
         .env(ENV_KDLITH, env.kdlith)
         .env(ENV_SCRATCH, env.scratch)
         .env(ENV_SCENARIO, cwd)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("cannot run {}: {e}", program.display()))
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(failed)?;
+    // The input is written while the output is read, so a child that
+    // answers before it has read everything cannot block either side.
+    let writer = stdin.zip(child.stdin.take()).map(|(bytes, mut pipe)| {
+        let bytes = bytes.to_vec();
+        std::thread::spawn(move || {
+            use std::io::Write as _;
+            // A child that stops reading closes the pipe; that is its
+            // verdict, not a harness fault.
+            let _ = pipe.write_all(&bytes);
+        })
+    });
+    let output = child.wait_with_output().map_err(failed)?;
+    if let Some(writer) = writer {
+        let _ = writer.join();
+    }
+    Ok(output)
 }
 
 /// Where the embedded run departs from the `--source` run: its exit
@@ -530,6 +596,46 @@ pub(crate) fn mem_excluded(dir: &Path) -> Option<&'static str> {
         return Some("a golden pins the host's own error text (os error N)");
     }
     None
+}
+
+// ---- the `--fx-fs wasi` subset ---------------------------------------------
+
+/// Why a scenario is outside the WASI subset, or `None` when it runs:
+/// `--fx-kdlith` is then a launcher running kdlith's WASI build under
+/// Node's WASI, and the scenario's streams, exit and files must be byte
+/// for byte those the native goldens pin. The rule: a scenario that
+/// reads and writes files under its own directory through the verbs
+/// the WASI build has runs; one that needs more is out.
+pub(crate) fn wasi_excluded(dir: &Path) -> Option<&'static str> {
+    // A manifest that fails to load runs, and fails loudly, as ever.
+    let scenario = crate::scenario::load(dir).ok()?;
+    match &scenario {
+        crate::scenario::Scenario::Oracle(_) => {
+            return Some("a codegen oracle drives cargo and the kdlith binary, not a reading");
+        }
+        crate::scenario::Scenario::Invoke(invocation) => {
+            if invocation.args.first().map(String::as_str) == Some("gen") {
+                return Some("the WASI build has no gen (it writes and builds a crate)");
+            }
+        }
+    }
+    if pins_errno(dir) {
+        return Some(
+            "a golden pins the host's own error number (os error N), which WASI numbers differently",
+        );
+    }
+    None
+}
+
+/// Whether a file of the scenario pins an errno (`(os error N)`): the
+/// number is the host's, and WASI's `ENOENT` is not Linux's.
+fn pins_errno(dir: &Path) -> bool {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    read.flatten().any(|entry| {
+        std::fs::read_to_string(entry.path()).is_ok_and(|text| text.contains("(os error "))
+    })
 }
 
 /// Why a run's command does disk access of the CLI's own, which the

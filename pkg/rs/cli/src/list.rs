@@ -72,7 +72,11 @@ fn items(args: ListItemsArgs) -> ExitStatus {
     };
     let entries: Vec<&Path> = args.files.iter().map(PathBuf::as_path).collect();
     let reader = options.reader(&def);
-    match index_items(&reader, &entries, &options.read_options()) {
+    let read_options = match options.read_options_for(&entries) {
+        Ok(read_options) => read_options,
+        Err(status) => return status,
+    };
+    match index_items(&reader, &entries, &read_options) {
         Ok(index) => {
             let printed = print_lines(&index.entries);
             let reported = report_all(&index.records);

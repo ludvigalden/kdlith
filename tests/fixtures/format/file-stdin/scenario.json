@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "fmt file - formats the document on standard input and prints the same canonical bytes file-stdout does for the document as a file, the harness feeding input.kdl on standard input",
+  "args": ["fmt", "file", "-"],
+  "stdin": "input.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "files": {
+      "input.kdl": "input.kdl"
+    }
+  }
+}

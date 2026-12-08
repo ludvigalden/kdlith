@@ -1,0 +1,2 @@
+{"item":"diagnostic","data":{"code":"KDLITH-SRC003","severity":"error","source_path":"big.kdl","span":null,"line":null,"col":null,"origin":"data-document","labels":[],"related":[],"correction":"Read the documents in smaller batches or raise the invocation limit (--max-invocations); make a document past a size or nesting limit smaller","message":"document size limit 16777216 exceeded"}}
+{"item":"sources","data":{"sources":[]}}

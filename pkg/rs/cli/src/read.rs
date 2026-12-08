@@ -107,7 +107,10 @@ pub(crate) fn read_data(args: &crate::ReadDataArgs) -> ExitStatus {
     }
     documents.push(args.file.as_path());
     let reader = options.reader(&definition);
-    let read_options = options.read_options();
+    let read_options = match options.read_options_for(&documents) {
+        Ok(read_options) => read_options,
+        Err(status) => return status,
+    };
     if let Some(state) = args.state.as_deref() {
         let mut found = Found::new(&args.id, &args.scope);
         let restored =

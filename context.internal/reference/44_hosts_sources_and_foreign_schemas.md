@@ -116,32 +116,54 @@ in the repository.
 
 ### 2.5 WASI blockers
 
-Static survey, corrected from the first build and smoke run of the
-WASI lane (decision 9). On `wasm32-wasip1`, `canonicalize`,
-`set_permissions`, thread spawning, and `process::Command` compile and
-fail only at run time, so a build alone finds none of them; the lane
-builds and runs (item F). What the first run showed, with item A in
-place:
+Static survey, corrected by building and running the lane (decision 9).
+On `wasm32-wasip1`, `canonicalize`, `set_permissions`, thread spawning,
+and `process::Command` compile and fail only at run time, so a build
+alone finds none of them; the lane builds and runs (item F). The state
+now:
 
-- The CLI built for the target with no change beyond item A and the
-  code generation feature split (6.25 MB, release, not yet optimised
-  for size).
-- `vet data` with a relative import, run under Node's WASI with the
-  scenario directory preopened as `.`, matched the native run byte for
-  byte, the sources digest included.
+- The CLI builds for the target as `kdlith-wasi`: 3.18 MB (3,177,128
+  bytes) release with the size profile of the `wasi` action
+  (`opt-level = "z"`, `lto`, `strip`, one codegen unit); the same build
+  without the profile is 6.3 MB.
+- The shared fixture subset runs on it under Node's WASI with `/`
+  preopened, and every scenario's stdout, stderr, exit code and files
+  equal the native goldens byte for byte. The subset is every scenario
+  but those the WASI build has no verb for (`gen`, codegen oracles) and
+  those whose goldens pin an errno (`(os error N)`, which WASI numbers
+  differently): 1358 of 1484. The scenarios under `wasi/` run through
+  `scenarios.mjs` the same way, with `.` and `/` preopens and with none.
+  Streams of a scenario with embedded sources are the native helper's
+  run, which the WASI directory run must equal but for the sources
+  digest, and its files are the WASI run's alone (the scenario copy is
+  materialized afresh after the native helper's run). The exceptions to
+  byte-for-byte are the three below.
 - `--threads` falls back to the single-thread path on the target, and
   `gen` reports itself unavailable through the CLI's usage error.
-- B7 holds: `fmt` writing a file fails with "Function not implemented"
-  and writes nothing; `fmt --check` works.
-- B5 has a second site: the WASI host's `locate` takes the process's
-  working directory, which wasi-libc emulates from `/`. Relative paths
-  resolve only when the launcher preopens `.`; with `/` preopened they
-  fail to open.
-- B13, new: an absolute path under a `/` preopen prints in shown paths
-  without its leading slash where native prints the relative form, and
-  the sources digest differs. Item B's declared root fixes the base.
-- Not yet exercised: `export` output, and cache and state-directory
-  writes (B8).
+- B5 and B13 (the working directory and shown paths): the launcher
+  hands its directory over as `PWD`; the CLI stands in it where the
+  guest can reach it, and the WASI host locates relative paths from it,
+  else from the declared root, else from `.`.
+- B7 and B8 are closed. `fmt` failed on `set_permissions` alone
+  (`symlink_metadata`, `sync_all`, the write beside the file and
+  `rename` all work under Node's WASI): the write path asks the
+  platform's host backing for the file a link names
+  (`HostFs::follow_link`, resolving the link's directory component by
+  component as `locate` does) and skips the permission copy on WASI, so
+  the formatted file keeps the mode `File::create` gave it, not the
+  replaced file's (the first exception). Cache and snapshot state and
+  `export --output` needed nothing but two fixes found by running the
+  suite: the CLI stands in the launcher's `PWD`, and the context
+  fingerprint hashed slot indices as `usize`, four bytes on `wasm32`,
+  so a cache key differed from the native one.
+- A link that leaves the tree and comes back into it is refused on WASI
+  and followed natively (the second exception; decision 5).
+- A trap (a Rust panic) ends the launcher with exit 101 and a message,
+  as a native panic does; the launcher's own stderr line, `kdlith-wasi:
+  the module trapped: ...`, follows the guest's output and has no native
+  counterpart (the third exception). A module that cannot be loaded
+  (missing or corrupt) is the launcher's failure, not a trap: its own
+  message and exit 2.
 
 The dependencies build for `wasm32-wasip1`: `regex`, `serde`,
 `serde_json`, `sha2`, and `clap`. `rustix` is not a dependency of the
@@ -318,6 +340,38 @@ working directory. A stdin document's size is bounded by
 **Diagnostics.** `KDLITH-LOC012`: `home` names a directory that does not
 exist in its source, checked once before reading. Imports reuse
 `LOC001` and `LOC002`.
+
+**As built.** `SourceHome` is `#[non_exhaustive]` and the anchor is
+`Source::at(home)`; `dir` is a `NormPath` (re-exported by the engine).
+The anchored document is placed at `dir/<last segment of shown>`, takes
+the identity `SourceFs::identity` gives that path where the source holds a
+file there (so an import of it is a cycle or a repeat), else the
+directory's identity joined with the name, and selects its profile as a
+file at that path in the root would. `LOC012` also covers a `dir` that
+names a file, and a `Named` home whose source the reading does not
+register is `LOC003` as for `$name/`. Every home is checked once, before
+any document is read, each failure reported. An in-memory `Source` over
+`MAX_DOCUMENT_BYTES` is `KDLITH-SRC003`. The CLI reads standard input for
+an entry `-` on the data verbs: `ReadOptions::with_stdin(Source)` gives
+the document the entry names (`STDIN_ENTRY`), `--stdin-name NAME` (default
+`-`) names it and anchors it at `NAME`'s directory of the root, and
+`--stdin-unanchored` leaves it with no home. B5: profile match paths take
+their working directory from the reading's host (`HostFs::working_dir`,
+`match_path_in`), not from the process; the native host keeps the real
+working directory, because the declared root as the base would move a
+relative entry of `--root sub` (`sub/x.kdl`) to `sub/sub/x.kdl`. B13: a
+`PreopenHost` reads a relative path from the launcher's own directory
+(`PWD`, where the guest can open it), else from the root the reading
+declares when it is absolute, else from the emulated one. That is one
+rule with two holders: the CLI's `run()` stands in `PWD` as the
+process's working directory (`set_current_dir`, for every path the CLI
+opens itself), and `PreopenHost` applies the same `PWD` to the paths it
+locates, for a host program that does not go through `run()`. A WASI
+launcher must therefore set `PWD` to the directory it preopens (or to a
+directory below a preopen of `/`); without it, a relative host path
+resolves from the declared root when that is absolute, which can differ
+from the native run's working directory, and from the emulated `/`
+otherwise.
 
 **Acceptance.** A scenario reads a stdin-style `Source` anchored at a
 fixture root and produces the same items, spans, and exit code as the

@@ -26,7 +26,7 @@ pub(crate) const REPO_PLACEHOLDER: &str = "{fx-repo}";
 pub(crate) enum Scenario {
     /// The single-invocation shape: one processor run judged by stream
     /// assertions and an optional scratch check.
-    Invoke(Invocation),
+    Invoke(Box<Invocation>),
     /// The codegen-oracle shape: ordered steps over processor
     /// generation, every judgement a plain harness-side comparison.
     Oracle(CodegenOracle),
@@ -48,6 +48,9 @@ impl Scenario {
 #[derive(Debug)]
 pub(crate) struct Invocation {
     pub(crate) args: Vec<String>,
+    /// The committed file whose bytes the run gets as its standard
+    /// input; without one the run's standard input is empty.
+    pub(crate) stdin: Option<GoldenFile>,
     /// The `source-embedded` pairs (name, scenario directory): the run is
     /// made with each as a `--source` and as an embedded source, and the
     /// two runs must agree byte for byte.
@@ -266,6 +269,7 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
             "description",
             "heavy",
             "args",
+            "stdin",
             "source-embedded",
             "expect",
             "expect-invalid",
@@ -280,6 +284,11 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
         Some(v) => string_array(v, "args")?,
     };
     check_placeholders(&args)?;
+    let stdin = match root.get("stdin") {
+        None => None,
+        Some(Value::String(s)) => Some(committed_file(dir, s, "stdin", "input")?),
+        Some(_) => return Err(format!("{MANIFEST}: \"stdin\" must be a string")),
+    };
     let embedded = match root.get("source-embedded") {
         None => Vec::new(),
         Some(v) => source_embedded(dir, v)?,
@@ -299,13 +308,14 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
         (Some(v), None) => positive(dir, v)?,
         (None, Some(v)) => (invalid(dir, v)?, None),
     };
-    Ok(Scenario::Invoke(Invocation {
+    Ok(Scenario::Invoke(Box::new(Invocation {
         args,
+        stdin,
         embedded,
         expectation,
         scratch_check,
         heavy,
-    }))
+    })))
 }
 
 /// Load the codegen-oracle shape.
@@ -716,7 +726,9 @@ fn goldens(dir: &Path, obj: &Map<String, Value>) -> Result<Goldens, String> {
     let stream = |key: &str| -> Result<Option<GoldenFile>, String> {
         match obj.get(key) {
             None => Ok(None),
-            Some(Value::String(s)) => golden_file(dir, s, &format!("expect.{key}")).map(Some),
+            Some(Value::String(s)) => {
+                committed_file(dir, s, &format!("expect.{key}"), "golden").map(Some)
+            }
             Some(_) => Err(format!("{MANIFEST}: \"expect.{key}\" must be a string")),
         }
     };
@@ -735,7 +747,10 @@ fn goldens(dir: &Path, obj: &Map<String, Value>) -> Result<Goldens, String> {
             let golden = golden.as_str().ok_or_else(|| {
                 format!("{MANIFEST}: \"expect.files\" values must be golden file paths")
             })?;
-            files.push((produced.clone(), golden_file(dir, golden, "expect.files")?));
+            files.push((
+                produced.clone(),
+                committed_file(dir, golden, "expect.files", "golden")?,
+            ));
         }
     }
     let absent = match obj.get("absent") {
@@ -759,11 +774,12 @@ fn goldens(dir: &Path, obj: &Map<String, Value>) -> Result<Goldens, String> {
     })
 }
 
-/// Read a committed golden inside the scenario directory.
-fn golden_file(dir: &Path, raw: &str, what: &str) -> Result<GoldenFile, String> {
-    let path = contained(raw, &format!("\"{what}\" golden"))?;
+/// Read a committed file inside the scenario directory: a golden an
+/// output is compared with, or an input (`kind`) a run is given.
+fn committed_file(dir: &Path, raw: &str, what: &str, kind: &str) -> Result<GoldenFile, String> {
+    let path = contained(raw, &format!("\"{what}\" {kind}"))?;
     let bytes = std::fs::read(dir.join(&path))
-        .map_err(|e| format!("{MANIFEST}: cannot read {what} golden {path:?}: {e}"))?;
+        .map_err(|e| format!("{MANIFEST}: cannot read {what} {kind} {path:?}: {e}"))?;
     Ok(GoldenFile { path, bytes })
 }
 

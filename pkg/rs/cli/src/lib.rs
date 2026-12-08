@@ -16,6 +16,7 @@ mod report;
 mod resolve;
 mod schema_hint;
 mod sources;
+mod stdin;
 mod usage;
 mod vet;
 
@@ -465,7 +466,8 @@ impl LocationArgs {
 
 /// The profile selection and value resolution every data verb shares:
 /// one explicit profile, or a listed profile set (the two exclude each
-/// other), and the one file computed defaults resolve from.
+/// other), the one file computed defaults resolve from, and the name
+/// standard input takes as an entry.
 #[derive(Args, Clone)]
 struct ProfileArgs {
     /// The profile the invocation binds; excludes --profiles
@@ -492,6 +494,17 @@ struct ProfileArgs {
     /// an allocator that scales across threads
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
     threads: Option<u32>,
+    /// The name the document an entry `-` reads from standard input is
+    /// shown under, and takes in the project root: a relative path whose
+    /// directory its relative imports resolve from, as a file of that
+    /// name there would (default -)
+    #[arg(long = "stdin-name", value_name = "NAME")]
+    stdin_name: Option<String>,
+    /// Read the document an entry `-` names as belonging to no source:
+    /// only its $name/ locations resolve, and any other import inside
+    /// it fails closed (KDLITH-LOC001)
+    #[arg(long = "stdin-unanchored")]
+    stdin_unanchored: bool,
 }
 
 impl ProfileArgs {
@@ -522,7 +535,8 @@ impl ProfileArgs {
             .with_profiles(set)
             .with_resolver(resolver)
             .with_max_invocations(self.max_invocations)
-            .with_threads(self.threads))
+            .with_threads(self.threads)
+            .with_stdin_name(self.stdin_name, self.stdin_unanchored))
     }
 }
 
@@ -962,6 +976,23 @@ pub fn run() -> ExitStatus {
     run_with_sources(std::env::args_os(), Vec::new())
 }
 
+/// Stand in the directory the launcher stood in, as a native process
+/// does. A WASI process's working directory is emulated from `/`, so
+/// with a preopen of `/` (or a parent of the launcher's directory) every
+/// relative path the CLI opens itself (an entry, a state directory, an
+/// output file, a file to format) would read from the root. The launcher
+/// hands its directory over as `PWD`; where the guest cannot reach it (a
+/// preopen of `.` alone) the working directory stays what it was, and
+/// `.` is what relative paths read from.
+#[cfg(target_os = "wasi")]
+fn enter_launcher_dir() {
+    if let Some(pwd) = std::env::var_os("PWD").map(std::path::PathBuf::from)
+        && pwd.is_absolute()
+    {
+        let _ = std::env::set_current_dir(pwd);
+    }
+}
+
 /// Run the command line `args` (the program name first) as [`run`]
 /// does, with `sources` registered after the command line's own on
 /// every verb that reads a schema or data: a host binary serves the
@@ -972,6 +1003,8 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
+    #[cfg(target_os = "wasi")]
+    enter_launcher_dir();
     let mut cli = match Cli::try_parse_from(args) {
         Ok(cli) => cli,
         Err(error) => return usage::report_parse_error(&error),

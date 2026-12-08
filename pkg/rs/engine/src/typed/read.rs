@@ -790,7 +790,7 @@ impl<'d, T: 'static> TypedReader<'d, T> {
     ) -> Result<(bool, Option<LinkReport>), ReadError> {
         let entries: Vec<EntrySource> = entries
             .iter()
-            .map(|entry| EntrySource::Path(entry))
+            .map(|entry| self.options.entry(entry))
             .collect();
         self.read_over(&entries, sink, follow)
     }
@@ -801,13 +801,7 @@ impl<'d, T: 'static> TypedReader<'d, T> {
         sink: &mut dyn FnMut(TypedItem<T>),
         follow: bool,
     ) -> Result<(bool, Option<LinkReport>), ReadError> {
-        let entries: Vec<EntrySource> = sources
-            .iter()
-            .map(|source| EntrySource::Memory {
-                shown: &source.shown,
-                text: &source.text,
-            })
-            .collect();
+        let entries: Vec<EntrySource> = sources.iter().map(EntrySource::of).collect();
         self.read_over(&entries, sink, follow)
     }
 

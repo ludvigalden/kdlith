@@ -254,3 +254,39 @@ fn a_digest_refuses_a_listing_it_cannot_read() {
     let error = digest_tree(&tree, &NormPath::parse("missing").unwrap()).unwrap_err();
     assert!(error.contains("os error"), "{error}");
 }
+
+/// The anchored place under a link is where a file entry through the
+/// same link is: `alias/x.kdl` with `alias -> a/b` stands in `a/b`, so
+/// `../y.kdl` from it is `a/y.kdl`, not `y.kdl` at the root.
+#[cfg(unix)]
+#[test]
+fn an_anchored_home_through_a_link_takes_the_place_of_the_directory_it_names() {
+    let scratch = Scratch::new();
+    let root = scratch.0.clone();
+    std::fs::create_dir_all(root.join("a/b")).unwrap();
+    std::os::unix::fs::symlink("a/b", root.join("alias")).unwrap();
+    let inputs = SourceInputs {
+        host: Arc::new(StdHost),
+        root: Some(&root),
+        registered: &[],
+        manifest: None,
+        overlay: None,
+        overrides: &[],
+        store: None,
+    };
+    let sources = match Sources::admit(&inputs, "data-document") {
+        Ok((sources, _)) => sources,
+        Err(records) => panic!("{records:?}"),
+    };
+    let home = crate::SourceHome::LocalAt {
+        dir: NormPath::parse("alias").unwrap(),
+    };
+    let (place, identity) = sources
+        .anchor(&home, "alias/x.kdl", "data-document")
+        .unwrap();
+    assert_eq!(place.relative, "a/b/x.kdl");
+    assert_eq!(identity, root.join("a/b/x.kdl"));
+    // The file entry through the same link is placed alike.
+    let entry = sources.entry_place(&root.join("a/b/x.kdl"), "alias/x.kdl", true);
+    assert_eq!(entry.relative, place.relative);
+}

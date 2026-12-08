@@ -27,7 +27,7 @@ pub use context::{
 pub use export::{Delivery, ExportWriter, write_ndjson};
 pub use fs::{
     DirEntry, EntryKind, FsError, FsErrorKind, HostFs, MemFs, NormPath, PathError, PreopenFs,
-    PreopenHost, SourceFs, StdFs, StdHost, default_host,
+    PreopenHost, SourceFs, StdFs, StdHost, default_host, default_host_at, platform_host,
 };
 pub use handlers::{HandlerCall, HandlerEffect, HandlerFn, Handlers};
 pub use imports::{

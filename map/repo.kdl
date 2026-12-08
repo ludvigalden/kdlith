@@ -21,6 +21,15 @@ repo kdlith {
                 that are not UTF-8, which the fixture corpus cannot hold
                 """
 
+    // The anchor of a document held in memory at a directory of a named
+    // source has no command-line spelling, and a match path's working
+    // directory is one only a host without a process directory of its
+    // own (WASI) differs on, so neither is a fixture.
+    tests allow "pkg/rs/engine/src/anchor_tests.rs" reason="""
+        anchoring an in-memory document at a directory of a named source, and the base \
+        a match path is made absolute from, which no command line reaches
+        """
+
     exclude "untracked worked examples, never committed" {
         path "examples"
     }

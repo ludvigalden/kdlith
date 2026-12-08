@@ -1,6 +1,8 @@
 //! The kdlith engine: loads and compiles definitions once into linked
 //! catalogs and a processing plan, binds documents through that plan,
 //! and reads them into a typed processor's own types.
+#[cfg(test)]
+mod anchor_tests;
 mod assets;
 mod bind;
 mod bindings;
@@ -63,7 +65,8 @@ pub use compile::{
     compile_meta_schema_input, compile_schema_input,
 };
 pub use data::{
-    BoundResult, DataReader, EntryContext, ReadOptions, RecordContext, Restored, Source,
+    BoundResult, DataReader, EntryContext, ReadOptions, RecordContext, Restored, STDIN_ENTRY,
+    Source, SourceHome,
 };
 pub use definition::{
     AccumulateOp, AnnotationDecl, CheckScope, Definition, DefinitionKind, DocumentRule,
@@ -71,6 +74,7 @@ pub use definition::{
     MergeDuplicates, MissingRequirement, Patterns, ProfileDecl, ProfileSelection, ProviderDecl,
     Qualification, QualifierDecl, ReferenceDecl, ResolutionPolicyDecl, ResolutionSelection,
     SlotDecl, SlotDuplicates, SourceContextDecl, SourceContextMode, SourceFieldDecl, match_path,
+    match_path_in,
 };
 pub use diag::Site;
 pub use digest::{tree_digest, tree_digest_with};
@@ -101,7 +105,9 @@ pub use kdlith_runtime::{
 /// The host backing a reading reads through ([`ReadOptions::with_fs`]),
 /// and the one it reads through when its options name none: a host
 /// reads the files an invocation names through it too.
-pub use kdlith_runtime::{HostFs, default_host};
+pub use kdlith_runtime::{
+    HostFs, NormPath, PathError, default_host, default_host_at, platform_host,
+};
 pub use link::{
     BoundReference, DuplicateDeclaration, IdentityIndex, IndexedDeclaration, Link, LinkInputs,
     LinkOutcome, LinkReport, ReferenceLinks, SiblingFill, SiblingWindow, UnmetQualifier,

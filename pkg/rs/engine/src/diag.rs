@@ -52,6 +52,7 @@ pub(crate) const SOURCE_INTEGRITY: &str = "KDLITH-LOC007";
 pub(crate) const ASSET_MISMATCH: &str = "KDLITH-LOC008";
 pub(crate) const SOURCE_OVERRIDDEN: &str = "KDLITH-LOC009";
 pub(crate) const SOURCE_UNPINNED: &str = "KDLITH-LOC010";
+pub(crate) const DOCUMENT_HOME_MISSING: &str = "KDLITH-LOC012";
 pub(crate) const SOURCE_UNREADABLE: &str = "KDLITH-SRC001";
 pub(crate) const SOURCE_NOT_UTF8: &str = "KDLITH-SRC002";
 pub(crate) const SOURCE_LIMIT: &str = "KDLITH-SRC003";

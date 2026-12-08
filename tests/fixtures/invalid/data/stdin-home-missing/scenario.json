@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A home directory absent from its source is KDLITH-LOC012, before any document is read: --stdin-name nowhere/entry.kdl anchors the document at nowhere/, which the root does not hold",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "nowhere/entry.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

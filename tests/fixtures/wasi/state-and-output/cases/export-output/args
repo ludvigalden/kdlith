@@ -1,0 +1,10 @@
+export
+--schema
+export-schema.kdl
+entry.kdl
+--emit
+Item
+--format
+ndjson
+--output
+out.ndjson

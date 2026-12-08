@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "A later import of the anchored document's own identity reads the text held in memory, never the file on disk: entry.kdl on disk holds 'part disk', standard input anchored as entry.kdl holds 'part mem', and b.kdl instantiates entry.kdl again, so the stream binds 'mem' under both invocations and the sources digest hashes the memory text",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "entry.kdl",
+    "-",
+    "b.kdl"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

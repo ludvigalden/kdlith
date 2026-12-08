@@ -1,0 +1,26 @@
+{
+  "binary": "kdlith",
+  "description": "A $name/ import resolves from an anchored document as from a file: --source shared=lib makes $shared/core/part.kdl, written in a document anchored at map/, name lib/core/part.kdl, shown in the $shared/ spelling",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--source",
+    "shared=lib",
+    "--stdin-name",
+    "map/entry.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"expression\":\"$shared/core/part.kdl\",\"targets\":[\"$shared/core/part.kdl\"],",
+      "{\"item\":\"document\",\"data\":{\"source\":1,\"path\":\"$shared/core/part.kdl\"}}\n"
+    ],
+    "stdout-not-contains": [
+      "\"item\":\"diagnostic\""
+    ]
+  }
+}

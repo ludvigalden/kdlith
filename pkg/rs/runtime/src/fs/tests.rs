@@ -220,16 +220,20 @@ fn a_host_locates_a_path_through_its_links() {
         base.join("a/back"),
     ];
     for spelling in &spellings {
-        let wasi = super::PreopenHost.locate(spelling).unwrap();
+        let wasi = super::PreopenHost::new().locate(spelling).unwrap();
         let native = StdHost.locate(spelling).unwrap();
         assert_eq!(wasi, native, "{}", spelling.display());
         assert_eq!(wasi, tree.join("file.kdl"), "{}", spelling.display());
     }
     // A loop and a missing path fail as natively.
-    let wasi = super::PreopenHost.locate(&tree.join("loop1")).unwrap_err();
+    let wasi = super::PreopenHost::new()
+        .locate(&tree.join("loop1"))
+        .unwrap_err();
     let native = StdHost.locate(&tree.join("loop1")).unwrap_err();
     assert_eq!(wasi, native);
-    let wasi = super::PreopenHost.locate(&tree.join("nope")).unwrap_err();
+    let wasi = super::PreopenHost::new()
+        .locate(&tree.join("nope"))
+        .unwrap_err();
     assert_eq!(wasi.kind, FsErrorKind::NotFound);
 }
 
@@ -362,7 +366,7 @@ fn a_bounded_read_stops_at_its_bound() {
     let zero = Path::new("/dev/zero");
     assert_eq!(StdHost.read_file_prefix(zero, 7).unwrap(), vec![0u8; 7]);
     assert_eq!(
-        super::PreopenHost.read_file_prefix(zero, 3).unwrap(),
+        super::PreopenHost::new().read_file_prefix(zero, 3).unwrap(),
         vec![0u8; 3]
     );
     let mut mem = MemFs::new();
@@ -371,4 +375,78 @@ fn a_bounded_read_stops_at_its_bound() {
         mem.read_file_prefix(Path::new("/f.kdl"), 4).unwrap(),
         b"abcd"
     );
+}
+
+#[test]
+fn a_host_follows_a_link_to_the_file_it_names() {
+    let scratch = Scratch::new();
+    let base = &scratch.0;
+    write(&base.join("real/x.kdl"), "x\n");
+    symlink("real/x.kdl", base.join("l.kdl")).unwrap();
+    symlink("../l.kdl", base.join("real/up.kdl")).unwrap();
+    symlink("l.kdl", base.join("m.kdl")).unwrap();
+    symlink("n.kdl", base.join("n.kdl")).unwrap();
+    let real = base.join("real/x.kdl");
+    let plain = base.join("real/x.kdl");
+    let preopen = super::PreopenHost::new();
+    for host in [&StdHost as &dyn HostFs, &preopen] {
+        // A file is its own, whatever the host.
+        assert_eq!(host.follow_link(&plain).unwrap(), plain);
+        // A link names the file it ends at: the StdHost's real path,
+        // the PreopenHost's link-free spelling of it.
+        let found = |name: &str| {
+            let at = host.follow_link(&base.join(name)).unwrap();
+            std::fs::canonicalize(at).unwrap()
+        };
+        assert_eq!(found("l.kdl"), real);
+        assert_eq!(found("m.kdl"), real);
+        assert_eq!(found("real/up.kdl"), real);
+        assert!(host.follow_link(&base.join("missing.kdl")).is_err());
+    }
+    assert!(preopen.follow_link(&base.join("n.kdl")).is_err());
+}
+
+#[test]
+fn the_platform_host_follows_a_link_whatever_the_default_host_is() {
+    let scratch = Scratch::new();
+    let base = &scratch.0;
+    write(&base.join("real/x.kdl"), "x\n");
+    symlink("real/x.kdl", base.join("l.kdl")).unwrap();
+    let mem: Arc<dyn HostFs> = Arc::new(MemFs::new());
+    with_default_host(mem, || {
+        // A reading's host here has no links: the write path must not
+        // ask it, or `fmt` would replace the link by a file.
+        assert_eq!(
+            default_host().follow_link(&base.join("l.kdl")).unwrap(),
+            base.join("l.kdl")
+        );
+        let followed = super::platform_host()
+            .follow_link(&base.join("l.kdl"))
+            .unwrap();
+        assert_eq!(
+            std::fs::canonicalize(followed).unwrap(),
+            base.join("real/x.kdl")
+        );
+    });
+}
+
+#[test]
+fn a_link_in_a_linked_directory_is_taken_beside_the_directory_it_is_in() {
+    // `alias -> deep/real`, `deep/real/l.kdl -> ../x.kdl`: the target is
+    // `deep/x.kdl`, not `./x.kdl` beside the spelling `alias/l.kdl`.
+    let scratch = Scratch::new();
+    let base = &scratch.0;
+    write(&base.join("x.kdl"), "outer\n");
+    write(&base.join("deep/x.kdl"), "inner\n");
+    write(&base.join("deep/real/other.kdl"), "o\n");
+    symlink("deep/real", base.join("alias")).unwrap();
+    symlink("../x.kdl", base.join("deep/real/l.kdl")).unwrap();
+    let preopen = super::PreopenHost::new();
+    for host in [&StdHost as &dyn HostFs, &preopen] {
+        let followed = host.follow_link(&base.join("alias/l.kdl")).unwrap();
+        assert_eq!(
+            std::fs::canonicalize(followed).unwrap(),
+            base.join("deep/x.kdl")
+        );
+    }
 }

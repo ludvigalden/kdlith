@@ -1,0 +1,27 @@
+change stdin-anchored-documents {
+    summary "Read a data document from stdin, anchored at a directory of a source"
+    category added
+    impact public
+    touches "pkg/rs/runtime" "pkg/rs/engine" "pkg/rs/diagnostic" "pkg/rs/cli" \
+            "context" "context.internal"
+    commit "053c195bfcc48466302e43c9d110ff4a92715d91"
+    commit "ae25a6893e4219669e4a94047a2e910c9c905015"
+    commit "ac739918a17a7e146c68da74067834e50e95cf61"
+    commit "80b148d83859a5f5f4eb7a4da4f4605ffa87a76c"
+    commit "cc334c13f8d66f8ccc9c8538e2652a43fbfef5fe"
+    detail """
+        A Source can carry a home (Source::at), a directory of the root or of a named \
+        source that an in-memory document's relative imports and assets resolve \
+        against as if the document were a file there; a home that does not exist is \
+        the new KDLITH-LOC012 document-home-missing. ReadOptions::with_stdin reads the \
+        entry document from standard input, and kdlith names it with - (STDIN_ENTRY) \
+        in vet data, export, inspect data, list items and read data, anchored at the \
+        root, or at the directory a stdin name places it in. A stdin name that ends in \
+        a dot segment is refused. HostFs gains working_dir, which relative paths \
+        resolve against.
+        """
+    migration """
+        HostFs::working_dir is a new required method: an embedding host that \
+        implements HostFs returns its working directory, or None where it has none.
+        """
+}
