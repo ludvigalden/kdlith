@@ -46,6 +46,11 @@ fn anchor(name: &str) -> Result<SourceHome, &'static str> {
     if name.ends_with('/') {
         return Err("must name a file, not a directory");
     }
+    // The engine anchors the document under the last spelled segment, so
+    // a name that ends in a dot segment names a directory, not a file.
+    if matches!(name.rsplit(['/', '\\']).next(), Some("." | "..")) {
+        return Err("must name a file, not a directory");
+    }
     let path = NormPath::parse(name).map_err(|error| match error {
         kdlith_engine::PathError::Absolute => "must be relative to the root",
         kdlith_engine::PathError::Leaves => "must stay inside the root",

@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "A --stdin-name ending in a dot segment names a directory, not a file, so it is KDLITH-CLI001 as a trailing slash is: data.kdl/. would anchor the document under the raw last segment, which is no file name",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "data.kdl/.",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]"
+    ]
+  }
+}
