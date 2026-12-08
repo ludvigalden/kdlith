@@ -586,6 +586,20 @@ impl<'d, 's> Binder<'d, 's> {
                 let notes = note.into_iter().collect();
                 self.diagnose_labeled(cx, UNKNOWN_MEMBER, span, &[what, &member_of, &found], notes);
             }
+            Mismatch::Format { reason } => {
+                let expected = summary::expr(&def.names, ty);
+                // The rule quotes the value, which a concealed one never shows.
+                let notes = if conceal {
+                    Vec::new()
+                } else {
+                    let at = self.locator.locate(span).start;
+                    vec![
+                        Label::new(Some(self.path.clone()), span, reason)
+                            .with_position(at.line, at.column),
+                    ]
+                };
+                self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
+            }
             Mismatch::TypeExpression { reason } => {
                 let text = match value {
                     _ if conceal => CONCEALED,

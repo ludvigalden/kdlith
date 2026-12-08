@@ -1,0 +1,9 @@
+http-method #"GET"#
+http-method #"HEAD"#
+http-method #"POST"#
+http-method #"PUT"#
+http-method #"DELETE"#
+http-method #"CONNECT"#
+http-method #"OPTIONS"#
+http-method #"TRACE"#
+http-method #"PATCH"#

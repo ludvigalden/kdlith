@@ -17,6 +17,7 @@ mod digest;
 mod documents;
 mod export;
 mod extensions;
+mod formats;
 #[cfg(all(test, unix))]
 mod fs_tests;
 mod json_schema;

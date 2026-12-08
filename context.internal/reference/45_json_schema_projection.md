@@ -78,7 +78,18 @@ a property, a child) never show; only the type does.
   spells them (they match the byte rules of `StringFormat::matches`);
   `uuid` maps to `format` and also carries its hex pattern, since a validator need not enforce `format`. A declared reference type keeps its syntax codec's pattern. A string type with both a format pattern and
   its own pattern keeps its own in `pattern` and the format's under
-  `allOf`. A validator cannot be expressed and is named in a
+  `allOf`. The semantic formats: `duration`, `byte-size`, and
+  `http-method` are exact whole-string patterns (the duration one is one
+  alternative per first unit, so it is non-empty without a lookahead);
+  `url` is `format: uri` and `timestamp` `format: date-time`, each with a
+  `description` that says what kdlith checks beyond the JSON Schema
+  format (an http or https URL without user information; seconds and an
+  uppercase `T` and `Z`). `regex` has no `format`: JSON Schema's `regex`
+  means ECMA-262, and kdlith accepts the Rust regex crate's dialect
+  (`(?i)`, `(?P<n>…)`, `\z`, `[[:alpha:]]`), a different language rather
+  than a stricter one, so only a `description` names it. `glob` and
+  `selector` have no exact regular expression, so a `description` names
+  the kdlith format. A validator cannot be expressed and is named in a
   description.
 - **Unsupported.** Object constraints, defaults, enum member
   descriptions, and text layout are not projected. A codec is its wire

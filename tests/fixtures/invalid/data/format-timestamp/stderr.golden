@@ -1,0 +1,88 @@
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2023-02-29T12:00:00Z"
+  --> data.kdl:1:11
+  note: day 29 is outside 01-28 for 2023-02 (data.kdl:1:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "1900-02-29T00:00:00Z"
+  --> data.kdl:2:11
+  note: day 29 is outside 01-28 for 1900-02 (data.kdl:2:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-13-01T00:00:00Z"
+  --> data.kdl:3:11
+  note: month 13 is outside 01-12 (data.kdl:3:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-00-10T00:00:00Z"
+  --> data.kdl:4:11
+  note: month 00 is outside 01-12 (data.kdl:4:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-04-31T00:00:00Z"
+  --> data.kdl:5:11
+  note: day 31 is outside 01-30 for 2024-04 (data.kdl:5:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-00T00:00:00Z"
+  --> data.kdl:6:11
+  note: day 00 is outside 01-31 for 2024-01 (data.kdl:6:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T24:00:00Z"
+  --> data.kdl:7:11
+  note: hour 24 is outside 00-23 (data.kdl:7:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:60:00Z"
+  --> data.kdl:8:11
+  note: minute 60 is outside 00-59 (data.kdl:8:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:61Z"
+  --> data.kdl:9:11
+  note: second 61 is outside 00-60 (data.kdl:9:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:60Z"
+  --> data.kdl:10:11
+  note: second 60 is only valid at 23:59 UTC (data.kdl:10:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00Z"
+  --> data.kdl:11:11
+  note: expected ':' at byte 16 (data.kdl:11:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:00"
+  --> data.kdl:12:11
+  note: the offset is required: Z, or + or - and hh:mm (the text ends without one or has another character) (data.kdl:12:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:00+0100"
+  --> data.kdl:13:11
+  note: expected ':' at byte 22 (data.kdl:13:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:00+24:00"
+  --> data.kdl:14:11
+  note: offset hour 24 is outside 00-23 (data.kdl:14:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:00+01:60"
+  --> data.kdl:15:11
+  note: offset minute 60 is outside 00-59 (data.kdl:15:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01t12:00:00z"
+  --> data.kdl:16:11
+  note: expected 'T' at byte 10 (data.kdl:16:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01 12:00:00Z"
+  --> data.kdl:17:11
+  note: expected 'T' at byte 10 (data.kdl:17:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:00.Z"
+  --> data.kdl:18:11
+  note: a fraction has at least one digit after the . (data.kdl:18:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-1-1T12:00:00Z"
+  --> data.kdl:19:11
+  note: expected 2 digits for the month at byte 5 (data.kdl:19:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01"
+  --> data.kdl:20:11
+  note: expected 'T' at byte 10 (data.kdl:20:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2024-01-01T12:00:00Zjunk"
+  --> data.kdl:21:11
+  note: unexpected 'j' at byte 20 after the offset (data.kdl:21:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: timestamp.value expects Timestamp, found string "2016-12-31T23:59:60+01:00"
+  --> data.kdl:22:11
+  note: second 60 is only valid at 23:59 UTC (data.kdl:22:11)
+  help: Supply a value of the declared type

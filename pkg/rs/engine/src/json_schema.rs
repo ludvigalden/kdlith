@@ -453,36 +453,43 @@ fn string_schema(string: &StringType) -> Json {
     schema.insert("type".to_owned(), json!("string"));
     let mut notes: Vec<String> = Vec::new();
     let mut extra = Vec::new();
-    let format = string.format.as_ref().map(|rule| format_pattern(rule));
-    if let Some((name, _)) = &format
-        && let Some(name) = name
-    {
-        schema.insert("format".to_owned(), json!(name));
+    let projection = string.format.as_ref().map(format_projection);
+    if let Some(projection) = &projection {
+        if let Some(name) = projection.format {
+            schema.insert("format".to_owned(), json!(name));
+        }
+        if let Some(note) = &projection.note {
+            notes.push(note.clone());
+        }
     }
-    match (format, &string.pattern) {
-        (Some((_, Some(format))), Some(pattern)) => {
+    match (
+        projection.and_then(|projection| projection.pattern),
+        &string.pattern,
+    ) {
+        (Some(format), Some(pattern)) => {
             schema.insert("pattern".to_owned(), json!(anchor(pattern)));
             extra.push(json!({"pattern": format}));
         }
-        (Some((_, Some(format))), None) => {
+        (Some(format), None) => {
             schema.insert("pattern".to_owned(), json!(format));
         }
-        (Some((_, None)), pattern) => {
-            // A zero-padded format with no width: the engine rejects every
-            // string.
-            schema.insert("not".to_owned(), json!({}));
-            notes.push(
-                "The type declares a zero-padded format with no width, which no string satisfies."
-                    .to_owned(),
-            );
+        (None, pattern) => {
+            if string
+                .format
+                .is_some_and(|rule| rule.format == StringFormat::ZeroPadded && rule.width.is_none())
+            {
+                // A zero-padded format with no width: the engine rejects
+                // every string.
+                schema.insert("not".to_owned(), json!({}));
+                notes.push(
+                    "The type declares a zero-padded format with no width, which no string satisfies."
+                        .to_owned(),
+                );
+            }
             if let Some(pattern) = pattern {
                 schema.insert("pattern".to_owned(), json!(anchor(pattern)));
             }
         }
-        (None, Some(pattern)) => {
-            schema.insert("pattern".to_owned(), json!(anchor(pattern)));
-        }
-        (None, None) => {}
     }
     if let Some(min) = string.min_length {
         schema.insert("minLength".to_owned(), json!(min));
@@ -507,15 +514,34 @@ fn string_schema(string: &StringType) -> Json {
     Json::Object(schema)
 }
 
-/// What a built-in string format projects to: the JSON Schema `format`
-/// it names, if any, and the whole-string pattern that spells it (none
-/// for a zero-padded format without a width, which nothing satisfies).
-fn format_pattern(rule: &FormatRule) -> (Option<&'static str>, Option<String>) {
+/// What a built-in string format projects to.
+struct FormatProjection {
+    /// The JSON Schema `format` it names, if any.
+    format: Option<&'static str>,
+    /// The whole-string pattern that spells it exactly (none for a
+    /// zero-padded format without a width, which nothing satisfies, and
+    /// for a grammar no regular expression captures).
+    pattern: Option<String>,
+    /// A description of what the schema leaves to kdlith's own check.
+    note: Option<String>,
+}
+
+fn format_projection(rule: &FormatRule) -> FormatProjection {
+    let exact = |format, pattern: &str| FormatProjection {
+        format,
+        pattern: Some(pattern.to_owned()),
+        note: None,
+    };
+    let named = |format, note: &str| FormatProjection {
+        format,
+        pattern: None,
+        note: Some(note.to_owned()),
+    };
     let hex = |count: usize| format!("[0-9a-fA-F]{{{count}}}");
     match rule.format {
-        StringFormat::Uuid => (
-            Some("uuid"),
-            Some(format!(
+        StringFormat::Uuid => FormatProjection {
+            format: Some("uuid"),
+            pattern: Some(format!(
                 "^{}-{}-{}-{}-{}$",
                 hex(8),
                 hex(4),
@@ -523,13 +549,61 @@ fn format_pattern(rule: &FormatRule) -> (Option<&'static str>, Option<String>) {
                 hex(4),
                 hex(12)
             )),
+            note: None,
+        },
+        StringFormat::KebabCase => exact(None, "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"),
+        StringFormat::LowerSnake => exact(None, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"),
+        StringFormat::UpperSnake => exact(None, "^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$"),
+        StringFormat::CamelCase => exact(None, "^[a-z][A-Za-z0-9]*$"),
+        StringFormat::ZeroPadded => FormatProjection {
+            format: None,
+            pattern: rule.width.map(|width| format!("^[0-9]{{{width}}}$")),
+            note: None,
+        },
+        StringFormat::Duration => exact(None, &duration_pattern()),
+        StringFormat::ByteSize => exact(None, "^[0-9]+(?:B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$"),
+        StringFormat::HttpMethod => exact(
+            None,
+            "^(?:GET|HEAD|POST|PUT|DELETE|CONNECT|OPTIONS|TRACE|PATCH)$",
         ),
-        StringFormat::KebabCase => (None, Some("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$".to_owned())),
-        StringFormat::LowerSnake => (None, Some("^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$".to_owned())),
-        StringFormat::UpperSnake => (None, Some("^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$".to_owned())),
-        StringFormat::CamelCase => (None, Some("^[a-z][A-Za-z0-9]*$".to_owned())),
-        StringFormat::ZeroPadded => (None, rule.width.map(|width| format!("^[0-9]{{{width}}}$"))),
+        StringFormat::Url => named(
+            Some("uri"),
+            "An absolute http or https URL with a host and no user information (kdlith format url).",
+        ),
+        StringFormat::Timestamp => named(
+            Some("date-time"),
+            "An RFC 3339 date-time with seconds and a mandatory offset, uppercase T and Z (kdlith format timestamp).",
+        ),
+        StringFormat::Regex => named(
+            None,
+            "Rust regex crate syntax, not ECMA-262: (?i), (?P<n>), \\z and [[:alpha:]] are valid (kdlith format regex).",
+        ),
+        StringFormat::Glob => named(
+            None,
+            "A glob of *, **, ?, [...] classes and {a,b} alternations, with backslash escapes (kdlith format glob).",
+        ),
+        StringFormat::Selector => named(
+            None,
+            "A comma list of CSS selectors in kdlith's documented subset (kdlith format selector).",
+        ),
     }
+}
+
+/// `<digits>d`, `h`, `m`, `s`, `ms` groups in that order, the first
+/// being any of them: one alternative per first unit, then every later
+/// unit optional.
+fn duration_pattern() -> String {
+    const UNITS: [&str; 5] = ["d", "h", "m", "s", "ms"];
+    let alternatives: Vec<String> = (0..UNITS.len())
+        .map(|first| {
+            let mut alternative = format!("[0-9]+{}", UNITS[first]);
+            for later in &UNITS[first + 1..] {
+                alternative.push_str(&format!("(?:[0-9]+{later})?"));
+            }
+            alternative
+        })
+        .collect();
+    format!("^(?:{})$", alternatives.join("|"))
 }
 
 /// A codec's wire type is the string it decodes from.

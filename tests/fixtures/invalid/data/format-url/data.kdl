@@ -1,0 +1,25 @@
+url #"ftp://x.org"#
+url #"HTTP://x.org"#
+url #"https://"#
+url #"https:///p"#
+url #"https://user@x.org"#
+url #"https://x.org:"#
+url #"https://x.org:70000"#
+url #"https://x.org:80a"#
+url #"https://x .org"#
+url #"https://x.org/a b"#
+url #"https://x.org/%zz"#
+url #"https://-x.org"#
+url #"https://a..b.org"#
+url #"https://[::1"#
+url #"https://[zz]/"#
+url #"https://x.org/a#b#c"#
+url #"example.com"#
+url #"https://x.org/é"#
+url #"https://x.org/a|b"#
+url #"https://x.org?a#b c"#
+url #"http://[:::::]"#
+url #"http://[1:2:3:4:5:6:7:8:9]"#
+url #"http://[fe80::1%25eth0]/"#
+url #"http://[1:2:3:4:5:6:7]/"#
+url #"http://[::1]x"#

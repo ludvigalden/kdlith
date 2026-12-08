@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the selector format: a selector breaks one rule each: empty, leading or trailing whitespace, a dangling or leading combinator, an empty list member, a bare . or a name starting with a digit, unclosed brackets, an operator with no value or a doubled one, an unquoted value that is not a name, an unclosed quote, an empty or unclosed pseudo-class argument, a pseudo-element, * after a part, a namespace, &, a stray character; each value is KDLITH-BND003 and carries the rule it breaks as a note",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

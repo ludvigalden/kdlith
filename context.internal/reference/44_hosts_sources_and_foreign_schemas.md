@@ -859,7 +859,10 @@ implemented in Rust.
 Integers with bounds (`integer Port { min 1 max 65535 }`) need no new
 mechanism. Each new format ships its grammar, a positive, and negative
 fixtures; a value failing its format raises the code the existing
-formats raise, and no new code is added.
+formats raise, and no new code is added. Built: the eight formats are
+in `20_mechanisms_types.md` and their grammars in the authoring
+package's `types.md`; a value that breaks one is `KDLITH-BND003`, with
+the broken rule as a note.
 
 **G3. Unions and references between nodes** (no new work). Unions
 (`variant`) and symbolic references with namespaces, qualification

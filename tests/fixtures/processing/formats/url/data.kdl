@@ -1,0 +1,9 @@
+url #"http://localhost"#
+url #"https://example.com:8443/a/b?x=1&y=2#top"#
+url #"https://[::1]:8080/"#
+url #"http://a-b.example.org./p%20q"#
+url #"https://example.com?x"#
+url #"http://127.0.0.1:80"#
+url #"https://example.com/a/b/../c;p=1:@x"#
+url #"https://[2001:db8::1]:8443/x"#
+url #"http://[::ffff:192.0.2.1]/"#

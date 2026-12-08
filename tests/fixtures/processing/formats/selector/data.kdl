@@ -1,0 +1,19 @@
+selector #"a"#
+selector #"*"#
+selector #"#main"#
+selector #".item"#
+selector #"ul > li"#
+selector #"a + b ~ c"#
+selector #"h1, h2 , h3"#
+selector #"input[type]"#
+selector #"a[href^='http']"#
+selector #"a[href="x" i]"#
+selector #"[data-x=y]"#
+selector #"li:nth-child(2n+1)"#
+selector #"a:not(.b, .c):hover"#
+selector #"div.a#b.c"#
+selector #"*.a"#
+selector #"ul li > a:is(.x > .y)"#
+selector #"a[b = 'c' s]"#
+selector #"-x-y_z"#
+selector #"a:not([b=")"])"#

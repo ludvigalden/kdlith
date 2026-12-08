@@ -1,0 +1,100 @@
+error[KDLITH-BND003]: url.value expects Url, found string "ftp://x.org"
+  --> data.kdl:1:5
+  note: a url starts with http:// or https:// (lowercase) (data.kdl:1:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "HTTP://x.org"
+  --> data.kdl:2:5
+  note: a url starts with http:// or https:// (lowercase) (data.kdl:2:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://"
+  --> data.kdl:3:5
+  note: the host is not empty (data.kdl:3:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https:///p"
+  --> data.kdl:4:5
+  note: the host is not empty (data.kdl:4:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://user@x.org"
+  --> data.kdl:5:5
+  note: a url carries no user information (user@host) (data.kdl:5:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org:"
+  --> data.kdl:6:5
+  note: "" is not a port: one to five digits (data.kdl:6:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org:70000"
+  --> data.kdl:7:5
+  note: port 70000 is above 65535 (data.kdl:7:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org:80a"
+  --> data.kdl:8:5
+  note: "80a" is not a port: one to five digits (data.kdl:8:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x .org"
+  --> data.kdl:9:5
+  note: ' ' is not allowed in a host name (data.kdl:9:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org/a b"
+  --> data.kdl:10:5
+  note: ' ' is not allowed in the path (percent-encode it) (data.kdl:10:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org/%zz"
+  --> data.kdl:11:5
+  note: a % in the path is followed by two hex digits (data.kdl:11:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://-x.org"
+  --> data.kdl:12:5
+  note: host label "-x" starts or ends with - (data.kdl:12:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://a..b.org"
+  --> data.kdl:13:5
+  note: a host has no empty label (a doubled or leading dot) (data.kdl:13:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://[::1"
+  --> data.kdl:14:5
+  note: an IPv6 host opened with [ is closed with ] (data.kdl:14:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://[zz]/"
+  --> data.kdl:15:5
+  note: "zz" is not an IPv6 address (data.kdl:15:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org/a#b#c"
+  --> data.kdl:16:5
+  note: '#' is not allowed in the fragment (percent-encode it) (data.kdl:16:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "example.com"
+  --> data.kdl:17:5
+  note: a url starts with http:// or https:// (lowercase) (data.kdl:17:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org/é"
+  --> data.kdl:18:5
+  note: 'é' is not allowed in the path (percent-encode it) (data.kdl:18:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org/a|b"
+  --> data.kdl:19:5
+  note: '|' is not allowed in the path (percent-encode it) (data.kdl:19:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "https://x.org?a#b c"
+  --> data.kdl:20:5
+  note: ' ' is not allowed in the fragment (percent-encode it) (data.kdl:20:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[:::::]"
+  --> data.kdl:21:5
+  note: ":::::" is not an IPv6 address (data.kdl:21:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[1:2:3:4:5:6:7:8:9]"
+  --> data.kdl:22:5
+  note: "1:2:3:4:5:6:7:8:9" is not an IPv6 address (data.kdl:22:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[fe80::1%25eth0]/"
+  --> data.kdl:23:5
+  note: "fe80::1%25eth0" is not an IPv6 address (data.kdl:23:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[1:2:3:4:5:6:7]/"
+  --> data.kdl:24:5
+  note: "1:2:3:4:5:6:7" is not an IPv6 address (data.kdl:24:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[::1]x"
+  --> data.kdl:25:5
+  note: expected : or the end after ], found 'x' at byte 12 (data.kdl:25:5)
+  help: Supply a value of the declared type
