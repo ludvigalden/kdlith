@@ -86,14 +86,14 @@ it). A type of a used schema is keyed `ns.Type`.
 | string `pattern`, `min-length`        | `pattern` (anchored whole-string), `minLength`                         |
 | string `format`                       | `uuid` as `format`; the case and zero-padded formats as the `pattern` that spells them (under `allOf` when the type has a pattern too) |
 | string `validator`                    | a `description`: a JSON Schema does not express it                     |
-| union                                 | `anyOf` of its variants, each titled by its discriminator. A scalar variant is bare: a prefixed one carries `pattern: ^prefix`, an un-prefixed one `not: {pattern: ^(?:prefixes)}`. A variant of an object, map, or union is spelled by a child node and bound under its discriminator, so it is `{type: object, properties: {disc: …}, required: [disc], additionalProperties: false}` |
+| union                                 | `anyOf` of its variants, each titled by its discriminator. A scalar variant is bare: a prefixed one carries `pattern: ^prefix`, an un-prefixed one `not: {type: string, pattern: ^(?:prefixes)}`. A variant of an object or map is spelled by a child node and bound under its discriminator, so it is `{type: object, properties: {disc: …}, required: [disc], additionalProperties: false}`; a variant that is itself a union is an `anyOf` of the inner union bare (its scalars bind directly) and wrapped |
 | `ref<T>`, a reference type            | `type: string`, a `description` naming the target                      |
 | `sensitivity=secret` field            | `writeOnly: true`                                                      |
 | codec                                 | `type: string`, the anchored codec `pattern`, a `description` naming the output type |
 | asset                                 | `type: string`, a `description` of the location                        |
 | `String`, `Bool`, `Integer`, `Decimal`, `U64`, `ValueExpr` | `string`, `boolean`, `integer`, `number`, `integer` with `minimum: 0` and `maximum: 18446744073709551615`, any scalar |
 | constraint `bound`                    | `minimum` and `maximum` on the field, on `items` for a list field      |
-| constraint `requires`, `all-or-none`  | `dependentRequired`                                                    |
+| constraint `requires`, `all-or-none`  | `dependentRequired`, leaving out a field that has a fallback (always present once read) |
 | constraint `exactly-one-field`, `at-most-one` | `allOf` entries: `oneOf` over `required`, or `not` of `anyOf` over pairs |
 | map key type                          | `propertyNames`: the key type's schema for an enum or pattern, digits for `U64`, signed digits for `Integer` |
 
@@ -102,7 +102,7 @@ a prose string (named in a `description`). A union is an `anyOf`
 because the engine dispatches by first match: a scalar with a prefix
 belongs to that variant alone, and any other scalar to the first
 un-prefixed variant that accepts it. JSON Schema 2020-12 cannot tell
-`1.0` from `1`, so an `Integer` accepts `1.0` there. Patterns are the
+`1.0` from `1`, so an `Integer` accepts `1.0` there. A map keyed by `Integer` or `U64` projects its digit `propertyNames`, but the engine never binds such a map (it reports `KDLITH-BND003`, expecting the number and finding a string), so no document holds one; the projection states the key type, not a value the engine accepts. Patterns are the
 engine's (Rust `regex`) syntax, which an ECMA-262 validator reads alike
 for the common forms; a validator may ignore `format`, so `uuid` also
 carries its hex pattern.

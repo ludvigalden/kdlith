@@ -1089,7 +1089,7 @@ neighbours.
 - `processing/export/json-schema-object`, `-string-constraints`,
   `-secret`, `-reference`, `-codec-asset`, `-recursive`, `-generic`,
   `-foreign`, `-foreign-root`, `-union-scalar`, `-constraints`,
-  `-nullable-optional`, `-map-keys`, `-reference-type`, `-generic-root`, and
+  `-nullable-optional`, `-map-keys`, `-union-nested`, `-constraints-fallback`, `-bound-nullable-list`, `-reference-type`, `-generic-root`, and
   `-prose`, and `processing/export/schema-named-document`: the projection of an object with
   every member shape, of string constraints, a secret, references, a
   codec and an asset, a self-referential type, an instantiation, and

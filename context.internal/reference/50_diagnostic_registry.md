@@ -117,8 +117,7 @@ code for one rejected construct), and the lock's refusals
 with them for a typed use a generated crate cannot carry yet.
 `EXP004` joins with `export schema`: a generic declaration named as the
 type to project, which has no JSON Schema until an instantiation fixes
-its parameters. An unknown `--type` reuses `SCH001`, whose trigger and
-correction now cover it.
+its parameters. An unknown `--type` reuses `SCH001`, whose trigger now covers it (its printed correction is unchanged).
 The `RAW` area joins with raw subtrees:
 `RAW001` (a raw-bound declaration that also binds or constrains its
 children), `RAW002` (a raw binding naming no use), `RAW003` (a used

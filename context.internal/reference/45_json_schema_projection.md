@@ -48,22 +48,30 @@ a property, a child) never show; only the type does.
 - **Unions.** An `anyOf` of the variants' schemas, each titled by its
   discriminator, following the engine's first-match dispatch
   (`decode.rs`): a prefixed scalar variant carries `pattern: ^<prefix>`
-  (escaped), and each un-prefixed scalar variant carries `not: {pattern:
+  (escaped), and each un-prefixed scalar variant carries `not: {type: string, pattern:
   ^(?:<all prefixes>)}`, since a prefix selects its variant with no
   fallback. Prefixes of one union never overlap (`SCH010`), so prefixed
   branches exclude each other. A variant of an object, map, or union
-  type is spelled by a child node, and the binder wraps its value under
-  the discriminator (`bind/mod.rs`), so it projects as the closed
-  one-member object carrying it (`child_bound`).
+  or map type is spelled by a child node, and the binder wraps its
+  value under the discriminator (`bind/mod.rs`), so it projects as the
+  closed one-member object carrying it (`Spelling::Child`). A variant
+  that is itself a union binds its scalars directly and its child-bound
+  variants under their discriminators: an `anyOf` of the inner union
+  bare and wrapped (`Spelling::Either`), which also admits an inner
+  child-bound variant spelled bare, a looseness. A prefixed variant of
+  a non-string schema gets `type: string`, and its prefix pattern joins
+  an existing pattern through `allOf`.
 - **Constraints.** `bound` is `minimum`/`maximum` on the field (on
   `items` for a list), merged with a built-in's own range;
-  `requires` and `all-or-none` are `dependentRequired`; `exactly-one-field`
+  `requires` and `all-or-none` are `dependentRequired`, without the fields that have a fallback; a bound on a nullable list reaches `items` inside its `anyOf`; `exactly-one-field`
   and `at-most-one` are `allOf` entries over `required`. `U64` has
   `maximum: 18446744073709551615`. `Integer` accepts `1.0` in 2020-12, a
   known limit.
 - **Map keys.** `propertyNames` is the key type's `$ref` for an enum,
   pattern, or other string type, and a digits pattern for `Integer`
-  (signed) and `U64`.
+  (signed) and `U64`. The engine never binds a map with such keys
+  (`BND003`: expected U64, found a string), so the projection states
+  the key type only.
 - **Patterns.** A string or codec pattern is wrapped `^(?:…)$`, as the
   engine matches it, so the JSON Schema's unanchored search agrees.
   The case formats and zero-padded width become the pattern that
@@ -96,8 +104,9 @@ so a clap subcommand beside them would change its usage. `run_with_sources`
 in `pkg/rs/cli/src/lib.rs` instead tells `kdlith export schema …` apart
 by its first two arguments before clap reads the line, and parses the
 rest with its own `ExportSchemaArgs`; `help export schema` is handled
-beside the generic `help`. The route is taken only when the line has `--type` (or a help flag) and
-no `--emit` (`is_export_schema`): `export schema --schema S --emit T
+beside the generic `help`. The route is taken only when the line has no `--emit` and has `--type`,
+a help flag, or no `--format` either (so a forgotten `--type` is named
+as missing); the flag scan stops at `--` (`is_export_schema`): `export schema --schema S --emit T
 --format ndjson` still exports a data document named `schema`
 (`processing/export/schema-named-document`). A line with neither falls
 to the plain `export`, and its errors.
