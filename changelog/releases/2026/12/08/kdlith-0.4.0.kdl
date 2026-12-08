@@ -8,4 +8,5 @@ release kdlith version="0.4.0" channel=stable {
     includes cli-codegen-feature dir-source-not-noted fmt-auto fmt-canonical-layout \
             fmt-symlink opt-in-local-patch schema-layout-rules source-backings \
             stdin-anchored-documents wasi-cli-fixes
+    sealed at="fdfc9943edfd407d3d64cf3fd712c8bb435e6e2f"
 }
