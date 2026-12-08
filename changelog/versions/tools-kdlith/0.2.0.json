@@ -1,0 +1,227 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "minor",
+  "changes": [
+    {
+      "commits": [
+        "46146b7e05dbdca1273957c1e1fb0b5f5991fece"
+      ],
+      "id": "bind-ahead-threads",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "aef66c93ff4caa5fe02ebdfd6edce1c3039720e3"
+      ],
+      "id": "binding-tables-once",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "98e483611e3cdce598f49fb9ec59e908e4926c17"
+      ],
+      "id": "changelog-from-relmap",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "e415e1af5a8cacfa76867a9f40ab616ecfd3c2c2"
+      ],
+      "id": "check-values-in-place",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "818a127d4369fa7edd30ca841ad6ef3fd23ec636"
+      ],
+      "id": "codegen-use-list-width",
+      "via": [
+        "pkg/rs/codegen",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "212fb5e0da4caa1d9172f0ceff70d51c6dcc5719"
+      ],
+      "id": "invocation-path-index",
+      "via": [
+        "pkg/rs/runtime",
+        "build",
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "3134e2b7716a9f2f4ce0217aa041bbb250a5de2a",
+        "35a3727af1c4aa4f8fc03ab9eaff4f57dde5b6cd"
+      ],
+      "id": "link-identity-index",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "c87fe9c8722d71ea90e0505d37876ba8d39be7c9"
+      ],
+      "id": "locate-line-index",
+      "via": [
+        "pkg/rs/parse",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "7f7381d2644ca7190dc3ecc2df436cb2407e8de6"
+      ],
+      "id": "present-every-export-target",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "13b37bb33b0d91a3084fdab04c528f3193714676",
+        "46146b7e05dbdca1273957c1e1fb0b5f5991fece"
+      ],
+      "id": "read-on-demand",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "daf962d07262975bf6bbf55507fb51e1a469658f"
+      ],
+      "id": "reading-keeps-nothing",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "2d199b8d03371209b563010171ea446d605d1780"
+      ],
+      "id": "replay-exact",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "b69d173c362fd8f0e1c74a1689cfb46ab8966988"
+      ],
+      "id": "scan-byte-runs",
+      "via": [
+        "pkg/rs/parse",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "82a0e91abd71f5f26b2eaa68335ff83e6ae3bedc"
+      ],
+      "id": "stream-output-blocks",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "86cf65216b7e3fb1d0b172712f4452b818c694db"
+      ],
+      "id": "typed-links-by-site",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:7965f8a562b5273409ff42c4c0ae845a57b0a24f9b85650233c551d13e5fd0d3",
+  "heads": [
+    "2d199b8d03371209b563010171ea446d605d1780"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:e3e2dd5b91aee6473558dd4f2869bc7ce944ff4368fd53c56fcaab527f76b7b6",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "2d199b8d03371209b563010171ea446d605d1780",
+  "release": "changelog/releases/2026/11/12/kdlith-0.2.0.kdl",
+  "schema": 2,
+  "version": "0.2.0"
+}

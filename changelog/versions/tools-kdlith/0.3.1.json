@@ -1,0 +1,53 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "patch",
+  "changes": [
+    {
+      "commits": [
+        "4d55680ed8fde65bdf930bff5a71f8242f25e4c7"
+      ],
+      "id": "enum-variants-camel-case",
+      "via": [
+        "pkg/rs/codegen",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:9b30cd635fec264157b03647d3dc2a7b8bf7aa47ad5639187819db2da82382fa",
+  "heads": [
+    "4d55680ed8fde65bdf930bff5a71f8242f25e4c7"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:ed81ef2ec293318f0679b01bb5555075abe8ba56f5d0701ce81b6fb6bd05ec87",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "4d55680ed8fde65bdf930bff5a71f8242f25e4c7",
+  "release": "changelog/releases/2026/11/12/kdlith-0.3.1.kdl",
+  "schema": 2,
+  "version": "0.3.1"
+}

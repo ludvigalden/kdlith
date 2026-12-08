@@ -1,0 +1,37 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "initial",
+  "changes": [],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:cd063d108884cf5f510f82bc298125c240025e7bfd5daf4c460face5ac0d4bcc",
+  "heads": [],
+  "id": "kdlith-bin",
+  "identity": "blake3:32400016fd1288383b669750e4077f7b9dc58b759936a46c6ef5348b8882ad78",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "line",
+  "rebuilt_at": null,
+  "release": "changelog/releases/2026/11/07/kdlith-0.1.0.kdl",
+  "schema": 2,
+  "version": "0.1.0"
+}
