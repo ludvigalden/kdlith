@@ -1,60 +1,45 @@
 error[KDLITH-RAW001]: node container-arm keeps its children as raw text in field body, but also declares role=container
-  --> input.kdl:14:5
+  --> input.kdl:20:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node children-arm keeps its children as raw text in field body, but also declares children rule leaf
-  --> input.kdl:17:5
+  --> input.kdl:23:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node children-group-arm keeps its children as raw text in field body, but also declares children-group rule things
-  --> input.kdl:21:5
+  --> input.kdl:27:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node children-source-arm keeps its children as raw text in field body, but also declares field items fed by children leaf
-  --> input.kdl:25:5
+  --> input.kdl:31:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node entries-arm keeps its children as raw text in field body, but also declares field table fed by entries leaf
-  --> input.kdl:35:5
+  --> input.kdl:41:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node case-arm keeps its children as raw text in field body, but also declares children rule leaf in case kind=String("a")
-  --> input.kdl:43:5
+  --> input.kdl:49:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node descendants-arm keeps its children as raw text in field body, but also declares descendants rule leaf
-  --> input.kdl:52:5
+  --> input.kdl:58:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node sequence-arm keeps its children as raw text in field body, but also declares a sequence
-  --> input.kdl:56:5
+  --> input.kdl:62:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node exactly-one-arm keeps its children as raw text in field body, but also declares an exactly-one group
-  --> input.kdl:62:5
+  --> input.kdl:68:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
-error[KDLITH-DLC005]: malformed node exactly-one-arm: exactly-one names a child twice
-  --> input.kdl:62:5
-  help: Spell the construct as the meta-schema declares it
 error[KDLITH-RAW001]: node child-group-arm keeps its children as raw text in field body, but also declares field one fed by child-group things
-  --> input.kdl:66:5
+  --> input.kdl:72:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node expand-arm keeps its children as raw text in field body, but also declares field items fed by expand Kv
-  --> input.kdl:74:5
+  --> input.kdl:80:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
 error[KDLITH-RAW001]: node path-arm keeps its children as raw text in field body, but also declares value-from-path
-  --> input.kdl:82:5
+  --> input.kdl:88:5
   help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
-error[KDLITH-SCH005]: node children-arm: children rule names leaf, which no field consumes and no node declares here
-  --> input.kdl:17:5
-  help: Bind every argument, property, and child exactly once and consistently
-error[KDLITH-SCH005]: node children-group-arm: children rule names leaf, which no field consumes and no node declares here
-  --> input.kdl:21:5
-  help: Bind every argument, property, and child exactly once and consistently
-error[KDLITH-SCH005]: node entries-arm: entries node leaf has no declaration here
-  --> input.kdl:35:5
-  help: Bind every argument, property, and child exactly once and consistently
-error[KDLITH-SCH005]: node case-arm: children rule names leaf, which no field consumes and no node declares here
-  --> input.kdl:43:5
-  help: Bind every argument, property, and child exactly once and consistently
 error[KDLITH-SCH005]: node sequence-arm: sequence names leaf, which is not a permitted child
-  --> input.kdl:56:5
+  --> input.kdl:62:5
   help: Bind every argument, property, and child exactly once and consistently
-error[KDLITH-SCH020]: node case-arm: field body filled by the raw binding is not a field of its type
-  --> input.kdl:43:5
-  help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources
-error[KDLITH-SCH020]: node path-arm: field body filled by the raw binding is not a field of its type
-  --> input.kdl:82:5
-  help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources
+error[KDLITH-SCH005]: node exactly-one-arm: exactly-one names leaf, which is not a permitted child
+  --> input.kdl:68:5
+  help: Bind every argument, property, and child exactly once and consistently
+error[KDLITH-SCH005]: node exactly-one-arm: exactly-one names other, which is not a permitted child
+  --> input.kdl:68:5
+  help: Bind every argument, property, and child exactly once and consistently

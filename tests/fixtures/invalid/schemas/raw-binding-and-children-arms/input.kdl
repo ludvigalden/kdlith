@@ -5,10 +5,16 @@ schema arms version="1" {
         }
         object Cased {
             field kind String
+            field body "optional<raw-kdl>"
         }
     }
     group things leaf
-    node leaf {
+    node leaf type=Kv {
+        parents children-arm children-group-arm entries-arm case-arm descendants-arm sequence-arm exactly-one-arm child-group-arm
+        field v arg=1
+    }
+    node other {
+        parents exactly-one-arm
         field v String arg=0
     }
     node container-arm role=container {
@@ -61,7 +67,7 @@ schema arms version="1" {
     }
     node exactly-one-arm {
         raw body
-        exactly-one leaf leaf
+        exactly-one leaf other
     }
     node child-group-arm {
         field one String {
