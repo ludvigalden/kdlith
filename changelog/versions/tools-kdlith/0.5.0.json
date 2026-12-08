@@ -1,0 +1,263 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "minor",
+  "changes": [
+    {
+      "commits": [
+        "170363671559947317ef227f935e4054afa72406",
+        "5ee0b8d73506c7744381c1707ff806533d3fd5c1",
+        "72e27c450b709c28411fea78b2623e88511379bb",
+        "cdaa059a3b9fe8ea69a2ae1ef89f1ce2e7225386"
+      ],
+      "id": "confined-open-no-follow",
+      "via": [
+        "pkg/rs/runtime",
+        "build",
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "bd13e252d13729ecaa237a22337e20b2889a2aa4"
+      ],
+      "id": "construct-non-exhaustive",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "121a8d44f29b6e7f9ed62124d5a5a1095ae2cf0c",
+        "9cbf7a5d011cb8da37883ac155e140e429ab7aa5",
+        "ac9ca2ad72fd925d607c3f58dc77d35b0f0f82bd",
+        "dfa61c6524e35e91b15cb9cddc5bebbda1f02a08",
+        "eb33db1d4839a4e227c8302bc7605babafe57df0"
+      ],
+      "id": "export-json-schema",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "2934ea177a5649da8f16773b8fb6d426b4531c39",
+        "672ccdb7edc5039246bc29b3d0a95c85f019c170",
+        "92bc03789f4eb00d92ed472926a83a26931b2e36",
+        "b7a40474d4410cc5b70f6ff26523fffb04b0da05",
+        "d2b287a6f98a04a3efbad40c7b016fdfad0a9e20",
+        "f9f3f9799ec78c0013db1461f5e8f2b9b03b4aaf"
+      ],
+      "id": "extern-crates",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "0fea49fcec89d91af5551d46504760c6967bd40e",
+        "dbbe4fbd603581375b203925a0989abdee6ad0c8"
+      ],
+      "id": "extern-refusal-codes",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "7531fe385df64c601b84242c743ff52ff152396a"
+      ],
+      "id": "one-meta-schema-compile",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "082a7e03f4007c414e7fcc99266c38ed288dd5cc",
+        "10ea4b87cdd253cdc65810991aae46177ea75e71",
+        "15b2a86089798d3f68cae67146b94bedb266b79f",
+        "2878c712f0ebe723019894e7180ded916c28f01e",
+        "33a1256316248c33910215545ecdce0700a3fde9",
+        "41280549173f8096bd38995781af14a8bd053e21",
+        "4b93a7212c8d2cebcc22d919180837911cd5c82d",
+        "61bb6cfca16437aa8ea74b7c5901c97562f2ad61",
+        "6f80a9964c15a67e47234220a1d5f3979f7c4116",
+        "7091256d53fbd5848af7a93414c1c5c8b90afd59",
+        "8809c7d0b96caf1b860b44066e765eaa8abbf184",
+        "8a188ace51c364f0ec763caf257c833f887fdd7b",
+        "96caa5c1bb3d220f30861e572de790b3d8ea4477",
+        "9924acab1fa9c930e1904fd288907f3f1bb7299c",
+        "b16c29f969571178ac59a12d54e1ab7052faf967",
+        "b238fe2846e73177fc33a3a1f23bb50bfcc8365c",
+        "b68295b145dad4e0b4da1b721d1ea5981a572dca",
+        "eccfc4a1d86e2fb97132306350a2fe3c294916cd",
+        "ff9b1122f0f7b680012086943138af0a04ef2148"
+      ],
+      "id": "raw-subtrees",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "96eb4ce31c6d3c8c97aca5e57f07383fbc87bcb7",
+        "eebb302afd26d12058fd932ca52a26ae1dbaaa11"
+      ],
+      "id": "regex-json-schema-description",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "0fe0f6707aac06ef1bd096b366ca085cd511e5bb",
+        "15b549e007acf3226ab71a07e2b852b1667bab86",
+        "290e0674c5bc841f146e2b6015f73d8568553a0b",
+        "9c228945c1c62fedcf956492fb186ad0c3009735",
+        "a5342130ef981fb14c3429c451afd03d2446bc4b",
+        "bd13e252d13729ecaa237a22337e20b2889a2aa4",
+        "d57e09c95bca33776ed441f86fa86837db42f595",
+        "ef7723a551588e909a051125db6b009a5ac2f8e9",
+        "f4aed6d3e90e69eccac3e44301bf7345de16b8c7",
+        "f893e1262cad7362daa3f8506fd2919813873680"
+      ],
+      "id": "schema-uses",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "3d43a8080a24c51560a90a29c3bc353e79eaabfe",
+        "b89d19f3bd35b24568f2a8ad3abafe142096da05"
+      ],
+      "id": "selector-full-grammar",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "4e3d34c8bcbf7d69f1ff3d92c60f1902f7ed633a",
+        "f014b8dd2cb956aef49c4db5355aac8b03344b7b"
+      ],
+      "id": "semantic-string-formats",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "96caa5c1bb3d220f30861e572de790b3d8ea4477"
+      ],
+      "id": "source-input-non-exhaustive",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "011b66b9757f0c1087c3d9e8dfc85f2503d109e4",
+        "0e929ea2a7d23a135db9f05543cf5110ee81862b",
+        "c26cecde95b7dab4daf4e3b38b5fee42d6a8762c",
+        "d15eb3b260bae60fa0646daf7453864eca239b1e"
+      ],
+      "id": "transitive-typed-uses",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "11c3af0e2feed3cf4b88e11a8c5908c46968bfb3",
+        "1926880c29dbd37b534be64588bae1972f7ff2e0",
+        "1a4df90ffaf8ef93ebece5dd1fbbf58f7723964f",
+        "be90fb83d4e402fccd9b39b60da4dd791172872d"
+      ],
+      "id": "wasi-module-size",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:d4765bab162ecf56545e1e0c601f2acbb6176224e0fa664c1a27e7d6897a0621",
+  "heads": [
+    "011b66b9757f0c1087c3d9e8dfc85f2503d109e4",
+    "96eb4ce31c6d3c8c97aca5e57f07383fbc87bcb7"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:8cf29b52c03da12ac1076ae6193cc3713e97d671bfad4ad9f9805d9cc43d3973",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": null,
+  "rebuilt_at_reason": "divergent-heads",
+  "release": "changelog/releases/2026/12/08/kdlith-0.5.0.kdl",
+  "schema": 2,
+  "version": "0.5.0"
+}

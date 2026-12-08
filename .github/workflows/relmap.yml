@@ -1,0 +1,64 @@
+# relmap: the releases this repository's map/ declares, run by relmap's
+# reusable workflow. CI runs no checks: `relmap check` and `relmap test`
+# run in the session, before a change is pushed. On a push to main,
+# `relmap decide` says whether a release is due; when one is, the
+# workflow builds its archives (map/delivery.kdl names them and the
+# release-build below writes them), mints its annotated tag, publishes
+# its GitHub release and verifies it, one release after another in
+# decide's order.
+# A session that knows a release's build is clean starts it at once with
+# `gh workflow run relmap --ref main`; that run vouches for its own
+# commit. No tag or archive is made by hand. What it runs and every
+# input are described in
+# https://github.com/ludvigalden/relmap/blob/main/.github/workflows/README.md
+name: relmap
+
+# A push to main can make a release due only when it changes a sealed
+# release; anything else starts no run.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "changelog/releases/**"
+      - "changelog/versions/**"
+  workflow_dispatch:
+
+# One run per ref, and a run on main waits for the one before it, so a
+# release is never cut off.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  relmap:
+    # relmap 0.6.0, by its commit: the workflow, its actions and the
+    # relmap it installs (that release's archive) are all of it.
+    uses: ludvigalden/relmap/.github/workflows/relmap.yml@v0
+    # The most any of its jobs asks for: a called workflow gets no more
+    # than this, and each job asks only for its own part. Only the
+    # publish job writes contents; no job of this repository's runs
+    # pushes packages or logs in to a cloud, but GitHub refuses the
+    # whole run when a job of the called workflow asks for more than
+    # this grants.
+    permissions:
+      contents: write # tags and GitHub releases
+      actions: read # whether a release commit passed this workflow
+      packages: write # images on ghcr.io
+      id-token: write # npm provenance and the clouds' OIDC logins
+    secrets: inherit
+    with:
+      # No checks, tests or installs: they run in the session.
+      checks: false
+      tests: false
+      install: false
+      # The archives of each kdlith release: .github/release/dist.sh,
+      # on one runner per Linux architecture (the oldest Ubuntu image,
+      # so the binary asks for no newer glibc) and the arm64 macOS
+      # runner, which builds both macOS archives.
+      release-build: kdlith.dist
+      release-build-runs-on: '["ubuntu-22.04", "ubuntu-22.04-arm", "macos-15"]'
+      # A release whose files cannot be built fails the run instead of
+      # being skipped.
+      releases: "true"

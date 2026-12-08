@@ -1,0 +1,53 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "patch",
+  "changes": [
+    {
+      "commits": [
+        "7a303e46adce4e0a33c30f4da93872ea593b096e"
+      ],
+      "id": "reserved-schema-name",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:57d4270b4885955c3916831dc8ec6a6a218916e25f1a82423bee7eea60387907",
+  "heads": [
+    "7a303e46adce4e0a33c30f4da93872ea593b096e"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:a6876134ba14201017a3fb9d5bc9691115231ad10369380aa6b4b294510e260d",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "7a303e46adce4e0a33c30f4da93872ea593b096e",
+  "release": "changelog/releases/2026/11/13/kdlith-0.3.2.kdl",
+  "schema": 2,
+  "version": "0.3.2"
+}
