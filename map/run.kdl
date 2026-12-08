@@ -240,7 +240,10 @@ repo kdlith {
     // WASI build leaves off) and carry the marker comment `// wasi-closure:
     // gated` on their line or the line before; any other is a finding, in those files too.
     // A bare `spawn(` after `use std::thread::spawn` is caught at the
-    // `use`; a spawn through a re-export of another crate is not.
+    // `use`, and so are a glob import and a rename of the module
+    // (`use std::thread::*;`, `use std::thread as t;`). Not caught: a
+    // spawn through a re-export of another crate, and a rename inside
+    // braces over several lines.
     // The gate fails closed like the one above.
     action wasi-closure kind=lint {
         about """
@@ -250,7 +253,7 @@ repo kdlith {
         on repo
         inputs "pkg/rs/*/src/**"
         check "sh" "-c" """
-            found=$(grep -rnE --include='*.rs' 'thread::[^;]*(spawn|scope|Builder)|process::[^;]*Command|Command::new' pkg/rs/engine/src pkg/rs/runtime/src pkg/rs/cli/src pkg/rs/schema-kdl/src pkg/rs/model/src pkg/rs/parse/src pkg/rs/format/src pkg/rs/diagnostic/src)
+            found=$(grep -rnE --include='*.rs' 'thread::[^;]*(spawn|scope|Builder)|process::[^;]*Command|Command::new|use [^;]*(thread|process)(::[*]| as )' pkg/rs/engine/src pkg/rs/runtime/src pkg/rs/cli/src pkg/rs/schema-kdl/src pkg/rs/model/src pkg/rs/parse/src pkg/rs/format/src pkg/rs/diagnostic/src)
             status=$?
             if [ "$status" -gt 1 ]; then
                 echo "wasi-closure: grep failed with exit $status" >&2
