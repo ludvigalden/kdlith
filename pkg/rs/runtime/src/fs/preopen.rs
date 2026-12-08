@@ -293,16 +293,77 @@ impl PreopenHost {
     }
 }
 
+/// Why `PreopenHost::follow` stopped.
+enum Followed {
+    /// Too many links: the host's `ELOOP`.
+    Loop,
+    /// Any other failure, in the host's words.
+    Error(FsError),
+}
+
 impl PreopenHost {
     /// `path` with the links of its directories and its own resolved as
     /// the host resolves them, `..` of a link's target taken beside the
     /// directory the link is really in: Node's WASI (and wasi-libc)
     /// would take it beside the spelling's. Where nothing resolves
     /// (a missing file, a loop) the path stays, and the host's own
-    /// error follows from using it.
-    fn followed(&self, path: &Path) -> PathBuf {
-        self.follow_link(path)
-            .unwrap_or_else(|_| path.to_path_buf())
+    /// error follows from using it; any other failure is returned.
+    fn followed(&self, path: &Path) -> Result<PathBuf, FsError> {
+        match self.follow(path) {
+            Ok(followed) => Ok(followed),
+            Err(Followed::Loop) => Ok(path.to_path_buf()),
+            Err(Followed::Error(error)) if error.kind == FsErrorKind::NotFound => {
+                Ok(path.to_path_buf())
+            }
+            Err(Followed::Error(error)) => Err(error),
+        }
+    }
+
+    /// `follow_link`, with a link loop told apart from other failures.
+    fn follow(&self, path: &Path) -> Result<PathBuf, Followed> {
+        let mut path = path.to_path_buf();
+        let mut hops = 0usize;
+        loop {
+            // The directory the name is in has no link left, as the
+            // host resolves it; the name itself is the one to follow.
+            let Some(name) = path.file_name().map(ToOwned::to_owned) else {
+                return Ok(path);
+            };
+            let dir = path.parent().unwrap_or_else(|| Path::new(""));
+            let root = if dir.is_absolute() {
+                PathBuf::from("/")
+            } else {
+                PathBuf::new()
+            };
+            let dir = match resolve_links(&root, names(dir).collect(), false, &mut hops) {
+                Ok(dir) => dir,
+                Err(Stop::Error(error)) => return Err(Followed::Error(error)),
+                Err(Stop::Loop) => return Err(Followed::Loop),
+                Err(Stop::Leaves { .. }) => {
+                    return Err(Followed::Error(FsError::other(
+                        "a host path cannot leave the host",
+                    )));
+                }
+            };
+            path = dir.join(&name);
+            if !std::fs::symlink_metadata(&path)
+                .map_err(|e| Followed::Error(e.into()))?
+                .file_type()
+                .is_symlink()
+            {
+                return Ok(path);
+            }
+            hops += 1;
+            if hops > MAX_LINK_HOPS {
+                return Err(Followed::Loop);
+            }
+            let target = std::fs::read_link(&path).map_err(|e| Followed::Error(e.into()))?;
+            path = if target.has_root() {
+                target
+            } else {
+                dir.join(target)
+            };
+        }
     }
 }
 
@@ -326,58 +387,27 @@ impl HostFs for PreopenHost {
     /// preopen of `.` reaches and an absolute one does not. Real paths
     /// are not available.
     fn follow_link(&self, path: &Path) -> Result<PathBuf, FsError> {
-        let mut path = path.to_path_buf();
-        let mut hops = 0usize;
-        loop {
-            // The directory the name is in has no link left, as the
-            // host resolves it; the name itself is the one to follow.
-            let Some(name) = path.file_name().map(ToOwned::to_owned) else {
-                return Ok(path);
-            };
-            let dir = path.parent().unwrap_or_else(|| Path::new(""));
-            let root = if dir.is_absolute() {
-                PathBuf::from("/")
-            } else {
-                PathBuf::new()
-            };
-            let dir = match resolve_links(&root, names(dir).collect(), false, &mut hops) {
-                Ok(dir) => dir,
-                Err(Stop::Error(error)) => return Err(error),
-                Err(Stop::Loop) => return Err(loop_error()),
-                Err(Stop::Leaves { .. }) => {
-                    return Err(FsError::other("a host path cannot leave the host"));
-                }
-            };
-            path = dir.join(&name);
-            if !std::fs::symlink_metadata(&path)?.file_type().is_symlink() {
-                return Ok(path);
-            }
-            hops += 1;
-            if hops > MAX_LINK_HOPS {
-                return Err(loop_error());
-            }
-            let target = std::fs::read_link(&path)?;
-            path = if target.has_root() {
-                target
-            } else {
-                dir.join(target)
-            };
-        }
+        self.follow(path).map_err(|stop| match stop {
+            Followed::Loop => loop_error(),
+            Followed::Error(error) => error,
+        })
     }
 
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
-        std_read_file(&self.followed(path))
+        std_read_file(&self.followed(path)?)
     }
 
     fn read_file_prefix(&self, path: &Path, max: u64) -> Result<Vec<u8>, FsError> {
-        std_read_file_prefix(&self.followed(path), max)
+        std_read_file_prefix(&self.followed(path)?, max)
     }
 
     fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError> {
-        std_file_kind(&self.followed(path))
+        std_file_kind(&self.followed(path)?)
     }
 
     fn file_size(&self, path: &Path) -> Option<u64> {
-        std_file_size(&self.followed(path))
+        self.followed(path)
+            .ok()
+            .and_then(|path| std_file_size(&path))
     }
 }
