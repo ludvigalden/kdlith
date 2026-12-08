@@ -95,7 +95,7 @@ the local source (`ReadOptions::with_root`), so its relative, `/`-rooted,
 and `$name/` imports resolve as from that file, and a cycle or repeat
 back to the file is the document itself (`KDLITH-IMP002`,
 `KDLITH-IMP003`); `SourceHome::Named { source, dir }` does the same in a
-named source. The digest still derives from the text, and a `dir` the
+named source. A later import resolving to the document's identity (`repeated="instantiate"`, a coalesce) reads the held text too, never the file the source may hold there. The digest still derives from the text, and a `dir` the
 source does not hold is `KDLITH-LOC012`, checked before anything is
 read. `ReadOptions::with_stdin(source)` gives the document an entry
 `-` names, as the CLI's standard input does.

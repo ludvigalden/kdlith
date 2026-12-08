@@ -42,6 +42,16 @@ and `NAME`'s directory must exist (`KDLITH-LOC012`). The digest derives
 from the text. `--stdin-unanchored` leaves it belonging to no source:
 only `$name/` imports resolve, and any other fails closed
 (`KDLITH-LOC001`). A file that is itself named `-` is spelled `./-`.
+A `--stdin-name` that ends in `/`, `/.` or `/..` names a directory and is
+`KDLITH-CLI001`. `read data --state` restores the stdin document's record
+under the key and lineage `cache refresh` with the same stdin and name
+wrote.
+
+Under WASI a relative path is read from the launcher's directory: the
+launcher must set `PWD` to the directory it preopens (or to one below a
+preopen of `/`). Without it relative host paths read from the declared
+`--root` when that is absolute, which can differ from the native run, and
+from wasi-libc's emulated `/` otherwise.
 
 ## Profiles and scope
 

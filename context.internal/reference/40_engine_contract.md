@@ -145,7 +145,17 @@ through `load_meta_schema_sources` / `load_schema_sources`
 definition belongs to no source, so an unprefixed import inside one
 fails closed (`KDLITH-LOC001`). Data in memory reads through
 `DataReader::read_sources` and the typed `read_sources`,
-`read_sources_local`, and `collect_sources`.
+`read_sources_local`, and `collect_sources`. A `Source` is likewise
+sourceless until `Source::at(SourceHome)` anchors it: `SourceHome::LocalAt`
+a directory of the project root, or `Named` a directory of a registered
+source. An anchored document is the file of its shown name there (the
+last segment of the name), so its relative, rooted, and `$name/` imports
+resolve as that file's and an import of that file is the document itself,
+held in memory for the whole reading, whatever the disk holds at its
+place (`KDLITH-IMP002` for a cycle, the repeated policy for a repeat). A
+home the source lacks is `KDLITH-LOC012`. `ReadOptions::with_stdin(Source)`
+gives the document an entry named `STDIN_ENTRY` (`-`) stands for, which is
+how the CLI reads standard input.
 
 One cycle cannot close: a reader needs a compiled meta-schema before it
 can read one. `kdlith_schema_kdl::seed` breaks it the only way possible — the

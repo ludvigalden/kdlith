@@ -137,6 +137,9 @@ place:
   working directory, which wasi-libc emulates from `/`. Relative paths
   resolve only when the launcher preopens `.`; with `/` preopened they
   fail to open.
+- B5/B13 rule: a WASI launcher sets `PWD` to the directory it preopens;
+  a relative host path reads from `PWD`, else from the declared root when
+  absolute, else from the emulated `/` (see §4, item B).
 - B13, new: an absolute path under a `/` preopen prints in shown paths
   without its leading slash where native prints the relative form, and
   the sources digest differs. Item B's declared root fixes the base.
@@ -352,7 +355,16 @@ working directory, because the declared root as the base would move a
 relative entry of `--root sub` (`sub/x.kdl`) to `sub/sub/x.kdl`. B13: a
 `PreopenHost` reads a relative path from the launcher's own directory
 (`PWD`, where the guest can open it), else from the root the reading
-declares when it is absolute, else from the emulated one.
+declares when it is absolute, else from the emulated one. That is one
+rule with two holders: the CLI's `run()` stands in `PWD` as the
+process's working directory (`set_current_dir`, for every path the CLI
+opens itself), and `PreopenHost` applies the same `PWD` to the paths it
+locates, for a host program that does not go through `run()`. A WASI
+launcher must therefore set `PWD` to the directory it preopens (or to a
+directory below a preopen of `/`); without it, a relative host path
+resolves from the declared root when that is absolute, which can differ
+from the native run's working directory, and from the emulated `/`
+otherwise.
 
 **Acceptance.** A scenario reads a stdin-style `Source` anchored at a
 fixture root and produces the same items, spans, and exit code as the
