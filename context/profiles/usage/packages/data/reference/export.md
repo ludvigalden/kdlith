@@ -113,7 +113,9 @@ different language in both directions: `(?i)abc`, `(?P<name>…)`, `\z`,
 and `[[:alpha:]]` are valid in kdlith, and an ECMA-262 engine (checked
 with Node's `RegExp`) throws on the first two with or without the `u`
 flag, reads `\z` as a literal `z` without it and throws with it, and
-reads the class as the set `[:alph` followed by `]` without `v`;
+accepts `[[:alpha:]]` without a flag as a different pattern (the set
+`[:alph` followed by `]`), throws under `u`, and accepts it under `v` as a
+nested class;
 lookaround and backreferences are the reverse, valid there and rejected
 by kdlith. A validator that enforces `format: regex` would therefore
 reject ordinary kdlith values (`(?i)` and `(?P<n>)` are the common ones),
