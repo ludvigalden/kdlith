@@ -135,7 +135,13 @@ pub enum TypeKind {
     Codec(CodecDecl),
     /// A location naming a file or directory that is not a KDL document.
     Asset(AssetDecl),
+    /// The built-in `raw-kdl`: the verbatim text of a raw-bound node's
+    /// children block, which only a raw binding fills.
+    RawKdl,
 }
+
+/// The name of the built-in type a raw binding fills.
+pub const RAW_KDL: &str = "raw-kdl";
 
 /// An asset type: what the location a field holds must name, and how
 /// an unprefixed relative spelling resolves.
@@ -700,6 +706,12 @@ impl TypeCatalog {
                 site: None,
             });
         }
+        let _ = catalog.push(TypeDecl {
+            name: names.intern(RAW_KDL),
+            parameters: Vec::new(),
+            kind: TypeKind::RawKdl,
+            site: None,
+        });
         catalog
     }
 

@@ -390,6 +390,8 @@ fn same_shape(a: &Value, b: &Value) -> bool {
         (Value::Number(a), Value::Number(b)) | (Value::String(a), Value::String(b)) => a == b,
         (Value::Reference(a), Value::Reference(b)) => same_target(a, b),
         (Value::Asset(a), Value::Asset(b)) => a.source == b.source && a.location == b.location,
+        // Two raw subtrees are the same when their texts are.
+        (Value::Raw(a), Value::Raw(b)) => a.text == b.text,
         (Value::List(a), Value::List(b)) => {
             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_shape(a, b))
         }

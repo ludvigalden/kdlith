@@ -232,7 +232,7 @@ fn differ<A: AsRef<str>, B: AsRef<str>>(what: &str, theirs: &[A], ours: &[B]) ->
 
 fn kind_name(kind: &TypeKind) -> &'static str {
     match kind {
-        TypeKind::Builtin(_) => "a built-in",
+        TypeKind::Builtin(_) | TypeKind::RawKdl => "a built-in",
         TypeKind::String(_) => "a string type",
         TypeKind::Enum(_) => "an enum",
         TypeKind::Object(_) => "an object",

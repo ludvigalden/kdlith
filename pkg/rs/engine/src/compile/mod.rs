@@ -15,6 +15,7 @@ mod link;
 mod literals;
 mod mono;
 mod nodes;
+mod raw;
 mod reader;
 mod scopes;
 mod types;
@@ -42,6 +43,8 @@ use crate::types::{TypeCatalog, TypeExpr};
 use crate::uses::{UseMode, UseResolver};
 
 use input::DefinitionInput;
+
+pub(crate) use raw::binding as raw_binding;
 
 /// The meta-schema version this engine compiles definitions against.
 pub const META_SCHEMA_VERSION: &str = "0";
@@ -396,9 +399,11 @@ fn finish<'d>(
     collect::qualify_from_slots(&mut cx, &bindings, &symbols);
     collect::sibling_qualifiers(&mut cx, &bindings, &symbols);
     collect::derived_sources(&mut cx, &bindings, &symbols);
+    raw::run(&mut cx, &bindings);
     if cx.scope == CheckScope::Complete && !cx.diags.has_errors() {
         if !cx.uses.is_empty() {
             uses::run(&mut cx, &bindings, &symbols, resolver, mode);
+            raw::profiles(&mut cx, &bindings);
             // The string checks passed every qualified type before the
             // uses resolved; now the used schemas answer for theirs.
             if !cx.diags.has_errors() {

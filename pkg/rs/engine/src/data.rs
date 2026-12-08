@@ -2476,6 +2476,9 @@ fn relocate_value(value: &mut kdlith_model::Value, from: SourceId, to: SourceId)
                 relocate_value(&mut entry.value, from, to);
             }
         }
+        kdlith_model::Value::Raw(raw) if raw.source == from => {
+            raw.source = to;
+        }
         _ => {}
     }
 }

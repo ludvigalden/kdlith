@@ -124,6 +124,18 @@ pub(crate) struct DeclInfo {
     pub(crate) dependent: Option<DependentBinding>,
     /// The path-typed payload binding, when the node declares one.
     pub(crate) path_value: Option<PathValueBinding>,
+    /// The raw subtree binding, when the node declares one.
+    pub(crate) raw: Option<RawBind>,
+}
+
+/// A raw subtree binding as the binder supplies it: the field the text
+/// of the node's children block fills, and the use namespace and
+/// profile the value carries.
+#[derive(Clone, Debug)]
+pub(crate) struct RawBind {
+    pub(crate) bind: Bind,
+    pub(crate) schema: Option<String>,
+    pub(crate) profile: Option<String>,
 }
 
 /// How a declaration composes its identity.
@@ -382,7 +394,10 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
             Source::Expand { .. }
             | Source::Context { .. }
             | Source::Ordinal { .. }
-            | Source::Parent { .. } => {}
+            | Source::Parent { .. }
+            // A raw binding is supplied when its node closes, never by
+            // a piece of syntax.
+            | Source::Raw { .. } => {}
         }
     }
     (table, nested)
@@ -615,7 +630,18 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
             references.push(at);
         }
     }
+    let raw = crate::compile::raw_binding(decl).and_then(|(field, schema, profile)| {
+        Some(RawBind {
+            bind: Bind {
+                field: position(field.name)?,
+                mode: Mode::Single,
+            },
+            schema: schema.map(|sym| def.names.resolve(sym).to_owned()),
+            profile: profile.map(|sym| def.names.resolve(sym).to_owned()),
+        })
+    });
     DeclInfo {
+        raw,
         type_name: def.names.resolve(decl.ty.unwrap_or(decl.name)).to_owned(),
         identity,
         path: path.filter(|_| import),

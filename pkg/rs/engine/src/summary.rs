@@ -226,6 +226,7 @@ pub(crate) fn expr(n: &Names, ty: &TypeExpr) -> String {
 fn kind(n: &Names, kind: &TypeKind) -> String {
     match kind {
         TypeKind::Builtin(builtin) => format!("builtin {}", builtin.name()),
+        TypeKind::RawKdl => "builtin raw-kdl".to_owned(),
         TypeKind::String(string) => {
             let mut line = format!(
                 "string format={:?} pattern={:?} validator={:?} min-length={:?}",
@@ -548,6 +549,11 @@ fn source(n: &Names, source: &Source) -> String {
             Some(key) => format!("ordinal key={}", n.resolve(*key)),
         },
         Source::Parent { field } => format!("parent {}", n.resolve(*field)),
+        Source::Raw { schema, profile } => format!(
+            "raw schema={} profile={}",
+            schema.map_or("-", |s| n.resolve(s)),
+            profile.map_or("-", |p| n.resolve(p))
+        ),
     }
 }
 

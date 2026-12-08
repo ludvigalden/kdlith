@@ -33,7 +33,7 @@ use crate::definition::{
 use crate::diag::{
     CASE_SHADOWS_COMMON, EMPTY_WHEN_COMPOSITION, FALLBACK_LESS_WHEN_RULE, INVALID_BINDING,
     INVALID_OPEN_WORLD_ARM, INVALID_QUALIFY_FROM, LOCATION_NOT_ADMITTED, NOT_INSTALLED,
-    OVERLAPPING_WHEN_BRANCHES, SECOND_DEFAULT, Site, duplicate, duplicate_key,
+    OVERLAPPING_WHEN_BRANCHES, RAW_WITH_CHILDREN, SECOND_DEFAULT, Site, duplicate, duplicate_key,
 };
 use crate::names::Sym;
 use crate::symbols::SymbolCatalog;
@@ -529,6 +529,7 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
             fields.push(field);
         }
     }
+    raw_conflicts(cx, site, input, &name);
     let mut children = Vec::new();
     for rule in &input.children {
         if let Some(rule) = child_rule(cx, site, rule, &name) {
@@ -639,6 +640,14 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
         let label = format!("case {}={:?} of node {name}", case.property, case.equals);
         let mut case_fields = Vec::new();
         for field in &case.fields {
+            if is_raw(field) {
+                cx.malformed(
+                    site,
+                    &label,
+                    "a raw binding is the node's own, never a case's",
+                );
+                continue;
+            }
             let Some(field) = field_binding(cx, site, field, &label, typed) else {
                 continue;
             };
@@ -975,6 +984,15 @@ fn field_binding(
         }
         Some(text) => Some(cx.type_expr(site, text)?),
         None if typed_owner => None,
+        // A raw binding's field on an inline node is raw-kdl unless the
+        // binding names its type.
+        None if input
+            .sources
+            .iter()
+            .any(|source| matches!(source, SourceInput::Raw { .. })) =>
+        {
+            Some(TypeExpr::Named(cx.names.intern(crate::types::RAW_KDL)))
+        }
         None => {
             let reason = format!("field {name} needs a type because the node has no type=");
             cx.diags.error(INVALID_BINDING, site, &[owner, &reason]);
@@ -1169,13 +1187,135 @@ fn source(cx: &mut Cx<'_>, site: Site, label: &str, input: &SourceInput) -> Opti
         SourceInput::Parent { field } => Some(Source::Parent {
             field: cx.names.intern(field),
         }),
+        SourceInput::Raw { schema, profile } => {
+            let schema = match schema {
+                Some(schema) => {
+                    if !crate::type_expr::is_namespace(schema) {
+                        let spelled = found(&Value::String(schema.clone()));
+                        cx.mistyped(site, "the schema of raw", "NamespaceName", &spelled);
+                        return None;
+                    }
+                    Some(cx.names.intern(schema))
+                }
+                None => None,
+            };
+            let profile = match profile {
+                Some(profile) => {
+                    if !cx.kebab(site, label, profile, "profile name") {
+                        return None;
+                    }
+                    Some(cx.names.intern(profile))
+                }
+                None => None,
+            };
+            Some(Source::Raw { schema, profile })
+        }
+    }
+}
+
+/// Whether a field binding is a raw subtree binding.
+fn is_raw(field: &FieldBindingInput) -> bool {
+    field
+        .sources
+        .iter()
+        .any(|source| matches!(source, SourceInput::Raw { .. }))
+}
+
+/// The child-facing constructs a raw-bound declaration may not also
+/// declare (`KDLITH-RAW001`, naming the first), a field bound by both a
+/// field binding and the raw binding (`KDLITH-SCH005`), and a second
+/// raw binding.
+fn raw_conflicts(cx: &mut Cx<'_>, site: Site, input: &NodeInput, name: &str) {
+    let mut raws = input.fields.iter().filter(|field| is_raw(field));
+    let Some(raw) = raws.next() else {
+        return;
+    };
+    if raws.next().is_some() {
+        cx.malformed(
+            site,
+            &format!("node {name}"),
+            "a node declares one raw binding",
+        );
+    }
+    if input
+        .fields
+        .iter()
+        .filter(|field| field.name == raw.name)
+        .count()
+        > 1
+    {
+        let reason = format!(
+            "field {} is bound both by a field binding and by the raw binding",
+            raw.name
+        );
+        cx.diags.error(INVALID_BINDING, site, &[name, &reason]);
+    }
+    let fed = |fields: &[FieldBindingInput], at: &str| {
+        fields.iter().find_map(|field| {
+            field.sources.iter().find_map(|source| {
+                let what = match source {
+                    SourceInput::Child { name, .. } => format!("child {name}"),
+                    SourceInput::Children { name, .. } => format!("children {name}"),
+                    SourceInput::Entries { node, .. } => format!("entries {node}"),
+                    SourceInput::Expand { target, .. } => format!("expand {target}"),
+                    SourceInput::ChildrenGroup { name } => format!("children-group {name}"),
+                    SourceInput::ChildGroup { name } => format!("child-group {name}"),
+                    _ => return None,
+                };
+                Some(format!("field {} fed by {what}{at}", field.name))
+            })
+        })
+    };
+    let ruled = |rules: &[ChildRuleInput], kind: &str, at: &str| {
+        rules
+            .first()
+            .map(|rule| format!("{kind} rule {}{at}", rule.name))
+    };
+    let mut construct = (input.role.as_deref() == Some("container"))
+        .then(|| "role=container".to_owned())
+        .or_else(|| ruled(&input.children, "children", ""))
+        .or_else(|| ruled(&input.children_groups, "children-group", ""))
+        .or_else(|| fed(&input.fields, ""));
+    for case in &input.cases {
+        if construct.is_some() {
+            break;
+        }
+        let at = format!(" in case {}={:?}", case.property, case.equals);
+        construct = ruled(&case.children, "children", &at)
+            .or_else(|| ruled(&case.children_groups, "children-group", &at))
+            .or_else(|| fed(&case.fields, &at));
+    }
+    let construct = construct
+        .or_else(|| {
+            input
+                .descendants
+                .first()
+                .map(|rule| format!("descendants rule {}", rule.name))
+        })
+        .or_else(|| input.sequence.as_ref().map(|_| "a sequence".to_owned()))
+        .or_else(|| (!input.groups.is_empty()).then(|| "an exactly-one group".to_owned()))
+        .or_else(|| {
+            input
+                .value_from_path
+                .as_ref()
+                .map(|_| "value-from-path".to_owned())
+        });
+    if let Some(construct) = construct {
+        cx.diags
+            .error(RAW_WITH_CHILDREN, site, &[name, &raw.name, &construct]);
     }
 }
 
 fn nested(cx: &mut Cx<'_>, site: Site, label: &str, sources: &[SourceInput]) -> Vec<Source> {
     sources
         .iter()
-        .filter_map(|input| source(cx, site, label, input))
+        .filter_map(|input| {
+            if matches!(input, SourceInput::Raw { .. }) {
+                cx.malformed(site, label, "a raw binding is a node's own, never nested");
+                return None;
+            }
+            source(cx, site, label, input)
+        })
         .collect()
 }
 

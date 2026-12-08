@@ -426,6 +426,14 @@ pub enum Source {
     Parent {
         field: Sym,
     },
+    /// The verbatim text of the node's children block, which the binder
+    /// does not bind: a raw subtree binding. `schema` is the use
+    /// namespace validating it, `profile` the used schema's profile it
+    /// is read under.
+    Raw {
+        schema: Option<Sym>,
+        profile: Option<Sym>,
+    },
 }
 
 /// A pending `children-group` or `child-group` from-source, resolved by

@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::identity::Reference;
 use crate::origin::{OriginId, Trace};
-use crate::source::Location;
+use crate::source::{Location, SourceId, Span};
 
 /// A bound value. Numbers keep their exact source spelling, never a
 /// binary float; maps keep declaration order.
@@ -18,6 +20,104 @@ pub enum Value {
     Map(Vec<Entry>),
     Reference(Reference),
     Asset(Asset),
+    /// The verbatim text of a raw-bound node's children block, boxed so
+    /// every other value stays small.
+    Raw(Box<RawSubtree>),
+}
+
+/// The text strictly between a raw-bound node's children block's braces,
+/// exactly as written, with where it sits in the host document: its
+/// source and span, `text == host[span]` byte for byte. `schema` and
+/// `profile` are the raw binding's use namespace and the used schema's
+/// profile; `validated` is set only by a reading that validated the
+/// text against that schema.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RawSubtree {
+    #[serde(with = "arc_str")]
+    pub text: Arc<str>,
+    pub source: SourceId,
+    pub span: Span,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validated: Option<RawValidated>,
+    /// The host document as the reading showed it; empty for a value
+    /// read back from a serialized form, which does not carry it.
+    #[serde(skip)]
+    document: String,
+}
+
+/// The used schema a reading validated a raw subtree against: its name,
+/// version, and canonical digest.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct RawValidated {
+    pub schema: String,
+    pub version: String,
+    pub digest: String,
+}
+
+impl RawValidated {
+    pub fn new(
+        schema: impl Into<String>,
+        version: impl Into<String>,
+        digest: impl Into<String>,
+    ) -> Self {
+        Self {
+            schema: schema.into(),
+            version: version.into(),
+            digest: digest.into(),
+        }
+    }
+}
+
+impl RawSubtree {
+    /// The text `text` at `span` of the host document `source`, shown
+    /// as `document`.
+    pub fn new(text: Arc<str>, source: SourceId, span: Span, document: impl Into<String>) -> Self {
+        Self {
+            text,
+            source,
+            span,
+            schema: None,
+            profile: None,
+            validated: None,
+            document: document.into(),
+        }
+    }
+
+    /// The same subtree naming the use namespace `schema` that validates
+    /// it and the used schema's profile `profile` it is read under.
+    #[must_use]
+    pub fn with_schema(mut self, schema: Option<String>, profile: Option<String>) -> Self {
+        self.schema = schema;
+        self.profile = profile;
+        self
+    }
+
+    /// The host document as the reading showed it; empty for a value
+    /// read back from a serialized form.
+    pub fn document(&self) -> &str {
+        &self.document
+    }
+}
+
+/// `Arc<str>` as a plain string, without serde's `rc` feature.
+mod arc_str {
+    use std::sync::Arc;
+
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(text: &Arc<str>, out: S) -> Result<S::Ok, S::Error> {
+        out.serialize_str(text)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(input: D) -> Result<Arc<str>, D::Error> {
+        String::deserialize(input).map(Arc::from)
+    }
 }
 
 /// A location naming a file or directory that is not a KDL document,
