@@ -199,7 +199,38 @@ The CLI also reads files in `resolve.rs`, `read.rs`, `vet.rs`,
 the CLI side.
 
 Cost, not blockers: `regex` with default (Unicode) features and `clap`
-dominate size, and every process recompiles the schema (2.2). See G5.
+dominate size, and every process recompiles the schema (2.2). See 2.6
+and G5.
+
+### 2.6 Startup cost
+
+A `vet data` of a small document under Node's WASI, release build, takes
+about 120 ms wall time. The phases, in brief:
+
+| Phase                                                       | Cost      |
+| ----------------------------------------------------------- | --------- |
+| Process floor (launcher, module instantiation)              | ~47 ms    |
+| Compiling the bundled meta-schema, cold                     | ~33 ms    |
+| of which the Complete-scope checks                          | ~10 ms    |
+| Reading a domain schema through the typed reader            | ~14 ms    |
+| Binding a small document                                    | ~1 ms     |
+
+The remaining 20 to 25 ms is argument parsing, reading and writing,
+and process exit.
+
+On WASI the first execution of code dominates: the cost of a phase is
+mostly its code running cold, so removing repeated work saves less than
+that work's cold time. A repeat of the meta-schema compile cost about
+7 ms on WASI and 2.2 ms natively, not 33 ms. A data reading (`vet
+data`, `inspect data`) compiles the governing meta-schema once, and
+passes it to the schema load and to the raw-use resolution; it was
+compiled twice before.
+
+Serialised definitions (`Definition` snapshots) are deferred. They would
+save at most about 25 ms per call, need `serde` on about a hundred
+engine types and a drift check against the schema text, and add a
+second source of truth. Reconsider when a host measures a startup budget
+that the current cost misses.
 
 ## 3. Item A: the source abstraction
 
@@ -865,8 +896,10 @@ exist on `read data` today; it is new work in this item.
 **G5. Startup and size on WASI** (M). (i) Every process recompiles the
 schema. A serialised `Definition` (a verb proposed as `kdlith schema
 snapshot`, and `Definition::from_snapshot`) built by `gen`, with a digest guard so
-a stale snapshot is detected, removes that cost. It is built only if the
-first WASI startup measurement justifies it (decision 7). (ii) Size:
+a stale snapshot is detected, removes that cost. The measurement (2.6)
+shows it saves at most about 25 ms per call, so it is deferred until a
+host measures a startup budget it misses (decision 7). The duplicate
+meta-schema compile within one invocation is already removed. (ii) Size:
 build `regex` without default features where the pattern grammar
 allows, keep `clap` out of the WASI product, build with size
 optimisation and `wasm-opt` in the lane, and track the `.wasm` size as a
@@ -917,8 +950,9 @@ stays open to revision through review of this record.
    That keeps the text safe for hashing and pass-through, and
    reformatting it would need the used schema's layout loaded.
    Schema-less `fmt` cannot know a node is raw and is not covered.
-7. **Serialised definitions (G5) are built only if the first WASI
-   startup measurement justifies them.** They add a second source of
+7. **Serialised definitions (G5) are built only when a host's measured
+   startup budget justifies them; the first WASI measurement (2.6) did
+   not.** They add a second source of
    truth beside the schema text, which the digest guard only mitigates.
 8. **Typed foreign reuse ships through `gen --extern` (E), but raw
    subtrees are the primary path.** Consumers that link several
