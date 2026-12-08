@@ -156,6 +156,17 @@ pub(crate) fn parse_kdlith_version(value: &str) -> Result<String, String> {
     non_empty(value, "kdlith-version takes a non-empty version")
 }
 
+/// Validate one `--extern` or `--extern-path` value: `NAMESPACE=VALUE`,
+/// neither side empty.
+pub(crate) fn parse_extern(value: &str) -> Result<(String, String), String> {
+    match value.split_once('=') {
+        Some((namespace, rest)) if !namespace.is_empty() && !rest.is_empty() => {
+            Ok((namespace.to_owned(), rest.to_owned()))
+        }
+        _ => Err(format!("{value:?} is not NAMESPACE=VALUE")),
+    }
+}
+
 fn non_empty(value: &str, refusal: &str) -> Result<String, String> {
     if value.is_empty() {
         Err(refusal.to_owned())

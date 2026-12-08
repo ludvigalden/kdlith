@@ -10,6 +10,7 @@ use kdlith_engine::{
 };
 
 use crate::emit::{declaration_expressions, placement_parents};
+use crate::foreign::Plan;
 use crate::render::{
     Spelling, enum_variant, field_name, inline_union_name, is_identifier, mangle, normalize_path,
     pascal, rust_type, subexpressions, variant_name,
@@ -128,6 +129,11 @@ pub(crate) struct Emission<'d> {
     /// One public constant per annotation fact a node declaration
     /// carries, in contribution order.
     pub annotations: Vec<AnnotationConst>,
+    /// What the run adds beyond the definition: the crate version, the
+    /// digest record, and the extern crates whose types the crate
+    /// reuses. Each reused type renders under its alias, through
+    /// `instances`.
+    pub plan: Plan,
 }
 
 /// One annotation fact as the generated crate exposes it: a public
@@ -154,6 +160,7 @@ impl<'d> Emission<'d> {
         definition: &'d Definition,
         crate_name: &str,
         packaging: Packaging,
+        plan: Plan,
     ) -> Result<Self, Error> {
         if crate_name.is_empty()
             || !crate_name
@@ -309,11 +316,19 @@ impl<'d> Emission<'d> {
             .collect();
         // Monomorphization names an instance by its rendering, which no
         // Rust identifier spells; it reads under the mangled name.
-        let instances: BTreeMap<String, String> = declared
+        let generic: BTreeMap<String, String> = declared
             .iter()
             .filter(|name| name.contains('<'))
             .map(|name| ((*name).to_owned(), mangle(name)))
             .collect();
+        // A used schema's type renders under the alias the crate
+        // re-exports it as: `probe.Viewport` as `ProbeViewport`.
+        let mut instances = generic.clone();
+        for ext in &plan.externs {
+            for ty in &ext.types {
+                instances.insert(ty.qualified.clone(), ty.alias.clone());
+            }
+        }
         let mut items = Vec::new();
         let mut contributions: Vec<String> = Vec::new();
         let mut contributes = false;
@@ -434,6 +449,7 @@ impl<'d> Emission<'d> {
             item_enum: "Item",
             packaging,
             annotations: annotation_constants(definition)?,
+            plan,
         };
         emission.check_spellings()?;
         emission.check_map_keys(definition)?;
@@ -454,7 +470,20 @@ impl<'d> Emission<'d> {
                     .map(|node| pascal(names.resolve(node.name))),
             );
         }
-        check_instances(definition.kind, &emission.instances, &mut taken)?;
+        check_instances(definition.kind, &generic, &mut taken)?;
+        for ext in &emission.plan.externs {
+            for ty in &ext.types {
+                if taken.contains(&ty.alias) {
+                    return Err(Error::UnspellableName {
+                        what: "extern type",
+                        owner: ty.qualified.clone(),
+                        name: ty.alias.clone(),
+                        reason: TAKEN,
+                    });
+                }
+                taken.push(ty.alias.clone());
+            }
+        }
         for at in 0..emission.documents.len() {
             let doc = &emission.documents[at];
             let unions = inline_unions(doc, &emission, definition, &mut taken)?;

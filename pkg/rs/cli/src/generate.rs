@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use kdlith_codegen as codegen;
-use kdlith_codegen::{Packaging, WriteError};
+use kdlith_codegen::{CrateVersion, Extern, Packaging, Settings, WriteError};
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus, Severity};
 use kdlith_engine::{DeclaredSource, Extensions, ReadOptions};
 
@@ -29,6 +29,10 @@ pub(crate) fn run(command: GenCommand) -> ExitStatus {
                 Ok(_) => GenTarget::Schema,
                 Err(status) => return status,
             };
+            let settings = match settings_of(&args, target) {
+                Ok(settings) => settings,
+                Err(message) => return usage::report_invalid_argument(&message),
+            };
             generate(
                 target,
                 &entries,
@@ -36,10 +40,13 @@ pub(crate) fn run(command: GenCommand) -> ExitStatus {
                 mode_of(args.form.dry_run, args.form.check),
                 args.locations.read_options(),
                 &definition_extensions().with_installed_handlers(&registry(&args.handlers)),
-                packaging_of(
-                    args.form.kdlith_path,
-                    args.form.kdlith_version,
-                    args.form.kdlith_workspace,
+                (
+                    packaging_of(
+                        args.form.kdlith_path,
+                        args.form.kdlith_version,
+                        args.form.kdlith_workspace,
+                    ),
+                    &settings,
                 ),
             )
         }
@@ -59,6 +66,47 @@ fn packaging_of(path: Option<String>, version: Option<String>, workspace: bool) 
         (None, None) if workspace => Packaging::Workspace,
         (None, None) => Packaging::Sibling,
     }
+}
+
+/// What the flags add to the generation: the crate version, the digest
+/// record, and the extern crates, each `--extern-path` paired with the
+/// `--extern` that names its namespace.
+fn settings_of(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<Settings, String> {
+    if target == GenTarget::MetaSchema && !args.externs.is_empty() {
+        return Err(
+            "--extern applies to a schema, and the meta-schema reuses no used schema".to_owned(),
+        );
+    }
+    let mut externs: Vec<Extern> = Vec::new();
+    for (namespace, crate_name) in &args.externs {
+        if externs.iter().any(|e| &e.namespace == namespace) {
+            return Err(format!("--extern names the namespace {namespace} twice"));
+        }
+        externs.push(Extern::new(namespace, crate_name));
+    }
+    for (namespace, path) in &args.extern_paths {
+        let Some(found) = externs.iter_mut().find(|e| &e.namespace == namespace) else {
+            return Err(format!(
+                "--extern-path {namespace}={path} has no --extern {namespace}=CRATE"
+            ));
+        };
+        if found.path.is_some() {
+            return Err(format!(
+                "--extern-path names the namespace {namespace} twice"
+            ));
+        }
+        found.path = Some(path.clone());
+    }
+    let mut settings = Settings::new(&args.form.out);
+    settings.crate_version = args
+        .form
+        .crate_version
+        .as_deref()
+        .map(CrateVersion::parse)
+        .transpose()?;
+    settings.record_digest = args.form.record_digest;
+    settings.externs = externs;
+    Ok(settings)
 }
 
 /// `gen workspace`: check the root manifest's kdlith dependencies
@@ -228,17 +276,17 @@ pub fn generate(
     mode: GenMode,
     options: ReadOptions,
     extensions: &Extensions,
-    packaging: Packaging,
+    (packaging, settings): (Packaging, &Settings),
 ) -> ExitStatus {
     // One verb generates both forms.
     let form = "schema";
     let tree = match target {
         GenTarget::MetaSchema => {
-            codegen::generate_meta_schema(entries, extensions, crate_name, packaging)
+            codegen::generate_meta_schema(entries, extensions, crate_name, packaging, settings)
         }
-        GenTarget::Schema => {
-            codegen::generate_schema(entries, extensions, crate_name, options, packaging)
-        }
+        GenTarget::Schema => codegen::generate_schema(
+            entries, extensions, crate_name, options, packaging, settings,
+        ),
     };
     let tree = match tree {
         Ok(tree) => tree,

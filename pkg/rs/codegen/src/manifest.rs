@@ -69,6 +69,11 @@ impl std::error::Error for WriteError {}
 /// line to this one.
 const PROVENANCE: &str = "#@ ";
 
+/// The provenance line recording the definition's digest, up to its
+/// value: written only on request, so a crate that stands as an extern
+/// crate says which definition it was generated from.
+pub(crate) const DIGEST_LINE: &str = "#@ digest ";
+
 /// The provenance line naming the generator, up to its version value.
 const GENERATOR_LINE: &str = "#@ generator kdlith version=";
 
@@ -81,6 +86,11 @@ pub(crate) struct Provenance<'a> {
     pub(crate) definition: &'a str,
     pub(crate) definition_version: &'a str,
     pub(crate) packaging: &'a Packaging,
+    /// The definition's digest, when the run records it.
+    pub(crate) digest: Option<&'a str>,
+    /// Each used schema whose types the crate reuses: namespace,
+    /// version as written, and the digest of its tree.
+    pub(crate) uses: &'a [(String, String, String)],
 }
 
 /// The manifest text: the marker, the header comments, the provenance
@@ -104,7 +114,7 @@ pub(crate) fn manifest_text<'a>(
         Packaging::Registry(_) => "registry",
         Packaging::Workspace => "workspace",
     };
-    for line in [
+    let mut lines = vec![
         format!("{GENERATOR_LINE}{}", quoted(crate::GENERATOR_VERSION)),
         format!("{PROVENANCE}form {}", provenance.form),
         format!("{PROVENANCE}crate {}", provenance.crate_name),
@@ -113,8 +123,19 @@ pub(crate) fn manifest_text<'a>(
             quoted(provenance.definition),
             quoted(provenance.definition_version)
         ),
-        format!("{PROVENANCE}packaging {packaging}"),
-    ] {
+    ];
+    if let Some(digest) = provenance.digest {
+        lines.push(format!("{DIGEST_LINE}{}", quoted(digest)));
+    }
+    lines.push(format!("{PROVENANCE}packaging {packaging}"));
+    for (namespace, version, digest) in provenance.uses {
+        lines.push(format!(
+            "{PROVENANCE}use {namespace} version={} digest={}",
+            quoted(version),
+            quoted(digest)
+        ));
+    }
+    for line in lines {
         text.push_str(&line);
         text.push('\n');
     }

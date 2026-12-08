@@ -167,6 +167,13 @@ pub fn is_identifier(word: &str) -> bool {
 pub fn named_references(expr: &TypeExpr, names: &Names) -> Vec<String> {
     match expr {
         TypeExpr::Named(sym) => vec![names.resolve(*sym).to_owned()],
+        TypeExpr::Foreign(namespace, name) => {
+            vec![format!(
+                "{}.{}",
+                names.resolve(*namespace),
+                names.resolve(*name)
+            )]
+        }
         TypeExpr::Instantiation(_, arguments) | TypeExpr::Union(arguments) => arguments
             .iter()
             .flat_map(|inner| named_references(inner, names))
@@ -250,6 +257,18 @@ pub fn rust_type(
                     .unwrap_or_else(|| declared.to_owned()),
             })
         }
+        // A used schema's type is the extern crate's own, re-exported
+        // under its alias.
+        TypeExpr::Foreign(namespace, name) => instances
+            .get(&format!(
+                "{}.{}",
+                names.resolve(*namespace),
+                names.resolve(*name)
+            ))
+            .cloned()
+            .ok_or_else(|| Error::UnsupportedExpression {
+                spelling: expr.render(names),
+            }),
         TypeExpr::Optional(inner) => Ok(format!(
             "{}<{}>",
             spelling.path("core::option", "Option"),

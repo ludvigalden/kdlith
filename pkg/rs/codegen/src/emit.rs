@@ -8,6 +8,7 @@ use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_engine::{DefinitionKind, Names, ReferenceDecl, Role, TypeDecl, TypeExpr, TypeKind};
 
 use crate::catalog;
+use crate::foreign::{CrateVersion, Dependency};
 use crate::layout::{Expr, assignment, use_list, version_order};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Document, Emission, InlineUnion, ItemNode, kind_name};
@@ -174,6 +175,18 @@ impl Emission<'_> {
         if self.kind == DefinitionKind::MetaSchema {
             files.push(("build.rs".to_owned(), self.build_rs()));
         }
+        let uses: Vec<(String, String, String)> = self
+            .plan
+            .externs
+            .iter()
+            .map(|ext| {
+                (
+                    ext.namespace.clone(),
+                    ext.version.clone(),
+                    ext.digest.clone(),
+                )
+            })
+            .collect();
         let provenance = Provenance {
             form: match self.kind {
                 DefinitionKind::MetaSchema => "meta-schema",
@@ -183,6 +196,11 @@ impl Emission<'_> {
             definition: &self.name,
             definition_version: &self.version,
             packaging: &self.packaging,
+            digest: self
+                .plan
+                .record_digest
+                .then_some(self.plan.definition_digest.as_str()),
+            uses: &uses,
         };
         files.push((
             MANIFEST_NAME.to_owned(),
@@ -208,7 +226,13 @@ impl Emission<'_> {
         out.blank();
         out.line("[package]");
         out.line(&format!("name = \"{}\"", self.crate_name));
-        out.line(&format!("version = \"{}\"", crate::GENERATOR_VERSION));
+        match &self.plan.crate_version {
+            None => out.line(&format!("version = \"{}\"", crate::GENERATOR_VERSION)),
+            Some(CrateVersion::Literal(version)) => {
+                out.line(&format!("version = \"{version}\""));
+            }
+            Some(CrateVersion::Workspace) => out.line("version.workspace = true"),
+        }
         // Registry metadata: name, version, and description. The
         // license is the consumer's, never the generator's: workspace
         // packaging inherits it like the lints, other packagings omit
@@ -242,6 +266,14 @@ impl Emission<'_> {
                 Packaging::Path(root) => format!("kdlith-{dir} = {{ path = \"{root}/{dir}\" }}"),
                 Packaging::Registry(version) => format!("kdlith-{dir} = \"{version}\""),
                 Packaging::Workspace => format!("kdlith-{dir} = {{ workspace = true }}"),
+            });
+        }
+        // The crates whose types this one reuses; it never declares
+        // them again.
+        for ext in &self.plan.externs {
+            out.line(&match &ext.dependency {
+                Dependency::Workspace => format!("{} = {{ workspace = true }}", ext.package),
+                Dependency::Path(path) => format!("{} = {{ path = \"{path}\" }}", ext.package),
             });
         }
         out.finish()
@@ -915,6 +947,18 @@ fn cargo_env(name: &str) -> OsString {{
         }
         for module in &sorted {
             out.line(&format!("pub use {module}::*;"));
+        }
+        // A used schema's types are the extern crate's own, re-exported
+        // under the namespaced alias the documents name them by.
+        for ext in &self.plan.externs {
+            for ty in &ext.types {
+                out.line(&format!(
+                    "pub use {}::types::{} as {};",
+                    ext.ident(),
+                    ty.name,
+                    ty.alias
+                ));
+            }
         }
         out.blank();
         out.line("/// Every type's shape, by contributing document.");

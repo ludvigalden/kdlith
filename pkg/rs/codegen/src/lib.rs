@@ -5,6 +5,7 @@
 mod catalog;
 mod emit;
 mod emit_compile;
+mod foreign;
 mod layout;
 mod manifest;
 mod model;
@@ -12,6 +13,7 @@ mod render;
 mod workspace;
 
 pub use emit::GeneratedTree;
+pub use foreign::{CrateVersion, Extern, Settings};
 pub use manifest::{MANIFEST_NAME, WriteError, check, write};
 pub use workspace::{
     CARGO_CONFIG, CargoSource, PATCH_FILE, cargo_patch, cargo_source, check_patch, check_workspace,
@@ -97,8 +99,15 @@ pub enum Error {
     /// The rendered types form a cycle with no Rust indirection, so the
     /// emitted crate cannot size them: `KDLITH-GEN005`.
     RecursiveType { types: Vec<String>, edge: String },
-    /// The entry documents do not compile; the records say why.
+    /// The entry documents do not compile, or an extern crate is refused
+    /// (`KDLITH-GEN010`, `KDLITH-GEN011`, `KDLITH-GEN012`); the records
+    /// say why.
     DefinitionRejected { records: Vec<DiagnosticRecord> },
+    /// A `--crate-version` the packaging cannot carry.
+    InvalidCrateVersion {
+        version: String,
+        reason: &'static str,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -173,6 +182,12 @@ impl std::fmt::Display for Error {
             Self::RecursiveType { types, edge } => {
                 f.write_str(&recursive_type(&types.join(" -> "), edge))
             }
+            Self::InvalidCrateVersion { version, reason } => {
+                write!(
+                    f,
+                    "the crate version `{version}` cannot be written: {reason}"
+                )
+            }
             Self::DefinitionRejected { records } => {
                 write!(
                     f,
@@ -185,31 +200,6 @@ impl std::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
-
-const TYPED_USE: &str = "KDLITH-GEN012";
-
-/// The refusal of a definition that reuses a used schema's type: a
-/// generated crate cannot carry one until it links the used schema's
-/// own crate, which no flag names yet (`KDLITH-GEN012`).
-fn typed_use(definition: &Definition) -> Option<DiagnosticRecord> {
-    let decl = definition.uses.iter().find(|decl| decl.typed)?;
-    let namespace = definition.names.resolve(decl.namespace);
-    let (used, name) = match &decl.resolved {
-        Some(resolved) => (
-            resolved.definition.name.clone(),
-            resolved
-                .reused()
-                .next()
-                .map_or("", |sym| definition.names.resolve(sym)),
-        ),
-        None => (decl.path.clone(), ""),
-    };
-    let qualified = format!("{namespace}.{name}");
-    let template = registry::lookup(TYPED_USE).map_or("", |code| code.message_template);
-    let message = registry::render(template, &[&definition.name, &qualified, &used, namespace]);
-    DiagnosticRecord::from_code(TYPED_USE)
-        .map(|record| record.with_message(message).with_origin("codegen"))
-}
 
 const VARIANT_COLLISION: &str = "KDLITH-GEN004";
 
@@ -271,22 +261,20 @@ pub fn default_crate_name(definition: &Definition) -> String {
 /// Generate the processor crate for `definition`, published as
 /// `crate_name`, or under its [`default_crate_name`] when `None`; the
 /// manifest names the kdlith crates by `packaging`: deterministic
-/// bytes, nothing from the working tree. Write it with [`write`] or
-/// compare it with [`check`].
+/// bytes, nothing from the working tree but what `settings` names: the
+/// extern crates a typed use reuses. Write it with [`write`] or compare
+/// it with [`check`].
 pub fn generate(
     definition: &Definition,
     crate_name: Option<&str>,
     packaging: Packaging,
+    settings: &Settings,
 ) -> Result<GeneratedTree, Error> {
-    if let Some(record) = typed_use(definition) {
-        return Err(Error::DefinitionRejected {
-            records: vec![record],
-        });
-    }
+    let plan = foreign::resolve(definition, &packaging, settings)?;
     let name = crate_name
         .map(str::to_owned)
         .unwrap_or_else(|| default_crate_name(definition));
-    let mut tree = model::Emission::new(definition, &name, packaging)?.emit()?;
+    let mut tree = model::Emission::new(definition, &name, packaging, plan)?.emit()?;
     tree.notes.clone_from(&definition.notes);
     Ok(tree)
 }
@@ -299,10 +287,11 @@ pub fn generate_meta_schema(
     extensions: &Extensions,
     crate_name: Option<&str>,
     packaging: Packaging,
+    settings: &Settings,
 ) -> Result<GeneratedTree, Error> {
     let definition = kdlith_schema_kdl::load_meta_schema(entries, extensions, CheckScope::Complete)
         .map_err(|records| Error::DefinitionRejected { records })?;
-    generate(&definition, crate_name, packaging)
+    generate(&definition, crate_name, packaging, settings)
 }
 
 /// Compile the schema named by `entries`, under the canonical meta-schema,
@@ -314,6 +303,7 @@ pub fn generate_schema(
     crate_name: Option<&str>,
     options: ReadOptions,
     packaging: Packaging,
+    settings: &Settings,
 ) -> Result<GeneratedTree, Error> {
     let meta_schema = kdlith_schema_kdl::seed(extensions)
         .map_err(|records| Error::DefinitionRejected { records })?;
@@ -321,5 +311,5 @@ pub fn generate_schema(
     let definition =
         kdlith_schema_kdl::load_schema_with(&meta_schema, entries, extensions, scope, options)
             .map_err(|records| Error::DefinitionRejected { records })?;
-    generate(&definition, crate_name, packaging)
+    generate(&definition, crate_name, packaging, settings)
 }
