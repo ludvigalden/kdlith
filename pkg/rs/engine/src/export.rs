@@ -11,6 +11,7 @@ use kdlith_model::{Item, SourceId};
 use kdlith_parse::{Event, Parser};
 use kdlith_runtime::{Delivery, ExportWriter, SourceRevisions, export_line};
 
+use crate::data::EntrySource;
 use crate::documents::read_host_text;
 use crate::link::{LinkInputs, check_reading};
 use crate::{CheckScope, DataReader, Definition, OutputPolicy, ReadOptions, TypeKind};
@@ -137,7 +138,7 @@ pub fn export_read(
         };
     }
     let pending = match emit {
-        Emit::Roots => entry_roots(options.fs().as_ref(), entries),
+        Emit::Roots => entry_roots(options, entries),
         Emit::Type(_) => HashMap::new(),
     };
     let mut writer = match ExportWriter::open(delivery, output) {
@@ -308,15 +309,24 @@ fn reject_type(def: &Definition, name: &str) -> Option<String> {
 /// document, by the path as the invocation wrote it. A document that
 /// cannot be read contributes nothing; the reading reports the read
 /// failure itself.
-fn entry_roots(
-    host: &dyn kdlith_runtime::HostFs,
-    entries: &[&Path],
-) -> HashMap<String, HashSet<u32>> {
+fn entry_roots(options: &ReadOptions, entries: &[&Path]) -> HashMap<String, HashSet<u32>> {
+    let host = options.fs();
     entries
         .iter()
         .map(|entry| {
-            let shown = entry.display().to_string();
-            let roots = match read_host_text(host, entry, &shown, "document size", ORIGIN) {
+            let (shown, text) = match options.entry(entry) {
+                EntrySource::Memory { shown, text, .. } => (
+                    shown.to_owned(),
+                    Ok::<String, Box<DiagnosticRecord>>(text.to_owned()),
+                ),
+                EntrySource::Path(_) => {
+                    let shown = entry.display().to_string();
+                    let text =
+                        read_host_text(host.as_ref(), entry, &shown, "document size", ORIGIN);
+                    (shown, text)
+                }
+            };
+            let roots = match text {
                 Ok(text) => top_level_starts(&text),
                 Err(_) => HashSet::new(),
             };

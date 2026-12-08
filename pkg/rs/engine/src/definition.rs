@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 
 use kdlith_diagnostic::DiagnosticRecord;
 pub use kdlith_model::{DuplicateTreatment, MissingRequirement, ResolutionSelection};
-use kdlith_runtime::Repeated;
+use kdlith_runtime::{Repeated, default_host};
 
 use crate::bindings::BindingCatalog;
 use crate::diag::Site;
@@ -179,6 +179,25 @@ impl Definition {
         path: &str,
         root: Option<&Path>,
     ) -> ProfileSelection {
+        self.select_profile_in(
+            named,
+            set,
+            path,
+            root,
+            default_host().working_dir().as_deref(),
+        )
+    }
+
+    /// [`Definition::select_profile_at`] with relative paths made
+    /// absolute against `base` ([`match_path_in`]).
+    pub fn select_profile_in(
+        &self,
+        named: Option<&str>,
+        set: &[String],
+        path: &str,
+        root: Option<&Path>,
+        base: Option<&Path>,
+    ) -> ProfileSelection {
         if let Some(name) = named {
             return match self.declared_profile(name) {
                 Some(sym) => ProfileSelection::Selected(sym),
@@ -187,7 +206,7 @@ impl Definition {
                 },
             };
         }
-        let path = match_path(path, root);
+        let path = match_path_in(path, root, base);
         if !set.is_empty() {
             return self.select_from_set(set, &path);
         }
@@ -549,24 +568,34 @@ fn components(path: &str) -> impl Iterator<Item = &str> {
 }
 
 /// The path profile match rules compare for an entry spelled `shown`:
-/// made absolute against the current directory and lexically
-/// normalized (`.` dropped, `..` taking back the component before it,
-/// no symlink resolved), then relative to `root` — itself resolved the
-/// same way, the current directory when `None` — joined with `/`. An
-/// entry outside the root keeps its normalized absolute path, so only
-/// rules that read trailing components can match it.
+/// made absolute against the default host's working directory and
+/// lexically normalized (`.` dropped, `..` taking back the component
+/// before it, no symlink resolved), then relative to `root` — itself
+/// resolved the same way, the working directory when `None` — joined
+/// with `/`. An entry outside the root keeps its normalized absolute
+/// path, so only rules that read trailing components can match it.
+/// [`match_path_in`] names the base.
 pub fn match_path(shown: &str, root: Option<&Path>) -> String {
-    let cwd = std::env::current_dir().ok();
-    let absolute = |path: &Path| match &cwd {
+    match_path_in(shown, root, default_host().working_dir().as_deref())
+}
+
+/// [`match_path`] with relative paths made absolute against `base`
+/// instead of the process's working directory, which a WASI process
+/// does not have: a reading takes it from its host
+/// ([`kdlith_runtime::HostFs::working_dir`]). Without a base a relative
+/// path stays relative and is compared as it is spelled.
+pub fn match_path_in(shown: &str, root: Option<&Path>, base: Option<&Path>) -> String {
+    let cwd = base;
+    let absolute = |path: &Path| match cwd {
         Some(cwd) if path.is_relative() => normalized(&cwd.join(path)),
         _ => normalized(path),
     };
     let entry = absolute(Path::new(shown));
-    let base = match root {
+    let under = match root {
         Some(root) => Some(absolute(root)),
-        None => cwd.as_deref().map(normalized),
+        None => cwd.map(normalized),
     };
-    let relative = base
+    let relative = under
         .as_deref()
         .and_then(|base| entry.strip_prefix(base).ok())
         .unwrap_or(&entry);

@@ -319,6 +319,29 @@ working directory. A stdin document's size is bounded by
 exist in its source, checked once before reading. Imports reuse
 `LOC001` and `LOC002`.
 
+**As built.** `SourceHome` is `#[non_exhaustive]` and the anchor is
+`Source::at(home)`; `dir` is a `NormPath` (re-exported by the engine).
+The anchored document is placed at `dir/<last segment of shown>`, takes
+the identity `SourceFs::identity` gives that path where the source holds a
+file there (so an import of it is a cycle or a repeat), else the
+directory's identity joined with the name, and selects its profile as a
+file at that path in the root would. `LOC012` also covers a `dir` that
+names a file, and a `Named` home whose source the reading does not
+register is `LOC003` as for `$name/`. Every home is checked once, before
+any document is read, each failure reported. An in-memory `Source` over
+`MAX_DOCUMENT_BYTES` is `KDLITH-SRC003`. The CLI reads standard input for
+an entry `-` on the data verbs: `ReadOptions::with_stdin(Source)` gives
+the document the entry names (`STDIN_ENTRY`), `--stdin-name NAME` (default
+`-`) names it and anchors it at `NAME`'s directory of the root, and
+`--stdin-unanchored` leaves it with no home. B5: profile match paths take
+their working directory from the reading's host (`HostFs::working_dir`,
+`match_path_in`), not from the process; the native host keeps the real
+working directory, because the declared root as the base would move a
+relative entry of `--root sub` (`sub/x.kdl`) to `sub/sub/x.kdl`. B13: a
+`PreopenHost` reads a relative path from the launcher's own directory
+(`PWD`, where the guest can open it), else from the root the reading
+declares when it is absolute, else from the emulated one.
+
 **Acceptance.** A scenario reads a stdin-style `Source` anchored at a
 fixture root and produces the same items, spans, and exit code as the
 file entry. A negative control escapes the root with `..` (`LOC002`),

@@ -89,7 +89,16 @@ memory reads through `read_sources`, `read_sources_local`, and
 `collect_sources` in place of entry paths. An in-memory document
 belongs to no source, so its unprefixed imports fail closed
 (`KDLITH-LOC001`), while `$name/` locations resolve in the sources
-the options register.
+the options register. `Source::at(SourceHome::LocalAt { dir })` anchors the
+document: it takes the place a file of its shown name has in `dir` of
+the local source (`ReadOptions::with_root`), so its relative, `/`-rooted,
+and `$name/` imports resolve as from that file, and a cycle or repeat
+back to the file is the document itself (`KDLITH-IMP002`,
+`KDLITH-IMP003`); `SourceHome::Named { source, dir }` does the same in a
+named source. The digest still derives from the text, and a `dir` the
+source does not hold is `KDLITH-LOC012`, checked before anything is
+read. `ReadOptions::with_stdin(source)` gives the document an entry
+`-` names, as the CLI's standard input does.
 
 ## Assets
 

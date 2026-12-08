@@ -12,10 +12,11 @@ use kdlith_diagnostic::{ByteSpan, DiagnosticRecord};
 use kdlith_model::Value;
 use kdlith_runtime::{EntryKind, FsError, FsErrorKind, HostFs, NormPath, SourceFs};
 
+use crate::data::SourceHome;
 use crate::definition::{LocationsDecl, Patterns};
 use crate::diag::{
-    ASSET_MISMATCH, LOCATION_NOT_ADMITTED, LOCATION_OUTSIDE_SOURCE, LOCATION_UNRESOLVED,
-    SOURCE_UNKNOWN, SOURCE_UNREADABLE, Site, record,
+    ASSET_MISMATCH, DOCUMENT_HOME_MISSING, LOCATION_NOT_ADMITTED, LOCATION_OUTSIDE_SOURCE,
+    LOCATION_UNRESOLVED, SOURCE_UNKNOWN, SOURCE_UNREADABLE, Site, record,
 };
 use crate::digest::{bytes_digest, digest_tree};
 use crate::sources::{Entry, Tree};
@@ -257,6 +258,76 @@ impl Sources {
             relative: file,
             file: Some(located.to_owned()),
         }
+    }
+
+    /// The place an in-memory document shown as `shown` takes when it is
+    /// anchored at `home`, and the identity of the file it stands for: a
+    /// file of that name in the home directory, whether the source holds
+    /// one there or not. The directory must be one the source holds
+    /// (`KDLITH-LOC012`), a named source one the reading registers
+    /// (`KDLITH-LOC003`). Its identity is the tree's for the file where
+    /// one exists, so an import of that file is the document itself (a
+    /// cycle, a repeat); else the directory's identity under the name.
+    pub(crate) fn anchor(
+        &self,
+        home: &SourceHome,
+        shown: &str,
+        origin: &str,
+    ) -> Result<(Place, PathBuf), Box<DiagnosticRecord>> {
+        let (home, dir, source) = match home {
+            SourceHome::LocalAt { dir } => (
+                Home::Local(self.root.clone()),
+                dir,
+                "the local source".to_owned(),
+            ),
+            SourceHome::Named { source, dir } => (
+                self.named_home(&format!("${source}/{dir}"), source, origin)?,
+                dir,
+                format!("${source}"),
+            ),
+        };
+        let spelled = if dir.is_root() { "." } else { dir.as_str() };
+        let refused = |reason: &str| {
+            Box::new(
+                record(
+                    DOCUMENT_HOME_MISSING,
+                    &[shown, spelled, &source, reason],
+                    origin,
+                )
+                .with_source(shown),
+            )
+        };
+        let tree = self
+            .tree(&home)
+            .ok_or_else(|| refused("the source is not registered"))?;
+        match tree.kind(dir) {
+            Ok(EntryKind::Dir) => {}
+            Ok(_) => return Err(refused("it is not a directory")),
+            Err(error) => {
+                return Err(refused(match error.kind {
+                    FsErrorKind::NotFound => "it holds no such directory",
+                    FsErrorKind::Outside => "it leaves the source",
+                    _ => &error.message,
+                }));
+            }
+        }
+        let name = anchored_name(shown);
+        let relative = dir
+            .child(&name)
+            .map_err(|error| refused(&error.to_string()))?;
+        let identity = match tree.identity(&relative) {
+            Ok(identity) => identity,
+            Err(_) => tree
+                .identity(dir)
+                .map(|dir| dir.join(&name))
+                .map_err(|error| refused(&error.message))?,
+        };
+        let place = Place {
+            home,
+            relative: relative.as_str().to_owned(),
+            file: None,
+        };
+        Ok((place, identity))
     }
 
     /// Where the document at `place` is read from: the host file an
@@ -1298,6 +1369,15 @@ pub(crate) fn normalize(path: &str) -> Option<String> {
         }
     }
     Some(segments.join("/"))
+}
+
+/// The file name an in-memory document shown as `shown` takes in its home
+/// directory: the last segment of its shown spelling.
+fn anchored_name(shown: &str) -> String {
+    match shown.rsplit(['/', '\\']).next() {
+        Some(name) if !matches!(name, "" | "." | "..") => name.to_owned(),
+        _ => "<stdin>".to_owned(),
+    }
 }
 
 fn join(start: &str, rest: &str) -> String {
