@@ -11,4 +11,5 @@ release kdlith version="0.5.0" channel=stable {
             regex-json-schema-description schema-uses selector-full-grammar \
             semantic-string-formats source-input-non-exhaustive transitive-typed-uses \
             wasi-module-size
+    sealed at="c7b8d4f226364dc79ca4adff6d2115eb60ef084e"
 }
