@@ -170,8 +170,9 @@ The dependencies build for `wasm32-wasip1`: `regex`, `serde`,
 `serde_json`, `sha2`, and `clap`. `rustix` is a dependency of
 `kdlith-runtime` on Linux and Android only, where `StdFs` opens a
 confined path without following a link (item A); the WASI build links
-none of it. The fixture harness also uses it, and never targets WASI. No `Instant`, `SystemTime`, `libc`, memory
-mapping, file locking, or `rayon` occurs. `kdlith-schema-kdl` itself
+none of it. The fixture harness also uses it, and never targets
+WASI. No `Instant`, `SystemTime`, `libc`, memory mapping, file
+locking, or `rayon` occurs. `kdlith-schema-kdl` itself
 uses no filesystem; only its build script does, on the host.
 
 `canonical_dir` wraps `fs::canonicalize`. Besides the call sites in the
