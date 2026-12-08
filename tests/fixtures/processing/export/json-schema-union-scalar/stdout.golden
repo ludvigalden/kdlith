@@ -80,6 +80,7 @@
         {
           "type": "string",
           "not": {
+            "type": "string",
             "pattern": "^(?:s:|#)"
           },
           "title": "plain"

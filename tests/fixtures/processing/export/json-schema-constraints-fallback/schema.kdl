@@ -1,0 +1,22 @@
+// A requires over fields with a fallback adds nothing: such a field is
+// always present once read, so it neither triggers nor needs anything.
+schema fallbacks version="1" {
+    types {
+        object R {
+            field a "optional<U64>"
+            field b "optional<nullable<String>>"
+            field c "optional<String>" {
+                fallback "dflt"
+            }
+            field d "optional<U64>"
+            constraints {
+                requires a b
+                requires d c
+                requires c a
+            }
+        }
+    }
+    node r role=record type=R {
+        field a property=a
+    }
+}

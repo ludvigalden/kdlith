@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects a union variant that is itself a union as an anyOf of the inner union bare (its scalars bind directly) and wrapped under the discriminator (its child-bound variants)",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Q"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

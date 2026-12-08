@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Q",
+  "type": "object",
+  "properties": {
+    "o": {
+      "$ref": "#/$defs/Outer"
+    }
+  },
+  "required": [
+    "o"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Inner": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^#",
+          "title": "hash"
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "not": {
+            "type": "string",
+            "pattern": "^(?:#)"
+          },
+          "title": "count"
+        }
+      ]
+    },
+    "Outer": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Inner"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "inner": {
+                  "$ref": "#/$defs/Inner"
+                }
+              },
+              "required": [
+                "inner"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "title": "inner"
+        },
+        {
+          "type": "boolean",
+          "title": "flag"
+        }
+      ]
+    }
+  }
+}

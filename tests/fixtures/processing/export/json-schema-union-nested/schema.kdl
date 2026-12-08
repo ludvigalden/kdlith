@@ -1,0 +1,21 @@
+// A union variant whose type is itself a union: the inner union's scalar
+// variants bind directly, its child-bound variants under the
+// discriminators, so the variant is either spelling.
+schema nested version="1" {
+    types {
+        union Inner {
+            variant hash String prefix="#"
+            variant count U64
+        }
+        union Outer {
+            variant inner Inner
+            variant flag Bool
+        }
+        object Q {
+            field o Outer
+        }
+    }
+    node q role=record type=Q {
+        field o property=o
+    }
+}
