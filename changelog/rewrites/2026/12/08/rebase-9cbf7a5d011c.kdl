@@ -1,0 +1,13 @@
+rewrite rebase-9cbf7a5d011c mode=hook {
+    reason "rewritten by git rebase"
+    replace from="3ca85c12f5b9436a8307d38fa52e322ec4b8a405" \
+            to="9cbf7a5d011cb8da37883ac155e140e429ab7aa5" committed="2026-12-08T04:56:12Z"
+    replace from="4420951ec69f265fb76b3cc21c0da60dc2e89bd9" \
+            to="dfa61c6524e35e91b15cb9cddc5bebbda1f02a08" committed="2026-12-08T04:56:20Z"
+    replace from="570dea658e96ce5a5ce13ab777da00e0cda5bd9e" \
+            to="121a8d44f29b6e7f9ed62124d5a5a1095ae2cf0c" committed="2026-12-08T04:59:02Z"
+    replace from="7e23ecccd49bbbe3d568343a8b3343828e599613" \
+            to="eb33db1d4839a4e227c8302bc7605babafe57df0" committed="2026-12-08T04:56:12Z"
+    replace from="aa01d490edd97c10a8c0c1ee7286223e1b4e9b56" \
+            to="ac9ca2ad72fd925d607c3f58dc77d35b0f0f82bd" committed="2026-12-08T04:56:26Z"
+}
