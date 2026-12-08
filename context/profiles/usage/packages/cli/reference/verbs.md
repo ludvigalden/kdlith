@@ -61,6 +61,58 @@ scope-less partition under `local`, and only the partitions of scope
 `KDLITH-CLI001`); a record is found under each, and the scope never
 gates the exit.
 
+## export schema
+
+`kdlith export schema --schema SCHEMA --type NAME [--format json-schema]`
+prints the JSON Schema (draft 2020-12) of one declared type: a
+document a tool's `input_schema` takes as it is. It reads the schema
+only, never data, so it takes the schema inputs (`--schema`,
+`--meta-schema`, `--root`, `--source`, `--sources`, `--lock`) and no
+entry documents; the schema loads with complete checking, as `list
+types` loads it. It needs no code generation, so the WASI build runs it.
+
+```sh
+kdlith export schema --schema shop.kdl --type Order
+```
+
+`--type` names a declared type, a built-in, an instantiation as the
+schema renders it (`Page<String>`), or `NS.Type`, a type a used schema
+declares. A name no schema declares is `KDLITH-SCH001`; a generic
+declaration, whose parameters are open, is `KDLITH-EXP004`. `--format`
+takes only `json-schema`; any other value is `KDLITH-CLI003`.
+
+A raw subtree field (`raw-kdl`) is a string with `contentMediaType`
+`application/kdl`: its KDL text. When every raw binding that fills it
+names the same used schema, its `description` says so (`KDL validated
+by used schema probe (profile desktop)`); where they differ it says
+nothing.
+
+The output is one pretty-printed JSON document on standard output,
+byte for byte the same for the same schema: `$defs` in name order,
+every other member in declaration order. `export` itself keeps its
+grammar (`--emit`, `--format ndjson`, entry documents); `export schema`
+is told apart before it, and only when the line has no `--emit` and has `--type`, a
+help flag, or no `--format` (so a forgotten `--type` is named), so a data document named `schema` still exports
+(`export schema --schema S --emit T --format ndjson`) and no `export`
+command line changes. `kdlith
+help export schema` prints its help.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Row",
+  "type": "object",
+  "properties": {
+    "token": { "type": "string", "writeOnly": true },
+    "size": { "type": ["integer", "null"] }
+  },
+  "required": ["token", "size"],
+  "additionalProperties": false
+}
+```
+
+The mapping is in the data package's `reference/export.md`.
+
 ## fmt
 
 `kdlith fmt file|schema|data|auto FILES...` writes documents in the

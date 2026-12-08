@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema keeps a declared reference type's codec pattern, and leaves ref<T> a described string",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Use"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

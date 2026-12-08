@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema keeps a string type's pattern (anchored whole-string), minimum length, and format: uuid as format, the case formats and zero-padded width as the pattern that spells them, and a validator in a description",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Row"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

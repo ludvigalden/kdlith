@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects a codec to its wire string with its anchored pattern and a description of what it decodes to, and an asset to a string with a description of the location it names",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Event"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

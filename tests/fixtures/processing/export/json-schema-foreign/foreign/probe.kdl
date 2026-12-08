@@ -1,0 +1,25 @@
+schema probe version="0" {
+    types {
+        enum Viewport {
+            member desktop
+            member mobile
+        }
+        string Url {
+            pattern "https?://.+"
+        }
+        object Size {
+            field width U64
+            field height U64
+        }
+        object Page {
+            field title String
+        }
+        object Frame {
+            field url Url
+            field size "optional<Size>"
+        }
+    }
+    node page role=record type=Page {
+        field title arg=0
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema --type names an instantiation as the schema renders it, as the root: the arguments are substituted and the title is the name asked for",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Pair<String, Mode>"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

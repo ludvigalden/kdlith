@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Setting",
+  "type": "object",
+  "properties": {
+    "target": {
+      "type": "string",
+      "description": "A reference to a Group."
+    },
+    "extra": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "A reference to a Group."
+      }
+    },
+    "by_group": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "target",
+    "extra",
+    "by_group"
+  ],
+  "additionalProperties": false
+}

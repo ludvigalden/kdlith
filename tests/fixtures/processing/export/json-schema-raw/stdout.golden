@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Page",
+  "type": "object",
+  "properties": {
+    "check": {
+      "$ref": "#/$defs/Check"
+    },
+    "bare": {
+      "$ref": "#/$defs/Bare"
+    },
+    "mixed": {
+      "$ref": "#/$defs/Mixed"
+    },
+    "maybe": {
+      "$ref": "#/$defs/Maybe"
+    }
+  },
+  "required": [
+    "check",
+    "bare",
+    "mixed",
+    "maybe"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Bare": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "contentMediaType": "application/kdl",
+          "description": "KDL validated by used schema probe"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "Check": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "flow": {
+          "type": "string",
+          "contentMediaType": "application/kdl",
+          "description": "KDL validated by used schema probe (profile tablet)"
+        }
+      },
+      "required": [
+        "name",
+        "flow"
+      ],
+      "additionalProperties": false
+    },
+    "Maybe": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "contentMediaType": "application/kdl",
+          "description": "KDL validated by used schema probe (profile phone)"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Mixed": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "contentMediaType": "application/kdl"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

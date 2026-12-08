@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Holder",
+  "type": "object",
+  "properties": {
+    "tok": {
+      "$ref": "#/$defs/Tok"
+    },
+    "num": {
+      "$ref": "#/$defs/Num"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    }
+  },
+  "required": [
+    "tok",
+    "num",
+    "source"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Num": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "title": "i"
+        },
+        {
+          "type": "number",
+          "title": "d"
+        }
+      ]
+    },
+    "Repo": {
+      "type": "object",
+      "properties": {
+        "remote": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "remote"
+      ],
+      "additionalProperties": false
+    },
+    "Source": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "git": {
+              "$ref": "#/$defs/Repo"
+            }
+          },
+          "required": [
+            "git"
+          ],
+          "additionalProperties": false,
+          "title": "git"
+        },
+        {
+          "type": "string",
+          "title": "text"
+        }
+      ]
+    },
+    "Tok": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^s:",
+          "title": "s"
+        },
+        {
+          "type": "string",
+          "pattern": "^#",
+          "title": "h"
+        },
+        {
+          "type": "string",
+          "not": {
+            "type": "string",
+            "pattern": "^(?:s:|#)"
+          },
+          "title": "plain"
+        }
+      ]
+    }
+  }
+}

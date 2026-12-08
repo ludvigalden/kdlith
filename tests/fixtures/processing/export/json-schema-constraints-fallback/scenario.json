@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema leaves a requires out of dependentRequired when either field has a fallback, and keeps the rest",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "R"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

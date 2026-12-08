@@ -1,0 +1,13 @@
+// A type that reaches itself: the root is written inline and stays in
+// $defs, because its own children refer back to it.
+schema tree version="1" {
+    types {
+        object Branch {
+            field name String
+            field children "list<Branch>"
+        }
+    }
+    node branch role=record type=Branch {
+        field name arg=0
+    }
+}

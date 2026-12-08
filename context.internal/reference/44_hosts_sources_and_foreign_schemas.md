@@ -111,8 +111,8 @@ a shown path plus a span. Two types are called `Origin`:
 `pkg/rs/model/src/origin.rs` holds the provenance enum, and
 `pkg/rs/engine/src/typed/origin.rs` holds the typed origin the
 generated crates use. This record says "provenance origin" for the
-first and "typed origin" for the second. There is no JSON Schema export
-in the repository.
+first and "typed origin" for the second. The JSON Schema projection
+of G4 is `45_json_schema_projection.md`.
 
 ### 2.5 WASI blockers
 
@@ -836,31 +836,11 @@ policies, and link-time resolution exist. A host-shaped fixture, a
 pipeline referring to ops and fetchers, confirms that
 `explicit-or-context` suits the scoping.
 
-**G4. JSON projection of a type** (M). `export` takes positional
-documents and has no subcommands, so the projection gets a verb of its
-own; the name is settled when it is built, and this record proposes
-`kdlith schema json --type NAME`. An engine API
-`Definition::json_schema(type_name) -> serde_json::Value` backs it. The
-target is JSON Schema draft 2020-12, as a tool `input_schema` wants.
-
-| KDL construct                 | JSON Schema                                         |
-| ----------------------------- | --------------------------------------------------- |
-| object                        | `properties` and `required`                         |
-| `optional<T>`                 | dropped from `required`                             |
-| `nullable<T>`                 | `type: [T, "null"]` for a primitive T, else `anyOf: [<T>, {"type":"null"}]` |
-| list                          | `array`                                             |
-| map, `ordered-map`            | `additionalProperties`                              |
-| enum                          | `enum`                                              |
-| string pattern, length, format | `pattern`, `minLength`, `maxLength`, `format`      |
-| union                         | `oneOf`                                             |
-| reference                     | `string`                                            |
-| secret field                  | `writeOnly`                                         |
-| raw node                      | `string` with `contentMediaType: "application/kdl"` |
-| codec, asset                  | the wire type, with a `description`                 |
-
-The JSON form of a value is the projection of its KDL value, and
-`read data --as json` applying it closes the loop. `--as json` does not
-exist on `read data` today; it is new work in this item.
+**G4. JSON projection of a type** (M). Built as `kdlith export schema
+--schema FILE --type NAME [--format json-schema]`, backed by the engine's
+`Definition::json_schema(type_name)`; the mapping, the verb's grammar,
+and the decisions are `45_json_schema_projection.md`. `read data --as
+json` was left out of the item.
 
 **G5. Startup and size on WASI** (M). (i) Every process recompiles the
 schema. A serialised `Definition` (a verb proposed as `kdlith schema
@@ -1106,15 +1086,17 @@ neighbours.
   in the same directory.
 - `schemas/vet/reference-pipeline-scope`: a host-shaped fixture, a
   pipeline referring to ops and fetchers under `explicit-or-context`.
-- `processing/export/json-schema-object`, `-optional`, `-nullable`,
-  `-nullable-object`, `-list`, `-map`, `-enum`, `-string-constraints`,
-  `-union`, `-reference`, `-secret`, `-raw`, `-codec-asset`: one
-  scenario per construct in the G4 table, each checked against the
-  expected schema text.
-- `invalid/export/json-schema-unknown-type` (negative): an unknown
-  `--type` fails closed with `KDLITH-EXP003`.
-- `processing/export/read-data-as-json`: the new `read data --as json`
-  yields the projection of the KDL value.
+- `processing/export/json-schema-object`, `-string-constraints`,
+  `-secret`, `-reference`, `-codec-asset`, `-recursive`, `-generic`,
+  `-foreign`, `-foreign-root`, `-union-scalar`, `-constraints`,
+  `-nullable-optional`, `-map-keys`, `-union-nested`, `-constraints-fallback`, `-bound-nullable-list`, `-reference-type`, `-generic-root`, and
+  `-prose`, and `processing/export/schema-named-document`: the projection of an object with
+  every member shape, of string constraints, a secret, references, a
+  codec and an asset, a self-referential type, an instantiation, and
+  qualified foreign types, each pinned by its golden;
+  `invalid/export/json-schema-unknown-type` (`KDLITH-SCH001`),
+  `invalid/export/json-schema-generic-type` (`KDLITH-EXP004`), and
+  `processing/cli/cli003-export-schema-format`.
 - `processing/export/definition-snapshot` (only if G5 is built): a
   snapshot reads as the compiled schema does, and a stale digest is
   detected.

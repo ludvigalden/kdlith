@@ -1,0 +1,23 @@
+// A generic declaration and an instantiation of it: the instantiation,
+// named as the schema renders it, projects with its arguments
+// substituted; the $ref to it is percent-encoded.
+schema pairs version="1" {
+    types {
+        enum Mode {
+            member fast
+            member slow
+        }
+        object Pair {
+            parameter T
+            parameter U
+            field left T
+            field right U
+        }
+        object Holder {
+            field pair "Pair<String, Mode>"
+        }
+    }
+    node holder role=record type=Holder {
+        field pair arg=0
+    }
+}

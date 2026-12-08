@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pair<String, Mode>",
+  "type": "object",
+  "properties": {
+    "left": {
+      "type": "string"
+    },
+    "right": {
+      "$ref": "#/$defs/Mode"
+    }
+  },
+  "required": [
+    "left",
+    "right"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Mode": {
+      "type": "string",
+      "enum": [
+        "fast",
+        "slow"
+      ]
+    }
+  }
+}

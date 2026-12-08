@@ -114,7 +114,11 @@ forms reuse `BND003`/`BND004`, an unknown namespace or foreign name
 `SCH001`, a use path leaving its tree `LOC002` (on both spellings: one
 code for one rejected construct), and the lock's refusals
 `LOC005`–`LOC007`. `GEN012` joins
-with them for a typed use a generated crate cannot carry yet. The `RAW` area joins with raw subtrees:
+with them for a typed use a generated crate cannot carry yet.
+`EXP004` joins with `export schema`: a generic declaration named as the
+type to project, which has no JSON Schema until an instantiation fixes
+its parameters. An unknown `--type` reuses `SCH001`, whose trigger now covers it (its printed correction is unchanged).
+The `RAW` area joins with raw subtrees:
 `RAW001` (a raw-bound declaration that also binds or constrains its
 children), `RAW002` (a raw binding naming no use), `RAW003` (a used
 schema `vet data` cannot have) and `RAW004` (the same under

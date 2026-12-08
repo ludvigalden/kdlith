@@ -1,0 +1,10 @@
+{
+  "binary": "kdlith",
+  "description": "help export schema prints the verb's help: --schema and --type required, --format json-schema",
+  "args": ["help", "export", "schema"],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

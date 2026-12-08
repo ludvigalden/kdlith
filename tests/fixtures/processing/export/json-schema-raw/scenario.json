@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects a raw-kdl field to a string with contentMediaType application/kdl; the description names the used schema and profile the raw bindings agree on, and is absent when they disagree",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Page",
+    "--source",
+    "probe=foreign"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

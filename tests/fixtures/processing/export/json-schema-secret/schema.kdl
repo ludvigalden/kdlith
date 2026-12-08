@@ -1,0 +1,17 @@
+// A secret field is writeOnly; a reference field, which only locates a
+// secret, is a plain string.
+schema creds version="1" {
+    types {
+        object Secret {
+            field key String
+            field value String sensitivity=secret
+            field locator String sensitivity=reference
+            field note "optional<String>" sensitivity=secret
+        }
+    }
+    node secret role=record type=Secret {
+        field key arg=0
+        field value arg=1
+        field locator arg=2
+    }
+}

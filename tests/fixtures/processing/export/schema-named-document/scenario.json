@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "A data document named schema still exports: with --emit and no --type the line is the plain export, never export schema",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "p.kdl",
+    "--emit",
+    "P",
+    "--format",
+    "ndjson"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

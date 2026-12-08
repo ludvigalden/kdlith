@@ -1,0 +1,15 @@
+schema probe version="0" {
+    types {
+        object Step {
+            field url String
+        }
+    }
+    node step role=record type=Step {
+        field url arg=0
+    }
+    node tap role=record type=Step profile=tablet {
+        field url arg=0
+    }
+    profile desktop default=#true
+    profile tablet
+}

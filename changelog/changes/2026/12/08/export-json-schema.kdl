@@ -1,0 +1,24 @@
+change export-json-schema {
+    summary "Project a type to a JSON Schema with kdlith export schema"
+    category added
+    impact public
+    touches "pkg/rs/engine" "pkg/rs/diagnostic" "pkg/rs/cli"
+    commit "6b8e97fe7cf6cbc6724c6e6ba131a96608cea73e"
+    commit "5d6bd0269b192b29f398b2209a4bc6bab9d8b5bb"
+    commit "e8cc19c8bed1de2784b61d3d5899007e13719e6a"
+    commit "91de8dfc5d2b33798af91a1c7f46875fab20935c"
+    commit "570dea658e96ce5a5ce13ab777da00e0cda5bd9e"
+    detail """
+        kdlith export schema --schema FILE --type NAME prints a JSON Schema (draft \
+        2020-12) of a declared type, a built-in, an instantiation the schema writes or \
+        a used schema's NS.Type, and Definition::json_schema returns the same value. \
+        The JSON form of every value the type binds validates against it: objects are \
+        closed, optional and fallback fields are not required, unions are anyOf with \
+        child-bound variants wrapped under their discriminator, and bounds, requires, \
+        all-or-none, at-most-one and exactly-one-field constraints are projected. A \
+        raw-kdl field is a string with contentMediaType application/kdl, described by \
+        the used schema and profile when its raw bindings agree on them. Secret fields \
+        are writeOnly. A generic declaration is KDLITH-EXP004. An export command line \
+        that names --emit, or --format without --type, exports as before.
+        """
+}

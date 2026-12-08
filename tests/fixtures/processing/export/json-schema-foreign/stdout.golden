@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Check",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "viewport": {
+      "$ref": "#/$defs/probe.Viewport"
+    },
+    "size": {
+      "$ref": "#/$defs/probe.Size"
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/probe.Frame"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "viewport",
+    "frames"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "probe.Frame": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "$ref": "#/$defs/probe.Url"
+        },
+        "size": {
+          "$ref": "#/$defs/probe.Size"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "probe.Size": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "probe.Url": {
+      "type": "string",
+      "pattern": "^(?:https?://.+)$"
+    },
+    "probe.Viewport": {
+      "type": "string",
+      "enum": [
+        "desktop",
+        "mobile"
+      ]
+    }
+  }
+}

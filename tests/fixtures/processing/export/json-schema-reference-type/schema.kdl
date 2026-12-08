@@ -1,0 +1,24 @@
+// A declared reference type keeps its syntax codec's pattern, and a
+// ref<T> stays a plain string.
+schema refs version="1" {
+    types {
+        object Var {
+            field name String
+        }
+        codec DottedName output=String {
+            match "(?<local>[a-z-]+)"
+            capture local String
+        }
+        object Use {
+            field var VarRef
+            field plain "ref<Var>"
+        }
+    }
+    node var role=declaration type=Var {
+        field name arg=0
+    }
+    node use role=record type=Use {
+        field var arg=0
+    }
+    reference VarRef target=Var codec=DottedName lookup=vars qualification=explicit
+}

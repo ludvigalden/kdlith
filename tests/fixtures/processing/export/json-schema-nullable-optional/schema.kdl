@@ -1,0 +1,15 @@
+// nullable inside optional: the member is not required, and when
+// present may be null; nullable elements of a list; a nullable list.
+schema nulls version="1" {
+    types {
+        object Row {
+            field a "optional<nullable<String>>"
+            field b "list<nullable<Integer>>"
+            field c "nullable<list<String>>"
+            field d "optional<nullable<Decimal>>"
+        }
+    }
+    node row role=record type=Row {
+        field a property=a
+    }
+}

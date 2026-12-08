@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects ref<T> to a string whose description names the target, also inside a list and as a map key",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Setting"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

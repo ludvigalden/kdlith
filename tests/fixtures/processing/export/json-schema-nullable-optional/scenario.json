@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema leaves an optional nullable member out of required and widens it to null, and projects nullable list elements and a nullable list",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Row"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

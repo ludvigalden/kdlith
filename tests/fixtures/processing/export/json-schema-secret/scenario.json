@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema marks a secret field writeOnly, optional or not, and leaves a reference-sensitive field a plain string",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Secret"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
