@@ -2681,14 +2681,12 @@ fn at_request(record: DiagnosticRecord, shown: &str, request: &ImportRequest) ->
     )
 }
 
-/// The source directory a placed document is a file of: the local
-/// source or a named one. A definition document read unconfined has no
-/// place a nested reading could take.
 /// Where a raw subtree read from this document is anchored: beside it in
 /// the local source or a named one. An entry outside the project root
 /// sits in an ad hoc local source of its own directory, which an
 /// in-memory document cannot be anchored in, so it has none and its
 /// slice's relative locations fail closed, as an unanchored host's do.
+/// A definition document read unconfined has no place either.
 fn document_place(place: &Place, root: &Rc<LocalRoot>) -> Option<kdlith_model::DocumentPlace> {
     let dir = place.relative.rsplit_once('/').map_or("", |(dir, _)| dir);
     match &place.home {
