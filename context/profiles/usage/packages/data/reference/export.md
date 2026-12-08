@@ -63,3 +63,40 @@ link diagnostic fails the run: atomic delivery publishes nothing.
 Provisional delivery keeps the lines it already wrote with an
 `KDLITH-EXP002` warning naming their count. Under local scope every
 selected item exports with its references as written.
+
+## JSON Schema of a type
+
+`kdlith export schema --schema FILE --type NAME` (and the engine's
+`Definition::json_schema(name)`) projects one declared type to a JSON
+Schema, draft 2020-12, for a tool's `input_schema`. It describes the
+JSON form of a value: the KDL value without its kind tags. The root
+carries `$schema` and `title` (the type name) and is written inline;
+every other named type is an entry of `$defs`, reached through
+`$ref` (the root is kept there too only when a member refers back to
+it). A type of a used schema is keyed `ns.Type`.
+
+| KDL                                   | JSON Schema                                                            |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| object                                | `type: object`, `properties`, `required`, `additionalProperties: false` |
+| field `optional<T>`, or with a fallback | left out of `required`                                                |
+| `nullable<T>`                         | `type: ["T", "null"]` for a primitive T, else `anyOf: [T, {type: null}]` |
+| `list<T>`                             | `type: array`, `items`                                                 |
+| `map<K, V>`, `ordered-map<K, V>`      | `type: object`, `additionalProperties: V`, `propertyNames` when K constrains the spelling |
+| enum                                  | `type: string`, `enum`                                                 |
+| string `pattern`, `min-length`        | `pattern` (anchored whole-string), `minLength`                         |
+| string `format`                       | `uuid` as `format`; the case and zero-padded formats as the `pattern` that spells them (under `allOf` when the type has a pattern too) |
+| string `validator`                    | a `description`: a JSON Schema does not express it                     |
+| union                                 | `oneOf` of its variants, each titled by its discriminator, a prefixed one with `pattern: ^prefix` |
+| `ref<T>`, a reference type            | `type: string`, a `description` naming the target                      |
+| `sensitivity=secret` field            | `writeOnly: true`                                                      |
+| codec                                 | `type: string`, the anchored codec `pattern`, a `description` naming the output type |
+| asset                                 | `type: string`, a `description` of the location                        |
+| `String`, `Bool`, `Integer`, `Decimal`, `U64`, `ValueExpr` | `string`, `boolean`, `integer`, `number`, `integer` with `minimum: 0`, any scalar |
+
+Not projected: object constraints (`requires`, `all-or-none`,
+`at-most-one`, `exactly-one-field`, `bound`), defaults, enum member
+descriptions, and text layout. A union's `oneOf` is exact only where
+its variants are distinct: an unprefixed `String` variant also accepts
+what a prefixed one selects, and a document must then match one
+branch. Patterns are the engine's (Rust `regex`) syntax, which an
+ECMA-262 validator reads alike for the common forms.

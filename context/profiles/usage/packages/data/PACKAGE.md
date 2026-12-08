@@ -30,8 +30,8 @@ Read on demand:
   `reference/imports_and_sources.md`
 - reference linking under `--scope local|complete`, the link codes,
   and the JSON diagnostics stream — `reference/linking.md`
-- export selection, the provenance envelope, and sensitivity —
-  `reference/export.md`
+- export selection, the provenance envelope, sensitivity, and the
+  JSON Schema of a type — `reference/export.md`
 - `cache refresh` state and `read data --state` snapshot restore —
   `reference/state_and_cache.md`
 - what a reading of a large tree keeps, the invocation bound, and
