@@ -17,7 +17,15 @@ use crate::render::{
 };
 use crate::{Error, Packaging};
 
-const BUILTINS: [&str; 6] = ["String", "Bool", "Integer", "Decimal", "U64", "ValueExpr"];
+const BUILTINS: [&str; 7] = [
+    "String",
+    "Bool",
+    "Integer",
+    "Decimal",
+    "U64",
+    "ValueExpr",
+    "raw-kdl",
+];
 
 /// A generated crate: every file's path and complete content, sorted by
 /// path. Deterministic by construction — the same definition, crate

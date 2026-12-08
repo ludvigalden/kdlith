@@ -6,12 +6,14 @@ mod conform;
 mod links;
 mod macros;
 mod origin;
+mod raw;
 mod read;
 mod shape;
 mod value;
 
 pub use links::{ItemVariant, Ref, reference_value};
 pub use origin::Origin;
+pub use raw::{RawKdl, RawSchema};
 pub use read::{OpenError, ReadError, Reading, ResolveError, Resolved, TypedItem, TypedReader};
 pub use shape::{
     Declarations, Expression, FieldShape, Handler, NodeShape, ReadFn, Shaped, SlotShape, TypeShape,
