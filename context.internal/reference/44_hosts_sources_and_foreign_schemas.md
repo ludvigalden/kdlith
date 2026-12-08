@@ -140,8 +140,20 @@ place:
 - B13, new: an absolute path under a `/` preopen prints in shown paths
   without its leading slash where native prints the relative form, and
   the sources digest differs. Item B's declared root fixes the base.
-- Not yet exercised: `export` output, and cache and state-directory
-  writes (B8).
+- B7 and B8 are closed. `fmt` failed on `set_permissions` alone
+  (`symlink_metadata`, `sync_all`, the write beside the file and
+  `rename` all work under Node's WASI): the write path asks the host backing for
+  the file a link names (`HostFs::follow_link`) and skips the permission
+  copy on WASI, so the formatted file keeps the mode `File::create`
+  gave it, not the replaced file's. Cache and snapshot state and
+  `export --output` needed nothing but two fixes found by running the
+  suite: the CLI stands in the launcher's `PWD` (wasi-libc's working
+  directory is `/`, so every relative path the CLI opened itself failed
+  under a preopen of `/`), and the context fingerprint hashed slot
+  indices as `usize`, four bytes on `wasm32`, so a cache key differed
+  from the native one.
+- The shared processing scenarios run on the WASI build byte for byte
+  (item F).
 
 The dependencies build for `wasm32-wasip1`: `regex`, `serde`,
 `serde_json`, `sha2`, and `clap`. `rustix` is not a dependency of the
