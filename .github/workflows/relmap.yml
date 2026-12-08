@@ -6,21 +6,18 @@
 # release-build below writes them), mints its annotated tag, publishes
 # its GitHub release and verifies it, one release after another in
 # decide's order.
-# A session that knows a release's build is clean starts it at once with
-# `gh workflow run relmap --ref main`; that run vouches for its own
-# commit. No tag or archive is made by hand. What it runs and every
+# A release is cut by the push to main that merges its sealed release
+# record. No tag or archive is made by hand. What it runs and every
 # input are described in
 # https://github.com/ludvigalden/relmap/blob/main/.github/workflows/README.md
 name: relmap
 
-# A push to main can make a release due only when it changes a sealed
-# release; anything else starts no run.
+# A push to main runs the plan, which says whether a release is due; a
+# push that releases nothing ends at once. Only a push to main plans
+# releases: a run by hand checks a branch and never releases.
 on:
   push:
     branches: [main]
-    paths:
-      - "changelog/releases/**"
-      - "changelog/versions/**"
   workflow_dispatch:
 
 # One run per ref, and a run on main waits for the one before it, so a
