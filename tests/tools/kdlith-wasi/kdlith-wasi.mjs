@@ -19,6 +19,15 @@ const wasi = new WASI({
 	preopens: { "/": "/" },
 	returnOnExit: true,
 });
-const module = new WebAssembly.Module(readFileSync(path));
-const instance = new WebAssembly.Instance(module, wasi.getImportObject());
-process.exitCode = wasi.start(instance);
+// A trap (a Rust panic aborts as `unreachable` on wasip1) is what a
+// native panic is: a message on stderr and exit 101, never node's own
+// exit 1 with a stack, which a scenario that expects exit 1 would take
+// for its verdict.
+try {
+	const module = new WebAssembly.Module(readFileSync(path));
+	const instance = new WebAssembly.Instance(module, wasi.getImportObject());
+	process.exitCode = wasi.start(instance);
+} catch (error) {
+	process.stderr.write(`kdlith-wasi: the module trapped: ${error?.message ?? error}\n`);
+	process.exitCode = 101;
+}
