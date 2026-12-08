@@ -202,6 +202,72 @@ emission itself stays a pure function of its inputs.
   (`KDLITH-GEN002`) once a used schema changed, until the crate is
   regenerated, and the extern crate regenerated first (else
   `KDLITH-GEN010`).
+- The other refusals are coded too, as rejected-definition records
+  printed like every diagnostic: a reused type among an inline union's
+  members is `KDLITH-GEN013` (`model::inline_unions`), a reused type
+  whose own name is a declared type's or another extern crate's reused
+  type's is `KDLITH-GEN014`, and extern crates that disagree are
+  `KDLITH-GEN015` (`foreign::resolve`; its two-locations arm is a
+  library backstop, since the CLI refuses those flags as
+  `KDLITH-CLI001` before anything is read).
+
+### Transitive uses
+
+A used schema P may reuse types of a schema Q it uses itself. P's
+crate was generated with `--extern q=…`, so its types already hold Q's
+crate's types (`pub use q_kdl::types::Viewport as QViewport` in P's
+types module, P's fields typed by the alias) and its `Cargo.toml`
+depends on Q's crate. Decision (December 2026): a host H reusing P's
+types names Q's types only through P's crate. H's generated code never
+spells a Q type unless H declares its own use of Q (then that use is
+H's own typed use and needs its own `--extern`), so H depends on P's
+crate alone and emits nothing for Q. What H must add is the check that
+P's crate was generated against Q as Q resolves now, because a used
+schema's summary digest records its own uses by path and version only:
+the digest H pins for P does not move when Q changes.
+
+- `foreign::typed_uses` walks the used definition's typed uses,
+  transitively (bounded at 32 like the engine's use chain), each as its
+  path of namespaces below the used schema (`q`, `q.r`).
+- Every generated crate's manifest records each extern use's own typed
+  uses after it, `#@ use p.q version="V" digest="…"`: the path, the
+  version the use states and its tree digest, as for a direct use. A
+  crate's manifest therefore lists its whole typed-use closure, and the
+  check is inductive: H requires P's crate's manifest to carry a `#@ use
+  q …` line (the path relative to P) equal to Q's line as it resolves
+  in H's run, else `KDLITH-GEN010` with the namespace written as the
+  full path (`p.q`) and the reason that the crate was generated against
+  another tree (or records no such use). H's `gen --check` reports the
+  manifest changed once anything below a used schema changed, which
+  closes the gap the `#@ use` digest left before.
+- The runtime check covers the closure the same way: the host's
+  `Declarations::uses` lists `("p", digest)` then `("p.q", digest)`, the
+  definition digest each path resolved to at generation, and
+  `typed::conform::uses` walks the path (`used_at`) through the resolved
+  uses of the definition the reader is built over. Namespaces are
+  kebab-case, so `.` never occurs in one and the path is unambiguous. A
+  changed Q is refused up front as `KDLITH-GEN003` (`use p.q: …`) even
+  though P's own digest is unchanged.
+- `--extern q=CRATE` for a namespace H declares no use of, but a
+  transitive typed use has, is accepted rather than warned about: it is
+  located (`KDLITH-GEN011`) and must record Q as it resolves now
+  (`KDLITH-GEN010`), and when the crate of the use above it is known
+  (H's extern crate for P, or one an `--extern` named for a use between),
+  that crate's `Cargo.toml` must list it among its dependencies, else
+  `KDLITH-GEN015`. It adds nothing to the generated crate. When H
+  declares a use of that namespace itself, the `--extern` is that use's
+  and no transitive check applies to it.
+
+Rejected alternatives: requiring `--extern` for every transitive use
+(H would carry a dependency and aliases it never names, and the flag
+could disagree with what P's crate actually links); re-exporting Q's
+types from H under a second alias (P's crate already re-exports them,
+and a second alias adds names that can collide with nothing gained);
+folding a used schema's own uses into its summary digest (the digest of
+every schema with a use would move, and every crate pinned to it would
+report drift with no type changed); and checking only one level (a
+change two levels down would still pass both generation and the
+reader).
 
 A schema whose uses no type names (uses only validation reads, or raw
 bindings) generates byte for byte the crate the same schema without its

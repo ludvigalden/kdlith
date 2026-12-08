@@ -900,7 +900,7 @@ without the foreign crate present when only raw nodes are used.
   `KDLITH-GEN003` up front, naming the use and both digests. The
   conformance comparison itself is by own name, so generation refuses a
   reused type whose own name is also a declared type's or the own name of
-  a type from another extern crate (`AmbiguousReusedType`: the reader
+  a type from another extern crate (`KDLITH-GEN014`: the reader
   could not tell the two apart, though the aliases keep the Rust names
   apart). The same type of the same extern crate reached through two
   namespaces is one Rust type and is not refused.
@@ -917,14 +917,22 @@ without the foreign crate present when only raw nodes are used.
   error (exit 2, `KDLITH-CLI001`).
 - The `#@ use` digest covers the used source tree as a whole, so an
   unrelated file added to it moves the digest and `gen --check` reports
-  the manifest changed, though no type did. Residual gap: a used
-  schema's own `use` lines are summarized by path and version, not by
-  content, so a change in a transitively used schema moves no digest
-  here and is caught only by that schema's own crate record.
+  the manifest changed, though no type did. A used schema's own `use`
+  lines are summarized by path and version, not by content, so its
+  definition digest does not move when a schema it uses changes; the
+  manifest and the reader therefore also record each used schema's own
+  typed uses, transitively, by their path (`#@ use p.q …`, `("p.q",
+  digest)`), and the extern crate's manifest must record them as they
+  resolve now (`KDLITH-GEN010`). The host names a transitively used
+  schema's types only through the used schema's crate, so it needs no
+  `--extern` for them (`42_generated_crate_contract.md`, "Transitive
+  uses").
 - A reused type inside an inline union is not supported: the union's
   members must be disjoint by value shape, which a foreign type's is
-  not known as here, so generation fails closed with its own error
-  (`ReusedTypeInUnion`, uncoded like the other codegen errors).
+  not known as here, so generation fails closed (`KDLITH-GEN013`).
+- One crate located two ways is `KDLITH-CLI001` at the CLI and
+  `KDLITH-GEN015` from the library; an `--extern` for a transitive use
+  whose crate the use above does not depend on is `KDLITH-GEN015` too.
 
 ### 7.2 Item F: the WASI build lane
 
@@ -1275,6 +1283,11 @@ neighbours.
   version, and with no flag the bytes are unchanged.
 - `codegen/gen-schema-check-foreign-drift` (negative): `gen --check`
   fails, `KDLITH-GEN002`, when a used schema's digest changed.
+- `codegen/gen-schema-extern-refusals` (negative): `KDLITH-GEN013` and
+  `KDLITH-GEN014` among the other refusals. `KDLITH-GEN015` and the
+  transitive arms of `KDLITH-GEN010` have no scenario: the two-locations
+  arm is refused by the CLI first, and the transitive behavior was
+  verified by hand when it landed (see the code census).
 
 ### G. Types and projection
 

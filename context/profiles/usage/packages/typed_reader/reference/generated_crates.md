@@ -154,10 +154,11 @@ digest …`), before anything is read. Two uses of one used schema share
 one `[dependencies]` line, and one crate named at two different
 locations by the flags is a usage error. A reused type whose own name is
 also the name of a type the schema declares, or of one from another
-extern crate, is refused at generation as ambiguous, because the reader
-compares a reused type by its own name; the same type of one crate
-reached through two namespaces is one Rust type and generates. `--extern` for a namespace no `use` declares warns on standard
-error.
+extern crate, is refused at generation as ambiguous (`KDLITH-GEN014`),
+because the reader compares a reused type by its own name; the same type
+of one crate reached through two namespaces is one Rust type and
+generates. `--extern` for a namespace no `use` declares warns on
+standard error.
 
 Before writing anything, `gen schema` requires the extern crate's own
 manifest to record the used schema as it resolves now: the
@@ -171,12 +172,44 @@ them: no dependency and no `use` line, so it builds with and without
 the used schema's crate present. The manifest's `#@ use` digest covers
 the used source tree as a whole, so an unrelated file added to the tree
 moves it and `gen --check` reports the manifest changed though no type
-did; a used schema's own `use` lines count by path and version only, so
-a change inside a transitively used schema is caught per record, by that
-schema's own crate. A used schema's generic type or a type a node binds
-is already `KDLITH-USE006`; a reused type inside an inline `union<…>` is
-refused by generation, because a union's members are told apart by
-shape (`optional<…>`, `list<…>` and `map<…>` of one generate).
+did. A used schema's generic type or a type a node binds is already
+`KDLITH-USE006`; a reused type inside an inline `union<…>` is refused by
+generation (`KDLITH-GEN013`), because a union's members are told apart
+by shape (`optional<…>`, `list<…>` and `map<…>` of one generate).
+
+### Used schemas that use others
+
+A used schema may itself reuse types of a schema it uses: `host` uses
+`probe`, whose `Frame` has a field typed `units.Length`. Its crate was
+generated with `--extern units=units-kdl`, so `probe-kdl`'s `Frame`
+already holds `units-kdl`'s `Length`, and `probe-kdl` depends on
+`units-kdl`. The host reuses `probe.Frame` through `probe-kdl` alone:
+`--extern probe=probe-kdl` is enough, the host neither depends on
+`units-kdl` nor re-exports its types (it names none of them), and no
+`--extern units=…` is needed. To use `units` types in its own fields,
+the host declares its own use of `units`, which needs its own
+`--extern`.
+
+The extern crate's manifest records each of its schema's typed uses,
+transitively, as `#@ use` lines (`#@ use units …` in `probe-kdl`'s,
+`#@ use units.si …` below it, and so on), and `gen schema` requires
+each to match what that use resolves to now, else `KDLITH-GEN010`
+naming the path (`probe.units`). Regenerate the crates from the bottom
+up: `units-kdl`, then `probe-kdl`, then the host. The host records the
+same uses under its own, `#@ use probe.units …`, so `gen --check` on the
+host reports its manifest changed when a schema anywhere below changed,
+and its reader pins the definition digest of each (`probe.units` beside
+`probe`): a used schema's own digest does not cover the schemas it
+uses, so this pin is what refuses a changed `units` at run time
+(`KDLITH-GEN003`, `use probe.units: …`).
+
+An `--extern` may still name the crate of such a use, by the use's own
+namespace (`--extern units=units-kdl`), when the host declares no use of
+that namespace: it adds nothing to the generated crate and is checked
+as any extern crate is (`KDLITH-GEN011`, `KDLITH-GEN010` against the
+schema the use resolves to), and the crate above it (the extern crate of
+the host's use, or of a use an `--extern` named in turn) must depend on
+it, else `KDLITH-GEN015`.
 
 ## Workspace dependencies
 
