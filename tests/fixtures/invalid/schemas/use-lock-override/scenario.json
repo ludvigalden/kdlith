@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A kdlith.lock holds no overrides: an override node in it is KDLITH-LOC005",
+  "args": [
+    "vet",
+    "schema",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

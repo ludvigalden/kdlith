@@ -1,0 +1,9 @@
+schema host version="1" {
+    use "github.com/example/alpha/schema/alpha.kdl" as=alpha version="0"
+    types {
+        object Check {
+            field frame "alpha.Frame"
+        }
+    }
+    node check role=record type=Check
+}

@@ -305,11 +305,12 @@ pub(crate) struct Glue {
 }
 
 /// The record items in the order `take` spells them.
-pub(crate) const RECORD_ORDER: [&str; 4] = [
+pub(crate) const RECORD_ORDER: [&str; 5] = [
     "DocumentRule",
     "SourceContextDef",
     "LocationsRule",
     "LayoutRule",
+    "SchemaUse",
 ];
 
 pub(crate) fn glue(name: &str) -> Option<Glue> {
@@ -446,6 +447,12 @@ pub(crate) fn glue(name: &str) -> Option<Glue> {
             record_arm: Some(DOCUMENT_RULE_TAKE_ARM),
             engine_inputs: &["DocumentRuleInput"],
             types: &["DocumentRule"],
+        },
+        "SchemaUse" => Glue {
+            arm: "",
+            record_arm: Some(SCHEMA_USE_TAKE_ARM),
+            engine_inputs: &["UseInput"],
+            types: &["SchemaUse"],
         },
         "SourceContextDef" => Glue {
             arm: "",
@@ -804,6 +811,24 @@ const LAYOUT_RULE_TAKE_ARM: &str = r##"            // A schema root's layout rul
                 input,
                 records,
                 Some(Construct::Layout(layout_input(&rule))),
+                span,
+            ),
+"##;
+
+const SCHEMA_USE_TAKE_ARM: &str = r##"            // A schema use is a record: a statement about another schema,
+            // which the compiler resolves when a type names its namespace.
+            Item::SchemaUse(SchemaUse {
+                path,
+                namespace,
+                version,
+            }) => push(
+                input,
+                records,
+                Some(Construct::Use(UseInput {
+                    path: path.as_str().to_owned(),
+                    namespace: namespace.as_str().to_owned(),
+                    version,
+                })),
                 span,
             ),
 "##;

@@ -68,6 +68,11 @@ pub struct ReadOptions {
     demand: Option<Vec<String>>,
     host: Option<Backing>,
     stdin: Option<Source>,
+    lock: Option<PathBuf>,
+    /// The entry beside which a load looked for a `kdlith.lock` and
+    /// found none, as diagnostics name it.
+    lock_beside: Option<String>,
+    workspace_dirs: Vec<PathBuf>,
 }
 
 /// The host backing a reading's options name, held as the options are
@@ -237,6 +242,94 @@ impl ReadOptions {
         self
     }
 
+    /// Read the `kdlith.lock` at `path` beside the sources manifest: a
+    /// sources document of origin sources only, each optionally pinned.
+    /// Its sources join every reading these options make, the sources
+    /// verbs included; without one, a schema load reads the lock beside
+    /// its first entry document for its uses alone. A name declared in
+    /// both is `KDLITH-LOC005`.
+    #[must_use]
+    pub fn with_lock(mut self, path: impl Into<PathBuf>) -> Self {
+        self.lock = Some(path.into());
+        self.lock_beside = None;
+        self
+    }
+
+    /// The `kdlith.lock` these options read, when they name one.
+    pub fn lock(&self) -> Option<&Path> {
+        self.lock.as_deref()
+    }
+
+    /// Search `dirs`, in order, for a checkout of a module-path use's
+    /// repository: `<dir>/<repo>/<path>`. A checkout found there is read
+    /// without its lock pin, as a deliberate local checkout. The engine
+    /// never reads the environment: the native command line fills this
+    /// from `KDLITH_WORKSPACE_DIRS`.
+    #[must_use]
+    pub fn with_workspace_dirs(mut self, dirs: Vec<PathBuf>) -> Self {
+        self.workspace_dirs = dirs;
+        self
+    }
+
+    /// The workspace directories these options search.
+    pub fn workspace_dirs(&self) -> &[PathBuf] {
+        &self.workspace_dirs
+    }
+
+    /// The options a schema load resolves its uses under: these, and,
+    /// when they name no lock, the `kdlith.lock` beside `entry` when it
+    /// is a regular file, read through these options' backing. The lock
+    /// found there joins only the uses' source set, never the reading
+    /// of the schema's own documents.
+    pub fn for_uses(&self, entry: Option<&Path>) -> ReadOptions {
+        if self.lock.is_some() {
+            return self.clone();
+        }
+        let Some(entry) = entry else {
+            return self.clone();
+        };
+        let beside = entry
+            .parent()
+            .map_or_else(|| PathBuf::from(LOCK_FILE), |dir| dir.join(LOCK_FILE));
+        let found = matches!(
+            self.fs().file_kind(&beside),
+            Ok(kdlith_runtime::EntryKind::File)
+        );
+        if found {
+            return self.clone().with_lock(beside);
+        }
+        let mut options = self.clone();
+        let shown = entry.file_name().map_or_else(
+            || entry.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        options.lock_beside = Some(shown);
+        options
+    }
+
+    /// The store these options name.
+    pub(crate) fn store_dir(&self) -> Option<&Path> {
+        self.store.as_deref()
+    }
+
+    /// Where a load looked for a lock and found none.
+    pub(crate) fn lock_beside(&self) -> Option<&str> {
+        self.lock_beside.as_deref()
+    }
+
+    /// The registered sources, by name, as given.
+    pub(crate) fn registered(&self) -> &[(String, SourceTree)] {
+        &self.sources
+    }
+
+    /// The same options with `name` registered as `tree` in place of any
+    /// registration of that name.
+    pub(crate) fn replacing_source(mut self, name: &str, tree: SourceTree) -> Self {
+        self.sources.retain(|(registered, _)| registered != name);
+        self.sources.push((name.to_owned(), tree));
+        self
+    }
+
     /// Read every document, directory, and tree through `host`: how the
     /// reading locates the paths it is given (the root, the entries,
     /// directory sources, the store) and opens each directory as a tree.
@@ -294,6 +387,7 @@ impl ReadOptions {
             overlay: self.overlay.as_deref(),
             overrides: &self.overrides,
             store: self.store.as_deref(),
+            lock: self.lock.as_deref(),
         }
     }
 
@@ -336,6 +430,9 @@ impl ReadOptions {
         )
     }
 }
+
+/// The lock file a schema load reads beside its first entry document.
+pub const LOCK_FILE: &str = "kdlith.lock";
 
 /// The entry that names the document [`ReadOptions::with_stdin`] gives:
 /// the one spelling `-` the command line uses for its standard input.

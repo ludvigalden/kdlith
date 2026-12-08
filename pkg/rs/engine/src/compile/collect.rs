@@ -68,6 +68,7 @@ pub(crate) fn all(cx: &mut Cx<'_>, input: &DefinitionInput) {
             Construct::Slot(input) => slot(cx, site, input),
             Construct::Rule(input) => rule(cx, site, input),
             Construct::Import(input) => import(cx, site, input),
+            Construct::Use(input) => schema_use(cx, site, input),
             Construct::Include { owner, target, at } => include(cx, site, owner, target, *at),
             Construct::Resolution(input) => resolution(cx, site, input),
             Construct::Annotation(input) => annotation_decl(cx, site, input),
@@ -1655,6 +1656,39 @@ fn import(cx: &mut Cx<'_>, site: Site, input: &ImportInput) {
         namespace,
         site,
     });
+}
+
+/// A schema use: the used schema is read when the uses pass resolves
+/// it, never merged into this one.
+fn schema_use(cx: &mut Cx<'_>, site: Site, input: &crate::compile::input::UseInput) {
+    if cx.kind == crate::definition::DefinitionKind::MetaSchema {
+        cx.malformed(site, "use", "a meta-schema uses no other schema");
+        return;
+    }
+    if !cx.kebab(site, "use", &input.namespace, "namespace") {
+        return;
+    }
+    let namespace = cx.names.intern(&input.namespace);
+    if let Some(first) = cx
+        .uses
+        .iter()
+        .find(|decl| decl.namespace == namespace)
+        .map(|decl| decl.site)
+    {
+        duplicate_key(
+            &mut cx.diags,
+            (site, first),
+            "the namespace of use",
+            "schema.uses",
+        );
+        return;
+    }
+    cx.uses.push(crate::definition::UseDecl::new(
+        namespace,
+        input.path.clone(),
+        input.version.clone(),
+        site,
+    ));
 }
 
 /// A document profile: a named selection of root types.

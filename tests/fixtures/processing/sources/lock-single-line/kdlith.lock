@@ -1,0 +1,3 @@
+sources {
+    source probe { origin git="https://github.com/example/probe" rev="0123456789abcdef0123456789abcdef01234567" path="schema"; }
+}

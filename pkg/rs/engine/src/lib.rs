@@ -39,6 +39,7 @@ mod syntax;
 mod type_expr;
 mod typed;
 mod types;
+mod uses;
 mod value_resolver;
 
 pub use bind::{BindFrame, Binder, BindingSession, EntryValue, NodeStart, ParseEvents};
@@ -57,24 +58,24 @@ pub use compile::input::{
     GroupInput, IdentityInput, ImportInput, LayoutInput, Located, LocationsInput, MatchRuleInput,
     MemberInput, NodeAnnotationInput, NodeInput, OpenWorldInput, PathValueInput, ProfileInput,
     ProviderInput, QualifierInput, ReferenceInput, ResolutionInput, SequenceInput, SlotInput,
-    SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, ValidatorInput,
-    VariantInput,
+    SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, UseInput,
+    ValidatorInput, VariantInput,
 };
 pub use compile::{
     META_SCHEMA_VERSION, check_reserved_name, check_reserved_name_with, compile_meta_schema,
-    compile_meta_schema_input, compile_schema_input,
+    compile_meta_schema_input, compile_schema_input, compile_schema_input_with_uses,
 };
 pub use data::{
-    BoundResult, DataReader, EntryContext, ReadOptions, RecordContext, Restored, STDIN_ENTRY,
-    Source, SourceHome,
+    BoundResult, DataReader, EntryContext, LOCK_FILE, ReadOptions, RecordContext, Restored,
+    STDIN_ENTRY, Source, SourceHome,
 };
 pub use definition::{
     AccumulateOp, AnnotationDecl, CheckScope, Definition, DefinitionKind, DocumentRule,
     DuplicateTreatment, ImportDecl, LocationsDecl, META_SCHEMA_NAME, MatchKind, MatchRule,
     MergeDuplicates, MissingRequirement, Patterns, ProfileDecl, ProfileSelection, ProviderDecl,
     Qualification, QualifierDecl, ReferenceDecl, ResolutionPolicyDecl, ResolutionSelection,
-    SlotDecl, SlotDuplicates, SourceContextDecl, SourceContextMode, SourceFieldDecl, match_path,
-    match_path_in,
+    ResolvedUse, SlotDecl, SlotDuplicates, SourceContextDecl, SourceContextMode, SourceFieldDecl,
+    UseDecl, match_path, match_path_in,
 };
 pub use diag::Site;
 pub use digest::{tree_digest, tree_digest_with};
@@ -106,7 +107,7 @@ pub use kdlith_runtime::{
 /// and the one it reads through when its options name none: a host
 /// reads the files an invocation names through it too.
 pub use kdlith_runtime::{
-    HostFs, NormPath, PathError, default_host, default_host_at, platform_host,
+    EntryKind, HostFs, NormPath, PathError, default_host, default_host_at, platform_host,
 };
 pub use link::{
     BoundReference, DuplicateDeclaration, IdentityIndex, IndexedDeclaration, Link, LinkInputs,
@@ -134,7 +135,8 @@ pub use snapshots::{
 };
 pub use source_context::{AppliedSourceValue, apply as apply_source_context};
 pub use sources::{
-    DeclaredSource, SourcesReport, declared_source, list_sources, plan_sources, verify_sources,
+    DeclaredSource, LockReport, SourcesReport, declared_source, list_sources, lock_sources,
+    plan_sources, verify_sources,
 };
 pub use structure::{Occurs, OrderRule, ScopeRules, ScopeState, Violation};
 pub use symbols::{ContributionDescriptor, DeclarationDescriptor, ReferencePolicy, SymbolCatalog};
@@ -153,6 +155,10 @@ pub use types::{
     TypeKind, UnionType, ValidatorUse, Variant, fold_prose,
 };
 
+pub use uses::{
+    SchemaUses, UseEntry, UseMode, UseRequest, UseResolver, UseVia, check_uses, locate_use,
+    resolved_uses, root_identity,
+};
 pub use value_resolver::{ResolutionCall, SharedResolver, Unresolvable, ValueResolver};
 
 /// Paths the declaration macros expand to; not part of the API.

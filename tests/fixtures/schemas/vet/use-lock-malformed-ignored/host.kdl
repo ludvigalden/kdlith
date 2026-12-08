@@ -1,0 +1,10 @@
+schema host version="1" {
+    types {
+        object Check {
+            field name String
+        }
+    }
+    node check role=record type=Check {
+        field name arg=0
+    }
+}

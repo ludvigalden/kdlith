@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use resolves through the kdlith.lock beside the schema: the entry whose origin is the module's repository with a path prefixing it names the source, read from the store at its pin, the digest checked; pinned, so no unpinned note, and kdlith fetched nothing",
+  "args": [
+    "vet",
+    "schema",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

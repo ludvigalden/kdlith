@@ -1,0 +1,14 @@
+schema host version="1" {
+    use "probe.kdl" as=probe version="0"
+    types {
+        object Check {
+            field name String
+            field viewport "probe.Viewport"
+            field size "optional<probe.Size>"
+        }
+    }
+    node check role=record type=Check {
+        field name arg=0
+        field viewport property=viewport
+    }
+}

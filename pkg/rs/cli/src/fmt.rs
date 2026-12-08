@@ -388,7 +388,7 @@ fn copy_permissions(_staged: &Path, _permissions: std::fs::Permissions) -> std::
 
 /// Replace `path` with `text` in one step: written beside it, given its
 /// permissions, then renamed over it.
-fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     // A symbolic link stays a link: the file it names is replaced.
     let resolved = kdlith_engine::platform_host()
         .follow_link(path)

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "sources lock over a lock with CRLF line endings inserts the pinned line with a CRLF, so the rewritten lock keeps one line ending throughout",
+  "args": [
+    "sources",
+    "lock",
+    "--store",
+    "store"
+  ],
+  "expect": {
+    "files": {
+      "kdlith.lock": "kdlith.lock.golden"
+    },
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

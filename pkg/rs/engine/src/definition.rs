@@ -12,7 +12,7 @@ use crate::diag::Site;
 use crate::names::{Names, Sym};
 use crate::plan::ProcessingPlan;
 use crate::symbols::SymbolCatalog;
-use crate::types::{TypeCatalog, TypeExpr};
+use crate::types::{TypeCatalog, TypeExpr, TypeId};
 
 /// The name reserved for the meta-schema: the schema every schema
 /// definition, its own included, is written in.
@@ -119,6 +119,11 @@ pub struct Definition {
     /// The declared source-context block, when the schema declares one.
     pub source_context: Option<SourceContextDecl>,
     pub document_rule: Option<DocumentRule>,
+    /// The schemas this one uses, in declaration order. A used schema
+    /// compiles as its own definition: its declarations never join this
+    /// one's catalogs, and its types are reached only as
+    /// `NAMESPACE.TypeName`.
+    pub uses: Vec<UseDecl>,
     /// The checks this definition passed.
     pub scope: CheckScope,
     /// The advisory diagnostics its compilation raised, in detection
@@ -129,7 +134,93 @@ pub struct Definition {
     pub(crate) runtime: crate::bind::RuntimeCell,
 }
 
+/// One schema use: the namespace a schema reaches another schema's
+/// types through, as written, and the used schema once it resolved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct UseDecl {
+    /// The `as=` namespace, in this definition's names.
+    pub namespace: Sym,
+    /// The used schema's root document, as written.
+    pub path: String,
+    /// The used schema's root version this schema was written against,
+    /// as written.
+    pub version: String,
+    pub site: Site,
+    /// Whether some type expression names the namespace (typed reuse).
+    pub typed: bool,
+    /// The used schema, once resolved: a typed use resolves when the
+    /// schema compiles; an untyped one only when a load asks for every
+    /// use (`vet schema`).
+    pub resolved: Option<ResolvedUse>,
+}
+
+impl UseDecl {
+    pub(crate) fn new(namespace: Sym, path: String, version: String, site: Site) -> Self {
+        Self {
+            namespace,
+            path,
+            version,
+            site,
+            typed: false,
+            resolved: None,
+        }
+    }
+}
+
+/// A use's schema, compiled as its own definition, and where it was read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ResolvedUse {
+    pub definition: std::sync::Arc<Definition>,
+    pub entry: crate::uses::UseEntry,
+    /// Each qualified type name the schema writes, interned in the
+    /// using definition, to the used definition's own symbol for it.
+    pub(crate) types: std::collections::BTreeMap<Sym, Sym>,
+}
+
+impl ResolvedUse {
+    /// The type names the using schema reuses from this one, in its own
+    /// names, in name order.
+    pub fn reused(&self) -> impl Iterator<Item = Sym> + '_ {
+        self.types.keys().copied()
+    }
+
+    pub(crate) fn new(
+        definition: std::sync::Arc<Definition>,
+        entry: crate::uses::UseEntry,
+    ) -> Self {
+        Self {
+            definition,
+            entry,
+            types: std::collections::BTreeMap::new(),
+        }
+    }
+}
+
 impl Definition {
+    /// The use whose namespace is `namespace`, if the definition declares
+    /// one.
+    pub fn used(&self, namespace: &str) -> Option<&UseDecl> {
+        let sym = self.names.get(namespace)?;
+        self.uses.iter().find(|decl| decl.namespace == sym)
+    }
+
+    /// The used definition and type the qualified name `namespace.name`
+    /// resolves to, both symbols in this definition's names; `None`
+    /// until the use resolved, or when the used schema declares no such
+    /// type.
+    pub fn foreign_type(&self, namespace: Sym, name: Sym) -> Option<(&Definition, TypeId)> {
+        let decl = self.uses.iter().find(|decl| decl.namespace == namespace)?;
+        let resolved = decl.resolved.as_ref()?;
+        let foreign = resolved.definition.as_ref();
+        let sym = match resolved.types.get(&name) {
+            Some(sym) => *sym,
+            None => foreign.names.get(self.names.resolve(name))?,
+        };
+        Some((foreign, foreign.types.lookup(sym)?))
+    }
+
     /// The locations rule imports evaluate under for an invocation
     /// selecting `profile`: the nearest rule along the profile's chain,
     /// else the schema root's. `None` admits literal locations only.

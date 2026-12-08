@@ -6,9 +6,9 @@
 // with, the containers that hold their declarations, the
 // structural rules a schema definition states about the documents it
 // reads, source imports with their locations rules and namespaces,
-// document profiles, descendant rules, ordered sequences, the symbol
-// catalog's identity and reference declarations, and the contribution,
-// computed-default, and secret-provider descriptors.
+// schema uses, document profiles, descendant rules, ordered sequences,
+// the symbol catalog's identity and reference declarations, and the
+// contribution, computed-default, and secret-provider descriptors.
 //
 // Several documents may contribute to one schema: each repeats
 // the same root name and version, and a declaration made twice across
@@ -99,6 +99,25 @@ schema schema version="0" {
             // through the namespace and not by their unqualified names;
             // visibility is exclusive, not additive.
             field namespace "optional<NamespaceName>"
+        }
+
+        // Where a used schema's root document is: $name/PATH in a named
+        // source, or a module path HOST/OWNER/REPO/PATH resolved through
+        // the host's sources, KDLITH_WORKSPACE_DIRS, or kdlith.lock.
+        string UsePath {
+            pattern #"^(\$[a-z][a-z0-9]*(-[a-z0-9]+)*/[^/].*|[a-z0-9-]+(\.[a-z0-9-]+)+/[^/]+/[^/]+/[^/].*)$"#
+        }
+
+        // A schema use: refers to another schema, written and versioned
+        // elsewhere, without contributing to this one. The used schema
+        // compiles as its own definition. Its types are reachable only as
+        // NAMESPACE.TypeName and are never merged into this schema's
+        // declarations. version is the used schema's root version this
+        // schema was written against; as is a free alias.
+        object SchemaUse {
+            field path UsePath
+            field namespace NamespaceName
+            field version String
         }
 
         // A document profile: a named selection of root types. A node
@@ -383,6 +402,7 @@ schema schema version="0" {
         children context max-occurs=1
         children document max-occurs=1
         children import
+        children use
         children profile
         children locations max-occurs=1
         children reference
@@ -456,6 +476,15 @@ schema schema version="0" {
         field repeated property=repeated
         field namespace property=as
         children project max-occurs=1
+    }
+
+    // Schema uses.
+
+    node use role=record type=SchemaUse {
+        parents schema
+        field path arg=0
+        field namespace property=as
+        field version property=version
     }
 
     // Document profiles. A schema that declares profiles has exactly

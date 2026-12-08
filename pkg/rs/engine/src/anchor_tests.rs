@@ -30,6 +30,7 @@ fn sources() -> Sources {
         overlay: None,
         overrides: &[],
         store: None,
+        lock: None,
     };
     match Sources::admit(&inputs, "data-document") {
         Ok((sources, _)) => sources,

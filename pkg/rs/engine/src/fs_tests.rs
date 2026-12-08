@@ -59,6 +59,7 @@ fn sources(root: &Path) -> Sources {
         overlay: None,
         overrides: &[],
         store: None,
+        lock: None,
     };
     match Sources::admit(&inputs, "data-document") {
         Ok((sources, _)) => sources,
@@ -273,6 +274,7 @@ fn an_anchored_home_through_a_link_takes_the_place_of_the_directory_it_names() {
         overlay: None,
         overrides: &[],
         store: None,
+        lock: None,
     };
     let sources = match Sources::admit(&inputs, "data-document") {
         Ok((sources, _)) => sources,
@@ -289,4 +291,51 @@ fn an_anchored_home_through_a_link_takes_the_place_of_the_directory_it_names() {
     // The file entry through the same link is placed alike.
     let entry = sources.entry_place(&root.join("a/b/x.kdl"), "alias/x.kdl", true);
     assert_eq!(entry.relative, place.relative);
+}
+
+/// The codes `locate_use` refuses `path` with, under a project at `root`
+/// with source `probe` registered at `root/probe`.
+fn use_refusal(root: &Path, path: &str) -> Vec<String> {
+    let options = crate::ReadOptions::new()
+        .with_root(root)
+        .with_source("probe", crate::SourceTree::dir(root.join("probe")));
+    let request = crate::uses::UseRequest::new("probe", path, "0");
+    match crate::uses::locate_use(&options, &request) {
+        Ok(entry) => panic!("{path} located at {}", entry.shown()),
+        Err(records) => records.into_iter().map(|record| record.code).collect(),
+    }
+}
+
+#[test]
+fn a_use_through_a_link_out_of_its_source_leaves_it() {
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    write(&root.join("outside.kdl"), "schema outside version=\"0\"\n");
+    std::fs::create_dir_all(root.join("probe")).unwrap();
+    symlink(root.join("outside.kdl"), root.join("probe/probe.kdl")).unwrap();
+    // The same refusal by a `$name/` use and by a module path whose
+    // repository is the registered source: the location leaves $probe.
+    for path in ["$probe/probe.kdl", "github.com/example/probe/probe.kdl"] {
+        assert_eq!(use_refusal(root, path), ["KDLITH-LOC002"], "{path}");
+    }
+}
+
+#[test]
+fn a_used_tree_holding_a_link_has_no_digest_and_says_why() {
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    write(
+        &root.join("probe/probe.kdl"),
+        "schema probe version=\"0\"\n",
+    );
+    write(&root.join("elsewhere.txt"), "x\n");
+    symlink(root.join("elsewhere.txt"), root.join("probe/link.txt")).unwrap();
+    let options = crate::ReadOptions::new()
+        .with_root(root)
+        .with_source("probe", crate::SourceTree::dir(root.join("probe")));
+    let request = crate::uses::UseRequest::new("probe", "$probe/probe.kdl", "0");
+    let entry = crate::uses::locate_use(&options, &request).unwrap();
+    // Located without digesting: the digest is computed when asked, and
+    // its failure is a reason, not an absent value.
+    assert!(entry.digest().is_err(), "{:?}", entry.digest());
 }

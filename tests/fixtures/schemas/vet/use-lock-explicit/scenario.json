@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "--lock FILE names the kdlith.lock a schema's uses resolve through when none is beside it: the module-path use reads the store at the lock's pin",
+  "args": [
+    "vet",
+    "schema",
+    "--lock",
+    "locks/probe.lock",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

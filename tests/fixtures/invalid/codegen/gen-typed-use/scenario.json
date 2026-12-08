@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema refuses a definition that reuses a used schema's type, KDLITH-GEN012: a generated crate cannot carry the foreign type until it links the used schema's own crate; nothing is planned or written",
+  "args": [
+    "gen",
+    "schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "--crate",
+    "host-proc",
+    "--out",
+    "out",
+    "--dry-run"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

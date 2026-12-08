@@ -357,6 +357,10 @@ struct VetSchemaArgs {
     scope: ScopeArg,
     #[command(flatten)]
     locations: LocationArgs,
+    /// Also check each used schema's tree, read without its pin,
+    /// against the pin kdlith.lock records (KDLITH-USE005, a warning)
+    #[arg(long = "check-use")]
+    check_use: bool,
     /// Schema definition documents
     #[arg(required = true)]
     files: Vec<PathBuf>,
@@ -425,6 +429,10 @@ struct LocationArgs {
     /// The store origin sources resolve from; kdlith never fetches
     #[arg(long, value_name = "DIR")]
     store: Option<PathBuf>,
+    /// A kdlith.lock to read beside the sources manifest; schema verbs
+    /// otherwise read the one beside the schema's root document
+    #[arg(long, value_name = "FILE")]
+    lock: Option<PathBuf>,
     /// Fail the run on any warning, an overridden source among them;
     /// notes, such as an unpinned source, never fail it
     #[arg(long)]
@@ -454,6 +462,7 @@ impl LocationArgs {
                 self.overrides.clone(),
                 self.store.clone(),
             )
+            .with_uses(self.lock.clone(), workspace_dirs())
     }
 
     /// Reader options carrying the root and the named sources, for a
@@ -461,6 +470,26 @@ impl LocationArgs {
     fn read_options(&self) -> ReadOptions {
         self.apply(DataOptions::new(None, Vec::new()))
             .read_options()
+    }
+}
+
+/// The directories `KDLITH_WORKSPACE_DIRS` names, separated as `PATH`
+/// is, empty entries skipped: where a schema use's repository may be
+/// checked out. Native only: a WASI build reads no such variable.
+fn workspace_dirs() -> Vec<PathBuf> {
+    #[cfg(not(target_os = "wasi"))]
+    {
+        std::env::var_os("KDLITH_WORKSPACE_DIRS")
+            .map(|dirs| {
+                std::env::split_paths(&dirs)
+                    .filter(|dir| !dir.as_os_str().is_empty())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+    #[cfg(target_os = "wasi")]
+    {
+        Vec::new()
     }
 }
 
@@ -690,6 +719,10 @@ enum SourcesCommand {
     /// Print every source, one JSON line each: its kind, its pin, and the
     /// digest of the tree a reading reads, the value to pin it by
     List(SourcesVerbArgs),
+    /// Pin every origin kdlith.lock declares to the digest of its tree
+    /// at the store's unpinned path, one JSON line per origin, and
+    /// rewrite the lock in place; nothing is fetched or copied
+    Lock(SourcesVerbArgs),
 }
 
 #[derive(Args)]
@@ -1075,7 +1108,8 @@ impl Command {
             Command::Sources(args) => match &mut args.command {
                 SourcesCommand::Plan(args)
                 | SourcesCommand::Verify(args)
-                | SourcesCommand::List(args) => &mut args.locations,
+                | SourcesCommand::List(args)
+                | SourcesCommand::Lock(args) => &mut args.locations,
             },
             Command::Changelog(_) | Command::Help(_) => return None,
         })

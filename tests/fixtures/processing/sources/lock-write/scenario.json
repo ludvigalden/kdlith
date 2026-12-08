@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "sources lock pins each origin kdlith.lock declares to the digest of its tree at the store's unpinned origin/<key>, one JSON line per origin, and rewrites the lock in place, one pinned line inserted after the origin; nothing is fetched and nothing is written into the store",
+  "args": [
+    "sources",
+    "lock",
+    "--store",
+    "store"
+  ],
+  "expect": {
+    "files": {
+      "kdlith.lock": "kdlith.lock.golden"
+    },
+    "absent": [
+      "store/sha256"
+    ],
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

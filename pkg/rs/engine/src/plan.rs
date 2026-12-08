@@ -289,7 +289,7 @@ fn references(
                 });
             }
         }
-        TypeExpr::Instantiation(_, _) => {}
+        TypeExpr::Instantiation(_, _) | TypeExpr::Foreign(..) => {}
         TypeExpr::Ref(inner) => {
             if let TypeExpr::Named(target) = inner.as_ref() {
                 out.push(DeferredBinding::Reference {

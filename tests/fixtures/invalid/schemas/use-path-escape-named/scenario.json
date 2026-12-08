@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A $name/ use whose path climbs out of its source with .. is KDLITH-LOC002, the code of a location leaving its source, at the use",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

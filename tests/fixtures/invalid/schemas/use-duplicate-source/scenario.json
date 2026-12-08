@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A source declared both in kdlith.lock and in the sources manifest is invalid, KDLITH-LOC005",
+  "args": [
+    "vet",
+    "schema",
+    "--sources",
+    "sources.kdl",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,3 @@
+error[KDLITH-LOC007]: source probe is pinned sha256:5b88a5a0387bba747b6fe274862306ce5d894718d906bd24d1cf67e6b65363a6, but its tree at $probe digests to sha256:c3e9dfafc4f295ec2cf63ee06d7d6172e8a26244b8d3c6420c8526cc46d1c030
+  --> host.kdl:2:5
+  help: Materialise the pinned content again, or pin the digest the tree has after reviewing it

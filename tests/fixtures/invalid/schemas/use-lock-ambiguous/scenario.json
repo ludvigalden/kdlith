@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Two kdlith.lock entries matching a module-path use equally (the same repository and path prefix) leave it unresolved, KDLITH-USE001",
+  "args": [
+    "vet",
+    "schema",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

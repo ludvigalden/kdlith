@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A generic foreign type cannot be reused as a value type: a qualified name takes no type arguments, so probe.Page is refused, KDLITH-USE006",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

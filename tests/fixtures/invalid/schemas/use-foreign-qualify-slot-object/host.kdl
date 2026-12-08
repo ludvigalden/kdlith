@@ -1,0 +1,63 @@
+schema host version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    context {
+        slot system "probe.Size"
+    }
+    reference R target=FooDef codec=Endpoint lookup=foos \
+            qualification=explicit-or-context qualify-from=system {
+        qualifier system String required=#false
+    }
+    types {
+        object FooDef {
+            field system String
+            field code String
+        }
+        codec Endpoint output=String {
+            match #"(?:(?<system>[A-Z][A-Za-z0-9_]*):)?(?<code>\S+)"#
+            capture system String
+            capture code String
+        }
+        object Group {
+            field code String
+        }
+        object Mapping {
+            field id "probe.Code"
+            field kind "probe.Kind"
+        }
+        object Op {
+            field path "probe.Code"
+        }
+    }
+    node group role=declaration type=Group root=#true {
+        field code arg=0
+        identity {
+            domain groups
+            compose qualified-name code
+        }
+        children mapping
+    }
+    node mapping role=declaration type=Mapping parent=group {
+        field id arg=0 {
+            from {
+                ordinal key=kind
+            }
+        }
+        field kind property=kind
+        identity {
+            domain mappings
+            compose qualified-name id
+        }
+    }
+    node ops role=record root=#true {
+        field set "list<Op>" {
+            from {
+                children set
+            }
+        }
+        children set
+    }
+    node set type=Op parent=ops {
+        field path arg=0
+        value-from-path field=path
+    }
+}

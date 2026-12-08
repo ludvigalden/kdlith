@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A schema uses another by $name/PATH and reuses its value types as probe.Viewport and probe.Size: the used schema compiles as its own definition, never merged, and vet schema resolves every use and prints one line naming the schema it resolved to, where, by which layer, and its tree's digest; the embedded source reads the same as --source",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "source-embedded": [
+    "probe=foreign"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

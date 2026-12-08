@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "sources lock pins a source written on one line, source probe { origin ...; }, by adding the pin on that line after the origin's last entry, ; pinned \"sha256:...\", every other byte kept; the rewritten lock is read back and its pins checked before it is written",
+  "args": [
+    "sources",
+    "lock",
+    "--store",
+    "store"
+  ],
+  "expect": {
+    "files": {
+      "kdlith.lock": "kdlith.lock.golden"
+    },
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

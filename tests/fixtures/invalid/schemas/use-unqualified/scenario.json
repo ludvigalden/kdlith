@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A bare type name this schema does not declare, which a used schema does, is KDLITH-USE003 naming the qualified spelling: the used schema's types are never merged",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

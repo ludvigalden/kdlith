@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A use path in neither form, $name/PATH nor HOST/OWNER/REPO/PATH, fails the UsePath pattern, KDLITH-BND003",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -50,14 +50,20 @@ pub(crate) fn execute(
 ) -> Result<(), String> {
     let args = expand_args(&invocation.args, env.suite);
     let stdin = invocation.stdin.as_ref().map(|file| file.bytes.as_slice());
+    let suite = env.suite.to_string_lossy();
+    let vars: Vec<(String, String)> = invocation
+        .env
+        .iter()
+        .map(|(name, value)| (name.clone(), value.replace("{fx-suite}", &suite)))
+        .collect();
     let mut failures = Vec::new();
     let helper_path = env.bin_dir.join(EMBEDDED_HELPER);
     let output = if invocation.embedded.is_empty() && env.mem {
         let mut helper = vec![MEM_FLAG.to_owned(), "--".to_owned()];
         helper.extend(args);
-        spawn(&helper_path, &helper, cwd, env, stdin)?
+        spawn(&helper_path, &helper, cwd, env, (stdin, &vars))?
     } else if invocation.embedded.is_empty() {
-        spawn(env.kdlith, &args, cwd, env, stdin)?
+        spawn(env.kdlith, &args, cwd, env, (stdin, &vars))?
     } else {
         // The pair: the same command line, its sources registered as
         // directories through the binary, then as embedded files through
@@ -79,9 +85,9 @@ pub(crate) fn execute(
             if env.mem {
                 let mut mem = vec![MEM_FLAG.to_owned(), "--".to_owned()];
                 mem.extend(sourced.clone());
-                spawn(&helper_path, &mem, cwd, env, stdin)
+                spawn(&helper_path, &mem, cwd, env, (stdin, &vars))
             } else {
-                spawn(env.kdlith, &sourced, cwd, env, stdin)
+                spawn(env.kdlith, &sourced, cwd, env, (stdin, &vars))
             }
         };
         // Both runs write into the one copy. Under `--fx-fs wasi` the
@@ -91,12 +97,15 @@ pub(crate) fn execute(
         // directory run's sources digest names directories, not
         // embedded files).
         let (dir_run, embedded_run) = if env.wasi {
-            let embedded_run = spawn(&helper_path, &helper, cwd, env, stdin)?;
+            let embedded_run = spawn(&helper_path, &helper, cwd, env, (stdin, &vars))?;
             rematerialize(cwd, source)?;
             (run_dir()?, embedded_run)
         } else {
             let dir_run = run_dir()?;
-            (dir_run, spawn(&helper_path, &helper, cwd, env, stdin)?)
+            (
+                dir_run,
+                spawn(&helper_path, &helper, cwd, env, (stdin, &vars))?,
+            )
         };
         let names: Vec<&str> = invocation
             .embedded
@@ -136,13 +145,15 @@ fn rematerialize(cwd: &Path, source: &Path) -> Result<(), String> {
 }
 
 /// Run `program` over `args` in `cwd` under the run's environment, with
-/// `stdin` as its standard input (empty without it).
+/// `stdin` as its standard input (empty without it) and the scenario's
+/// `env` entries set. `KDLITH_WORKSPACE_DIRS` is always cleared first,
+/// so a developer's own never reaches a run.
 fn spawn(
     program: &Path,
     args: &[String],
     cwd: &Path,
     env: &RunEnv<'_>,
-    stdin: Option<&[u8]>,
+    (stdin, vars): (Option<&[u8]>, &[(String, String)]),
 ) -> Result<Output, String> {
     let mut path = OsString::from(env.bin_dir.as_os_str());
     if let Some(inherited) = std::env::var_os("PATH") {
@@ -150,7 +161,12 @@ fn spawn(
         path.push(inherited);
     }
     let failed = |e: std::io::Error| format!("cannot run {}: {e}", program.display());
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command.env_remove("KDLITH_WORKSPACE_DIRS");
+    for (name, value) in vars {
+        command.env(name, value);
+    }
+    let mut child = command
         .args(args)
         .current_dir(cwd)
         .env("PATH", path)
@@ -595,7 +611,22 @@ pub(crate) fn mem_excluded(dir: &Path) -> Option<&'static str> {
     if pins_os_error(dir) {
         return Some("a golden pins the host's own error text (os error N)");
     }
+    if sets_workspace_dirs(&scenario) {
+        return Some("the workspace-dirs layer reads the native disk");
+    }
     None
+}
+
+/// Whether the scenario's `env` sets `KDLITH_WORKSPACE_DIRS`: the layer
+/// reading it is native only, outside every backing.
+fn sets_workspace_dirs(scenario: &crate::scenario::Scenario) -> bool {
+    match scenario {
+        crate::scenario::Scenario::Invoke(invocation) => invocation
+            .env
+            .iter()
+            .any(|(name, _)| name == "KDLITH_WORKSPACE_DIRS"),
+        crate::scenario::Scenario::Oracle(_) => false,
+    }
 }
 
 // ---- the `--fx-fs wasi` subset ---------------------------------------------
@@ -624,6 +655,9 @@ pub(crate) fn wasi_excluded(dir: &Path) -> Option<&'static str> {
             "a golden pins the host's own error number (os error N), which WASI numbers differently",
         );
     }
+    if sets_workspace_dirs(&scenario) {
+        return Some("the workspace-dirs layer reads the native disk");
+    }
     None
 }
 
@@ -650,6 +684,9 @@ pub(crate) fn own_disk_access(args: &[String]) -> Option<&'static str> {
             return Some("fmt reads and rewrites its files on disk, outside the backing");
         }
         Some("gen") => return Some("gen writes a crate on disk, outside the backing"),
+        Some("sources") if args.get(1).map(String::as_str) == Some("lock") => {
+            return Some("sources lock rewrites its kdlith.lock on disk, outside the backing");
+        }
         _ => {}
     }
     let named = |option: &str| {

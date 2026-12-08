@@ -80,6 +80,18 @@ object_type! {
     }
 }
 
+string_type! {
+    pub struct UsePath;
+}
+
+object_type! {
+    pub struct SchemaUse {
+        "path" => path: UsePath,
+        "namespace" => namespace: NamespaceName,
+        "version" => version: String,
+    }
+}
+
 object_type! {
     /// A named selection of root types; the invocation selects it by
     /// name, else by the first matching declared rule, else as the
@@ -382,6 +394,8 @@ pub(crate) const TYPES: &[TypeShape] = &[
     ExactlyOneGroup::SHAPE,
     RepeatedImport::SHAPE,
     ImportRequest::SHAPE,
+    UsePath::SHAPE,
+    SchemaUse::SHAPE,
     ProfileDef::SHAPE,
     RootsRule::SHAPE,
     ProfileMatch::SHAPE,

@@ -22,8 +22,8 @@ use crate::locations::{
     LocalRoot, SourceTree, Sources, admit_tree, is_source_name, open_dir, portable,
 };
 use crate::manifest::{
-    Declared, Layer, Override, SourceOrigin, Spot, describe_origin, origin_key, read_manifest,
-    read_overrides,
+    Declared, Layer, Override, SourceOrigin, Spot, describe_origin, origin_key, read_lock,
+    read_lock_text, read_manifest, read_overrides,
 };
 
 /// A named source as a reading resolves against it.
@@ -54,6 +54,12 @@ pub(crate) struct Entry {
     declared: SourceKind,
     /// The identity of the tree a reading reads, computed on first ask.
     identity: OnceCell<Result<String, String>>,
+    /// Declared by a `kdlith.lock`, not the sources manifest.
+    pub(crate) locked: bool,
+    /// The pin a `kdlith.lock` declares for the name of a source the
+    /// host registers, with the entry's origin `path`: a use reading that
+    /// source checks the registered tree at that path against the pin.
+    host_pin: Option<(String, String)>,
 }
 
 /// An origin source's tree in the store.
@@ -155,7 +161,11 @@ pub(crate) struct SourceInputs<'a> {
     pub(crate) overlay: Option<&'a Path>,
     pub(crate) overrides: &'a [(String, PathBuf)],
     pub(crate) store: Option<&'a Path>,
+    pub(crate) lock: Option<&'a Path>,
 }
+
+/// A tree opened for reading, or why it could not be.
+pub(crate) type Opened = Result<Arc<dyn SourceFs>, String>;
 
 impl Sources {
     /// Validate the project root, the registered sources, the sources
@@ -243,6 +253,52 @@ impl Sources {
                         }
                     }
                     overrides.extend(manifest.overrides);
+                }
+                Err(records) => failures.extend(records),
+            }
+        }
+        if let Some(path) = inputs.lock {
+            match read_lock(host.as_ref(), path, origin) {
+                Ok(declared) => {
+                    for decl in declared {
+                        let Declared::Origin {
+                            origin: tree,
+                            pinned,
+                        } = decl.declared
+                        else {
+                            continue;
+                        };
+                        let reason = match named.get_mut(&decl.name) {
+                            // A name the host registers is that source,
+                            // checked against the lock's pin where a use
+                            // reads it.
+                            Some(entry) if entry.spot.is_none() => {
+                                entry.host_pin =
+                                    pinned.map(|pin| (pin, tree.path.clone().unwrap_or_default()));
+                                continue;
+                            }
+                            Some(entry) if entry.locked => "the source is declared more than once",
+                            Some(_) => {
+                                "the source is declared in both kdlith.lock and the sources manifest"
+                            }
+                            None => {
+                                let tree = Rc::new(OriginTree::new(tree, pinned, inputs.store));
+                                let mut entry = Entry::new(
+                                    Tree::Origin(tree.clone()),
+                                    Some(decl.spot.clone()),
+                                    Some(tree),
+                                );
+                                entry.locked = true;
+                                named.insert(decl.name, entry);
+                                continue;
+                            }
+                        };
+                        failures.push(decl.spot.locate(record(
+                            SOURCE_INVALID,
+                            &[&decl.name, reason],
+                            origin,
+                        )));
+                    }
                 }
                 Err(records) => failures.extend(records),
             }
@@ -387,6 +443,44 @@ impl Sources {
 }
 
 impl Sources {
+    /// Whether source `name` is an origin the store holds.
+    pub(crate) fn is_origin(&self, name: &str) -> bool {
+        matches!(
+            self.named.get(name).map(|entry| &entry.tree),
+            Some(Tree::Origin(_))
+        )
+    }
+
+    /// The pin origin source `name` is declared with.
+    pub(crate) fn pin_of(&self, name: &str) -> Option<String> {
+        self.named.get(name)?.origin.as_ref()?.pinned.clone()
+    }
+
+    /// The pin the lock declares for `name`, a source the host
+    /// registers, and the path in the registered tree the pin covers.
+    pub(crate) fn host_pin(&self, name: &str) -> Option<(String, String)> {
+        self.named.get(name)?.host_pin.clone()
+    }
+
+    /// Origin source `name`'s tree at its unpinned store path,
+    /// `origin/<key>`, read past any pin, with the path as messages show
+    /// it; `None` for a source that is not an origin.
+    pub(crate) fn unpinned_tree(&self, name: &str) -> Option<(String, Opened)> {
+        let tree = self.named.get(name)?.origin.as_ref()?;
+        let relative = format!("origin/{}", origin_key(&tree.origin));
+        let Some(store) = &tree.store else {
+            return Some((
+                format!("<store>/{relative}"),
+                Err("no store is given (--store DIR)".to_owned()),
+            ));
+        };
+        let dir = store.join(&relative);
+        let opened = open_dir(self.host.as_ref(), &dir).map(|(_, tree)| tree);
+        Some((dir.display().to_string(), opened))
+    }
+}
+
+impl Sources {
     /// Each named source the reading used, by name, with the identity of
     /// the tree it read (`none` when the tree can have none).
     pub(crate) fn used_identities(&self) -> BTreeMap<String, String> {
@@ -454,6 +548,8 @@ impl Entry {
             overridden: None,
             declared,
             identity: OnceCell::new(),
+            locked: false,
+            host_pin: None,
         }
     }
 
@@ -738,7 +834,11 @@ pub fn list_sources(options: &crate::ReadOptions) -> Result<SourcesReport, Vec<D
         lines.push(json!({
             "source": name,
             "kind": entry.kind(),
-            "declared": if entry.spot.is_some() { "manifest" } else { "host" },
+            "declared": match (&entry.spot, entry.locked) {
+                (_, true) => "lock",
+                (Some(_), false) => "manifest",
+                (None, false) => "host",
+            },
             "pinned": pinned,
             "digest": digest,
             "overridden": overridden,
@@ -795,6 +895,245 @@ pub fn declared_source(
         overridden,
     };
     Ok((source, warnings))
+}
+
+/// What `kdlith sources lock` came to: one line per origin of the lock,
+/// the lock's path, and its new text when a pin changed (`None` when
+/// every pin stands, so nothing is written).
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct LockReport {
+    pub report: SourcesReport,
+    pub path: PathBuf,
+    pub rewritten: Option<String>,
+}
+
+/// Pin every origin the lock `options` name declares to the digest of
+/// its tree at its unpinned store path, `origin/<key>`, in name order:
+/// `pinned` where it had no pin, `repinned` where the pin changes,
+/// `unchanged` where it stands. Nothing is read from or written to
+/// `sha256/`, and nothing is written at all: the new text is returned
+/// for the caller to write, every byte but the pins kept. A tree the
+/// store does not hold is `KDLITH-LOC006`, and any failure fails the
+/// whole lock.
+pub fn lock_sources(options: &crate::ReadOptions) -> Result<LockReport, Vec<DiagnosticRecord>> {
+    let host = options.fs();
+    let Some(path) = options.lock() else {
+        return Err(vec![record(
+            SOURCE_INVALID,
+            &["kdlith.lock", "no lock is given (--lock FILE)"],
+            ORIGIN,
+        )]);
+    };
+    let shown = path.display().to_string();
+    let text =
+        crate::documents::read_host_text(host.as_ref(), path, &shown, "document size", ORIGIN)
+            .map_err(|failure| vec![*failure])?;
+    let mut declared = read_lock(host.as_ref(), path, ORIGIN)?;
+    declared.sort_by(|a, b| a.name.cmp(&b.name));
+    let parsed = crate::syntax::ParsedDocument::parse(shown.clone(), &text)
+        .map_err(|failure| vec![*failure])?;
+    let mut lines = Vec::new();
+    let mut failures = Vec::new();
+    let mut edits: Vec<(usize, usize, String)> = Vec::new();
+    for decl in &declared {
+        let Declared::Origin { origin, pinned } = &decl.declared else {
+            continue;
+        };
+        let relative = format!("origin/{}", origin_key(origin));
+        let digest = match options.store_dir() {
+            None => Err((
+                "<store>".to_owned(),
+                "no store is given (--store DIR)".to_owned(),
+            )),
+            Some(store) => {
+                let dir = store.join(&relative);
+                let shown = dir.display().to_string();
+                match open_dir(host.as_ref(), &dir) {
+                    Err(_) => Err((shown, "the store holds no tree there".to_owned())),
+                    Ok((_, tree)) => digest_tree(tree.as_ref(), &NormPath::root())
+                        .map_err(|reason| (shown, format!("its tree has no digest: {reason}"))),
+                }
+            }
+        };
+        let digest = match digest {
+            Ok(digest) => digest,
+            Err((target, reason)) => {
+                let fetch = format!(
+                    "Fetch {} into {target}; kdlith sources plan lists every origin with its target",
+                    describe_origin(origin),
+                );
+                failures.push(
+                    decl.spot.locate(
+                        record(
+                            SOURCE_NOT_MATERIALISED,
+                            &[&decl.name, &target, &reason],
+                            ORIGIN,
+                        )
+                        .with_correction(fetch),
+                    ),
+                );
+                continue;
+            }
+        };
+        let status = match pinned {
+            Some(previous) if *previous == digest => "unchanged",
+            Some(_) => "repinned",
+            None => "pinned",
+        };
+        if status != "unchanged" {
+            match pin_edit(&parsed, &decl.name, &digest) {
+                Some(edit) => edits.push(edit),
+                None => failures.push(decl.spot.locate(record(
+                    SOURCE_INVALID,
+                    &[&decl.name, "its origin node cannot be found to pin"],
+                    ORIGIN,
+                ))),
+            }
+        }
+        let previous = match pinned {
+            Some(previous) => Json::String(previous.clone()),
+            None => Json::Bool(false),
+        };
+        lines.push(json!({
+            "source": decl.name,
+            "target": relative,
+            "pinned": digest,
+            "previous": previous,
+            "status": status,
+        }));
+    }
+    if !failures.is_empty() {
+        return Err(failures);
+    }
+    let rewritten = if edits.is_empty() {
+        None
+    } else {
+        let mut out = text.clone();
+        edits.sort_by_key(|edit| std::cmp::Reverse(edit.0));
+        for (start, end, replacement) in edits {
+            out.replace_range(start..end, &replacement);
+        }
+        verify_pins(path, &out, &declared, &lines)?;
+        Some(out)
+    };
+    Ok(LockReport {
+        report: SourcesReport {
+            lines,
+            records: Vec::new(),
+        },
+        path: path.to_path_buf(),
+        rewritten,
+    })
+}
+
+/// Read the rewritten lock `text` back and require that it declares the
+/// same origins, each pinned as `lines` report: an edit that does not read
+/// back as the lock it meant is refused, and nothing is written.
+fn verify_pins(
+    path: &Path,
+    text: &str,
+    declared: &[crate::manifest::Declaration],
+    lines: &[Json],
+) -> Result<(), Vec<DiagnosticRecord>> {
+    let refuse = |reason: String| {
+        vec![record(
+            SOURCE_INVALID,
+            &[
+                &path.display().to_string(),
+                &format!("the pinned lock does not read back ({reason}); nothing is written"),
+            ],
+            ORIGIN,
+        )]
+    };
+    let mut reread = read_lock_text(path, text, ORIGIN).map_err(|records| {
+        let reason = records
+            .first()
+            .map(|r| r.message.clone().unwrap_or_else(|| r.code.clone()))
+            .unwrap_or_else(|| "it does not parse".to_owned());
+        refuse(reason)
+    })?;
+    reread.sort_by(|a, b| a.name.cmp(&b.name));
+    let names = |decls: &[crate::manifest::Declaration]| {
+        decls
+            .iter()
+            .map(|decl| decl.name.clone())
+            .collect::<Vec<_>>()
+    };
+    if names(&reread) != names(declared) {
+        return Err(refuse("its sources differ".to_owned()));
+    }
+    for line in lines {
+        let name = line["source"].as_str().unwrap_or_default();
+        let want = line["pinned"].as_str();
+        let found = reread
+            .iter()
+            .find(|decl| decl.name == name)
+            .and_then(|decl| match &decl.declared {
+                Declared::Origin { pinned, .. } => pinned.as_deref(),
+                Declared::Dir(_) => None,
+            });
+        if found != want {
+            return Err(refuse(format!("source {name} is not pinned as computed")));
+        }
+    }
+    Ok(())
+}
+
+/// The edit pinning source `name` of the lock `parsed` to `digest`: its
+/// `pinned` argument replaced, else one `pinned` line inserted after its
+/// `origin` child at that child's indentation.
+fn pin_edit(
+    parsed: &crate::syntax::ParsedDocument,
+    name: &str,
+    digest: &str,
+) -> Option<(usize, usize, String)> {
+    let text = parsed.text();
+    let root = parsed.nodes().first()?;
+    let source = root.children.iter().find(|node| {
+        node.name == "source"
+            && matches!(node.args.first().map(|arg| &arg.value), Some(kdlith_model::Value::String(n)) if n == name)
+    })?;
+    let quoted = format!("\"{digest}\"");
+    if let Some(pinned) = source.children.iter().find(|child| child.name == "pinned") {
+        let arg = pinned.args.first()?;
+        let (start, end) = (arg.span.start as usize, arg.span.end as usize);
+        return Some((start, end, quoted));
+    }
+    let origin = source
+        .children
+        .iter()
+        .find(|child| child.name == "origin")?;
+    let start = origin.span.start as usize;
+    let line_start = text[..start].rfind('\n').map_or(0, |at| at + 1);
+    let indent = &text[line_start..start];
+    let last = origin
+        .props
+        .iter()
+        .map(|(_, scalar)| scalar.span.end as usize)
+        .chain(origin.args.iter().map(|scalar| scalar.span.end as usize))
+        .max()
+        .unwrap_or(origin.span.end as usize);
+    let mut line_end = text[last..].find('\n').map_or(text.len(), |at| last + at);
+    let newline = if line_end > last && text.as_bytes()[line_end - 1] == b'\r' {
+        line_end -= 1;
+        "\r\n"
+    } else {
+        "\n"
+    };
+    // The origin alone on its line: a line of its own after it. Anything
+    // else beside it on the line (`source probe { origin …; }`): the
+    // pin joins the origin's line, after its last entry.
+    let rest = text[last..line_end].trim();
+    let alone = indent.chars().all(char::is_whitespace) && (rest.is_empty() || rest == ";");
+    if !alone {
+        return Some((last, last, format!("; pinned {quoted}")));
+    }
+    Some((
+        line_end,
+        line_end,
+        format!("{newline}{indent}pinned {quoted}"),
+    ))
 }
 
 const ORIGIN: &str = "sources-manifest";

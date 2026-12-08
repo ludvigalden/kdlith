@@ -28,6 +28,32 @@ declared source on the command line; each override is a
 warning; a note, such as an unpinned source's `KDLITH-LOC010`, never
 fails it.
 
+`--lock FILE` names a `kdlith.lock` (below); schema verbs otherwise read
+the one beside the schema's root document. `KDLITH_WORKSPACE_DIRS` is a
+colon-separated list of directories (empty entries skipped, relative
+ones from the working directory) whose `REPO` checkouts a module-path
+schema `use` resolves through, unpinned, after the host's own
+`--source`s and before the store; the WASI build never reads it.
+
+## kdlith.lock
+
+A `kdlith.lock` is a `kdlith-sources` document of origin sources only:
+one `sources` node holding `source NAME { origin git=… rev=… path=…;
+pinned "sha256:…" }` nodes, no `dir=` and no `override`
+(`KDLITH-LOC005`). It pins the schemas a schema `use`s: a module-path
+use `HOST/OWNER/REPO/PATH` takes the entry whose normalised `git` is
+`HOST/OWNER/REPO` and whose `path` is the longest segment-wise prefix of
+`PATH` (two equal matches are `KDLITH-USE001`), and its tree is read
+from the store (`sha256/<hex>` when pinned, else `origin/<key>`). A
+`--source` of the same name stands for the repository and is
+checked against the pin at the entry's `path`, on the module-path and
+the `$name/` spelling alike (`KDLITH-LOC007`). A lock found beside the schema serves only its uses,
+never the data reading's imports; an explicit `--lock` joins every
+reading and the `sources` verbs. A name both the lock and `--sources`
+declare, or one declared twice in the lock, is `KDLITH-LOC005`. There is
+one lock per root: a lock inside a used schema's tree is ignored.
+`kdlith sources lock` writes the pins.
+
 ## Standard input
 
 An entry `-` on the data verbs (`vet data`, `inspect data`, `read data`,

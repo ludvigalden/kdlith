@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use no layer yields fails with KDLITH-USE001 naming each layer it tried: no host source probe, KDLITH_WORKSPACE_DIRS not set (the harness clears it), and no kdlith.lock beside the schema",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,11 @@
+schema host version="1" {
+    use "github.com/example/probe/schema/probe.kdl" as=probe version="0"
+    use "$probe/schema/probe.kdl" as=named version="0"
+    types {
+        object Check {
+            field viewport "probe.Viewport"
+            field size "named.Size"
+        }
+    }
+    node check role=record type=Check
+}

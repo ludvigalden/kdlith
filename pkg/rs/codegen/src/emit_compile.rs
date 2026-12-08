@@ -11,7 +11,7 @@ use crate::model::Emission;
 
 /// Engine names the compile skeleton uses regardless of which items the
 /// definition declares.
-const SKELETON_INPUTS: [&str; 15] = [
+const SKELETON_INPUTS: [&str; 19] = [
     "CheckScope",
     "Construct",
     "Definition",
@@ -22,11 +22,15 @@ const SKELETON_INPUTS: [&str; 15] = [
     "Located",
     "ParsedDocument",
     "ReadOptions",
+    "SchemaUses",
     "TypedItem",
+    "UseEntry",
+    "UseMode",
     "check_reserved_name_with",
     "compile_meta_schema",
     "compile_meta_schema_input",
-    "compile_schema_input",
+    "compile_schema_input_with_uses",
+    "root_identity",
 ];
 
 impl Emission<'_> {
@@ -363,7 +367,8 @@ pub fn load_schema(
 
 /// Load a schema definition as [`load_schema`] does, resolving the
 /// documents' own import locations under `options`: its project root
-/// and the named sources `$name/` locations address.
+/// and the named sources `$name/` locations address. The uses a type
+/// expression names resolve as [`load_schema_with_uses`] resolves them.
 pub fn load_schema_with(
     meta_schema: &Definition,
     entries: &[&Path],
@@ -371,8 +376,41 @@ pub fn load_schema_with(
     scope: CheckScope,
     options: ReadOptions,
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
+    load_schema_with_uses(
+        meta_schema,
+        entries,
+        extensions,
+        scope,
+        options,
+        UseMode::Referenced,
+    )
+}
+
+/// Load a schema definition as [`load_schema_with`] does, resolving the
+/// uses `mode` selects: each used schema is located in the use source
+/// set (`options`, with the `kdlith.lock` beside the first entry when
+/// they name none), read through this processor, and compiled as its
+/// own definition under `meta_schema`.
+pub fn load_schema_with_uses(
+    meta_schema: &Definition,
+    entries: &[&Path],
+    extensions: &Extensions,
+    scope: CheckScope,
+    options: ReadOptions,
+    mode: UseMode,
+) -> Result<Definition, Vec<DiagnosticRecord>> {
+    let first = entries.first().copied();
+    let uses = options.for_uses(first);
     let input = gather(meta_schema, Entries::Paths(entries), scope, options)?;
-    compile_schema_input(meta_schema, &input, extensions, scope)
+    let gather_use = |entry: &UseEntry, options: &ReadOptions| {
+        gather(meta_schema, Entries::Use(entry), scope, options.clone())
+    };
+    let root = first.map(|first| (root_identity(&uses, first), first.display().to_string()));
+    let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
+    if let Some((identity, shown)) = root {
+        resolver = resolver.with_root(identity, shown);
+    }
+    compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
 }
 
 /// Load a schema definition as [`load_schema`] does, over documents
@@ -398,17 +436,25 @@ pub fn load_schema_sources_with(
     scope: CheckScope,
     options: ReadOptions,
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
+    let uses = options.for_uses(None);
     let input = gather(meta_schema, Entries::Sources(sources), scope, options)?;
-    compile_schema_input(meta_schema, &input, extensions, scope)
+    let gather_use = |entry: &UseEntry, options: &ReadOptions| {
+        gather(meta_schema, Entries::Use(entry), scope, options.clone())
+    };
+    let mode = UseMode::Referenced;
+    let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
+    compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
 }
 "##;
 
 const GATHER: &str = r##"
-/// The documents a load reads: entry files, or documents held in memory.
+/// The documents a load reads: entry files, documents held in memory,
+/// or the root document of a used schema.
 #[derive(Clone, Copy)]
 enum Entries<'a> {
     Paths(&'a [&'a Path]),
     Sources(&'a [kdlith_engine::Source]),
+    Use(&'a UseEntry),
 }
 
 /// Read `entries` through the typed reader over `meta_schema`, collecting
@@ -433,6 +479,8 @@ fn gather(
         (CheckScope::Local, Entries::Sources(sources)) => {
             typed.read_sources_local(sources, &mut sink)
         }
+        // A used schema is read whole, whatever the using load's scope.
+        (_, Entries::Use(entry)) => typed.read_use(entry, &mut sink),
         _ => return Err(vec![broken_contract("an unknown checking scope")]),
     };
     let broken = match read {

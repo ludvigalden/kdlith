@@ -237,6 +237,28 @@ line per file in path-byte order, `sha256sum` over the lines — and the
 `sources` verb goldens are written from those values.
 `invalid/data/sources-*` hold the manifest and override refusals.
 
+`schemas/vet/use-*` hold the schema-level `use` scenarios: a used schema
+reached through a host source (`use-source`, an embedded-equivalence
+pair), a `KDLITH_WORKSPACE_DIRS` checkout (`use-workspace-dir`), and a
+`kdlith.lock` pin served from a committed `store/` (`use-lock-store`), a
+qualified `ns.Name` type (`use-qualified-type`), and uses that reuse no
+type (`use-raw-only`, `use-alias-free`). The probe tree's digest and the
+origin key in their locks are computed by the sources recipe above.
+`invalid/schemas/use-*` pin each refusal: `KDLITH-USE001` to
+`KDLITH-USE006`, the `KDLITH-SCH001` names a use cannot supply, and the
+`KDLITH-LOC003`, `KDLITH-LOC005` and `KDLITH-LOC007` lock and pin
+refusals; `invalid/data/use-foreign-value-member` a foreign enum member
+in data, and `invalid/codegen/gen-typed-use` `KDLITH-GEN012`. Further
+`schemas/vet/use-*` pin an explicit `--lock`, transitive uses through
+the lock and through workspace checkouts (a lock inside a used tree
+ignored), `--scope local` resolving nothing, an unpinned lock entry's
+`KDLITH-LOC010`, a malformed lock beside a schema with no use left
+unread, and a used schema's strings and enums in string-only positions;
+`invalid/schemas/use-depth-cap` is a generated chain of 34 schemas, each
+using the next. `processing/sources/lock-*` drive `kdlith sources lock`
+(a lock written, left unchanged, repinned, a source on one line, CRLF
+line endings) and the plan form reading a lock instead of `--sources`.
+
 `schemas/vet/import-source-pattern/` holds a schema whose own import is a
 pattern in a named source (`$parts/*.kdl`) and the two documents it
 matches under `parts/`. The definition-path source scenarios load it with
@@ -520,6 +542,7 @@ is a load error, and a load error fails the scenario rather than skipping it.
 | `kind`           | no       | string           | `"codegen-oracle"` selects the multi-step kind below; absent means the single-invocation shape |
 | `args`           | yes*     | array of strings | The arguments passed to the binary (see below)     |
 | `stdin`          | no       | string           | A file of the scenario whose bytes the run gets on standard input (below) |
+| `env`            | no       | object           | Environment variables the run sets, each value a string (below) |
 | `source-embedded` | no      | array of strings | `NAME=DIR` pairs: run the scenario as an embedded-equivalence pair (below) |
 | `expect`         | one of*  | object           | Positive control                                   |
 | `expect-invalid` | one of*  | object           | Negative control                                   |
@@ -564,6 +587,20 @@ gets it, through the binary and through the `fx-kdlith-embedded` helper
 entry reads it: `kdlith vet data --stdin-name data.kdl -` binds it as a
 document anchored at the project root under that name, and
 `kdlith fmt file -` formats it.
+
+### Environment: `env`
+
+`"env": {"NAME": "VALUE", ...}` sets each variable for every kdlith
+invocation of the scenario; a value is a string in which `{fx-suite}` is
+the only placeholder, expanded as in `args`. Before the scenario's own
+variables are set, the harness removes `KDLITH_WORKSPACE_DIRS` from the
+environment the run inherits, so a scenario that does not name it never
+sees the developer's checkouts. A relative value is read by kdlith from
+the run's working directory, the scenario's copy. A scenario whose `env`
+sets `KDLITH_WORKSPACE_DIRS` is left out of the `--fx-fs mem` and
+`--fx-fs wasi` lanes (`sets_workspace_dirs` in `src/outcome.rs`): the
+workspace layer reads the host's directories, which neither backing
+serves, and the WASI CLI never reads the variable.
 
 ### Embedded-equivalence pair: `source-embedded`
 

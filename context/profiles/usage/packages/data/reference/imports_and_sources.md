@@ -68,6 +68,22 @@ file's `sha256sum` and path as a line, then `sha256sum` of the lines.
 A file asset's digest is the SHA-256 of its bytes, a directory asset's
 its canonical tree digest.
 
+## kdlith.lock
+
+A `kdlith.lock` is a sources document of origin sources only (no `dir=`,
+no `override`; either is `KDLITH-LOC005`) that pins the schemas a schema
+`use`s (the `authoring` package's `reference/documents.md`). Its entries
+are read from the store as a manifest's origins are, and `kdlith sources
+lock` writes their pins from the trees at `origin/<key>`. The schema
+loader reads the lock beside the schema's root document for its uses
+only: a data reading's own imports never see a lock-only source, so
+`$name/` naming one stays `KDLITH-LOC003` there, and a malformed lock
+beside a schema with no `use` breaks nothing. A host that hands the
+lock explicitly (`--lock FILE`, `ReadOptions::with_lock`) adds its
+entries to every reading. A name the lock and the manifest both
+declare is `KDLITH-LOC005`; a name the host registers is checked
+against the lock's pin (`KDLITH-LOC007`).
+
 ## Overrides
 
 `override NAME dir=DIR` replaces a declared source's tree with a

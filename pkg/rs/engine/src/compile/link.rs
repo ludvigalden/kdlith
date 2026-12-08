@@ -6,7 +6,7 @@ use crate::bindings::{
     BindingCatalog, Effect, EffectTarget, NodeDecl, NodeDeclId, Role, SetFrom, Source,
 };
 use crate::compile::Cx;
-use crate::definition::{DefinitionKind, SlotDuplicates};
+use crate::definition::{Definition, DefinitionKind, SlotDuplicates};
 use crate::diag::{
     DISPATCH_PREFIX, FALLBACK_IDENTITY, INHERITANCE_CYCLE, NOT_STREAMABLE, Site, TYPE_EXPRESSION,
     UNKNOWN_TYPE, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA,
@@ -253,6 +253,10 @@ fn expr(cx: &mut Cx<'_>, symbols: &SymbolCatalog, site: Site, ty: &TypeExpr, par
                 expr(cx, symbols, site, arg, params);
             }
         }
+        // The uses pass resolved every qualified name, and reported the
+        // one under ref<...>.
+        TypeExpr::Foreign(..) => {}
+        TypeExpr::Ref(inner) if matches!(inner.as_ref(), TypeExpr::Foreign(..)) => {}
         TypeExpr::Ref(inner) => {
             let TypeExpr::Named(target) = inner.as_ref() else {
                 cx.diags.error(
@@ -299,6 +303,9 @@ fn expr(cx: &mut Cx<'_>, symbols: &SymbolCatalog, site: Site, ty: &TypeExpr, par
 fn named(cx: &mut Cx<'_>, site: Site, name: Sym) -> bool {
     if cx.types.lookup(name).is_some() {
         return true;
+    }
+    if crate::compile::uses::unqualified(cx, site, name) {
+        return false;
     }
     let spelled = cx.names.resolve(name).to_owned();
     unresolved(cx, site, "type", &spelled);
@@ -552,6 +559,75 @@ pub(crate) fn admits_only_strings(
         | TypeExpr::Map(..)
         | TypeExpr::OrderedMap(..)
         | TypeExpr::Ref(_) => false,
+        // A used schema's type: its own definition says, once the use
+        // resolved; until then (collection runs before uses resolve) it
+        // passes, and the check runs again once they have.
+        TypeExpr::Foreign(namespace, name) => {
+            let Some(resolved) = cx
+                .uses
+                .iter()
+                .find(|decl| decl.namespace == *namespace)
+                .and_then(|decl| decl.resolved.as_ref())
+            else {
+                return true;
+            };
+            let foreign = resolved.definition.as_ref();
+            let Some(sym) = resolved
+                .types
+                .get(name)
+                .copied()
+                .or_else(|| foreign.names.get(cx.names.resolve(*name)))
+            else {
+                return true;
+            };
+            foreign_strings(foreign, &TypeExpr::Named(sym), next)
+        }
+    }
+}
+
+/// [`admits_only_strings`] over a used schema's own definition.
+fn foreign_strings(foreign: &Definition, ty: &TypeExpr, depth: u8) -> bool {
+    if depth > 32 {
+        return true;
+    }
+    let next = depth + 1;
+    match ty {
+        TypeExpr::Named(name) => {
+            if foreign.symbols.reference(*name).is_some() {
+                return false;
+            }
+            let Some(decl) = foreign
+                .types
+                .lookup(*name)
+                .and_then(|id| foreign.types.get(id))
+            else {
+                return true;
+            };
+            match &decl.kind {
+                TypeKind::Builtin(builtin) => *builtin == Builtin::String,
+                TypeKind::String(_) | TypeKind::Enum(_) => true,
+                TypeKind::Asset(_) => false,
+                TypeKind::Codec(codec) => foreign_strings(foreign, &codec.output, next),
+                TypeKind::Union(union) => union
+                    .variants
+                    .iter()
+                    .all(|variant| foreign_strings(foreign, &variant.ty, next)),
+                TypeKind::Object(_) | TypeKind::Map(_) => false,
+            }
+        }
+        TypeExpr::Optional(inner) => foreign_strings(foreign, inner, next),
+        TypeExpr::Union(members) => members
+            .iter()
+            .all(|member| foreign_strings(foreign, member, next)),
+        TypeExpr::Instantiation(..) => true,
+        TypeExpr::Foreign(namespace, name) => match foreign.foreign_type(*namespace, *name) {
+            Some((used, id)) => match used.types.get(id) {
+                Some(decl) => foreign_strings(used, &TypeExpr::Named(decl.name), next),
+                None => true,
+            },
+            None => true,
+        },
+        _ => false,
     }
 }
 

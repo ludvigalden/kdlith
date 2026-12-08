@@ -157,6 +157,50 @@ home the source lacks is `KDLITH-LOC012`. `ReadOptions::with_stdin(Source)`
 gives the document an entry named `STDIN_ENTRY` (`-`) stands for, which is
 how the CLI reads standard input.
 
+A schema's `use`s resolve through a `UseResolver` the compiler is
+handed: `compile_schema_input_with_uses(meta, input, extensions, scope,
+&mut dyn UseResolver, UseMode)` (`compile_schema_input` keeps its
+signature and refuses every use, `KDLITH-USE001` "no use resolver").
+`SchemaUses::new(meta, extensions, options, mode, gather)` is the
+engine's resolver, its chain started by `with_root(root_identity(options,
+path), shown)` so that a schema using its own root document is a cycle at
+the first level: `locate_use(options, &UseRequest::new(namespace, path,
+version))` finds the used
+schema's root document through the layers (a host-registered source, a
+`ReadOptions::with_workspace_dirs` checkout, the store through the lock)
+as a `UseEntry`, `gather` reads it into a `DefinitionInput` (the
+reference processor's typed reader, through `TypedReader::read_use`,
+which reads it as a document anchored in its source and shown
+`$name/rel`), and the resolver compiles it under the host's meta-schema
+and extensions, recursing with itself, caching by identity, refusing a
+cycle or a chain deeper than 32 (`KDLITH-USE004`) and a root version
+other than the use's (`KDLITH-USE002`). The used definition stays its
+own: `Definition.uses` holds each `UseDecl` with its `ResolvedUse`
+(the foreign definition, the entry, and the spelling map of the types
+it lends), and no foreign declaration enters the host's catalogs or
+digest. A use path that leaves its tree, by `..` or through a link, is
+`KDLITH-LOC002` on the `$name/` and the module-path spelling alike, the
+location fault it is. A located tree is digested only when a pin is
+compared (a lock pin of a store tree or of a host-registered source,
+under either spelling) or when asked, `UseEntry::digest()` giving the
+digest or why the tree has none. `UseMode::Referenced`, every load but
+`vet schema`, resolves
+lazily: only uses a type expression names, so a schema whose uses no
+type names needs no foreign text; `UseMode::All` resolves every use,
+transitively, eagerly. The lock a reading's uses see is
+`ReadOptions::for_uses(entry)`: an explicit `with_lock` wins, else the
+`kdlith.lock` beside the first entry joins the use source set only.
+`resolved_uses` lists the resolutions transitively, `check_uses`
+re-digests each pinned use's tree without its pin (`KDLITH-USE005`),
+and `lock_sources` computes a lock's new pins and text for the host to
+write; the engine never writes.
+
+`Construct`, the compiler input's one-variant-per-declaration enum,
+is `#[non_exhaustive]` since schema uses added `Construct::Use`: a
+reader outside the engine that matches on it needs a wildcard arm, and
+a construct added later is additive for it. The reference processor
+only builds constructs, so the generated glue is unaffected.
+
 One cycle cannot close: a reader needs a compiled meta-schema before it
 can read one. `kdlith_schema_kdl::seed` breaks it the only way possible — the
 engine's seed bootstrap (`compile_meta_schema`), the one remaining
@@ -174,7 +218,8 @@ end to end; it holds only the meta-schema's own type and binding declarations
 plus glue, with every reusable decision in the engine or runtime; it
 hosts the compiler entry points (`load_meta_schema`,
 `load_meta_schema_sources`, `load_schema`, `load_schema_with`,
-`load_schema_sources`, `load_schema_sources_with`, and `seed`); and
+`load_schema_with_uses`, `load_schema_sources`,
+`load_schema_sources_with`, and `seed`); and
 it is the code-generation oracle — generating from
 `pkg/kdl/schemas/schema/schema.kdl` must reproduce its source, apart from the
 defined generated-marker header. It is reviewed by hand and never

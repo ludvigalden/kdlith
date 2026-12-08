@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A field typed probe.Viewport binds through the used schema's own decoder: mobile is a member of the foreign enum, so the record is valid and carries the plain string",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

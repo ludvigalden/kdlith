@@ -75,6 +75,11 @@ pub enum TypeExpr {
     Union(Vec<TypeExpr>),
     /// A symbolic reference to a declared entity of the target type.
     Ref(Box<TypeExpr>),
+    /// `NAMESPACE.TypeName`: a type another schema declares, reached
+    /// through the use whose `as=` is the namespace. Both names are
+    /// interned in this definition's names; the type itself lives in
+    /// the used schema's own definition and never joins this catalog.
+    Foreign(Sym, Sym),
 }
 
 impl TypeExpr {
@@ -97,6 +102,9 @@ impl TypeExpr {
             TypeExpr::Map(key, value) => apply("map", &[key, value]),
             TypeExpr::OrderedMap(key, value) => apply("ordered-map", &[key, value]),
             TypeExpr::Union(members) => apply("union", &members.iter().collect::<Vec<_>>()),
+            TypeExpr::Foreign(namespace, name) => {
+                format!("{}.{}", names.resolve(*namespace), names.resolve(*name))
+            }
         }
     }
 }

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A qualified type the used schema does not declare is an unknown type, KDLITH-SCH001, naming the used schema",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

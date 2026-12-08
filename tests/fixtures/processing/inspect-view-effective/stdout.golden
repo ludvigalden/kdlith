@@ -109,6 +109,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"RootsRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SchemaDef","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SchemaName","parameters":[],"kind":"string"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"SchemaUse","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"ScopeName","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SecretId","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SecretProvider","parameters":[],"kind":"object"}}}
@@ -132,6 +133,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"TypeExpression","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TypeName","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"UnionType","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"UsePath","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"ValidationStatus","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"ValidatorName","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"Variant","parameters":[],"kind":"object"}}}
@@ -217,6 +219,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"string","parents":["types"],"role":"declaration","type":"StringType","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"types","parents":["schema"],"role":"container","type":null,"profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"union","parents":["types"],"role":"declaration","type":"UnionType","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"use","parents":["schema"],"role":"record","type":"SchemaUse","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"value","parents":["node"],"role":null,"type":"DependentBinding","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"value-from-path","parents":["node"],"role":null,"type":"PathValueBinding","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"variant","parents":["union"],"role":null,"type":"Variant","profile":null}}}

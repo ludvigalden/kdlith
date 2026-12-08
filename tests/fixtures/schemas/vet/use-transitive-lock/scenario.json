@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A used schema's own uses resolve through the root's kdlith.lock: alpha, read from the store at its pin, uses probe by module path, which the same lock pins; vet schema prints both, the transitive one by its namespace path alpha.probe",
+  "args": [
+    "vet",
+    "schema",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

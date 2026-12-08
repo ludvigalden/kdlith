@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A kdlith.lock declares origin sources only: a dir= source in it is KDLITH-LOC005 at the source",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

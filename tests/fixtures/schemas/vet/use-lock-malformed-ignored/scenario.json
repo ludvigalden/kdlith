@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A kdlith.lock beside a schema that uses nothing is never read: this one does not parse, and the schema vets clean",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

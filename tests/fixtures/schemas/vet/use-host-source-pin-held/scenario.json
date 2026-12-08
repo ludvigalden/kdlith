@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A $probe/ use of a source the host registers and kdlith.lock pins with path=schema reads when the registered tree's schema directory digests to the pin: the pin covers the tree at the entry's path, as on the module-path spelling",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=probe",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The as= namespace is a free alias: the used schema's root is named probe, the host names its types wp.Viewport and wp.Size, and the use line shows the namespace wp",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

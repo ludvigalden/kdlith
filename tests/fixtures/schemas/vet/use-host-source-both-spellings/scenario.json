@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "One --source probe=DIR serves both spellings of a use alike: the module path github.com/example/probe/schema/probe.kdl and $probe/schema/probe.kdl read the same document of the registered tree, each checked against the lock's pin at path=schema, and both use lines show the same digest",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=probe",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

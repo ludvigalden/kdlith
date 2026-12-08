@@ -206,6 +206,8 @@ impl Pass {
             | TypeExpr::Nullable(inner)
             | TypeExpr::List(inner)
             | TypeExpr::Ref(inner) => self.expr(cx, site, inner),
+            // Never instantiated through: a generic used type is refused.
+            TypeExpr::Foreign(..) => {}
             TypeExpr::Map(key, value) | TypeExpr::OrderedMap(key, value) => {
                 self.expr(cx, site, key);
                 self.expr(cx, site, value);
@@ -266,6 +268,8 @@ fn substitute_expr(ty: &mut TypeExpr, params: &[Sym], args: &[TypeExpr]) {
         | TypeExpr::Nullable(inner)
         | TypeExpr::List(inner)
         | TypeExpr::Ref(inner) => substitute_expr(inner, params, args),
+        // A used schema's type takes no arguments and is no parameter.
+        TypeExpr::Foreign(..) => {}
         TypeExpr::Map(key, value) | TypeExpr::OrderedMap(key, value) => {
             substitute_expr(key, params, args);
             substitute_expr(value, params, args);

@@ -153,3 +153,12 @@ closure is a codegen constant (`SCHEMA_CLOSURE`); the
 `codegen/gen-workspace-oracle` fixture compares it with the
 repository's own `cargo metadata` resolve graph, since a partial patch
 resolves crates twice and an extra entry is an unused patch.
+
+A schema whose types reuse a used schema's (`ns.Name` in a type
+expression) is refused before anything is planned or written,
+`KDLITH-GEN012` naming the schema, the qualified type and the used
+schema: a generated crate cannot carry the used definition yet, and
+holds no copy of its text. A schema whose uses no type names (uses
+only validation reads) generates byte for byte the crate the same
+schema without its `use` nodes generates: the uses reach neither the
+emission model nor the embedded seed.

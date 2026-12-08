@@ -1,0 +1,3 @@
+schema a version="0" {
+    use "$b/b.kdl" as=b version="0"
+}

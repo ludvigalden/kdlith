@@ -1,0 +1,9 @@
+schema host version="1" {
+    use "$a/a.kdl" as=a version="0"
+    types {
+        object Check {
+            field wrap "a.Wrap"
+        }
+    }
+    node check role=record type=Check
+}

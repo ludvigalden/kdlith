@@ -1,0 +1,3 @@
+error[KDLITH-USE006]: type probe.Size cannot be reused as a value type: a reference to a foreign declaration
+  --> host.kdl:4:9
+  help: Embed the foreign document as a raw node instead, or reuse a foreign value type (a scalar, enum, or object no foreign node binds)

@@ -18,6 +18,10 @@ pub(crate) const NODES: &[NodeShape] = &[
         .under(&["schema"])
         .source_import()
         .ty("ImportRequest"),
+    NodeShape::new("use")
+        .under(&["schema"])
+        .record()
+        .ty("SchemaUse"),
     NodeShape::new("profile")
         .under(&["schema"])
         .declaration()

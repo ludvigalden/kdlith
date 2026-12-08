@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use HOST/OWNER/REPO/PATH resolves through a checkout of REPO under a KDLITH_WORKSPACE_DIRS directory when no host source holds it: no lock, no store, and the use line names the workspace layer",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "env": {
+    "KDLITH_WORKSPACE_DIRS": "checkouts"
+  },
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

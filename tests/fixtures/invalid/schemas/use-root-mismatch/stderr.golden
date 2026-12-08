@@ -1,0 +1,3 @@
+error[KDLITH-USE002]: use $probe/probe.kdl as probe is written against version 1, but schema probe declares version 0
+  --> host.kdl:2:5
+  help: Review the used schema's changes and update version=, or resolve the version the schema was written against

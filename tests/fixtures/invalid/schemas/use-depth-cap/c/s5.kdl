@@ -1,0 +1,3 @@
+schema s5 version="0" {
+    use "$c/s6.kdl" as=s6 version="0"
+}

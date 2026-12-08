@@ -29,6 +29,17 @@ meta-schema. `DLC005` names a malformed construct, `DLC006` an uninstalled
 extension, `DLC007` a broken type expression, `DLC008` a meta-schema
 linking fault, `DLC010` a resolver refusal.
 
+## USE — schema uses
+
+`USE001` a module-path `use` no layer resolves (the message lists what
+each layer tried); `USE002` a used schema whose root version differs
+from the use's `version=`; `USE003` a bare type name only a used schema
+declares (name it `NAMESPACE.TypeName`); `USE004` schemas that use each
+other, or a use chain deeper than 32; `USE005` (warning, `vet schema
+--check-use`) a used tree that digests other than its `kdlith.lock`
+pin; `USE006` a foreign type typed reuse cannot carry: one a foreign
+node binds, a generic one, or a `ref<>` to one.
+
 ## LOC and IMP — locations and imports
 
 `LOC001` a location naming no document; `LOC002` a location leaving
@@ -61,7 +72,8 @@ generation faults (`GEN001` unowned overwrite, `GEN002` drift,
 a source that cannot pin the kdlith crates, `GEN008` a default
 sibling packaging that resolves to no kdlith crate beside the output,
 `GEN009` the warning for a `.cargo/config.toml` an earlier kdlith
-wrote);
+wrote, `GEN012` a schema whose types reuse a used schema's, which a
+generated crate cannot carry yet);
 argument faults (`CLI001`–`CLI004`, exit 2, before any document is
 read); syntax faults (`SYN…` from the KDL parser); export faults
 (`EXP002` provisional delivery); changelog faults (`CHG001` a binary

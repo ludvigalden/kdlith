@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A foreign type a node of the used schema binds cannot be reused as a value type: probe.Step is bound by node step, KDLITH-USE006",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

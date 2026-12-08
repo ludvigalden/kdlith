@@ -1,0 +1,30 @@
+change schema-uses {
+    summary "Use another schema's types without copying them, pinned by kdlith.lock"
+    category added
+    impact public
+    touches "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/schema-kdl" "pkg/rs/codegen" \
+            "pkg/rs/cli" "input:meta-schema"
+    commit "15b549e007acf3226ab71a07e2b852b1667bab86"
+    commit "bd13e252d13729ecaa237a22337e20b2889a2aa4"
+    commit "d57e09c95bca33776ed441f86fa86837db42f595"
+    commit "f893e1262cad7362daa3f8506fd2919813873680"
+    commit "9c228945c1c62fedcf956492fb186ad0c3009735"
+    commit "290e0674c5bc841f146e2b6015f73d8568553a0b"
+    commit "f4aed6d3e90e69eccac3e44301bf7345de16b8c7"
+    commit "a5342130ef981fb14c3429c451afd03d2446bc4b"
+    commit "ef7723a551588e909a051125db6b009a5ac2f8e9"
+    commit "0fe0f6707aac06ef1bd096b366ca085cd511e5bb"
+    detail """
+        A schema may write use PATH as=NAMESPACE version=V, where PATH is $source/FILE \
+        or a module path HOST/OWNER/REPO/FILE, and name the used schema's types as \
+        NAMESPACE.Type. The used schema compiles as its own definition and its \
+        declarations never merge into the host's. A use resolves through the host's \
+        sources, then KDLITH_WORKSPACE_DIRS, then kdlith.lock beside the schema root \
+        and the store it names; kdlith never fetches. kdlith sources lock --store DIR \
+        writes each origin's pin into kdlith.lock, vet schema prints a line per use \
+        and takes --check-use and --lock, and a pin that no longer matches is \
+        KDLITH-LOC007. New codes: KDLITH-USE001 to USE006, and KDLITH-GEN012, which \
+        gen schema reports for a typed use until it can reference an existing crate. \
+        The meta-schema gains the use node, which moves its digest.
+        """
+}

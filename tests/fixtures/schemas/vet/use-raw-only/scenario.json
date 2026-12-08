@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A use no type expression names is not resolved when the schema loads: list types reads the schema with no source registered for the used schema, and its own types list; vet schema, which resolves every use, fails the same schema (invalid/schemas/use-source-unregistered)",
+  "args": [
+    "list",
+    "types",
+    "--schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

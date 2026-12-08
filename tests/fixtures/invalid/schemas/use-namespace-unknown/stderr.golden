@@ -1,0 +1,3 @@
+error[KDLITH-SCH001]: unknown type nope.Size: no use declares namespace nope
+  --> host.kdl:4:9
+  help: Declare the type or import the schema that declares it

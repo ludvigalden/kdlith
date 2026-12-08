@@ -435,7 +435,14 @@ module-path form.
 
 1. A host-provided source: `ReadOptions::with_source("webprobe", tree)`
    or `--source webprobe=DIR`, the `$webprobe/` form. This is the only
-   layer a WASI host needs, since the host supplies the bytes.
+   layer a WASI host needs, since the host supplies the bytes. When the
+   lock also pins the source's name, the host tree's digest at the
+   entry's `path` is checked against the pin, on this spelling and on
+   `$name/` alike (one registered tree serves both), and a difference is `KDLITH-LOC007`: the lock's
+   digest is the reproducibility contract, so an embedded or WASI host
+   gets integrity without a store, and a development checkout is
+   substituted through an override (`LOC009`) or a workspace directory
+   instead.
 2. A list of workspace checkouts, `KDLITH_WORKSPACE_DIRS`
    (colon-separated), searched as `<dir>/<repo>/<path>` for a module
    path `github.com/<owner>/<repo>/<path>`. Native only.
@@ -462,7 +469,16 @@ requires. The module-path spelling
 origin `git` is that repository and whose `path` prefixes `<path>`; the
 remainder is the path inside the source. In the example above,
 `github.com/ludvigalden/webprobe/schema/webprobe.kdl` resolves to
-`webprobe` and the file `webprobe.kdl`.
+`webprobe` and the file `webprobe.kdl`. A path that leaves its tree, by
+`..` or through a link, is `KDLITH-LOC002` on this spelling as on
+`$name/`, never `USE001`: one code for one rejected construct. Any
+`HOST/OWNER/REPO/PATH`
+module path is accepted, not only GitHub's.
+
+There is one lock, the root's. A used schema's own uses resolve against
+the same sources, workspace directories and lock as the root's, and a
+`kdlith.lock` inside a used tree is ignored, so the root's lock must
+declare every module-path use in the closure.
 
 This reuses the manifest, the store, and `LOC006`, `LOC007`, `LOC010`;
 a pin that does not match the tree read is `LOC007` as today. The new
@@ -498,7 +514,7 @@ that note; the provenance origin enum is not changed.
 | `KDLITH-USE003` | A foreign type named without its namespace                                                       |
 | `KDLITH-USE004` | A `use` cycle: schemas that use each other                                                       |
 | `KDLITH-USE005` | `vet schema --check-use`: a foreign schema's digest differs from the pin (warning, `use-digest-drift`) |
-| `KDLITH-USE006` | A type expression names a foreign type that carries node bindings; typed reuse covers value types only |
+| `KDLITH-USE006` | A type expression names a foreign type typed reuse cannot carry: one a foreign node binds (directly or through its fields), a generic one, or a `ref<>` to one |
 
 A code's severity is fixed for life (`registry.rs`), so the drift
 warning has a code of its own. The `USE` area is new in
@@ -506,9 +522,12 @@ warning has a code of its own. The `USE` area is new in
 (name, owner, scope); the current ceilings are `LOC010`, `IMP008`, and
 `GEN009`.
 
-**Meta-schema change.** A node `use` with role `schema-use` in
-`pkg/kdl/schemas/schema/documents.kdl`, beside `import`, and the
-`NS.Name` form in the `type-expression` validator. Both regenerate
+**Meta-schema change.** A node `use` (`role=record`, type `SchemaUse`)
+in `pkg/kdl/schemas/schema/documents.kdl`, beside `import`: a `use`
+makes the reader do nothing, so like `document`, `locations` and
+`layout` it is a record the compiler reads, and `Role` gains no member.
+The other change is the `NS.Name` form in the `type-expression`
+validator. Both regenerate
 `kdlith-schema-kdl` (oracle scenario `codegen/gen-meta-schema-oracle`)
 and follow `90_changing_the_meta_schema.md`. The change is additive and
 the meta-schema stays `version="0"` (decision 1).
@@ -1016,7 +1035,7 @@ neighbours.
 - `codegen/gen-schema-extern-mismatch` (negative): `KDLITH-GEN010`.
 - `codegen/gen-schema-extern-missing` (negative): `KDLITH-GEN011`, for
   a crate neither among the workspace members nor at `--extern-path`.
-- `codegen/gen-schema-use-without-extern` (negative): `KDLITH-GEN012`.
+- `invalid/codegen/gen-typed-use` (negative): `KDLITH-GEN012`.
 - `codegen/gen-schema-crate-version`: `--crate-version` sets the
   version, and with no flag the bytes are unchanged.
 - `codegen/gen-schema-check-foreign-drift` (negative): `gen --check`

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The $name/ twin of use-host-source-pin, over the same layout: --source probe stands for the repository, the lock's pin covers it at the entry's path schema, and a $probe/schema/ use of a tree there that digests otherwise is KDLITH-LOC007, as the module-path spelling is",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=probe",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
