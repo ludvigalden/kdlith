@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label, Severity};
-use kdlith_model::{Field, Item, RawSubtree, RawValidated, SourceId, Value};
+use kdlith_model::{DocumentPlace, Field, Item, RawSubtree, RawValidated, SourceId, Value};
 use kdlith_runtime::NormPath;
 
 use crate::bindings::Source as FieldSource;
 use crate::data::{DataReader, ReadOptions, SourceHome};
 use crate::definition::Definition;
-use crate::diag::{RAW_UNAVAILABLE, RAW_UNVALIDATED, record};
+use crate::diag::{RAW_UNAVAILABLE, RAW_UNVALIDATED, UNRESOLVED_SCHEMA, record};
 use crate::link::{LinkInputs, check_reading};
 use crate::typed::{FromValue, RawKdl};
 
@@ -98,7 +98,9 @@ pub fn unresolved_raw_uses(definition: &Definition) -> Vec<String> {
 pub(crate) struct RawCheck<'o> {
     host: &'o Definition,
     options: &'o ReadOptions,
-    documents: BTreeMap<SourceId, String>,
+    /// Each document's shown path, and the source directory it is a
+    /// file of when it is one.
+    documents: BTreeMap<SourceId, (String, Option<DocumentPlace>)>,
     schemas: BTreeMap<String, Result<Foreign, Vec<DiagnosticRecord>>>,
     /// Whether an error record was delivered.
     pub(crate) failed: bool,
@@ -120,8 +122,10 @@ impl<'o> RawCheck<'o> {
     pub(crate) fn deliver(&mut self, mut item: Item, sink: &mut dyn FnMut(Item)) {
         let found = match &mut item {
             Item::Document(document) => {
-                self.documents
-                    .insert(document.source, document.path.clone());
+                self.documents.insert(
+                    document.source,
+                    (document.path.clone(), document.place.clone()),
+                );
                 Vec::new()
             }
             Item::Record(record) => self.fields(&record.node_name, &mut record.fields),
@@ -153,13 +157,13 @@ impl<'o> RawCheck<'o> {
         let Some(namespace) = raw.schema.clone() else {
             return Vec::new();
         };
-        let host = self
+        let (host, place) = self
             .documents
             .get(&raw.source)
             .cloned()
-            .unwrap_or_else(|| raw.document().to_owned());
+            .unwrap_or_else(|| (raw.document().to_owned(), None));
         if !self.schemas.contains_key(&namespace) {
-            let looked = self.lookup(&namespace, raw.profile.as_deref());
+            let looked = self.lookup(&namespace);
             self.schemas.insert(namespace.clone(), looked);
         }
         let foreign = match &self.schemas[&namespace] {
@@ -168,6 +172,27 @@ impl<'o> RawCheck<'o> {
                 return vec![self.unavailable(node, field, &namespace, raw, &host, failures)];
             }
         };
+        // Each subtree names its own profile: one the used schema lacks
+        // is the binding's fault, whatever the policy.
+        if let Some(profile) = &raw.profile {
+            let used = &foreign.definition;
+            let declared = used
+                .profiles
+                .iter()
+                .any(|decl| used.names.resolve(decl.name) == profile);
+            if !declared {
+                let name = format!("{profile} of used schema {namespace}");
+                return vec![
+                    record(UNRESOLVED_SCHEMA, &["profile", &name], ORIGIN)
+                        .with_source(host.as_str())
+                        .with_span(
+                            ByteSpan::new(raw.span.start.offset, raw.span.end.offset),
+                            Some(raw.span.start.line),
+                            Some(raw.span.start.column),
+                        ),
+                ];
+            }
+        }
         let definition = Arc::clone(&foreign.definition);
         let shown = foreign.shown.clone();
         let mut typed = match RawKdl::from_value(&Value::Raw(Box::new(raw.clone()))) {
@@ -175,7 +200,7 @@ impl<'o> RawCheck<'o> {
             Err(_) => return Vec::new(),
         };
         typed.origin.path = host.clone();
-        let source = typed.source(home(&host));
+        let source = typed.source(place.as_ref().and_then(home));
         let mut options = self.options.for_raw(raw.profile.as_deref());
         options = options.with_threads(1);
         let reader = DataReader::new(&definition);
@@ -227,11 +252,7 @@ impl<'o> RawCheck<'o> {
 
     /// The used schema `namespace` names: the host definition's own
     /// resolution of the use, else one the host passed.
-    fn lookup(
-        &self,
-        namespace: &str,
-        profile: Option<&str>,
-    ) -> Result<Foreign, Vec<DiagnosticRecord>> {
+    fn lookup(&self, namespace: &str) -> Result<Foreign, Vec<DiagnosticRecord>> {
         let resolved = self
             .host
             .used(namespace)
@@ -257,24 +278,6 @@ impl<'o> RawCheck<'o> {
                 }
             },
         };
-        if let Some(profile) = profile {
-            let declared = foreign
-                .definition
-                .profiles
-                .iter()
-                .any(|decl| foreign.definition.names.resolve(decl.name) == profile);
-            if !declared {
-                let message = format!(
-                    "schema {} declares no profile {profile}",
-                    foreign.definition.name
-                );
-                return Err(vec![
-                    DiagnosticRecord::from_code(RAW_UNAVAILABLE)
-                        .expect("engine diagnostic codes are registered")
-                        .with_message(message),
-                ]);
-            }
-        }
         Ok(foreign)
     }
 
@@ -315,22 +318,13 @@ impl<'o> RawCheck<'o> {
     }
 }
 
-/// Where a host document shown as `shown` sits: a file of a named source
-/// for a `$name/` path, else of the local source; `None` for a path
-/// neither can hold.
-fn home(shown: &str) -> Option<SourceHome> {
-    let (source, path) = match shown.strip_prefix('$') {
-        Some(rest) => {
-            let (name, path) = rest.split_once('/')?;
-            (Some(name), path)
-        }
-        None => (None, shown),
-    };
-    let dir = path.rsplit_once('/').map_or("", |(dir, _)| dir);
-    let dir = NormPath::parse(dir).ok()?;
-    Some(match source {
+/// The place a nested reading anchors a host document's text at: the
+/// source directory the host document is a file of.
+fn home(place: &DocumentPlace) -> Option<SourceHome> {
+    let dir = NormPath::parse(&place.dir).ok()?;
+    Some(match &place.source {
         Some(source) => SourceHome::Named {
-            source: source.to_owned(),
+            source: source.clone(),
             dir,
         },
         None => SourceHome::LocalAt { dir },

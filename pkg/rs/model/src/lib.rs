@@ -11,9 +11,9 @@ mod value;
 
 pub use identity::{Identity, NodeId, QualifiedName, Reference};
 pub use item::{
-    BoundContribution, BoundDeclaration, BoundItem, BoundRecord, ExpansionRequest, ImportRequest,
-    Item, PendingBinding, Repeated, ResolvedContribution, ScopeCompletion, SourceDocument,
-    ValidationState,
+    BoundContribution, BoundDeclaration, BoundItem, BoundRecord, DocumentPlace, ExpansionRequest,
+    ImportRequest, Item, PendingBinding, Repeated, ResolvedContribution, ScopeCompletion,
+    SourceDocument, ValidationState,
 };
 pub use origin::{Derivation, Origin, OriginId, Trace};
 pub use resolution::{DuplicateTreatment, FieldMerge, MissingRequirement, ResolutionSelection};

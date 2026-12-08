@@ -1974,7 +1974,7 @@ impl Reading<'_, '_> {
         bound: &[Vec<Option<SlotValue>>],
     ) {
         let source = SourceId(u32::try_from(id.index()).unwrap_or(u32::MAX));
-        self.document(source, shown, digest, text);
+        self.document(id, shown, digest, text);
         let mut bound = bound.iter();
         for item in cached {
             if let Some(entering) = &mut self.entering
@@ -2008,11 +2008,15 @@ impl Reading<'_, '_> {
 
     /// Give a document's item, its text first, and the entry selection
     /// it binds under, to whoever asked for them.
-    fn document(&mut self, source: SourceId, shown: &str, digest: &str, text: &str) {
+    fn document(&mut self, id: InvocationId, shown: &str, digest: &str, text: &str) {
+        let source = SourceId(u32::try_from(id.index()).unwrap_or(u32::MAX));
+        let place = self.places.get(&id).and_then(document_place);
         (self.profiling)(&self.selection);
         (self.texts)(text);
         (self.sink)(Item::Document(
-            SourceDocument::new(source, shown.to_owned()).with_digest(digest),
+            SourceDocument::new(source, shown.to_owned())
+                .with_digest(digest)
+                .with_place(place),
         ));
     }
 
@@ -2119,7 +2123,7 @@ impl Reading<'_, '_> {
             .get(id)
             .and_then(|i| i.revision)
             .unwrap_or_default();
-        self.document(source, shown, digest, text);
+        self.document(id, shown, digest, text);
         Binding {
             id,
             source,
@@ -2672,4 +2676,16 @@ fn at_request(record: DiagnosticRecord, shown: &str, request: &ImportRequest) ->
         Some(start.line),
         Some(start.column),
     )
+}
+
+/// The source directory a placed document is a file of: the local
+/// source or a named one. A definition document read unconfined has no
+/// place a nested reading could take.
+fn document_place(place: &Place) -> Option<kdlith_model::DocumentPlace> {
+    let dir = place.relative.rsplit_once('/').map_or("", |(dir, _)| dir);
+    match &place.home {
+        Home::Local(_) => Some(kdlith_model::DocumentPlace::new(None, dir)),
+        Home::Named(name) => Some(kdlith_model::DocumentPlace::new(Some(name.clone()), dir)),
+        Home::Unconfined(_) => None,
+    }
 }
