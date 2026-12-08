@@ -399,6 +399,12 @@ fn finish<'d>(
     if cx.scope == CheckScope::Complete && !cx.diags.has_errors() {
         if !cx.uses.is_empty() {
             uses::run(&mut cx, &bindings, &symbols, resolver, mode);
+            // The string checks passed every qualified type before the
+            // uses resolved; now the used schemas answer for theirs.
+            if !cx.diags.has_errors() {
+                collect::qualify_from_slots(&mut cx, &bindings, &symbols);
+                collect::derived_sources(&mut cx, &bindings, &symbols);
+            }
         }
         link::run(&mut cx, &bindings, &symbols);
         if !cx.diags.has_errors() {
