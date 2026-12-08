@@ -551,7 +551,7 @@ fn css_space(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c)
 }
 
-/// How deep functional pseudo-classes may nest. A stack-bound guard for
+/// How deep functional pseudos may nest. A stack-bound guard for
 /// untrusted text, far above anything written by hand.
 const SELECTOR_MAX_DEPTH: usize = 128;
 
@@ -565,10 +565,25 @@ const SELECTOR_MAX_DEPTH: usize = 128;
 ///
 /// - The text starts and ends with a selector token: leading or
 ///   trailing whitespace is rejected, though browsers trim it, so one
-///   value has one spelling. Whitespace inside follows CSS: only the
+///   value has one spelling, and so is a comment that starts or ends
+///   the text (simpler than trimming comments: the first and last
+///   bytes are checked). Whitespace inside follows CSS: only the
 ///   descendant combinator needs it, and it is optional around `>`,
 ///   `+`, `~`, `||`, and `,`, and inside `[]` and `()`. Comments
-///   (`/* … */`) count as nothing.
+///   (`/* … */`) count as nothing: they sit between the parts of a
+///   compound (`a/**/.b`) and neither join nor separate tokens, so
+///   `a/**/b` is two names with no combinator and is rejected. A
+///   backslash at the end of the text is rejected, though CSS Syntax
+///   recovers it as U+FFFD.
+/// - A pseudo-element (`::before`, and the one-colon `:before`,
+///   `:after`, `:first-line`, `:first-letter`) ends its complex
+///   selector: only a comma or the end follows it. It is not valid
+///   inside `:not()`, `:is()`, `:where()`, `:has()`, `:host()`,
+///   `:host-context()`, `::slotted()`, or an `of` list, and `:has()` is
+///   not valid inside `:has()`. These are the syntactic rules; what
+///   stays unchecked is the rest of the specifications' semantic
+///   restrictions (which pseudo-classes may follow which pseudo-element,
+///   what a given pseudo-element may be combined with) and every name.
 /// - A leading combinator (`> a`) is a relative selector, which only
 ///   `:has()` takes; at the top level it is rejected.
 /// - Pseudo-class and pseudo-element NAMES are not checked against a
@@ -596,11 +611,16 @@ pub(crate) fn selector(text: &str) -> Check {
     if css_space(first) || css_space(last) {
         return Err("a selector has no leading or trailing whitespace".to_owned());
     }
+    if bytes.starts_with(b"/*") || bytes.ends_with(b"*/") {
+        return Err("a selector has no leading or trailing comment".to_owned());
+    }
     let mut parser = SelectorParser {
         text,
         bytes,
         index: 0,
         depth: 0,
+        real: false,
+        in_has: false,
     };
     parser.list(Items::Complex)?;
     if parser.index < bytes.len() {
@@ -628,6 +648,10 @@ struct SelectorParser<'a> {
     bytes: &'a [u8],
     index: usize,
     depth: usize,
+    /// Inside an argument that takes no pseudo-element.
+    real: bool,
+    /// Inside the argument of `:has()`.
+    in_has: bool,
 }
 
 fn is_name_start(b: u8) -> bool {
@@ -777,9 +801,12 @@ impl SelectorParser<'_> {
                     ));
                 }
                 Some(b'\\') => {
+                    let backslash = self.index;
                     self.index += 1;
                     match self.peek() {
-                        None => return Err("a trailing \\ escapes nothing".to_owned()),
+                        None => {
+                            return Err(format!("the \\ at byte {backslash} escapes nothing"));
+                        }
                         Some(b'\r') => {
                             self.index += 1;
                             self.eat(b'\n');
@@ -830,16 +857,21 @@ impl SelectorParser<'_> {
         if relative && self.combinator() {
             self.space()?;
         }
-        self.compound()?;
+        let mut ended = self.compound()?;
         loop {
             let spaced = self.space()?;
-            if self.combinator() {
-                self.space()?;
-                self.compound()?;
-            } else if matches!(self.peek(), None | Some(b',' | b')')) {
+            if matches!(self.peek(), None | Some(b',' | b')')) {
                 return Ok(());
+            } else if ended {
+                return Err(format!(
+                    "a pseudo-element ends its selector, so only a comma or the end follows it, found {}",
+                    self.found()
+                ));
+            } else if self.combinator() {
+                self.space()?;
+                ended = self.compound()?;
             } else if spaced {
-                self.compound()?;
+                ended = self.compound()?;
             } else {
                 return Err(format!(
                     "expected a combinator, a comma, or the end of the selector, found {}",
@@ -851,13 +883,16 @@ impl SelectorParser<'_> {
 
     /// One compound selector: an optional type selector, then simple
     /// selectors, then any number of pseudo-elements each followed only
-    /// by pseudo-classes. Not empty.
-    fn compound(&mut self) -> Check {
+    /// by pseudo-classes. Not empty. Comments between its parts are
+    /// skipped; whitespace ends it. Whether it holds a pseudo-element,
+    /// which ends the complex selector.
+    fn compound(&mut self) -> Result<bool, String> {
         let start = self.index;
         let mut element = false;
         self.type_selector()?;
         loop {
             match self.peek() {
+                Some(b'/') if self.peek_at(1) == Some(b'*') => self.comment()?,
                 Some(b'#' | b'.' | b'[' | b'&') if element => {
                     return Err(format!(
                         "only pseudo-classes and pseudo-elements follow a pseudo-element, found {}",
@@ -894,7 +929,7 @@ impl SelectorParser<'_> {
                 self.found()
             ));
         }
-        Ok(())
+        Ok(element)
     }
 
     /// `name`, `*`, `ns|name`, `*|name`, `|name`, `ns|*`, `*|*`, `|*`,
@@ -997,6 +1032,17 @@ impl SelectorParser<'_> {
             ));
         }
         let name = self.text[name_at..self.index].to_ascii_lowercase();
+        // The one-colon spellings of the first pseudo-elements.
+        let element = element
+            || matches!(
+                name.as_str(),
+                "before" | "after" | "first-line" | "first-letter"
+            );
+        if element && self.real {
+            return Err(format!(
+                "a pseudo-element is not valid inside :not(), :is(), :where(), :has(), :host(), ::slotted(), or the of list of :nth-child(), found {mark}{name} at byte {colon}"
+            ));
+        }
         if self.eat(b'(') {
             self.arguments(element, &name, self.index - 1)?;
         } else if takes_argument(element, &name) {
@@ -1013,7 +1059,7 @@ impl SelectorParser<'_> {
         self.depth += 1;
         if self.depth > SELECTOR_MAX_DEPTH {
             return Err(format!(
-                "functional pseudo-classes nest more than {SELECTOR_MAX_DEPTH} deep, at byte {open}"
+                "functional pseudos nest more than {SELECTOR_MAX_DEPTH} deep, at byte {open}"
             ));
         }
         let result = self.argument_grammar(element, name, open);
@@ -1022,6 +1068,28 @@ impl SelectorParser<'_> {
     }
 
     fn argument_grammar(&mut self, element: bool, name: &str, open: usize) -> Check {
+        let (real, in_has) = (self.real, self.in_has);
+        if matches!(
+            (element, name),
+            (
+                false,
+                "not" | "is" | "where" | "has" | "host" | "host-context"
+            ) | (true, "slotted")
+        ) {
+            self.real = true;
+        }
+        if (element, name) == (false, "has") {
+            if in_has {
+                return Err(format!(":has() is not valid inside :has(), at byte {open}"));
+            }
+            self.in_has = true;
+        }
+        let result = self.argument_grammar_inner(element, name, open);
+        (self.real, self.in_has) = (real, in_has);
+        result
+    }
+
+    fn argument_grammar_inner(&mut self, element: bool, name: &str, open: usize) -> Check {
         match (element, name) {
             (false, "not") => self.list(Items::Complex)?,
             (false, "is" | "where") => self.list(Items::Forgiving)?,
@@ -1140,7 +1208,9 @@ impl SelectorParser<'_> {
 
     /// The optional `of S` after the `An+B` of `:nth-child()`.
     fn of_clause(&mut self) -> Check {
-        let spaced = self.space()?;
+        let before = self.index;
+        self.space()?;
+        let spaced = self.index > before;
         let word_at = self.index;
         if spaced && self.ident() {
             let word = &self.text[word_at..self.index];
@@ -1149,7 +1219,11 @@ impl SelectorParser<'_> {
                     "expected of or ), found {word:?} at byte {word_at}"
                 ));
             }
-            self.list(Items::Complex)?;
+            let real = self.real;
+            self.real = true;
+            let result = self.list(Items::Complex);
+            self.real = real;
+            result?;
         }
         Ok(())
     }

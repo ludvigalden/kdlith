@@ -107,7 +107,18 @@ whitespace, or one character other than a line break); it cannot start
 with a digit or with `-` followed by a digit. A string is `'…'` or
 `"…"` with escapes, and holds no unescaped line break. Whitespace and
 `/* … */` comments are allowed where CSS allows them, and a comment
-neither joins nor separates tokens.
+neither joins nor separates tokens: `a/**/.b`, `a /**/ b`, and
+`:nth-child(2n+1/**/of a)` are valid, `a/**/b` is not (two names with no
+combinator), and a comment at the very start or end of the text is
+rejected like whitespace there. A backslash that ends the text is
+rejected, though CSS Syntax recovers it as U+FFFD. A pseudo-element
+(`::before`, and the one-colon `:before`, `:after`, `:first-line`,
+`:first-letter`) ends its complex selector: `a::before span` and
+`::before > a` are rejected, and a pseudo-element is not valid inside
+`:not()`, `:is()`, `:where()`, `:has()`, `:host()`, `:host-context()`,
+`::slotted()`, or the `of` list of `:nth-child()`; `:has()` is not valid
+inside `:has()`. Other restrictions the specifications put on pseudo-elements
+are not checked.
 
 Pseudo-class and pseudo-element names are not checked against a list: any
 identifier is accepted, so `:modal`, `::highlight(x)`, and a vendor name
