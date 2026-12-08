@@ -85,7 +85,10 @@ The output is one pretty-printed JSON document on standard output,
 byte for byte the same for the same schema: `$defs` in name order,
 every other member in declaration order. `export` itself keeps its
 grammar (`--emit`, `--format ndjson`, entry documents); `export schema`
-is told apart before it, so no `export` command line changes. `kdlith
+is told apart before it, and only when the line has `--type` (or a help
+flag) and no `--emit`, so a data document named `schema` still exports
+(`export schema --schema S --emit T --format ndjson`) and no `export`
+command line changes. `kdlith
 help export schema` prints its help.
 
 ```json

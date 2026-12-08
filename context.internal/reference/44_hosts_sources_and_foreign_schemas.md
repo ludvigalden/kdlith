@@ -1088,7 +1088,9 @@ neighbours.
   pipeline referring to ops and fetchers under `explicit-or-context`.
 - `processing/export/json-schema-object`, `-string-constraints`,
   `-secret`, `-reference`, `-codec-asset`, `-recursive`, `-generic`,
-  `-foreign`, and `-foreign-root`: the projection of an object with
+  `-foreign`, `-foreign-root`, `-union-scalar`, `-constraints`,
+  `-nullable-optional`, `-map-keys`, `-reference-type`, `-generic-root`, and
+  `-prose`, and `processing/export/schema-named-document`: the projection of an object with
   every member shape, of string constraints, a secret, references, a
   codec and an asset, a self-referential type, an instantiation, and
   qualified foreign types, each pinned by its golden;

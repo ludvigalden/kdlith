@@ -45,16 +45,30 @@ a property, a child) never show; only the type does.
   `number`) widens its `type` to `["T", "null"]`, keeping its other
   keywords; any other schema, a `$ref` included, is
   `anyOf: [<T>, {"type": "null"}]`.
-- **Unions.** A `oneOf` of the variants' schemas, each titled by its
-  discriminator; a variant with a prefix adds `pattern: ^<prefix>`
-  (escaped). This is exact only for disjoint variants: the scalar
-  fallback to the first un-prefixed variant means a prefixed string can
-  match that variant too, and `oneOf` then fails it.
+- **Unions.** An `anyOf` of the variants' schemas, each titled by its
+  discriminator, following the engine's first-match dispatch
+  (`decode.rs`): a prefixed scalar variant carries `pattern: ^<prefix>`
+  (escaped), and each un-prefixed scalar variant carries `not: {pattern:
+  ^(?:<all prefixes>)}`, since a prefix selects its variant with no
+  fallback. Prefixes of one union never overlap (`SCH010`), so prefixed
+  branches exclude each other. A variant of an object, map, or union
+  type is spelled by a child node, and the binder wraps its value under
+  the discriminator (`bind/mod.rs`), so it projects as the closed
+  one-member object carrying it (`child_bound`).
+- **Constraints.** `bound` is `minimum`/`maximum` on the field (on
+  `items` for a list), merged with a built-in's own range;
+  `requires` and `all-or-none` are `dependentRequired`; `exactly-one-field`
+  and `at-most-one` are `allOf` entries over `required`. `U64` has
+  `maximum: 18446744073709551615`. `Integer` accepts `1.0` in 2020-12, a
+  known limit.
+- **Map keys.** `propertyNames` is the key type's `$ref` for an enum,
+  pattern, or other string type, and a digits pattern for `Integer`
+  (signed) and `U64`.
 - **Patterns.** A string or codec pattern is wrapped `^(?:…)$`, as the
   engine matches it, so the JSON Schema's unanchored search agrees.
   The case formats and zero-padded width become the pattern that
   spells them (they match the byte rules of `StringFormat::matches`);
-  `uuid` maps to `format`. A string type with both a format pattern and
+  `uuid` maps to `format` and also carries its hex pattern, since a validator need not enforce `format`. A declared reference type keeps its syntax codec's pattern. A string type with both a format pattern and
   its own pattern keeps its own in `pattern` and the format's under
   `allOf`. A validator cannot be expressed and is named in a
   description.
@@ -82,9 +96,11 @@ so a clap subcommand beside them would change its usage. `run_with_sources`
 in `pkg/rs/cli/src/lib.rs` instead tells `kdlith export schema …` apart
 by its first two arguments before clap reads the line, and parses the
 rest with its own `ExportSchemaArgs`; `help export schema` is handled
-beside the generic `help`. An `export` line whose second argument is
-`schema` never parsed before (it lacks the required flags), so no
-existing line changes.
+beside the generic `help`. The route is taken only when the line has `--type` (or a help flag) and
+no `--emit` (`is_export_schema`): `export schema --schema S --emit T
+--format ndjson` still exports a data document named `schema`
+(`processing/export/schema-named-document`). A line with neither falls
+to the plain `export`, and its errors.
 
 The verb reads only the schema through `list::load`, so it uses no
 codegen, threads, processes, or `canonicalize`, and runs in the WASI
