@@ -776,28 +776,33 @@ without the foreign crate present when only raw nodes are used.
   emitted only when there are extern crates), and `reader()` compares it
   with the digest of the used schema resolved at run time: a mismatch is
   `KDLITH-GEN003` up front, naming the use and both digests. The
-  conformance comparison itself is by own name, so generation refuses,
-  as `has no Rust spelling` (the unspellable-name error), a reused type
-  whose own name is also a declared type's or another used schema's
-  reused type's; the alias would have kept the Rust names apart, but the
-  reader could not tell the two apart.
+  conformance comparison itself is by own name, so generation refuses a
+  reused type whose own name is also a declared type's or the own name of
+  a type from another extern crate (`AmbiguousReusedType`: the reader
+  could not tell the two apart, though the aliases keep the Rust names
+  apart). The same type of the same extern crate reached through two
+  namespaces is one Rust type and is not refused.
 - Two namespaces for one used schema (`as=one`, `as=two`) name one
   crate: the manifest has one dependency line per package, and one crate
-  named at two locations (a workspace member and an `--extern-path`, or
-  two different paths) is refused. The `--extern-path` and
+  located two ways by the flags (one `--extern-path` and none, or two
+  different paths) is a usage error decided in `settings_of` before
+  anything is read (exit 2, `KDLITH-CLI001`). The `--extern-path` and
   `--kdlith-path` strings are TOML-escaped in the manifest, and the
   crate of an `--extern` is checked as a package name like `--crate`. An
   `--extern` whose namespace no `use` declares warns on standard error;
   one for a raw-only use is silent.
 - `--crate-version workspace` without `--kdlith-workspace` is a usage
   error (exit 2, `KDLITH-CLI001`).
-- A reused type in an inline union fails with its own reason.
 - The `#@ use` digest covers the used source tree as a whole, so an
   unrelated file added to it moves the digest and `gen --check` reports
-  the manifest changed, though no type did.
+  the manifest changed, though no type did. Residual gap: a used
+  schema's own `use` lines are summarized by path and version, not by
+  content, so a change in a transitively used schema moves no digest
+  here and is caught only by that schema's own crate record.
 - A reused type inside an inline union is not supported: the union's
   members must be disjoint by value shape, which a foreign type's is
-  not known as here, so generation fails closed, saying so.
+  not known as here, so generation fails closed with its own error
+  (`ReusedTypeInUnion`, uncoded like the other codegen errors).
 
 ### 7.2 Item F: the WASI build lane
 
