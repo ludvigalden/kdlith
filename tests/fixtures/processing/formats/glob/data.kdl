@@ -1,0 +1,15 @@
+glob #"*"#
+glob #"**"#
+glob #"src/**/*.rs"#
+glob #"file?.txt"#
+glob #"[a-z]*.{rs,toml}"#
+glob #"[!0-9]x"#
+glob #"a\*b"#
+glob #"{a,b*}/c"#
+glob #"[a\]b]"#
+glob #"[-a]"#
+glob #"[a-]"#
+glob #"{*.rs,[ab]?}"#
+glob #"[^a]"#
+glob #"a,b"#
+glob #"**/{a,b}/**"#

@@ -64,6 +64,14 @@ enum_type! {
         "upper-snake" => UpperSnake,
         "uuid" => Uuid,
         "zero-padded" => ZeroPadded,
+        "duration" => Duration,
+        "byte-size" => ByteSize,
+        "url" => Url,
+        "http-method" => HttpMethod,
+        "glob" => Glob,
+        "regex" => Regex,
+        "timestamp" => Timestamp,
+        "selector" => Selector,
     }
 }
 

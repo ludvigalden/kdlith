@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema describes a prose string's whitespace folding beside its minimum length",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Note"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

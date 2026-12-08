@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the glob format: globs bind: wildcards, ** , ? , classes with ranges, negation by ! and ^, a leading or trailing - , escapes, alternations that hold wildcards and classes, and a comma outside braces",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

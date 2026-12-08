@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects a scalar union as the engine dispatches it, an anyOf: each un-prefixed scalar branch refuses the union's prefixes, a prefixed branch carries its prefix pattern, and a child-bound variant is the one-member object that carries its discriminator",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Holder"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

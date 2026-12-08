@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Secret",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "value": {
+      "type": "string",
+      "writeOnly": true
+    },
+    "locator": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string",
+      "writeOnly": true
+    }
+  },
+  "required": [
+    "key",
+    "value",
+    "locator"
+  ],
+  "additionalProperties": false
+}

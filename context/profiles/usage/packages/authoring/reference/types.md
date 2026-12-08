@@ -20,10 +20,93 @@ field's type).
 
 A `string` type may carry `pattern` (whole-string match),
 `min-length`, a built-in `format` (`kebab-case`, `camel-case`,
-`lower-snake`, `upper-snake`, `uuid`, `zero-padded` with `width`), or
-a registered `validator` with a version, and a `layout` of `prose`
+`lower-snake`, `upper-snake`, `uuid`, `zero-padded` with `width`, or a
+semantic format below), or a registered `validator` with a version, and a `layout` of `prose`
 (paragraphs whose line breaks read as spaces) or `verbatim` (never
 wrapped); `reference/layout.md` describes both.
+
+## Semantic string formats
+
+Eight formats name what a string means. Each is a grammar, checked
+whole-string and case-sensitively; a value that breaks it is the
+value-type error (`KDLITH-BND003`) every format raises, with the rule it
+broke as a note. The typed reader keeps the value a `String`.
+
+```kdl
+string Url {
+    format url
+}
+```
+
+| Format        | A value is                                                                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duration`    | one or more `<digits><unit>` groups, units `d h m s ms`, each at most once and in that descending order: `1h30m`, `250ms`, `0s`. No sign, decimal, or space; any number of digits |
+| `byte-size`   | `<digits><unit>`, the unit one of `B KB MB GB TB KiB MiB GiB TiB`, in exactly that case: `512KiB`. No space or decimal                                                 |
+| `url`         | `http://` or `https://` (lowercase only), a host, an optional `:port` of one to five digits up to 65535, then an optional path, `?query`, and `#fragment`; see below  |
+| `http-method` | one of `GET HEAD POST PUT DELETE CONNECT OPTIONS TRACE PATCH`, uppercase                                                                                                |
+| `glob`        | a non-empty glob; see below                                                                                                                                            |
+| `regex`       | text the engine's regular-expression support (the Rust `regex` crate's syntax) compiles as written, unanchored (a `pattern` is wrapped `^(?:…)$`, a `regex` value is not); the note carries the compile error. The empty expression compiles |
+| `timestamp`   | an RFC 3339 date-time: `YYYY-MM-DDTHH:MM:SS`, an optional `.` and one or more fraction digits, then the offset `Z` or `+hh:mm` / `-hh:mm`; see below                    |
+| `selector`    | a CSS selector in the subset below                                                                                                                                      |
+
+**url.** The host is a name of dot-separated labels (ASCII letters,
+digits, `-`, `_`; no empty label, none starting or ending with `-`,
+one optional trailing dot, so an IPv4 address is a name) or an IPv6
+literal in brackets, written as Rust's `Ipv6Addr` parses it (RFC 4291
+text forms, an IPv4 tail included; `[::1]`, `[2001:db8::1]`,
+`[::ffff:192.0.2.1]`). A zone identifier (`%25eth0`) is rejected: a zone
+names an interface of one machine. No user information (`user@`). The path,
+query, and fragment hold ASCII letters and digits, `-._~!$&'()*+,;=:@/`
+(and `?` in the query and fragment), and `%` followed by two hex digits;
+anything else, a space and any non-ASCII text included, is percent-encoded
+or rejected. A path is empty or starts with `/`; a second `#` is
+rejected. Other schemes, an uppercase scheme, and relative references are
+rejected.
+
+**glob.** Tokens are a literal character, a backslash escape (`\*`), `?`,
+`*`, `**`, a class, and an alternation. A run of three or more `*` is
+rejected, as is a trailing backslash and an unescaped `]` that closes no
+class. A class is `[` then an optional `!` or `^`, then one or more
+members, then `]`: a character, an escape, or a range `a-z` (the end not
+below the start); a `-` first, last, or right after a range is literal,
+a `]` is a member only as `\]`, and an unescaped `[` inside is
+rejected. An alternation is `{a,b,…}`: at least two non-empty
+alternatives separated by `,`, each a sequence of the tokens above,
+without a nested `{`; `{a}`, `{}`, `{a,}`, `{,a}`, an unclosed `{`, and
+an unopened `}` are rejected. A `,` outside braces is a literal.
+
+**timestamp.** The year has four digits (`0000`-`9999`); the month is
+`01`-`12`; the day is `01` to the month's length, with February 29 only
+in Gregorian leap years (divisible by 4, but by 400 when by 100); the
+hour is `00`-`23` and the minute `00`-`59`. The separator is an
+uppercase `T`, the zero offset an uppercase `Z`, and seconds are
+required. The second is `00`-`59`, or `60` only when the instant is
+23:59 UTC once the offset is applied (`23:59:60Z`, `18:59:60-05:00`).
+The offset hour is `00`-`23` and its minute `00`-`59`; `-00:00` is
+accepted. There is no lowercase `t` or `z`, no space for `T`, no offset
+without a colon, and no value without an offset.
+
+**selector.** The subset is what is checked; a selector outside it is
+rejected even where CSS accepts it. A selector is one or more complex
+selectors separated by `,` (spaces around it allowed); the text has no
+leading or trailing whitespace. A complex selector is compound selectors
+joined by a combinator: a run of whitespace (descendant), or `>`, `+`,
+`~` with optional whitespace around it. A compound selector is, in
+order, an optional type name or `*`, then any number of `#id`,
+`.class`, attribute selectors, and pseudo-classes, and is not empty.
+Names (type, id, class, attribute, pseudo-class) are ASCII: an optional
+`-`, a letter or `_`, then letters, digits, `_`, `-`; no escapes, no
+non-ASCII, no namespaces (`ns|a`). An attribute selector is `[name]` or
+`[name OP value]` with `OP` one of `= ~= |= ^= $= *=`, the value a
+quoted string (`'…'` or `"…"`, a backslash escaping the next character)
+or a name, and an optional `i` or `s` flag (either case) after it. A pseudo-class is
+`:name` or `:name(…)`; the parentheses must balance, quoted strings in
+them must close, and they must hold something, but what they hold is
+not interpreted (`:nth-child(2n+1)`, `:not(.a, .b)` all pass). Pseudo-elements
+(`::before`), nesting (`&`), and relative selectors (a leading
+combinator) are outside the subset.
+
+The JSON Schema of a format is in the data package's `reference/export.md`.
 
 A pattern codec decodes a matching string into a typed value:
 

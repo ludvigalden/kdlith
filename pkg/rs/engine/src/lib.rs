@@ -17,8 +17,10 @@ mod digest;
 mod documents;
 mod export;
 mod extensions;
+mod formats;
 #[cfg(all(test, unix))]
 mod fs_tests;
+mod json_schema;
 mod link;
 mod list;
 mod locations;
@@ -85,6 +87,7 @@ pub use export::{Emit, ExportOutcome, export, export_read, export_under};
 pub use extensions::{
     Extensions, PATH_STEM_SOURCE, TYPE_EXPRESSION_VALIDATOR, TYPE_EXPRESSION_VERSION,
 };
+pub use json_schema::JSON_SCHEMA_DIALECT;
 pub use kdlith_model::ResolvedContribution;
 /// Deliberate root surface: tools name `Value` through the engine and
 /// the generated crates that re-export it, never through `__private`.

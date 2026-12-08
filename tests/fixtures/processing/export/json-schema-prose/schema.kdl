@@ -1,0 +1,15 @@
+// A prose string reads with its whitespace folded.
+schema texts version="1" {
+    types {
+        string Body {
+            layout prose
+            min-length 1
+        }
+        object Note {
+            field body Body
+        }
+    }
+    node note role=record type=Note {
+        field body arg=0
+    }
+}

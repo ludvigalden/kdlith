@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "export schema with --schema and no --type, --emit or --format is the new verb's usage fault: exit 2 under KDLITH-CLI001 naming --type, not export's missing --emit",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "p.kdl"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]",
+      "--type"
+    ],
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

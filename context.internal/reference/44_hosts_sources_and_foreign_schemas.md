@@ -112,8 +112,8 @@ a shown path plus a span. Two types are called `Origin`:
 `pkg/rs/model/src/origin.rs` holds the provenance enum, and
 `pkg/rs/engine/src/typed/origin.rs` holds the typed origin the
 generated crates use. This record says "provenance origin" for the
-first and "typed origin" for the second. There is no JSON Schema export
-in the repository.
+first and "typed origin" for the second. The JSON Schema projection
+of G4 is `45_json_schema_projection.md`.
 
 ### 2.5 WASI blockers
 
@@ -200,7 +200,38 @@ The CLI also reads files in `resolve.rs`, `read.rs`, `vet.rs`,
 the CLI side.
 
 Cost, not blockers: `regex` with default (Unicode) features and `clap`
-dominate size, and every process recompiles the schema (2.2). See G5.
+dominate size, and every process recompiles the schema (2.2). See 2.6
+and G5.
+
+### 2.6 Startup cost
+
+A `vet data` of a small document under Node's WASI, release build, takes
+about 120 ms wall time. The phases, in brief:
+
+| Phase                                                       | Cost      |
+| ----------------------------------------------------------- | --------- |
+| Process floor (launcher, module instantiation)              | ~47 ms    |
+| Compiling the bundled meta-schema, cold                     | ~33 ms    |
+| of which the Complete-scope checks                          | ~10 ms    |
+| Reading a domain schema through the typed reader            | ~14 ms    |
+| Binding a small document                                    | ~1 ms     |
+
+The remaining 20 to 25 ms is argument parsing, reading and writing,
+and process exit.
+
+On WASI the first execution of code dominates: the cost of a phase is
+mostly its code running cold, so removing repeated work saves less than
+that work's cold time. A repeat of the meta-schema compile cost about
+7 ms on WASI and 2.2 ms natively, not 33 ms. A data reading (`vet
+data`, `inspect data`) compiles the governing meta-schema once, and
+passes it to the schema load and to the raw-use resolution; it was
+compiled twice before.
+
+Serialised definitions (`Definition` snapshots) are deferred. They would
+save at most about 25 ms per call, need `serde` on about a hundred
+engine types and a drift check against the schema text, and add a
+second source of truth. Reconsider when a host measures a startup budget
+that the current cost misses.
 
 ## 3. Item A: the source abstraction
 
@@ -896,7 +927,10 @@ implemented in Rust.
 Integers with bounds (`integer Port { min 1 max 65535 }`) need no new
 mechanism. Each new format ships its grammar, a positive, and negative
 fixtures; a value failing its format raises the code the existing
-formats raise, and no new code is added.
+formats raise, and no new code is added. Built: the eight formats are
+in `20_mechanisms_types.md` and their grammars in the authoring
+package's `types.md`; a value that breaks one is `KDLITH-BND003`, with
+the broken rule as a note.
 
 **G3. Unions and references between nodes** (no new work). Unions
 (`variant`) and symbolic references with namespaces, qualification
@@ -904,37 +938,19 @@ policies, and link-time resolution exist. A host-shaped fixture, a
 pipeline referring to ops and fetchers, confirms that
 `explicit-or-context` suits the scoping.
 
-**G4. JSON projection of a type** (M). `export` takes positional
-documents and has no subcommands, so the projection gets a verb of its
-own; the name is settled when it is built, and this record proposes
-`kdlith schema json --type NAME`. An engine API
-`Definition::json_schema(type_name) -> serde_json::Value` backs it. The
-target is JSON Schema draft 2020-12, as a tool `input_schema` wants.
-
-| KDL construct                 | JSON Schema                                         |
-| ----------------------------- | --------------------------------------------------- |
-| object                        | `properties` and `required`                         |
-| `optional<T>`                 | dropped from `required`                             |
-| `nullable<T>`                 | `type: [T, "null"]` for a primitive T, else `anyOf: [<T>, {"type":"null"}]` |
-| list                          | `array`                                             |
-| map, `ordered-map`            | `additionalProperties`                              |
-| enum                          | `enum`                                              |
-| string pattern, length, format | `pattern`, `minLength`, `maxLength`, `format`      |
-| union                         | `oneOf`                                             |
-| reference                     | `string`                                            |
-| secret field                  | `writeOnly`                                         |
-| raw node                      | `string` with `contentMediaType: "application/kdl"` |
-| codec, asset                  | the wire type, with a `description`                 |
-
-The JSON form of a value is the projection of its KDL value, and
-`read data --as json` applying it closes the loop. `--as json` does not
-exist on `read data` today; it is new work in this item.
+**G4. JSON projection of a type** (M). Built as `kdlith export schema
+--schema FILE --type NAME [--format json-schema]`, backed by the engine's
+`Definition::json_schema(type_name)`; the mapping, the verb's grammar,
+and the decisions are `45_json_schema_projection.md`. `read data --as
+json` was left out of the item.
 
 **G5. Startup and size on WASI** (M). (i) Every process recompiles the
 schema. A serialised `Definition` (a verb proposed as `kdlith schema
 snapshot`, and `Definition::from_snapshot`) built by `gen`, with a digest guard so
-a stale snapshot is detected, removes that cost. It is built only if the
-first WASI startup measurement justifies it (decision 7). (ii) Size:
+a stale snapshot is detected, removes that cost. The measurement (2.6)
+shows it saves at most about 25 ms per call, so it is deferred until a
+host measures a startup budget it misses (decision 7). The duplicate
+meta-schema compile within one invocation is already removed. (ii) Size:
 build `regex` without default features where the pattern grammar
 allows, keep `clap` out of the WASI product, build with size
 optimisation and `wasm-opt` in the lane, and track the `.wasm` size as a
@@ -985,8 +1001,9 @@ stays open to revision through review of this record.
    That keeps the text safe for hashing and pass-through, and
    reformatting it would need the used schema's layout loaded.
    Schema-less `fmt` cannot know a node is raw and is not covered.
-7. **Serialised definitions (G5) are built only if the first WASI
-   startup measurement justifies them.** They add a second source of
+7. **Serialised definitions (G5) are built only when a host's measured
+   startup budget justifies them; the first WASI measurement (2.6) did
+   not.** They add a second source of
    truth beside the schema text, which the digest guard only mitigates.
 8. **Typed foreign reuse ships through `gen --extern` (E), but raw
    subtrees are the primary path.** Consumers that link several
@@ -1174,15 +1191,17 @@ neighbours.
   in the same directory.
 - `schemas/vet/reference-pipeline-scope`: a host-shaped fixture, a
   pipeline referring to ops and fetchers under `explicit-or-context`.
-- `processing/export/json-schema-object`, `-optional`, `-nullable`,
-  `-nullable-object`, `-list`, `-map`, `-enum`, `-string-constraints`,
-  `-union`, `-reference`, `-secret`, `-raw`, `-codec-asset`: one
-  scenario per construct in the G4 table, each checked against the
-  expected schema text.
-- `invalid/export/json-schema-unknown-type` (negative): an unknown
-  `--type` fails closed with `KDLITH-EXP003`.
-- `processing/export/read-data-as-json`: the new `read data --as json`
-  yields the projection of the KDL value.
+- `processing/export/json-schema-object`, `-string-constraints`,
+  `-secret`, `-reference`, `-codec-asset`, `-recursive`, `-generic`,
+  `-foreign`, `-foreign-root`, `-union-scalar`, `-constraints`,
+  `-nullable-optional`, `-map-keys`, `-union-nested`, `-constraints-fallback`, `-bound-nullable-list`, `-reference-type`, `-generic-root`, and
+  `-prose`, and `processing/export/schema-named-document`: the projection of an object with
+  every member shape, of string constraints, a secret, references, a
+  codec and an asset, a self-referential type, an instantiation, and
+  qualified foreign types, each pinned by its golden;
+  `invalid/export/json-schema-unknown-type` (`KDLITH-SCH001`),
+  `invalid/export/json-schema-generic-type` (`KDLITH-EXP004`), and
+  `processing/cli/cli003-export-schema-format`.
 - `processing/export/definition-snapshot` (only if G5 is built): a
   snapshot reads as the compiled schema does, and a stale digest is
   detected.

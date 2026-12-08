@@ -1,0 +1,10 @@
+schema p version="1" {
+    types {
+        object P {
+            field name String
+        }
+    }
+    node p role=record type=P {
+        field name arg=0
+    }
+}

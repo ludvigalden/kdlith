@@ -1,0 +1,11 @@
+change one-meta-schema-compile {
+    summary "A data reading compiles the governing meta-schema once, not twice"
+    category performance
+    touches "pkg/rs/cli" "context.internal"
+    commit "7531fe385df64c601b84242c743ff52ff152396a"
+    detail """
+        vet data compiled the bundled meta-schema a second time to resolve the used \
+        schemas of raw subtrees. It now reuses the one compiled for the schema load, \
+        which saves about 7 ms per call under WASI and 2 ms natively.
+        """
+}

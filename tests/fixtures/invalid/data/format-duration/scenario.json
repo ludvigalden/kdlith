@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the duration format: a duration breaks one rule each: empty, a decimal, a sign, a space, units out of order or repeated, an unknown unit, no unit, no digits, a unit in the wrong case, and a unit spelled twice; each value is KDLITH-BND003 and carries the rule it breaks as a note",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

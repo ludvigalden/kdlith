@@ -1,0 +1,26 @@
+selector #""#
+selector #" a"#
+selector #"a "#
+selector #"a >"#
+selector #"> a"#
+selector #"a,,b"#
+selector #"a,"#
+selector #"a b,"#
+selector #"."#
+selector #"#1a"#
+selector #"a["#
+selector #"a[b=]"#
+selector #"a[b==c]"#
+selector #"a[b=c d]"#
+selector #"a:"#
+selector #"a:(x)"#
+selector #"a:not("#
+selector #"a:not()"#
+selector #"a::before"#
+selector #"a*"#
+selector #"a!b"#
+selector #"a[b='c]"#
+selector #"ns|a"#
+selector #"&"#
+selector #"a[b=1]"#
+selector #"a:not((x)"#

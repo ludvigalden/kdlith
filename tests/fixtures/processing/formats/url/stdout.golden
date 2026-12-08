@@ -1,0 +1,12 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"http://localhost"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"https://example.com:8443/a/b?x=1&y=2#top"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"https://[::1]:8080/"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"http://a-b.example.org./p%20q"},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":4},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"https://example.com?x"},"origin":4}],"origin":4,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":5},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"http://127.0.0.1:80"},"origin":5}],"origin":5,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":6},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"https://example.com/a/b/../c;p=1:@x"},"origin":6}],"origin":6,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":7},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"https://[2001:db8::1]:8443/x"},"origin":7}],"origin":7,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":8},"type_name":"url","fields":[{"name":"value","value":{"kind":"string","value":"http://[::ffff:192.0.2.1]/"},"origin":8}],"origin":8,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:23dce05d2d61ce42975d8575a31f052f8cda2123a041ff699df4cc2c0bc415aa","overridden":false}]}}

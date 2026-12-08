@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects a type that uses qualified foreign types: probe.Viewport, probe.Size, and probe.Frame (with its nested probe.Url) enter $defs under their qualified names",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Check",
+    "--source",
+    "probe=foreign"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

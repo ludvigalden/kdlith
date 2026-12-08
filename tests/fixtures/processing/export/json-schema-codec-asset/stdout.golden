@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Event",
+  "type": "object",
+  "properties": {
+    "stamp": {
+      "$ref": "#/$defs/Stamp"
+    },
+    "spec": {
+      "$ref": "#/$defs/Spec"
+    }
+  },
+  "required": [
+    "stamp"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Spec": {
+      "type": "string",
+      "description": "A location naming a file with extension yaml, yml, resolved from the document."
+    },
+    "Stamp": {
+      "type": "string",
+      "pattern": "^(?:(?<seconds>[0-9]+)s)$",
+      "description": "A pattern codec: the string decodes to a U64."
+    }
+  }
+}

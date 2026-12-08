@@ -116,7 +116,11 @@ code for one rejected construct), and the lock's refusals
 `LOC005`–`LOC007`. `GEN010`–`GEN012` join
 them for the codegen side: an extern crate recording another definition
 than the used schema resolves to (`GEN010`), an extern crate found
-nowhere (`GEN011`), and a typed use no `--extern` names (`GEN012`). The `RAW` area joins with raw subtrees:
+nowhere (`GEN011`), and a typed use no `--extern` names (`GEN012`).
+`EXP004` joins with `export schema`: a generic declaration named as the
+type to project, which has no JSON Schema until an instantiation fixes
+its parameters. An unknown `--type` reuses `SCH001`, whose trigger now covers it (its printed correction is unchanged).
+The `RAW` area joins with raw subtrees:
 `RAW001` (a raw-bound declaration that also binds or constrains its
 children), `RAW002` (a raw binding naming no use), `RAW003` (a used
 schema `vet data` cannot have) and `RAW004` (the same under

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Row",
+  "type": "object",
+  "properties": {
+    "code": {
+      "$ref": "#/$defs/Code"
+    },
+    "slug": {
+      "$ref": "#/$defs/Slug"
+    },
+    "id": {
+      "$ref": "#/$defs/Id"
+    },
+    "day": {
+      "$ref": "#/$defs/Day"
+    },
+    "short": {
+      "$ref": "#/$defs/ShortSlug"
+    },
+    "expr": {
+      "$ref": "#/$defs/Expr"
+    }
+  },
+  "required": [
+    "code",
+    "slug",
+    "id",
+    "day"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Code": {
+      "type": "string",
+      "pattern": "^(?:[A-Z]{2}[0-9]+)$",
+      "minLength": 3
+    },
+    "Day": {
+      "type": "string",
+      "pattern": "^[0-9]{2}$"
+    },
+    "Expr": {
+      "type": "string",
+      "description": "Checked on read by the registered validator type-expression, which a JSON Schema does not express."
+    },
+    "Id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "ShortSlug": {
+      "type": "string",
+      "pattern": "^(?:.{1,8})$",
+      "allOf": [
+        {
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        }
+      ]
+    },
+    "Slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    }
+  }
+}

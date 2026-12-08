@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema applies a bound to the elements of a nullable list inside its anyOf, and to a nullable number directly",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "B"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

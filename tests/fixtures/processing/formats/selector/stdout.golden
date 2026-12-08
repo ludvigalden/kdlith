@@ -1,0 +1,22 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"a"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"*"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"#main"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":".item"},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":4},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"ul > li"},"origin":4}],"origin":4,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":5},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"a + b ~ c"},"origin":5}],"origin":5,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":6},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"h1, h2 , h3"},"origin":6}],"origin":6,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":7},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"input[type]"},"origin":7}],"origin":7,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":8},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"a[href^='http']"},"origin":8}],"origin":8,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":9},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"a[href=\"x\" i]"},"origin":9}],"origin":9,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":10},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"[data-x=y]"},"origin":10}],"origin":10,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":11},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"li:nth-child(2n+1)"},"origin":11}],"origin":11,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":12},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"a:not(.b, .c):hover"},"origin":12}],"origin":12,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":13},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"div.a#b.c"},"origin":13}],"origin":13,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":14},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"*.a"},"origin":14}],"origin":14,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":15},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"ul li > a:is(.x > .y)"},"origin":15}],"origin":15,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":16},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"a[b = 'c' s]"},"origin":16}],"origin":16,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":17},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"-x-y_z"},"origin":17}],"origin":17,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":18},"type_name":"selector","fields":[{"name":"value","value":{"kind":"string","value":"a:not([b=\")\"])"},"origin":18}],"origin":18,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:b47e4ccd53b6d17dac0943ecc5d0b84381a218446ae6b3d7e080c888d0aff327","overridden":false}]}}

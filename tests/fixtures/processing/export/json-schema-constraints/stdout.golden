@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan",
+  "type": "object",
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "sizes": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 64
+      }
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "start": {
+      "type": "string"
+    },
+    "end": {
+      "type": "string"
+    },
+    "owner": {
+      "type": "string"
+    },
+    "contact": {
+      "type": "string"
+    },
+    "a": {
+      "type": "string"
+    },
+    "b": {
+      "type": "string"
+    },
+    "c": {
+      "type": "string"
+    },
+    "x": {
+      "type": "string"
+    },
+    "y": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "count",
+    "sizes"
+  ],
+  "additionalProperties": false,
+  "dependentRequired": {
+    "start": [
+      "end"
+    ],
+    "end": [
+      "start"
+    ],
+    "contact": [
+      "owner"
+    ]
+  },
+  "allOf": [
+    {
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "a",
+              "b"
+            ]
+          },
+          {
+            "required": [
+              "a",
+              "c"
+            ]
+          },
+          {
+            "required": [
+              "b",
+              "c"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "oneOf": [
+        {
+          "required": [
+            "x"
+          ]
+        },
+        {
+          "required": [
+            "y"
+          ]
+        }
+      ]
+    }
+  ]
+}

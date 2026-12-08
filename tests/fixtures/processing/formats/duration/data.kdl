@@ -1,0 +1,9 @@
+duration #"0s"#
+duration #"250ms"#
+duration #"1h30m"#
+duration #"2d"#
+duration #"1d2h3m4s5ms"#
+duration #"90m"#
+duration #"10m500ms"#
+duration #"007s"#
+duration #"1s1ms"#

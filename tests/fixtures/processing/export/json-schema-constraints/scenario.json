@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects number ranges (U64 maximum, bound as minimum and maximum, on list elements for a list) and object constraints (dependentRequired for requires and all-or-none, allOf over required for at-most-one and exactly-one-field)",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Plan"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

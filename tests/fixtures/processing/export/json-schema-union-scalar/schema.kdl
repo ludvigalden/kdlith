@@ -1,0 +1,33 @@
+// Scalar unions as the engine dispatches them: a prefix selects its
+// variant alone, any other scalar the first un-prefixed variant that
+// accepts it, so the projection is an anyOf whose un-prefixed branches
+// refuse the prefixes; and a union with child-bound variants, which a
+// bound value spells under the variant's discriminator.
+schema unions version="1" {
+    types {
+        union Tok {
+            variant s String prefix="s:"
+            variant h String prefix="#"
+            variant plain String
+        }
+        union Num {
+            variant i Integer
+            variant d Decimal
+        }
+        object Repo {
+            field remote String
+        }
+        union Source {
+            variant git Repo
+            variant text String
+        }
+        object Holder {
+            field tok Tok
+            field num Num
+            field source Source
+        }
+    }
+    node holder role=record type=Holder {
+        field tok arg=0
+    }
+}

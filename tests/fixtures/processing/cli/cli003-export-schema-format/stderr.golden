@@ -1,0 +1,4 @@
+error[KDLITH-CLI003]: invalid value 'ndjson' for '--format <FORMAT>': unknown format ndjson; expected one of json-schema
+
+For more information, try '--help'.
+  help: Choose one of the listed formats

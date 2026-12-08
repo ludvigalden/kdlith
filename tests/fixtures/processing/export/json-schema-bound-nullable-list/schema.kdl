@@ -1,0 +1,17 @@
+// A bound on a nullable list reaches the elements inside the anyOf, a
+// bound on an optional nullable number sits on the number.
+schema bounds version="1" {
+    types {
+        object B {
+            field xs "nullable<list<U64>>"
+            field n "optional<nullable<U64>>"
+            constraints {
+                bound xs max=3
+                bound n min=1
+            }
+        }
+    }
+    node b role=record type=B {
+        field n property=n
+    }
+}

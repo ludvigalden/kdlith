@@ -16,7 +16,8 @@ kdlith is a single binary with nine verbs, all implemented:
   documents against a schema and report every diagnostic
 - `fmt file|schema|data` — write documents in the canonical layout,
   or check that they are
-- `export` — write typed records as NDJSON
+- `export` — write typed records as NDJSON; `export schema` prints a
+  declared type's JSON Schema
 - `inspect schema|data` — show a reading seven ways with
   `--view`
 - `list types|nodes|items` — list a definition's types and nodes, or

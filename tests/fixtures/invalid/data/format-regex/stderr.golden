@@ -1,0 +1,32 @@
+error[KDLITH-BND003]: regex.value expects Regex, found string "("
+  --> data.kdl:1:7
+  note: the regular expression does not compile: unclosed group (data.kdl:1:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: regex.value expects Regex, found string "a)"
+  --> data.kdl:2:7
+  note: the regular expression does not compile: unopened group (data.kdl:2:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: regex.value expects Regex, found string "[a-"
+  --> data.kdl:3:7
+  note: the regular expression does not compile: unclosed character class (data.kdl:3:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: regex.value expects Regex, found string "*a"
+  --> data.kdl:4:7
+  note: the regular expression does not compile: repetition operator missing expression (data.kdl:4:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: regex.value expects Regex, found string "a{2,1}"
+  --> data.kdl:5:7
+  note: the regular expression does not compile: invalid repetition count range, the start must be <= the end (data.kdl:5:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: regex.value expects Regex, found string "(?P<n>a)(?P<n>b)"
+  --> data.kdl:6:7
+  note: the regular expression does not compile: duplicate capture group name (data.kdl:6:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: regex.value expects Regex, found string "\\p{Nope}"
+  --> data.kdl:7:7
+  note: the regular expression does not compile: Unicode property not found (data.kdl:7:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: regex.value expects Regex, found string "(?z)"
+  --> data.kdl:8:7
+  note: the regular expression does not compile: unrecognized flag (data.kdl:8:7)
+  help: Supply a value of the declared type

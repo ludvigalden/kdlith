@@ -1,0 +1,61 @@
+schema host version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    types {
+        object Check {
+            field name String
+            field flow raw-kdl
+        }
+        object Bare {
+            field body raw-kdl
+        }
+        object Maybe {
+            field body "optional<raw-kdl>"
+        }
+        object Mixed {
+            field body raw-kdl
+        }
+        object Page {
+            field check Check
+            field bare Bare
+            field mixed Mixed
+            field maybe Maybe
+        }
+    }
+    node check role=record type=Check {
+        field name arg=0
+        raw flow {
+            schema probe
+            profile tablet
+        }
+    }
+    node check-again role=record type=Check {
+        field name arg=0
+        raw flow {
+            schema probe
+            profile tablet
+        }
+    }
+    node bare role=record type=Bare {
+        raw body {
+            schema probe
+        }
+    }
+    node maybe role=record type=Maybe {
+        raw body {
+            schema probe
+            profile phone
+        }
+    }
+    node mixed-a role=record type=Mixed {
+        raw body {
+            schema probe
+            profile tablet
+        }
+    }
+    node mixed-b role=record type=Mixed {
+        raw body {
+            schema probe
+            profile phone
+        }
+    }
+}

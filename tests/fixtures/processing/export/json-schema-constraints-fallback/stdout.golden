@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "R",
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "b": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "c": {
+      "type": "string"
+    },
+    "d": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    }
+  },
+  "additionalProperties": false,
+  "dependentRequired": {
+    "a": [
+      "b"
+    ]
+  }
+}

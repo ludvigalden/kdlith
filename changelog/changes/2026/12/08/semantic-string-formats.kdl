@@ -1,0 +1,22 @@
+change semantic-string-formats {
+    summary """
+        Eight semantic string formats, from durations and URLs to CSS selectors
+        """
+    category added
+    impact public
+    touches "pkg/rs/engine" "pkg/rs/schema-kdl" "input:meta-schema" "input:fixtures" \
+            "context.internal"
+    commit "f014b8dd2cb956aef49c4db5355aac8b03344b7b"
+    commit "4e3d34c8bcbf7d69f1ff3d92c60f1902f7ed633a"
+    detail """
+        A string type may name eight more formats: duration (1h30m, 250ms), byte-size \
+        (512KiB), url (absolute http or https), http-method, glob, regex (Rust regex \
+        syntax), timestamp (RFC 3339 with an offset) and selector (a documented subset \
+        of CSS selectors). Each has a precise grammar, written out in the authoring \
+        reference. A value that breaks its format is KDLITH-BND003 with a note naming \
+        the rule it broke. The JSON-Schema projection gives duration, byte-size and \
+        http-method an exact pattern, url format uri and timestamp date-time, and \
+        regex, glob and selector a description. The typed reader still reads them as \
+        strings. The meta-schema gains the StringFormat members, which moves its digest.
+        """
+}

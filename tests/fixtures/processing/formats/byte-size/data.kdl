@@ -1,0 +1,9 @@
+byte-size #"0B"#
+byte-size #"512KiB"#
+byte-size #"1GB"#
+byte-size #"2TiB"#
+byte-size #"10MB"#
+byte-size #"3KB"#
+byte-size #"4GiB"#
+byte-size #"5MiB"#
+byte-size #"6TB"#

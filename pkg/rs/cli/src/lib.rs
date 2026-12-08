@@ -4,6 +4,7 @@
 mod cache;
 mod changelog;
 mod export;
+mod export_schema;
 mod fmt;
 #[cfg(feature = "codegen")]
 mod generate;
@@ -967,6 +968,10 @@ enum SensitiveArg {
 
 /// `kdlith export --schema <FILE> <files...>`.
 #[derive(Args)]
+#[command(
+    after_help = "To print the JSON Schema of a declared type instead, run \
+`kdlith export schema --schema FILE --type NAME`."
+)]
 struct ExportArgs {
     /// A meta-schema definition document replacing the bundled one; it is
     /// itself vetted with complete checking
@@ -1025,6 +1030,75 @@ struct ExportArgs {
     files: Vec<PathBuf>,
 }
 
+/// `kdlith export schema --schema <FILE> --type <NAME>`: the JSON Schema
+/// of a declared type. `export` takes positional data documents and no
+/// subcommands, so `export schema` is told apart before its grammar
+/// reads the command line (see `is_export_schema`): a line with `--type`
+/// and no `--emit`. Every other `export` line, one exporting a document
+/// named `schema` included, keeps its grammar and errors.
+#[derive(Parser)]
+#[command(
+    name = "schema",
+    bin_name = "kdlith export schema",
+    about = "Print the JSON Schema of a declared type",
+    disable_help_subcommand = true
+)]
+struct ExportSchemaArgs {
+    /// A meta-schema definition document replacing the bundled one; it is
+    /// itself vetted with complete checking
+    #[arg(long = "meta-schema", value_name = "FILE")]
+    meta_schema: Option<PathBuf>,
+    /// A schema definition document, read under the bundled meta-schema or
+    /// the one `--meta-schema` names
+    #[arg(long, value_name = "FILE", required = true)]
+    schema: PathBuf,
+    /// The type to project: a declared type, a built-in, an instantiation
+    /// as the schema renders it (`Page<String>`), or `NS.Type` of a used
+    /// schema
+    #[arg(long = "type", value_name = "NAME", required = true)]
+    type_name: String,
+    /// The output format; only json-schema (draft 2020-12) exists
+    #[arg(
+        long,
+        value_name = "FORMAT",
+        default_value = "json-schema",
+        value_parser = parse_schema_format
+    )]
+    format: String,
+    #[command(flatten)]
+    locations: LocationArgs,
+}
+
+/// Whether the command line is `export schema`: `export`, then `schema`,
+/// then no `--emit` and a `--type`, a help flag, or no `--format`. `export` takes data
+/// documents as positional arguments, so `export schema --schema S --emit
+/// T --format ndjson` still exports a document named `schema`.
+fn is_export_schema(args: &[OsString]) -> bool {
+    if args.len() < 3 || args[1] != "export" || args[2] != "schema" {
+        return false;
+    }
+    let scanned = || {
+        args[3..]
+            .iter()
+            .take_while(|arg| *arg != "--")
+            .filter_map(|arg| arg.to_str())
+    };
+    let named = |flag: &str| {
+        scanned().any(|arg| {
+            arg == flag
+                || arg
+                    .strip_prefix(flag)
+                    .is_some_and(|rest| rest.starts_with('='))
+        })
+    };
+    // `--type` or a help flag; or neither `--emit` nor `--format`, which
+    // no export line lacks, so the fault named is the missing `--type`.
+    !named("--emit")
+        && (named("--type")
+            || scanned().any(|arg| arg == "--help" || arg == "-h")
+            || !named("--format"))
+}
+
 /// Parse the process arguments, dispatch the verb, and resolve the
 /// exit stratum. Argument errors print their registered code
 /// (`KDLITH-CLI001`-`004`) with clap's statement of the fault and exit
@@ -1062,6 +1136,10 @@ where
 {
     #[cfg(target_os = "wasi")]
     enter_launcher_dir();
+    let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    if is_export_schema(&args) {
+        return export_schema::run(&args[3..], sources);
+    }
     let mut cli = match Cli::try_parse_from(args) {
         Ok(cli) => cli,
         Err(error) => return usage::report_parse_error(&error),
@@ -1143,6 +1221,11 @@ impl Command {
 /// Print the help of the named command path, or the root help when no
 /// command is named. The usage line carries the full verb path.
 fn help(path: &[String]) -> ExitStatus {
+    if path == ["export", "schema"] {
+        let _ = ExportSchemaArgs::command().print_help();
+        println!();
+        return ExitStatus::Success;
+    }
     let mut root = Cli::command();
     let mut current = &mut root;
     let mut full = String::from("kdlith");
@@ -1170,5 +1253,16 @@ fn parse_export_format(value: &str) -> Result<String, usage::UnknownFormat> {
         Ok(value.to_owned())
     } else {
         Err(usage::UnknownFormat::new(value, "ndjson"))
+    }
+}
+
+/// `export schema --format` is validated up front and only
+/// `json-schema` is supported; anything else is a KDLITH-CLI003
+/// rejection.
+fn parse_schema_format(value: &str) -> Result<String, usage::UnknownFormat> {
+    if value == "json-schema" {
+        Ok(value.to_owned())
+    } else {
+        Err(usage::UnknownFormat::new(value, "json-schema"))
     }
 }

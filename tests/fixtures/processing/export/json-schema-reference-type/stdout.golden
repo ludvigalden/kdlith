@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Use",
+  "type": "object",
+  "properties": {
+    "var": {
+      "type": "string",
+      "description": "A reference to a Var declaration.",
+      "pattern": "^(?:(?<local>[a-z-]+))$"
+    },
+    "plain": {
+      "type": "string",
+      "description": "A reference to a Var."
+    }
+  },
+  "required": [
+    "var",
+    "plain"
+  ],
+  "additionalProperties": false
+}

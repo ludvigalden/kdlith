@@ -88,7 +88,7 @@ found nowhere, `GEN012` a schema whose types reuse a used schema's with
 no `--extern` naming its crate);
 argument faults (`CLI001`–`CLI004`, exit 2, before any document is
 read); syntax faults (`SYN…` from the KDL parser); export faults
-(`EXP002` provisional delivery); changelog faults (`CHG001` a binary
+(`EXP002` provisional delivery, `EXP004` a generic type named for a JSON Schema); changelog faults (`CHG001` a binary
 built without changelog data); formatting faults (`FMT001` a document
 `fmt --check` finds unformatted, `FMT002` a layout that would not read
 back as its document, so nothing was written, `FMT003` a formatted

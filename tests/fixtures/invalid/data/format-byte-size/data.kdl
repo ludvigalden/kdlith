@@ -1,0 +1,10 @@
+byte-size #"512 KiB"#
+byte-size #"512kib"#
+byte-size #"KiB"#
+byte-size #"1.5GB"#
+byte-size #"512"#
+byte-size #"1PB"#
+byte-size #"-1B"#
+byte-size #"1Kb"#
+byte-size #"1 B"#
+byte-size #"1KIB"#

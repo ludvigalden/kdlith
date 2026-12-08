@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deploy",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The deployment's name"
+    },
+    "mode": {
+      "$ref": "#/$defs/Mode"
+    },
+    "target": {
+      "$ref": "#/$defs/Target"
+    },
+    "replicas": {
+      "type": "integer"
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "level": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Mode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "labels": {
+      "$ref": "#/$defs/Labels"
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "owner": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "A reference to a Target."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Source"
+      }
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "dry_run": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "mode",
+    "target",
+    "note",
+    "level",
+    "tags",
+    "labels",
+    "env",
+    "owner",
+    "sources"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Labels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "Link": {
+      "type": "object",
+      "properties": {
+        "href": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "href"
+      ],
+      "additionalProperties": false
+    },
+    "Mode": {
+      "type": "string",
+      "enum": [
+        "fast",
+        "safe"
+      ]
+    },
+    "Repo": {
+      "type": "object",
+      "properties": {
+        "remote": {
+          "type": "string"
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "remote",
+        "branch"
+      ],
+      "additionalProperties": false
+    },
+    "Source": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "git": {
+              "$ref": "#/$defs/Repo"
+            }
+          },
+          "required": [
+            "git"
+          ],
+          "additionalProperties": false,
+          "title": "git"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "$ref": "#/$defs/Link"
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false,
+          "title": "url"
+        }
+      ]
+    },
+    "Target": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "required": [
+        "host"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

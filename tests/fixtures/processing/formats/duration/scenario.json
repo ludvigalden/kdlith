@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the duration format: one to five groups of digits and a unit d, h, m, s, ms in descending order bind, including zero, leading zeros, a sub-second tail after seconds, and every unit at once",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
