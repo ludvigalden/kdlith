@@ -98,7 +98,7 @@ fn resolve(sources: &Sources, expression: &str, allow_empty: bool) -> Result<Vec
 }
 
 #[test]
-fn a_pattern_through_a_link_out_of_the_source_reports_the_escape() {
+fn a_pattern_through_a_link_out_of_the_source_walks_it_as_main_did() {
     let scratch = Scratch::new();
     let root = scratch.0.join("project");
     write(&root.join("entry.kdl"), "");
@@ -109,22 +109,73 @@ fn a_pattern_through_a_link_out_of_the_source_reports_the_escape() {
     symlink("../empty", root.join("bare")).unwrap();
     symlink("lib", root.join("inlink")).unwrap();
     let sources = sources(&root);
-    // A literal directory on the way leaves the source: the escape, as
-    // main reported it, whatever the directory holds.
+    // A literal directory on the way that leaves the source is walked
+    // where it leads, as main walked it: a match there is the escape,
+    // and no match is no match.
     for allow_empty in [false, true] {
         assert_eq!(
             resolve(&sources, "out/*.kdl", allow_empty),
             Err("KDLITH-LOC002".to_owned())
         );
         assert_eq!(
-            resolve(&sources, "bare/*.kdl", allow_empty),
-            Err("KDLITH-LOC002".to_owned())
+            resolve(&sources, "out/*.png", allow_empty),
+            if allow_empty {
+                Ok(Vec::new())
+            } else {
+                Err("KDLITH-LOC001".to_owned())
+            }
         );
     }
+    assert_eq!(
+        resolve(&sources, "bare/*.kdl", false),
+        Err("KDLITH-LOC001".to_owned())
+    );
+    assert_eq!(resolve(&sources, "bare/*.kdl", true), Ok(Vec::new()));
     // A link inside the source is walked.
     assert_eq!(
         resolve(&sources, "inlink/*.kdl", false),
         Ok(vec!["inlink/in.kdl".to_owned()])
+    );
+}
+
+#[test]
+fn an_unconfined_pattern_follows_a_directory_link_out() {
+    let scratch = Scratch::new();
+    let root = scratch.0.join("project");
+    write(&root.join("defs/entry.kdl"), "");
+    write(&scratch.0.join("shared/a.kdl"), "");
+    write(&scratch.0.join("shared/b.txt"), "");
+    symlink("../../shared", root.join("defs/vendor")).unwrap();
+    let sources = sources(&root);
+    let located = StdHost.locate(&root.join("defs/entry.kdl")).unwrap();
+    let place = sources.entry_place(&located, "defs/entry.kdl", false);
+    assert!(matches!(place.home, Home::Unconfined(_)));
+    let importer = Importer {
+        place: &place,
+        shown: "defs/entry.kdl",
+    };
+    let rule = patterns(false);
+    let targets = sources
+        .resolve("vendor/*.kdl", Some(importer), Some(&rule), "meta-schema")
+        .map_err(|record| record.code)
+        .unwrap();
+    let shown: Vec<&str> = targets.iter().map(|target| target.shown.as_str()).collect();
+    assert_eq!(shown, ["defs/vendor/a.kdl"]);
+    assert_eq!(targets[0].resolved, scratch.0.join("shared/a.kdl"));
+}
+
+#[test]
+fn a_doublestar_does_not_walk_a_directory_whose_name_is_not_utf8() {
+    let scratch = Scratch::new();
+    let root = scratch.0.clone();
+    write(&root.join("entry.kdl"), "");
+    write(&root.join("lib/a.kdl"), "");
+    let odd = root.join("lib").join(OsStr::from_bytes(b"d\xff"));
+    write(&odd.join("x.png"), "");
+    let sources = sources(&root);
+    assert_eq!(
+        resolve(&sources, "lib/**/*.kdl", false),
+        Ok(vec!["lib/a.kdl".to_owned()])
     );
 }
 

@@ -449,7 +449,7 @@ impl Sources {
         Ok(match home {
             Home::Unconfined(_) => Vec::new(),
             _ => match self.tree(home) {
-                Some(tree) => walk_matches(tree.as_ref(), &NormPath::root(), pattern, origin)?,
+                Some(tree) => walk_matches(self.host.as_ref(), tree.as_ref(), pattern, origin)?,
                 None => Vec::new(),
             },
         })
@@ -667,7 +667,7 @@ impl Sources {
         };
         let relatives: Vec<String> = if parsed.patterns {
             let pattern = parse_segments(&parsed.path);
-            let found = walk_matches(from.tree.as_ref(), &NormPath::root(), &pattern, origin)?;
+            let found = walk_matches(self.host.as_ref(), from.tree.as_ref(), &pattern, origin)?;
             if found.is_empty() && !rule.is_some_and(|rule| rule.allow_empty) {
                 return Err(unresolved(
                     expression,
@@ -882,102 +882,163 @@ fn join_pattern(start: &str, rest: &str) -> Option<Vec<Segment>> {
     Some(pattern)
 }
 
-/// Every file under `dir` of `tree` whose path from the tree's root
-/// `pattern` matches, in portable-path-byte order. Linked directories
-/// are not walked; a directory that cannot be read fails closed
-/// (`KDLITH-SRC001`).
+/// Every file of `tree` whose path from the tree's root `pattern`
+/// matches, in portable-path-byte order. A directory a literal segment
+/// names is followed through a link, as the host follows it, even one
+/// that leaves the tree (read through `host`): a match there is taken,
+/// so that locating it in a confined source reports the escape
+/// (`KDLITH-LOC002`), and an unconfined definition document reads it.
+/// A directory a pattern or a doublestar reaches is not followed
+/// through a link, nor one whose name is not UTF-8. A directory that
+/// cannot be read fails closed (`KDLITH-SRC001`).
 fn walk_matches(
+    host: &dyn HostFs,
     tree: &dyn SourceFs,
-    dir: &NormPath,
     pattern: &[Segment],
     origin: &str,
 ) -> Result<Vec<String>, Box<DiagnosticRecord>> {
     let mut found = Vec::new();
-    walk(tree, dir, pattern, &mut found, origin)?;
+    let walk = Walk {
+        host,
+        origin,
+        prefix: String::new(),
+    };
+    walk.walk(tree, &NormPath::root(), pattern, &mut found)?;
     found.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
     found.dedup();
     Ok(found)
 }
 
-/// Take `path` when it names a file, a link to one included; a link that
-/// leaves the source is taken too, so locating it reports the escape.
-fn accept(tree: &dyn SourceFs, path: &NormPath, found: &mut Vec<String>) {
-    match tree.kind(path) {
-        Ok(EntryKind::File) => found.push(path.as_str().to_owned()),
-        Err(error) if error.kind == FsErrorKind::Outside => found.push(path.as_str().to_owned()),
-        _ => {}
-    }
+/// One walk of a pattern through a tree, and through the trees beyond
+/// it a literal segment's link leads to.
+struct Walk<'w> {
+    host: &'w dyn HostFs,
+    origin: &'w str,
+    /// The path, from the walked source's root, of the tree being walked.
+    prefix: String,
 }
 
-/// Take a listed entry when it names a file.
-fn accept_entry(tree: &dyn SourceFs, path: &NormPath, kind: EntryKind, found: &mut Vec<String>) {
-    match kind {
-        EntryKind::File => found.push(path.as_str().to_owned()),
-        EntryKind::Link => accept(tree, path, found),
-        _ => {}
+impl Walk<'_> {
+    /// `path` of the tree being walked, from the source's root.
+    fn spelled(&self, path: &NormPath) -> String {
+        match (self.prefix.as_str(), path.as_str()) {
+            ("", path) => path.to_owned(),
+            (prefix, "") => prefix.to_owned(),
+            (prefix, path) => format!("{prefix}/{path}"),
+        }
     }
-}
 
-fn walk(
-    tree: &dyn SourceFs,
-    dir: &NormPath,
-    rest: &[Segment],
-    found: &mut Vec<String>,
-    origin: &str,
-) -> Result<(), Box<DiagnosticRecord>> {
-    let Some(segment) = rest.first() else {
-        return Ok(());
-    };
-    let further = &rest[1..];
-    match segment {
-        Segment::Literal(text) => {
-            let Ok(next) = dir.child(text) else {
-                return Ok(());
-            };
-            if further.is_empty() {
-                accept(tree, &next, found);
-                return Ok(());
-            }
-            match tree.kind(&next) {
-                Ok(EntryKind::Dir) => walk(tree, &next, further, found, origin),
-                // A link on the way whose target leaves the source is
-                // taken as a candidate, so locating it reports the
-                // escape (`KDLITH-LOC002`) rather than matching nothing.
-                Err(error) if error.kind == FsErrorKind::Outside => {
-                    found.push(next.as_str().to_owned());
-                    Ok(())
-                }
-                _ => Ok(()),
-            }
+    /// What `path` of `tree`, which leaves it, names on the host, links
+    /// followed: its host path, located, with its kind.
+    fn beyond(&self, tree: &dyn SourceFs, path: &NormPath) -> Option<(PathBuf, EntryKind)> {
+        let shown = tree.display(path)?;
+        let located = self.host.locate(&shown).ok()?;
+        let kind = self.host.file_kind(&located).ok()?;
+        Some((located, kind))
+    }
+
+    /// Take `path` when it names a file, a link to one included, inside
+    /// the tree or beyond it.
+    fn accept(&self, tree: &dyn SourceFs, path: &NormPath, found: &mut Vec<String>) {
+        let file = match tree.kind(path) {
+            Ok(kind) => kind == EntryKind::File,
+            Err(error) if error.kind == FsErrorKind::Outside => self
+                .beyond(tree, path)
+                .is_some_and(|(_, kind)| kind == EntryKind::File),
+            Err(_) => false,
+        };
+        if file {
+            found.push(self.spelled(path));
         }
-        Segment::Doublestar => {
-            walk(tree, dir, further, found, origin)?;
-            let entries = read_dir(tree, dir, origin)?;
-            if further.is_empty() {
-                for (child, kind, _) in &entries {
-                    accept_entry(tree, child, *kind, found);
-                }
-            }
-            for (child, kind, _) in &entries {
-                if *kind == EntryKind::Dir {
-                    walk(tree, child, rest, found, origin)?;
-                }
-            }
-            Ok(())
+    }
+
+    /// Take a listed entry when it names a file.
+    fn accept_entry(
+        &self,
+        tree: &dyn SourceFs,
+        path: &NormPath,
+        kind: EntryKind,
+        found: &mut Vec<String>,
+    ) {
+        match kind {
+            EntryKind::File => found.push(self.spelled(path)),
+            EntryKind::Link => self.accept(tree, path, found),
+            _ => {}
         }
-        Segment::Pattern(text) => {
-            for (child, kind, lossy) in read_dir(tree, dir, origin)? {
-                // A name that is not UTF-8 matches no pattern.
-                if lossy || !matches_pattern(text, child.file_name()) {
-                    continue;
-                }
+    }
+
+    fn walk(
+        &self,
+        tree: &dyn SourceFs,
+        dir: &NormPath,
+        rest: &[Segment],
+        found: &mut Vec<String>,
+    ) -> Result<(), Box<DiagnosticRecord>> {
+        let Some(segment) = rest.first() else {
+            return Ok(());
+        };
+        let further = &rest[1..];
+        match segment {
+            Segment::Literal(text) => {
+                let Ok(next) = dir.child(text) else {
+                    return Ok(());
+                };
                 if further.is_empty() {
-                    accept_entry(tree, &child, kind, found);
-                } else if kind == EntryKind::Dir {
-                    walk(tree, &child, further, found, origin)?;
+                    self.accept(tree, &next, found);
+                    return Ok(());
+                }
+                match tree.kind(&next) {
+                    Ok(EntryKind::Dir) => self.walk(tree, &next, further, found),
+                    // A directory link on the way that leaves the tree
+                    // is walked where it leads, as the host follows it.
+                    Err(error) if error.kind == FsErrorKind::Outside => {
+                        match self.beyond(tree, &next) {
+                            Some((located, EntryKind::Dir)) => {
+                                let walk = Walk {
+                                    host: self.host,
+                                    origin: self.origin,
+                                    prefix: self.spelled(&next),
+                                };
+                                let beyond = self.host.tree(&located);
+                                walk.walk(beyond.as_ref(), &NormPath::root(), further, found)
+                            }
+                            _ => Ok(()),
+                        }
+                    }
+                    _ => Ok(()),
                 }
             }
-            Ok(())
+            Segment::Doublestar => {
+                self.walk(tree, dir, further, found)?;
+                let entries = read_dir(tree, dir, self.origin)?;
+                if further.is_empty() {
+                    for (child, kind, _) in &entries {
+                        self.accept_entry(tree, child, *kind, found);
+                    }
+                }
+                for (child, kind, lossy) in &entries {
+                    // A directory whose name is not UTF-8 is not walked:
+                    // no path under it can be spelled.
+                    if *kind == EntryKind::Dir && !lossy {
+                        self.walk(tree, child, rest, found)?;
+                    }
+                }
+                Ok(())
+            }
+            Segment::Pattern(text) => {
+                for (child, kind, lossy) in read_dir(tree, dir, self.origin)? {
+                    // A name that is not UTF-8 matches no pattern.
+                    if lossy || !matches_pattern(text, child.file_name()) {
+                        continue;
+                    }
+                    if further.is_empty() {
+                        self.accept_entry(tree, &child, kind, found);
+                    } else if kind == EntryKind::Dir {
+                        self.walk(tree, &child, further, found)?;
+                    }
+                }
+                Ok(())
+            }
         }
     }
 }
