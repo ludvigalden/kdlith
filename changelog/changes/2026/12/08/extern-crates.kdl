@@ -1,0 +1,29 @@
+change extern-crates {
+    summary "Generate a host crate that reuses a used schema's generated types"
+    category added
+    impact public
+    touches "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/codegen" "pkg/rs/cli" \
+            "input:fixtures"
+    commit "2934ea177a5649da8f16773b8fb6d426b4531c39"
+    commit "f9f3f9799ec78c0013db1461f5e8f2b9b03b4aaf"
+    commit "b7a40474d4410cc5b70f6ff26523fffb04b0da05"
+    commit "92bc03789f4eb00d92ed472926a83a26931b2e36"
+    commit "d2b287a6f98a04a3efbad40c7b016fdfad0a9e20"
+    commit "672ccdb7edc5039246bc29b3d0a95c85f019c170"
+    detail """
+        gen schema takes --extern NS=CRATE and --extern-path NS=DIR for a typed use: \
+        the generated crate depends on the used schema's own generated crate, once per \
+        package, and re-exports its types under namespace-prefixed aliases instead of \
+        generating copies. The manifest records #@ use NS version= digest= lines, so \
+        gen --check reports drift in the used schema, and the generated reader refuses \
+        up front, with KDLITH-GEN003, a used schema whose definition digest differs \
+        from the one its types were generated from. The consumer supplies the used \
+        schema's text at run time. New codes KDLITH-GEN010 (the extern crate's \
+        manifest records another name, version or digest) and GEN011 (the crate is not \
+        found); --record-digest makes a generated crate record the digest GEN010 \
+        compares, and --crate-version VER or workspace sets the generated crate's \
+        version. A reused type whose own name another type shares, or one inside an \
+        inline union, is refused at generation. GEN012 now applies only to a typed use \
+        without --extern.
+        """
+}
