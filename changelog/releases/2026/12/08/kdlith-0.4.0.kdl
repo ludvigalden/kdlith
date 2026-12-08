@@ -1,0 +1,11 @@
+release kdlith version="0.4.0" channel=stable {
+    summary "Sources through host filesystems, stdin and WASI"
+    paragraph """
+        Every source is read through a filesystem a host can replace, so kdlith reads \
+        in memory and on wasm32-wasip1. A data document can come from stdin. fmt \
+        writes one canonical layout. HostFs is a new trait.
+        """
+    includes cli-codegen-feature dir-source-not-noted fmt-auto fmt-canonical-layout \
+            fmt-symlink opt-in-local-patch schema-layout-rules source-backings \
+            stdin-anchored-documents wasi-cli-fixes
+}
