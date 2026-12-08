@@ -6,11 +6,12 @@ use kdlith_engine::Handler;
 use super::Item;
 use crate::types::{
     DocumentRule, LayoutRule, LocationsRule, ProfileDef, ReferenceDef, ResolutionPolicyDef,
-    SecretProvider,
+    SchemaUse, SecretProvider,
 };
 
 pub(crate) const HANDLERS: &[Handler<Item>] = &[
     Handler::record::<DocumentRule>(),
+    Handler::record::<SchemaUse>(),
     Handler::declaration::<ProfileDef>(),
     Handler::record::<LayoutRule>(),
     Handler::record::<LocationsRule>(),

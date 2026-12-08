@@ -186,6 +186,31 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+const TYPED_USE: &str = "KDLITH-GEN012";
+
+/// The refusal of a definition that reuses a used schema's type: a
+/// generated crate cannot carry one until it links the used schema's
+/// own crate, which no flag names yet (`KDLITH-GEN012`).
+fn typed_use(definition: &Definition) -> Option<DiagnosticRecord> {
+    let decl = definition.uses.iter().find(|decl| decl.typed)?;
+    let namespace = definition.names.resolve(decl.namespace);
+    let (used, name) = match &decl.resolved {
+        Some(resolved) => (
+            resolved.definition.name.clone(),
+            resolved
+                .reused()
+                .next()
+                .map_or("", |sym| definition.names.resolve(sym)),
+        ),
+        None => (decl.path.clone(), ""),
+    };
+    let qualified = format!("{namespace}.{name}");
+    let template = registry::lookup(TYPED_USE).map_or("", |code| code.message_template);
+    let message = registry::render(template, &[&definition.name, &qualified, &used, namespace]);
+    DiagnosticRecord::from_code(TYPED_USE)
+        .map(|record| record.with_message(message).with_origin("codegen"))
+}
+
 const VARIANT_COLLISION: &str = "KDLITH-GEN004";
 
 fn variant_collision(variant: &str, node: &str, other: &str) -> String {
@@ -253,6 +278,11 @@ pub fn generate(
     crate_name: Option<&str>,
     packaging: Packaging,
 ) -> Result<GeneratedTree, Error> {
+    if let Some(record) = typed_use(definition) {
+        return Err(Error::DefinitionRejected {
+            records: vec![record],
+        });
+    }
     let name = crate_name
         .map(str::to_owned)
         .unwrap_or_else(|| default_crate_name(definition));

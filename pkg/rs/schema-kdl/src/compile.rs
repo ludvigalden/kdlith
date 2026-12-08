@@ -13,10 +13,10 @@ use kdlith_engine::{
     Extensions, FieldBindingInput, FieldInput, FormatInput, GroupInput, IdentityInput, ImportInput,
     LayoutInput, Located, LocationsInput, MatchRuleInput, MemberInput, NodeAnnotationInput,
     NodeInput, OpenWorldInput, ParsedDocument, PathValueInput, ProfileInput, ProviderInput,
-    QualifierInput, ReadOptions, ReferenceInput, ResolutionInput, SequenceInput, SlotInput,
-    SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, TypedItem,
-    ValidatorInput, VariantInput, check_reserved_name_with, compile_meta_schema,
-    compile_meta_schema_input, compile_schema_input,
+    QualifierInput, ReadOptions, ReferenceInput, ResolutionInput, SchemaUses, SequenceInput,
+    SlotInput, SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, TypedItem,
+    UseEntry, UseInput, UseMode, ValidatorInput, VariantInput, check_reserved_name_with,
+    compile_meta_schema, compile_meta_schema_input, compile_schema_input_with_uses,
 };
 use kdlith_runtime::Repeated;
 
@@ -24,7 +24,7 @@ use crate::processors::{Item, reader};
 use crate::types::{
     AnnotationDef, AssetType, ChildRule, CodecType, Condition, Constraint, DefaultSpec,
     DocumentRule, Effect, EnumType, FieldBinding, LayoutRule, LocationsRule, MapType, MatchRule,
-    NodeDef, NodeGroupDef, ObjectType, ProfileDef, ReferenceDef, ResolutionPolicyDef,
+    NodeDef, NodeGroupDef, ObjectType, ProfileDef, ReferenceDef, ResolutionPolicyDef, SchemaUse,
     SecretProvider, Source, StringType, UnionType,
 };
 
@@ -120,7 +120,8 @@ pub fn load_schema(
 
 /// Load a schema definition as [`load_schema`] does, resolving the
 /// documents' own import locations under `options`: its project root
-/// and the named sources `$name/` locations address.
+/// and the named sources `$name/` locations address. The uses a type
+/// expression names resolve as [`load_schema_with_uses`] resolves them.
 pub fn load_schema_with(
     meta_schema: &Definition,
     entries: &[&Path],
@@ -128,8 +129,41 @@ pub fn load_schema_with(
     scope: CheckScope,
     options: ReadOptions,
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
+    load_schema_with_uses(
+        meta_schema,
+        entries,
+        extensions,
+        scope,
+        options,
+        UseMode::Referenced,
+    )
+}
+
+/// Load a schema definition as [`load_schema_with`] does, resolving the
+/// uses `mode` selects: each used schema is located in the use source
+/// set (`options`, with the `kdlith.lock` beside the first entry when
+/// they name none), read through this processor, and compiled as its
+/// own definition under `meta_schema`.
+pub fn load_schema_with_uses(
+    meta_schema: &Definition,
+    entries: &[&Path],
+    extensions: &Extensions,
+    scope: CheckScope,
+    options: ReadOptions,
+    mode: UseMode,
+) -> Result<Definition, Vec<DiagnosticRecord>> {
+    let first = entries.first().copied();
+    let uses = options.for_uses(first);
     let input = gather(meta_schema, Entries::Paths(entries), scope, options)?;
-    compile_schema_input(meta_schema, &input, extensions, scope)
+    let gather_use = |entry: &UseEntry, options: &ReadOptions| {
+        gather(meta_schema, Entries::Use(entry), scope, options.clone())
+    };
+    let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
+    if let Some(first) = first {
+        let shown = first.display().to_string();
+        resolver = resolver.with_root(shown.clone(), shown);
+    }
+    compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
 }
 
 /// Load a schema definition as [`load_schema`] does, over documents
@@ -155,15 +189,23 @@ pub fn load_schema_sources_with(
     scope: CheckScope,
     options: ReadOptions,
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
+    let uses = options.for_uses(None);
     let input = gather(meta_schema, Entries::Sources(sources), scope, options)?;
-    compile_schema_input(meta_schema, &input, extensions, scope)
+    let gather_use = |entry: &UseEntry, options: &ReadOptions| {
+        gather(meta_schema, Entries::Use(entry), scope, options.clone())
+    };
+    let mode = UseMode::Referenced;
+    let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
+    compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
 }
 
-/// The documents a load reads: entry files, or documents held in memory.
+/// The documents a load reads: entry files, documents held in memory,
+/// or the root document of a used schema.
 #[derive(Clone, Copy)]
 enum Entries<'a> {
     Paths(&'a [&'a Path]),
     Sources(&'a [kdlith_engine::Source]),
+    Use(&'a UseEntry),
 }
 
 /// Read `entries` through the typed reader over `meta_schema`, collecting
@@ -188,6 +230,8 @@ fn gather(
         (CheckScope::Local, Entries::Sources(sources)) => {
             typed.read_sources_local(sources, &mut sink)
         }
+        // A used schema is read whole, whatever the using load's scope.
+        (_, Entries::Use(entry)) => typed.read_use(entry, &mut sink),
         _ => return Err(vec![broken_contract("an unknown checking scope")]),
     };
     let broken = match read {
@@ -300,6 +344,22 @@ fn take(item: TypedItem<Item>, input: &mut Gathering, records: &mut Vec<Diagnost
                 input,
                 records,
                 Some(Construct::Layout(layout_input(&rule))),
+                span,
+            ),
+            // A schema use is a record: a statement about another schema,
+            // which the compiler resolves when a type names its namespace.
+            Item::SchemaUse(SchemaUse {
+                path,
+                namespace,
+                version,
+            }) => push(
+                input,
+                records,
+                Some(Construct::Use(UseInput {
+                    path: path.as_str().to_owned(),
+                    namespace: namespace.as_str().to_owned(),
+                    version,
+                })),
                 span,
             ),
             // A record of any other type is a reader contract this loader
@@ -684,7 +744,8 @@ fn declaration(value: Item) -> Option<Construct> {
         Item::DocumentRule(_)
         | Item::SourceContextDef(_)
         | Item::LocationsRule(_)
-        | Item::LayoutRule(_) => return None,
+        | Item::LayoutRule(_)
+        | Item::SchemaUse(_) => return None,
     };
     Some(construct)
 }

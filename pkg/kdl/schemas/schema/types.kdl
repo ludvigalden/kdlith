@@ -40,7 +40,8 @@ schema schema version="0" {
         // built-in scalar, or one of the constructors in TypeConstructor,
         // for example "optional<String>" or "map<Locale, String>". Fields
         // are required unless their type is optional<T>; absence, null,
-        // and an empty list are distinct states.
+        // and an empty list are distinct states. A type a schema uses is
+        // named NAMESPACE.TypeName, the namespace being the use's as=.
         string TypeExpression {
             validator type-expression version="0"
         }

@@ -9,7 +9,7 @@ pub mod types;
 
 pub use compile::{
     load_meta_schema, load_meta_schema_sources, load_schema, load_schema_sources,
-    load_schema_sources_with, load_schema_with, seed,
+    load_schema_sources_with, load_schema_with, load_schema_with_uses, seed,
 };
 pub use kdlith_engine::{
     ContributionResolver, LAYERED, Layered, ResolutionCall, SharedContributionResolver,
