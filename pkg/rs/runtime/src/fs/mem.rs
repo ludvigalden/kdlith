@@ -223,6 +223,12 @@ impl HostFs for MemFs {
         }
     }
 
+    fn read_file_prefix(&self, path: &Path, max: u64) -> Result<Vec<u8>, FsError> {
+        let mut bytes = self.read_file(path)?;
+        bytes.truncate(usize::try_from(max).unwrap_or(usize::MAX));
+        Ok(bytes)
+    }
+
     fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError> {
         let key = self.host_key(path);
         self.kind_of(&key)

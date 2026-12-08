@@ -155,15 +155,82 @@ fn a_linked_directory_outside_the_tree_is_refused() {
     }
 }
 
+/// Each backing's failure on `relative`: its kind and message.
+fn failure(fs: &dyn SourceFs, relative: &str) -> (FsErrorKind, String) {
+    let error = fs.read(&path(relative)).unwrap_err();
+    (error.kind, error.message)
+}
+
 #[test]
-fn a_link_loop_fails() {
+fn a_link_loop_fails_as_the_host_fails_it() {
     let (_scratch, tree) = layout();
-    for (name, fs) in backings(&tree) {
-        assert!(fs.read(&path("loop1")).is_err(), "{name}: read loop1");
+    let [(_, std), (_, preopen)] = backings(&tree);
+    let native = failure(std.as_ref(), "loop1");
+    assert_eq!(native.0, FsErrorKind::Other, "{}", native.1);
+    assert_eq!(failure(preopen.as_ref(), "loop1"), native);
+}
+
+#[test]
+fn a_dangling_link_out_of_the_tree_is_missing() {
+    let (_scratch, tree) = layout();
+    symlink("../../nope", tree.join("dangling")).unwrap();
+    let [(_, std), (_, preopen)] = backings(&tree);
+    let native = failure(std.as_ref(), "dangling");
+    assert_eq!(native.0, FsErrorKind::NotFound, "{}", native.1);
+    assert_eq!(
+        failure(preopen.as_ref(), "dangling").0,
+        FsErrorKind::NotFound
+    );
+}
+
+#[test]
+fn a_dotdot_after_a_missing_component_fails_as_the_host_fails_it() {
+    let (_scratch, tree) = layout();
+    // `abs` leads out of the tree; a `..` after a component that is not
+    // there, or that is not a directory, must not reach it.
+    symlink("nope/../abs", tree.join("via-missing")).unwrap();
+    symlink("file.kdl/zz/../../abs", tree.join("via-file")).unwrap();
+    let [(_, std), (_, preopen)] = backings(&tree);
+    for relative in ["via-missing", "via-file"] {
+        let native = failure(std.as_ref(), relative);
+        assert_ne!(native.0, FsErrorKind::Outside, "{relative}: {}", native.1);
+        let wasi = failure(preopen.as_ref(), relative);
+        assert_eq!(wasi.0, native.0, "{relative}: {} / {}", wasi.1, native.1);
+        assert!(preopen.kind(&path(relative)).is_err(), "{relative}");
+        assert_eq!(preopen.size(&path(relative)), None, "{relative}");
     }
-    let preopen = PreopenFs::new(&tree);
-    let error = preopen.read(&path("loop1")).unwrap_err();
-    assert_eq!(error.kind, FsErrorKind::Outside, "{}", error.message);
+    assert_eq!(
+        failure(preopen.as_ref(), "via-missing").0,
+        FsErrorKind::NotFound
+    );
+}
+
+#[test]
+fn a_host_locates_a_path_through_its_links() {
+    let (scratch, tree) = layout();
+    let base = scratch.0.clone();
+    symlink(base.join("a"), base.join("alink")).unwrap();
+    symlink("../a/tree/file.kdl", base.join("a/back")).unwrap();
+    let spellings = [
+        tree.join("file.kdl"),
+        tree.join("alias"),
+        tree.join("dir/back"),
+        tree.join("dirlink/../file.kdl"),
+        base.join("alink/tree/alias"),
+        base.join("a/back"),
+    ];
+    for spelling in &spellings {
+        let wasi = super::PreopenHost.locate(spelling).unwrap();
+        let native = StdHost.locate(spelling).unwrap();
+        assert_eq!(wasi, native, "{}", spelling.display());
+        assert_eq!(wasi, tree.join("file.kdl"), "{}", spelling.display());
+    }
+    // A loop and a missing path fail as natively.
+    let wasi = super::PreopenHost.locate(&tree.join("loop1")).unwrap_err();
+    let native = StdHost.locate(&tree.join("loop1")).unwrap_err();
+    assert_eq!(wasi, native);
+    let wasi = super::PreopenHost.locate(&tree.join("nope")).unwrap_err();
+    assert_eq!(wasi.kind, FsErrorKind::NotFound);
 }
 
 #[test]
@@ -286,5 +353,22 @@ fn a_session_locates_through_its_own_host() {
     assert_eq!(
         session.get(part).unwrap().path,
         PathBuf::from("/held/part.kdl")
+    );
+}
+
+#[test]
+fn a_bounded_read_stops_at_its_bound() {
+    // A device that never ends is read no further than the bound.
+    let zero = Path::new("/dev/zero");
+    assert_eq!(StdHost.read_file_prefix(zero, 7).unwrap(), vec![0u8; 7]);
+    assert_eq!(
+        super::PreopenHost.read_file_prefix(zero, 3).unwrap(),
+        vec![0u8; 3]
+    );
+    let mut mem = MemFs::new();
+    mem.insert("/f.kdl", b"abcdef");
+    assert_eq!(
+        mem.read_file_prefix(Path::new("/f.kdl"), 4).unwrap(),
+        b"abcd"
     );
 }

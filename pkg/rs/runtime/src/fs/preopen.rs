@@ -4,23 +4,169 @@
 //! backing never lets the host follow a link: it resolves every link on
 //! the way itself, splicing its target in place of the link and
 //! checking each component that results, and hands the host a path
-//! that holds no link. A target that is absolute, a `..` that leaves
-//! the tree's root, or a chain longer than [`MAX_LINK_HOPS`] fails
-//! closed as leaving the tree, so a native and a WASI reading report
-//! the same escape.
+//! that holds no link. A target that is absolute or a `..` that leaves
+//! the tree's root fails closed as leaving the tree, so a native and a
+//! WASI reading report the same escape; where the host would find
+//! nothing there, or loop (a chain longer than [`MAX_LINK_HOPS`]), it
+//! reports what a native reading reports. One shape differs: a link
+//! that leaves the tree and comes back into it is refused here, where
+//! a native reading, comparing real paths, follows it.
 
 use std::collections::VecDeque;
+use std::ffi::OsString;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use super::{
-    DirEntry, EntryKind, FsError, HostFs, NormPath, SourceFs, followed_kind, lexical, list_dir,
-    std_file_kind, std_file_size, std_read_file,
+    DirEntry, EntryKind, FsError, FsErrorKind, HostFs, NormPath, SourceFs, followed_kind, list_dir,
+    std_file_kind, std_file_size, std_read_file, std_read_file_prefix,
 };
 
 /// The most links one path resolves through, as a host bounds a chain
 /// (Linux's `MAXSYMLINKS`).
 pub const MAX_LINK_HOPS: usize = 40;
+
+/// The error a host gives a path that resolves through too many links
+/// (`ELOOP`), in the host's own words.
+fn loop_error() -> FsError {
+    #[cfg(target_os = "linux")]
+    let error = std::io::Error::from_raw_os_error(40);
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd"))]
+    let error = std::io::Error::from_raw_os_error(62);
+    #[cfg(target_os = "wasi")]
+    let error = std::io::Error::from_raw_os_error(32);
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "wasi"
+    )))]
+    let error = std::io::Error::other("too many levels of symbolic links");
+    FsError::from(error)
+}
+
+/// Why resolving a path's links stopped short of a path.
+enum Stop {
+    /// What the host reports for the path: a component missing or not a
+    /// directory under a later `..`, or a link that cannot be read.
+    Error(FsError),
+    /// More than [`MAX_LINK_HOPS`] links.
+    Loop,
+    /// A confined resolution leaves its root: at the host path `at`,
+    /// with the rest of the path after it.
+    Leaves { at: PathBuf },
+}
+
+/// The components of a path as names and `..`, the root and `.` left
+/// out.
+fn names(path: &Path) -> impl Iterator<Item = OsString> + '_ {
+    path.components().filter_map(|component| match component {
+        Component::Normal(name) => Some(name.to_owned()),
+        Component::ParentDir => Some(OsString::from("..")),
+        Component::CurDir | Component::RootDir | Component::Prefix(_) => None,
+    })
+}
+
+/// Resolve every link of `pending`, read from the directory `root`
+/// (itself holding no link), as the kernel resolves a path: a link's
+/// target replaces it and is resolved in turn, a `..` takes back the
+/// component before it, and one after a missing component, or after
+/// one that is not a directory, fails as the kernel fails it. The
+/// result holds no link. `confine`: a `..` past `root` or an absolute
+/// target leaves it ([`Stop::Leaves`]); otherwise `root` is the host's
+/// root, where `..` stays and an absolute target starts over.
+fn resolve_links(
+    root: &Path,
+    mut pending: VecDeque<OsString>,
+    confine: bool,
+    hops: &mut usize,
+) -> Result<PathBuf, Stop> {
+    let mut resolved: Vec<OsString> = Vec::new();
+    // Once a component is missing or not a directory, nothing under it
+    // can be a link: the rest is resolved lexically, and a `..` fails as
+    // the lookup of that component failed.
+    let mut missing: Option<FsError> = None;
+    let at = |resolved: &[OsString]| {
+        let mut path = root.to_path_buf();
+        path.extend(resolved);
+        path
+    };
+    while let Some(segment) = pending.pop_front() {
+        if segment.is_empty() || segment == "." {
+            continue;
+        }
+        if segment == ".." {
+            if let Some(error) = &missing {
+                return Err(Stop::Error(error.clone()));
+            }
+            if resolved.pop().is_none() && confine {
+                let mut at = root.join("..");
+                at.extend(pending);
+                return Err(Stop::Leaves { at });
+            }
+            continue;
+        }
+        if missing.is_some() {
+            resolved.push(segment);
+            continue;
+        }
+        let path = at(&resolved).join(&segment);
+        let meta = match std::fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            Err(error) => {
+                missing = Some(error.into());
+                resolved.push(segment);
+                continue;
+            }
+        };
+        if !meta.file_type().is_symlink() {
+            resolved.push(segment);
+            continue;
+        }
+        *hops += 1;
+        if *hops > MAX_LINK_HOPS {
+            return Err(Stop::Loop);
+        }
+        let target = std::fs::read_link(&path).map_err(|error| Stop::Error(error.into()))?;
+        if target.has_root() {
+            if confine {
+                let mut at = target;
+                at.extend(pending);
+                return Err(Stop::Leaves { at });
+            }
+            resolved.clear();
+        }
+        let spliced: Vec<OsString> = names(&target).collect();
+        for name in spliced.into_iter().rev() {
+            pending.push_front(name);
+        }
+    }
+    Ok(at(&resolved))
+}
+
+/// A host path with its links resolved, as a real path is given: a
+/// relative path is read from the working directory, and a path that
+/// names nothing fails.
+fn host_resolved(path: &Path, hops: &mut usize) -> Result<PathBuf, FsError> {
+    let path = match std::env::current_dir() {
+        Ok(dir) if path.is_relative() => dir.join(path),
+        _ => path.to_path_buf(),
+    };
+    let root = path
+        .ancestors()
+        .last()
+        .map_or_else(|| PathBuf::from("/"), Path::to_path_buf);
+    match resolve_links(&root, names(&path).collect(), false, hops) {
+        Ok(resolved) => {
+            std::fs::symlink_metadata(&resolved)?;
+            Ok(resolved)
+        }
+        Err(Stop::Error(error)) => Err(error),
+        Err(Stop::Loop) => Err(loop_error()),
+        Err(Stop::Leaves { .. }) => Err(FsError::other("a host path cannot leave the host")),
+    }
+}
 
 /// One tree of the host's files read through `std::fs` without
 /// resolving real paths, which `wasm32-wasip1` cannot: every link on
@@ -37,71 +183,28 @@ impl PreopenFs {
 
     /// The host path of `relative` with every link on the way resolved
     /// under the root, so that the path holds no link: the one the
-    /// operation is then handed.
+    /// operation is then handed. A path that leaves the root is
+    /// refused as leaving it, unless the host would find nothing there
+    /// or loop, which it reports as a native reading does.
     fn confined(&self, relative: &NormPath) -> Result<PathBuf, FsError> {
-        let outside =
-            |why: &str| FsError::outside(format!("{} {why}", relative.under(&self.root).display()));
-        let mut pending: VecDeque<String> = relative.segments().map(str::to_owned).collect();
-        let mut resolved: Vec<String> = Vec::new();
         let mut hops = 0usize;
-        // Once a component is missing, the rest is resolved lexically
-        // alone: nothing under it can be a link.
-        let mut absent = false;
-        while let Some(segment) = pending.pop_front() {
-            match segment.as_str() {
-                "" | "." => continue,
-                ".." => {
-                    if resolved.pop().is_none() {
-                        return Err(outside("resolves through a link out of its tree"));
-                    }
-                    continue;
+        let pending = relative.segments().map(OsString::from).collect();
+        match resolve_links(&self.root, pending, true, &mut hops) {
+            Ok(path) => Ok(path),
+            Err(Stop::Error(error)) => Err(error),
+            Err(Stop::Loop) => Err(loop_error()),
+            Err(Stop::Leaves { at }) => {
+                let outside = FsError::outside(format!(
+                    "{} resolves through a link out of its tree",
+                    relative.under(&self.root).display()
+                ));
+                match host_resolved(&at, &mut hops) {
+                    Err(error) if error.kind == FsErrorKind::NotFound => Err(error),
+                    Err(error) if error.message == loop_error().message => Err(error),
+                    _ => Err(outside),
                 }
-                _ => {}
-            }
-            if absent {
-                resolved.push(segment);
-                continue;
-            }
-            let mut path = self.root.clone();
-            path.extend(&resolved);
-            path.push(&segment);
-            let Ok(meta) = std::fs::symlink_metadata(&path) else {
-                // What is not there is reported by the operation itself,
-                // on a path that holds no link.
-                absent = true;
-                resolved.push(segment);
-                continue;
-            };
-            if !meta.file_type().is_symlink() {
-                resolved.push(segment);
-                continue;
-            }
-            hops += 1;
-            if hops > MAX_LINK_HOPS {
-                return Err(outside("resolves through too many links"));
-            }
-            let target = std::fs::read_link(&path)?;
-            let mut spliced = Vec::new();
-            for component in target.components() {
-                match component {
-                    Component::Normal(name) => match name.to_str() {
-                        Some(name) => spliced.push(name.to_owned()),
-                        None => return Err(outside("is a link whose target is not UTF-8")),
-                    },
-                    Component::CurDir => {}
-                    Component::ParentDir => spliced.push("..".to_owned()),
-                    Component::RootDir | Component::Prefix(_) => {
-                        return Err(outside("is a link whose target is absolute"));
-                    }
-                }
-            }
-            for name in spliced.into_iter().rev() {
-                pending.push_front(name);
             }
         }
-        let mut path = self.root.clone();
-        path.extend(&resolved);
-        Ok(path)
     }
 }
 
@@ -132,21 +235,16 @@ impl SourceFs for PreopenFs {
     }
 }
 
-/// The WASI host: a path is located lexically, from the working
-/// directory when it is relative, and a directory opens as a
+/// The WASI host: a path is located with its links resolved component
+/// by component, as a native host gives its real path (from the
+/// working directory when it is relative), and a directory opens as a
 /// [`PreopenFs`].
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PreopenHost;
 
 impl HostFs for PreopenHost {
     fn locate(&self, path: &Path) -> Result<PathBuf, FsError> {
-        let path = match std::env::current_dir() {
-            Ok(dir) if path.is_relative() => dir.join(path),
-            _ => path.to_path_buf(),
-        };
-        let path = lexical(&path);
-        std::fs::metadata(&path)?;
-        Ok(path)
+        host_resolved(path, &mut 0)
     }
 
     fn tree(&self, located: &Path) -> Arc<dyn SourceFs> {
@@ -155,6 +253,10 @@ impl HostFs for PreopenHost {
 
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
         std_read_file(path)
+    }
+
+    fn read_file_prefix(&self, path: &Path, max: u64) -> Result<Vec<u8>, FsError> {
+        std_read_file_prefix(path, max)
     }
 
     fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError> {

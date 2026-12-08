@@ -319,6 +319,11 @@ pub trait HostFs: Send + Sync {
     /// overrides file) is read by its own path, whatever its name.
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError>;
 
+    /// At most the first `max` bytes of the host file `path`, read
+    /// without reading the rest: a device or a pipe that never ends
+    /// is read no further.
+    fn read_file_prefix(&self, path: &Path, max: u64) -> Result<Vec<u8>, FsError>;
+
     /// What the host path `path` names, links followed.
     fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError>;
 
@@ -432,6 +437,15 @@ fn list_dir(dir: &Path) -> Result<Vec<DirEntry>, FsError> {
 /// WASI hosts read a path the invocation names.
 fn std_read_file(path: &Path) -> Result<Vec<u8>, FsError> {
     Ok(std::fs::read(path)?)
+}
+
+fn std_read_file_prefix(path: &Path, max: u64) -> Result<Vec<u8>, FsError> {
+    use std::io::Read as _;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(max)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 fn std_file_kind(path: &Path) -> Result<EntryKind, FsError> {

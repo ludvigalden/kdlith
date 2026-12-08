@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use super::{
     DirEntry, EntryKind, FsError, HostFs, NormPath, SourceFs, followed_kind, list_dir,
-    std_file_kind, std_file_size, std_read_file,
+    std_file_kind, std_file_size, std_read_file, std_read_file_prefix,
 };
 
 /// One tree of the host's files read through `std::fs`. Its root is a
@@ -83,6 +83,10 @@ impl HostFs for StdHost {
 
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
         std_read_file(path)
+    }
+
+    fn read_file_prefix(&self, path: &Path, max: u64) -> Result<Vec<u8>, FsError> {
+        std_read_file_prefix(path, max)
     }
 
     fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError> {
