@@ -72,11 +72,34 @@ fn fx_kdlith_embedded(argv: &[OsString]) -> ExitCode {
     }
     match mem_host(&rest) {
         Ok((host, rest)) => {
+            // The run's working directory is an empty one, so a relative
+            // path read past the backing finds nothing either; a command
+            // with disk access of the CLI's own (a write, the state
+            // store) stays in the copy, its reads caught on absolute
+            // paths alone.
+            let words: Vec<String> = rest
+                .iter()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect();
+            let empty = if crate::outcome::own_disk_access(&words).is_some() {
+                None
+            } else {
+                match away_from_the_copy() {
+                    Ok(empty) => Some(empty),
+                    Err(message) => {
+                        eprintln!("{EMBEDDED_HELPER}: {message}");
+                        return ExitCode::from(3);
+                    }
+                }
+            };
             let command = std::iter::once(OsString::from("kdlith")).chain(rest);
-            kdlith_runtime::fs::with_default_host(std::sync::Arc::new(host), || {
+            let status = kdlith_runtime::fs::with_default_host(std::sync::Arc::new(host), || {
                 kdlith_cli::run_with_sources(command, sources)
-            })
-            .into()
+            });
+            if let Some(empty) = empty {
+                let _ = std::fs::remove_dir_all(&empty);
+            }
+            status.into()
         }
         Err(message) => {
             eprintln!("{EMBEDDED_HELPER}: {message}");
@@ -149,6 +172,22 @@ fn mem_host(args: &[OsString]) -> Result<(kdlith_runtime::MemFs, Vec<OsString>),
         mount_dir(&mut host, &prefix, mount)?;
     }
     Ok((host, moved))
+}
+
+/// Make a fresh empty directory the working directory, and return it:
+/// the scenario's copy is read through the backing alone.
+fn away_from_the_copy() -> Result<PathBuf, String> {
+    let empty = std::env::temp_dir().join(format!("kdlith-fx-mem-cwd-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&empty);
+    std::fs::create_dir(&empty)
+        .and_then(|()| std::env::set_current_dir(&empty))
+        .map_err(|e| {
+            format!(
+                "cannot leave the scenario copy for {}: {e}",
+                empty.display()
+            )
+        })?;
+    Ok(empty)
 }
 
 /// The root a `--fx-mem` run's files are held under: a directory that

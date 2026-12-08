@@ -532,6 +532,33 @@ pub(crate) fn mem_excluded(dir: &Path) -> Option<&'static str> {
     None
 }
 
+/// Why a run's command does disk access of the CLI's own, which the
+/// host backing does not serve (it reads; it does not write or keep a
+/// store), so the `--fx-fs mem` run stays in the scenario's copy:
+/// `fmt` rewrites the files it formats in place, `gen` writes a crate
+/// and reads the workspace it writes into, `--state` is the cache and
+/// snapshot store, and `--output` the file an export writes.
+pub(crate) fn own_disk_access(args: &[String]) -> Option<&'static str> {
+    match args.first().map(String::as_str) {
+        Some("fmt") => {
+            return Some("fmt reads and rewrites its files on disk, outside the backing");
+        }
+        Some("gen") => return Some("gen writes a crate on disk, outside the backing"),
+        _ => {}
+    }
+    let named = |option: &str| {
+        args.iter()
+            .any(|arg| arg == option || arg.starts_with(&format!("{option}=")))
+    };
+    if named("--state") {
+        return Some("the --state store is read and written on disk, outside the backing");
+    }
+    if named("--output") {
+        return Some("--output writes its file on disk, outside the backing");
+    }
+    None
+}
+
 /// Whether a file of the scenario pins the host's error text for a
 /// read the backing makes: the in-memory backing reports a missing
 /// file in words of its own. A cache diagnostic (`KDLITH-CAC…`) is the

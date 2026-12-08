@@ -182,8 +182,15 @@ materialized copy, the committed `pkg/kdl` corpus, and every directory
 an argument names outside the copy are read into memory before kdlith
 starts, held under a root that does not exist on disk
 (`/kdlith-fx-mem-PID`), with the working directory and every absolute
-path an argument names moved under it. A read that skips the backing
-therefore finds nothing and fails the scenario. Each scenario must
+path an argument names moved under it, and the run itself moves to an
+empty directory of its own. A read that skips the backing, by an
+absolute or a relative path, therefore finds nothing and fails the
+scenario. One limit remains: a command with disk access of the CLI's
+own, which the backing does not serve (`fmt`, which rewrites its files
+in place; `gen`, which writes a crate; the `--state` store; an export's
+`--output` file), runs in the scenario's copy, so a read it makes past
+the backing is caught on an absolute path only (`own_disk_access` in
+`src/outcome.rs`). Each scenario must
 pass unchanged, so its streams are byte for byte the native ones. Two
 classes are left out by rule (`mem_excluded` in `src/outcome.rs`) and
 reported as ignored: codegen oracles, which drive cargo and the binary
