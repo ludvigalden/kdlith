@@ -121,11 +121,20 @@ backing a named source.
 
 ## Faults
 
-A location leaving its source is `KDLITH-LOC002`, naming no document
-is `KDLITH-LOC001`, an unregistered `$name` is `KDLITH-LOC003`,
-syntax the governing locations rule does not admit is
-`KDLITH-LOC004`, and an invalid root, source, manifest, or override is
-`KDLITH-LOC005` before any document is read. An origin the store does
+A location leaving its source, by `..` or through a symbolic link
+that resolves outside it, is `KDLITH-LOC002`. On Linux and Android a
+link that replaces a directory or file of the path while it is being
+read is refused the same way rather than followed; on other systems,
+and in the WASI build, a read racing such a replacement can follow
+it, so a source another process writes to while kdlith reads it is
+held inside its source only on Linux and Android. Even there, a real
+directory renamed into the path while it is being read is read by
+its new name: what is read is what is at that path inside the source
+then, not necessarily what was there when the path was checked. A
+location naming no document is `KDLITH-LOC001`, an unregistered
+`$name` is `KDLITH-LOC003`, syntax the governing locations rule does
+not admit is `KDLITH-LOC004`, and an invalid root, source, manifest,
+or override is `KDLITH-LOC005` before any document is read. An origin the store does
 not hold is `KDLITH-LOC006` and a pin its tree does not match
 `KDLITH-LOC007`; an override warns (`KDLITH-LOC009`) and an unpinned
 origin source notes (`KDLITH-LOC010`). An import cycle is `KDLITH-IMP002` and

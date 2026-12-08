@@ -168,10 +168,12 @@ now:
   message and exit 2.
 
 The dependencies build for `wasm32-wasip1`: `regex`, `serde`,
-`serde_json`, `sha2`, and `clap`. `rustix` is not a dependency of the
-engine or the CLI; only the fixture harness uses it, and the harness
-never targets WASI. No `Instant`, `SystemTime`, `libc`, memory
-mapping, file locking, or `rayon` occurs. `kdlith-schema-kdl` itself
+`serde_json`, `sha2`, and `clap`. `rustix` is a dependency of
+`kdlith-runtime` on Linux and Android only, where `StdFs` opens a
+confined path without following a link (item A); the WASI build links
+none of it. The fixture harness also uses it, and never targets
+WASI. No `Instant`, `SystemTime`, `libc`, memory mapping, file
+locking, or `rayon` occurs. `kdlith-schema-kdl` itself
 uses no filesystem; only its build script does, on the host.
 
 `canonical_dir` wraps `fs::canonicalize`. Besides the call sites in the
@@ -360,6 +362,45 @@ wasip1, and refuses a resolution that leaves the tree with
 documented as not a security sandbox. Native and WASI output stay
 byte-identical for every scenario but one holding a link that leaves
 the tree and comes back into it (decision 5).
+
+Each check is followed by an open, and what the open reaches is what
+the guarantee covers:
+
+- `StdFs` on Linux and Android opens the real path its check resolved
+  without following a link. It walks that path from `/` one component
+  at a time, each opened relative to the directory before it with
+  `O_NOFOLLOW` (intermediate directories with `O_PATH`, which needs no
+  permission beyond a lookup's search); a read or a listing opens the
+  last component `O_RDONLY | O_NOFOLLOW`, as `std::fs` opens it, and a
+  kind or a size stats it with `AT_SYMLINK_NOFOLLOW`. A real path holds
+  no link, so on a tree nobody changes the operation reads and fails
+  exactly as `std::fs` by that path does; a link that takes the place
+  of any component between the check and the open (a time-of-check to
+  time-of-use swap) is not followed, and the operation fails with
+  `FsErrorKind::Outside` (`KDLITH-LOC002`, "changed to a link while it
+  was opened"). The guarantee: no file reached through a link the
+  check did not see is read, listed or stat'ed. Not guaranteed: that a
+  directory renamed into the tree's path between the check and the
+  open is the one checked; what is read is whatever is at the real
+  path then, by its own name and inside the root. `identity` opens
+  nothing and stays the check alone. The calls come from `rustix`
+  (`openat`, `fstatat`, `getdents64`), a workspace dependency of
+  `kdlith-runtime` on those targets only.
+- `StdFs` on every other native target (macOS, the BSDs, Windows)
+  opens by the real path after the check, following links: a link
+  swapped into the path between the two is followed and can lead out
+  of the tree. The race needs a writer inside the tree at the moment of
+  the read.
+- `PreopenFs` (WASI) hands the host the link-free path its resolution
+  produced, and the host follows links on it: stable `std` on
+  `wasm32-wasip1` has no `openat` and no `O_NOFOLLOW`, so the open is
+  by path after the check and the same swap is followed. A preopen
+  bounds what the host can reach, which makes the check redundant only
+  for an escape past the preopen; the tree's root is usually below the
+  preopen (the lane preopens `/`, and Node's WASI is not a sandbox), so
+  inside the preopen the check is the only confinement and the race
+  stays open there.
+- `MemFs` has no links and no race.
 
 **Diagnostics.** None new: `KDLITH-LOC001`, `LOC002`, and the
 unreadable-source error stand.
@@ -1041,7 +1082,10 @@ stays open to revision through review of this record.
    sandbox, since documents may be authored by an untrusted agent. One
    shape reads differently: a link that leaves the tree and comes back
    into it (`x -> ../tree/file.kdl`) is refused on WASI, where a native
-   reading, comparing real paths, follows it.
+   reading, comparing real paths, follows it. The resolution and the
+   open are two steps, and the host follows a link on the open: a link
+   swapped in between them is followed, inside the preopen (item A,
+   path confinement).
 6. **`kdlith fmt` with a schema lays out a raw-bound node's header
    canonically and copies its children block from `{` to `}` byte for
    byte.** The header (name, entries, their order and line breaks) is

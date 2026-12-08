@@ -3,9 +3,12 @@
 //! embedded named source, a store tree) is one backing, and a document
 //! is named in it by a normalised path under its root. Resolution is
 //! lexical; the one defence it cannot give, against an escape through a
-//! link, belongs to the backing: [`StdFs`] compares real paths,
+//! link, belongs to the backing: [`StdFs`] compares real paths (and on
+//! Linux and Android opens the real path it checked with no link
+//! followed, so a link swapped in after the check is refused),
 //! [`PreopenFs`] resolves every link itself under the tree's root and
-//! refuses one that leaves it, and [`MemFs`] has no links. A document
+//! refuses one that leaves it (its open, by path, follows a link
+//! swapped in after that), and [`MemFs`] has no links. A document
 //! the invocation names (an entry, a manifest) is a host file, read
 //! through the [`HostFs`] by the path the host located it at.
 

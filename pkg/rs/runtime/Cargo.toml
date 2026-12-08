@@ -13,3 +13,7 @@ kdlith-diagnostic = { path = "../diagnostic" }
 kdlith-model = { path = "../model" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+# The native backing opens a confined path without following a link.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+rustix = { workspace = true }

@@ -1,0 +1,18 @@
+change confined-open-no-follow {
+    summary "A link swapped into a confined path after its check is refused"
+    category fixed
+    impact public
+    touches "pkg/rs/runtime" "context" "context.internal"
+    commit "5ee0b8d73506c7744381c1707ff806533d3fd5c1"
+    commit "72e27c450b709c28411fea78b2623e88511379bb"
+    commit "cdaa059a3b9fe8ea69a2ae1ef89f1ce2e7225386"
+    commit "170363671559947317ef227f935e4054afa72406"
+    detail """
+        On Linux and Android the filesystem backing opened a confined path by name \
+        after checking it, so a symlink swapped in between could escape the root. It \
+        now opens the checked path one component at a time without following links, \
+        and refuses a swapped link with KDLITH-LOC002. WASI, macOS, the BSDs and \
+        Windows keep the check-then-open; the context pages state what each platform \
+        guarantees.
+        """
+}

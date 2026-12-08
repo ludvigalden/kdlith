@@ -180,9 +180,12 @@ own: `Definition.uses` holds each `UseDecl` with its `ResolvedUse`
 it lends), and no foreign declaration enters the host's catalogs or
 digest. A use path that leaves its tree, by `..` or through a link, is
 `KDLITH-LOC002` on the `$name/` and the module-path spelling alike, the
-location fault it is. A located tree is digested only when a pin is
-compared (a lock pin of a store tree or of a host-registered source,
-under either spelling) or when asked, `UseEntry::digest()` giving the
+location fault it is; the backing's check and open are one guarantee
+only where the open follows no link (`StdFs` on Linux and Android, see
+`44_hosts_sources_and_foreign_schemas.md`, item A, path confinement).
+A located tree is digested only when a pin is compared (a lock pin
+of a store tree or of a host-registered source, under either
+spelling) or when asked, `UseEntry::digest()` giving the
 digest or why the tree has none. `UseMode::Referenced`, every load but
 `vet schema`, resolves
 lazily: only uses a type expression names, so a schema whose uses no
