@@ -557,9 +557,9 @@ pub const CODES: &[CodeDefinition] = &[
         label: "unknown-type",
         severity: Severity::Error,
         exit_class: 1,
-        trigger: "a schema definition references a type no linked schema declares",
+        trigger: "a schema definition references a type no linked schema declares, or export schema is asked for a type none declares",
         message_template: "unknown type <type>",
-        correction: "Declare the type or import the schema that declares it",
+        correction: "Declare the type or import the schema that declares it, or name a type the schema declares",
         retired: false,
     },
     CodeDefinition {
@@ -1306,7 +1306,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "export schema names a generic type declaration, whose parameters no JSON Schema can leave open",
         message_template: "cannot project <type>: it is generic",
-        correction: "Name an instantiation of it, spelled as the schema renders it, such as Page<String>",
+        correction: "Name an instantiation the schema writes, spelled exactly as it renders it, such as Page<String>; an instantiation no type expression writes does not exist",
         retired: false,
     },
     // CAC

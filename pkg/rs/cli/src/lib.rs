@@ -1011,10 +1011,11 @@ struct ExportArgs {
 }
 
 /// `kdlith export schema --schema <FILE> --type <NAME>`: the JSON Schema
-/// of a declared type. `export` itself takes positional data documents
-/// and no subcommands, so `export schema` is told apart before the
-/// verb's own grammar reads the command line, and every `export`
-/// invocation keeps its grammar, help, and errors.
+/// of a declared type. `export` takes positional data documents and no
+/// subcommands, so `export schema` is told apart before its grammar
+/// reads the command line (see `is_export_schema`): a line with `--type`
+/// and no `--emit`. Every other `export` line, one exporting a document
+/// named `schema` included, keeps its grammar and errors.
 #[derive(Parser)]
 #[command(
     name = "schema",
@@ -1046,6 +1047,28 @@ struct ExportSchemaArgs {
     format: String,
     #[command(flatten)]
     locations: LocationArgs,
+}
+
+/// Whether the command line is `export schema`: `export`, then `schema`,
+/// then a `--type` (or a help flag) and no `--emit`. `export` takes data
+/// documents as positional arguments, so `export schema --schema S --emit
+/// T --format ndjson` still exports a document named `schema`.
+fn is_export_schema(args: &[OsString]) -> bool {
+    let named = |flag: &str| {
+        args[3..].iter().any(|arg| {
+            arg.to_str().is_some_and(|arg| {
+                arg == flag
+                    || arg
+                        .strip_prefix(flag)
+                        .is_some_and(|rest| rest.starts_with('='))
+            })
+        })
+    };
+    args.len() >= 3
+        && args[1] == "export"
+        && args[2] == "schema"
+        && !named("--emit")
+        && (named("--type") || args[3..].iter().any(|arg| arg == "--help" || arg == "-h"))
 }
 
 /// Parse the process arguments, dispatch the verb, and resolve the
@@ -1086,9 +1109,7 @@ where
     #[cfg(target_os = "wasi")]
     enter_launcher_dir();
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
-    if args.get(1).is_some_and(|verb| verb == "export")
-        && args.get(2).is_some_and(|form| form == "schema")
-    {
+    if is_export_schema(&args) {
         return export_schema::run(&args[3..], sources);
     }
     let mut cli = match Cli::try_parse_from(args) {

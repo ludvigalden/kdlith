@@ -21,8 +21,8 @@ use crate::definition::Definition;
 use crate::diag::UNKNOWN_TYPE;
 use crate::names::Sym;
 use crate::types::{
-    AssetDecl, Builtin, CodecDecl, FormatRule, ObjectType, Sensitivity, StringFormat, StringType,
-    TypeDecl, TypeExpr, TypeId, TypeKind, UnionType,
+    AssetDecl, Builtin, CodecDecl, Constraint, FormatRule, ObjectType, Sensitivity, StringFormat,
+    StringType, TextLayout, TypeDecl, TypeExpr, TypeId, TypeKind, UnionType,
 };
 
 /// The dialect a projection declares in `$schema`.
@@ -185,13 +185,23 @@ impl Projector {
     /// built-in, or a declared type.
     fn named(&mut self, scope: Scope<'_>, name: Sym) -> Result<Json, Box<DiagnosticRecord>> {
         if let Some(reference) = scope.def.references.iter().find(|decl| decl.name == name) {
-            return Ok(json!({
+            let mut schema = json!({
                 "type": "string",
                 "description": format!(
                     "A reference to a {} declaration.",
                     scope.def.names.resolve(reference.target),
                 ),
-            }));
+            });
+            if let Some(codec) = reference
+                .codec
+                .and_then(|codec| scope.def.types.lookup(codec))
+                .and_then(|id| scope.def.types.get(id))
+                && let TypeKind::Codec(codec) = &codec.kind
+                && let Json::Object(members) = &mut schema
+            {
+                members.insert("pattern".to_owned(), json!(anchor(&codec.pattern)));
+            }
+            return Ok(schema);
         }
         let spelled = scope.def.names.resolve(name);
         let id = scope
@@ -287,31 +297,54 @@ impl Projector {
             schema.insert("required".to_owned(), Json::Array(required));
         }
         schema.insert("additionalProperties".to_owned(), json!(false));
+        constrain(scope, &object.constraints, &mut schema);
         Ok(Json::Object(schema))
     }
 
-    /// A union is a `oneOf` of its variants; a prefixed variant also
-    /// carries the pattern its prefix selects it by.
+    /// A union is an `anyOf` of its variants, as the engine dispatches
+    /// it: a scalar starting with a variant's prefix is that variant's
+    /// alone, and any other scalar is the first un-prefixed variant that
+    /// accepts it, so each un-prefixed scalar branch refuses the
+    /// prefixes. A variant spelled by a child node (an object, map, or
+    /// union) is bound under its discriminator, and projects as the
+    /// one-member object that carries it.
     fn union(
         &mut self,
         scope: Scope<'_>,
         union: &UnionType,
     ) -> Result<Json, Box<DiagnosticRecord>> {
+        let prefixes: Vec<String> = union
+            .variants
+            .iter()
+            .filter_map(|variant| variant.prefix.as_deref().map(escape))
+            .collect();
         let mut variants = Vec::new();
         for variant in &union.variants {
+            let name = scope.def.names.resolve(variant.discriminator);
             let mut schema = self.expr(scope, &variant.ty)?;
-            if let Json::Object(members) = &mut schema {
-                members.insert(
-                    "title".to_owned(),
-                    json!(scope.def.names.resolve(variant.discriminator)),
-                );
+            if child_bound(scope, &variant.ty) {
+                schema = json!({
+                    "type": "object",
+                    "properties": {name: schema},
+                    "required": [name],
+                    "additionalProperties": false,
+                });
+            } else if let Json::Object(members) = &mut schema {
                 if let Some(prefix) = &variant.prefix {
                     members.insert("pattern".to_owned(), json!(format!("^{}", escape(prefix))));
+                } else if !prefixes.is_empty() {
+                    members.insert(
+                        "not".to_owned(),
+                        json!({"pattern": format!("^(?:{})", prefixes.join("|"))}),
+                    );
                 }
+            }
+            if let Json::Object(members) = &mut schema {
+                members.insert("title".to_owned(), json!(name));
             }
             variants.push(schema);
         }
-        Ok(json!({"oneOf": variants}))
+        Ok(json!({"anyOf": variants}))
     }
 
     fn map(
@@ -324,8 +357,8 @@ impl Projector {
         let mut schema = Map::new();
         schema.insert("type".to_owned(), json!("object"));
         schema.insert("additionalProperties".to_owned(), self.expr(scope, value)?);
-        if constrains_spelling(&key) {
-            schema.insert("propertyNames".to_owned(), key);
+        if let Some(names) = property_names(key) {
+            schema.insert("propertyNames".to_owned(), names);
         }
         Ok(Json::Object(schema))
     }
@@ -344,7 +377,7 @@ fn builtin_schema(builtin: Builtin) -> Json {
         Builtin::String => json!({"type": "string"}),
         Builtin::Bool => json!({"type": "boolean"}),
         Builtin::Integer => json!({"type": "integer"}),
-        Builtin::U64 => json!({"type": "integer", "minimum": 0}),
+        Builtin::U64 => json!({"type": "integer", "minimum": 0, "maximum": u64::MAX}),
         Builtin::Decimal => json!({"type": "number"}),
         Builtin::ValueExpr => json!({"type": ["string", "number", "boolean", "null"]}),
     }
@@ -353,21 +386,33 @@ fn builtin_schema(builtin: Builtin) -> Json {
 fn string_schema(string: &StringType) -> Json {
     let mut schema = Map::new();
     schema.insert("type".to_owned(), json!("string"));
-    let format = string.format.as_ref().map(format_constraint);
+    let mut notes: Vec<String> = Vec::new();
     let mut extra = Vec::new();
+    let format = string.format.as_ref().map(|rule| format_pattern(rule));
+    if let Some((name, _)) = &format
+        && let Some(name) = name
+    {
+        schema.insert("format".to_owned(), json!(name));
+    }
     match (format, &string.pattern) {
-        (Some(Format::Named(name)), pattern) => {
-            schema.insert("format".to_owned(), json!(name));
-            if let Some(pattern) = pattern {
-                schema.insert("pattern".to_owned(), json!(anchor(pattern)));
-            }
-        }
-        (Some(Format::Pattern(format)), Some(pattern)) => {
+        (Some((_, Some(format))), Some(pattern)) => {
             schema.insert("pattern".to_owned(), json!(anchor(pattern)));
             extra.push(json!({"pattern": format}));
         }
-        (Some(Format::Pattern(format)), None) => {
+        (Some((_, Some(format))), None) => {
             schema.insert("pattern".to_owned(), json!(format));
+        }
+        (Some((_, None)), pattern) => {
+            // A zero-padded format with no width: the engine rejects every
+            // string.
+            schema.insert("not".to_owned(), json!({}));
+            notes.push(
+                "The type declares a zero-padded format with no width, which no string satisfies."
+                    .to_owned(),
+            );
+            if let Some(pattern) = pattern {
+                schema.insert("pattern".to_owned(), json!(anchor(pattern)));
+            }
         }
         (None, Some(pattern)) => {
             schema.insert("pattern".to_owned(), json!(anchor(pattern)));
@@ -380,36 +425,45 @@ fn string_schema(string: &StringType) -> Json {
     if !extra.is_empty() {
         schema.insert("allOf".to_owned(), Json::Array(extra));
     }
-    if let Some(validator) = &string.validator {
-        schema.insert(
-            "description".to_owned(),
-            json!(format!(
-                "Checked on read by the registered validator {}, which a JSON Schema does not express.",
-                validator.name
-            )),
+    if string.layout == Some(TextLayout::Prose) {
+        notes.push(
+            "Prose: each run of whitespace within a paragraph reads as one space.".to_owned(),
         );
+    }
+    if let Some(validator) = &string.validator {
+        notes.push(format!(
+            "Checked on read by the registered validator {}, which a JSON Schema does not express.",
+            validator.name
+        ));
+    }
+    if !notes.is_empty() {
+        schema.insert("description".to_owned(), json!(notes.join(" ")));
     }
     Json::Object(schema)
 }
 
-/// What a built-in string format projects to: a JSON Schema `format`
-/// where one exists, else the whole-string pattern that spells it.
-enum Format {
-    Named(&'static str),
-    Pattern(String),
-}
-
-fn format_constraint(rule: &FormatRule) -> Format {
+/// What a built-in string format projects to: the JSON Schema `format`
+/// it names, if any, and the whole-string pattern that spells it (none
+/// for a zero-padded format without a width, which nothing satisfies).
+fn format_pattern(rule: &FormatRule) -> (Option<&'static str>, Option<String>) {
+    let hex = |count: usize| format!("[0-9a-fA-F]{{{count}}}");
     match rule.format {
-        StringFormat::Uuid => Format::Named("uuid"),
-        StringFormat::KebabCase => Format::Pattern("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$".to_owned()),
-        StringFormat::LowerSnake => Format::Pattern("^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$".to_owned()),
-        StringFormat::UpperSnake => Format::Pattern("^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$".to_owned()),
-        StringFormat::CamelCase => Format::Pattern("^[a-z][A-Za-z0-9]*$".to_owned()),
-        StringFormat::ZeroPadded => Format::Pattern(match rule.width {
-            Some(width) => format!("^[0-9]{{{width}}}$"),
-            None => "^[0-9]+$".to_owned(),
-        }),
+        StringFormat::Uuid => (
+            Some("uuid"),
+            Some(format!(
+                "^{}-{}-{}-{}-{}$",
+                hex(8),
+                hex(4),
+                hex(4),
+                hex(4),
+                hex(12)
+            )),
+        ),
+        StringFormat::KebabCase => (None, Some("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$".to_owned())),
+        StringFormat::LowerSnake => (None, Some("^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$".to_owned())),
+        StringFormat::UpperSnake => (None, Some("^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$".to_owned())),
+        StringFormat::CamelCase => (None, Some("^[a-z][A-Za-z0-9]*$".to_owned())),
+        StringFormat::ZeroPadded => (None, rule.width.map(|width| format!("^[0-9]{{{width}}}$"))),
     }
 }
 
@@ -468,13 +522,126 @@ fn nullable(schema: Json) -> Json {
     json!({"anyOf": [Json::Object(members), {"type": "null"}]})
 }
 
-/// Whether a map's key schema says more than "a string".
-fn constrains_spelling(key: &Json) -> bool {
-    key.get("$ref").is_some()
+/// What a map's keys must spell, when the key schema says more than "a
+/// string": a numeric key is the digits of the number.
+fn property_names(key: Json) -> Option<Json> {
+    if key.get("type") == Some(&json!("integer")) {
+        let pattern = if key.get("minimum").is_some() {
+            "^[0-9]+$"
+        } else {
+            "^-?[0-9]+$"
+        };
+        return Some(json!({"type": "string", "pattern": pattern}));
+    }
+    let constrained = key.get("$ref").is_some()
         || (key.get("type") == Some(&json!("string"))
             && ["pattern", "enum", "format"]
                 .iter()
-                .any(|member| key.get(member).is_some()))
+                .any(|member| key.get(member).is_some()));
+    constrained.then_some(key)
+}
+
+/// Whether the union variant of type `ty` is spelled by a child node
+/// and bound under its discriminator: an object, map, or union.
+fn child_bound(scope: Scope<'_>, ty: &TypeExpr) -> bool {
+    let (def, id) = match ty {
+        TypeExpr::Named(sym) => match scope.def.types.lookup(*sym) {
+            Some(id) => (scope.def, id),
+            None => return false,
+        },
+        TypeExpr::Foreign(namespace, name) => match scope.def.foreign_type(*namespace, *name) {
+            Some(found) => found,
+            None => return false,
+        },
+        _ => return false,
+    };
+    matches!(
+        def.types.get(id).map(|decl| &decl.kind),
+        Some(TypeKind::Object(_) | TypeKind::Map(_) | TypeKind::Union(_))
+    )
+}
+
+/// The object constraints as JSON Schema keywords: a bound on the
+/// field's number (or on each element of a list), `dependentRequired`
+/// for `requires` and `all-or-none`, and `allOf` entries over
+/// `required` for `at-most-one` and `exactly-one-field`.
+fn constrain(scope: Scope<'_>, constraints: &[Constraint], schema: &mut Map<String, Json>) {
+    let name = |sym: &Sym| scope.def.names.resolve(*sym).to_owned();
+    let mut dependent: Map<String, Json> = Map::new();
+    let mut all_of = Vec::new();
+    let mut depend = |field: String, needs: Vec<String>| {
+        if let Json::Array(held) = dependent.entry(field).or_insert_with(|| json!([])) {
+            for need in needs {
+                if !held.iter().any(|have| have == &json!(need)) {
+                    held.push(json!(need));
+                }
+            }
+        }
+    };
+    for constraint in constraints {
+        match constraint {
+            Constraint::AllOrNone(fields) => {
+                let names: Vec<String> = fields.iter().map(&name).collect();
+                for field in &names {
+                    let others = names.iter().filter(|other| *other != field).cloned();
+                    depend(field.clone(), others.collect());
+                }
+            }
+            Constraint::Requires { field, required } => depend(name(field), vec![name(required)]),
+            Constraint::AtMostOne(fields) => {
+                let names: Vec<String> = fields.iter().map(&name).collect();
+                let pairs: Vec<Json> = names
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(at, first)| {
+                        names[at + 1..]
+                            .iter()
+                            .map(move |second| json!({"required": [first, second]}))
+                    })
+                    .collect();
+                if !pairs.is_empty() {
+                    all_of.push(json!({"not": {"anyOf": pairs}}));
+                }
+            }
+            Constraint::ExactlyOneField(fields) => {
+                let ones: Vec<Json> = fields
+                    .iter()
+                    .map(|field| json!({"required": [name(field)]}))
+                    .collect();
+                all_of.push(json!({"oneOf": ones}));
+            }
+            Constraint::Bound { field, min, max } => {
+                let Some(Json::Object(property)) = schema
+                    .get_mut("properties")
+                    .and_then(Json::as_object_mut)
+                    .and_then(|properties| properties.get_mut(scope.def.names.resolve(*field)))
+                else {
+                    continue;
+                };
+                let target = match property.get_mut("items") {
+                    Some(Json::Object(items)) => items,
+                    _ => property,
+                };
+                if let Some(min) = min {
+                    let held = target.get("minimum").and_then(Json::as_u64).unwrap_or(0);
+                    target.insert("minimum".to_owned(), json!(held.max(*min)));
+                }
+                if let Some(max) = max {
+                    let held = target
+                        .get("maximum")
+                        .and_then(Json::as_u64)
+                        .unwrap_or(u64::MAX);
+                    target.insert("maximum".to_owned(), json!(held.min(*max)));
+                }
+            }
+        }
+    }
+    if !dependent.is_empty() {
+        schema.insert("dependentRequired".to_owned(), Json::Object(dependent));
+    }
+    if !all_of.is_empty() {
+        schema.insert("allOf".to_owned(), Json::Array(all_of));
+    }
 }
 
 /// The pattern as the engine matches it: the whole string.
