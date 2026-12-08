@@ -973,8 +973,6 @@ struct ExportArgs {
 /// (`KDLITH-CLI001`-`004`) with clap's statement of the fault and exit
 /// 2; `--help` and `--version` print to stdout and exit 0.
 pub fn run() -> ExitStatus {
-    #[cfg(target_os = "wasi")]
-    enter_launcher_dir();
     run_with_sources(std::env::args_os(), Vec::new())
 }
 
@@ -1005,6 +1003,8 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
+    #[cfg(target_os = "wasi")]
+    enter_launcher_dir();
     let mut cli = match Cli::try_parse_from(args) {
         Ok(cli) => cli,
         Err(error) => return usage::report_parse_error(&error),
