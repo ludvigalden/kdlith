@@ -103,11 +103,11 @@ pub(crate) fn definition_target(
 /// meta-schema here; the loader reports it.
 fn declares_meta_schema(path: &Path) -> bool {
     // Read through the host backing the reading reads through, at most
-    // the bytes a document may hold.
-    let Ok(mut bytes) = kdlith_engine::default_host().read_file(path) else {
+    // the bytes a document may hold, never past them.
+    let host = kdlith_engine::default_host();
+    let Ok(bytes) = host.read_file_prefix(path, kdlith_engine::MAX_DOCUMENT_BYTES) else {
         return false;
     };
-    bytes.truncate(usize::try_from(kdlith_engine::MAX_DOCUMENT_BYTES).unwrap_or(usize::MAX));
     let Ok(text) = String::from_utf8(bytes) else {
         return false;
     };
