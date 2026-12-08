@@ -1,0 +1,3 @@
+use "$lib/core/a.kdl"
+use "$lib/core/b.kdl"
+part entry

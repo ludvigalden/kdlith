@@ -6,17 +6,19 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord};
 use kdlith_model::Value;
+use kdlith_runtime::{EntryKind, FsError, FsErrorKind, HostFs, NormPath, SourceFs};
 
 use crate::definition::{LocationsDecl, Patterns};
 use crate::diag::{
     ASSET_MISMATCH, LOCATION_NOT_ADMITTED, LOCATION_OUTSIDE_SOURCE, LOCATION_UNRESOLVED,
     SOURCE_UNKNOWN, SOURCE_UNREADABLE, Site, record,
 };
-use crate::digest::{bytes_digest, files_digest, tree_digest};
-use crate::sources::{Entry, Tree, View};
+use crate::digest::{bytes_digest, digest_tree};
+use crate::sources::{Entry, Tree};
 use crate::syntax::{ParsedDocument, SyntaxNode};
 use crate::types::{AssetBase, AssetDecl, AssetKind};
 
@@ -59,20 +61,29 @@ impl SourceTree {
 
 /// The root of the local source one entry document belongs to: the
 /// project root, or, for an entry outside it, the entry's own directory.
-#[derive(Debug)]
+/// A meta-schema definition document's directory is held so too.
 pub(crate) struct LocalRoot {
-    canonical: PathBuf,
+    /// The directory as the host backing located it.
+    dir: PathBuf,
+    tree: Arc<dyn SourceFs>,
     /// How a path under the root is shown: empty for the project root,
     /// so its documents show root-relative, else the entry's directory
     /// as the invocation spelled it.
     shown: PathBuf,
 }
 
+impl std::fmt::Debug for LocalRoot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "LocalRoot({})", self.dir.display())
+    }
+}
+
 impl LocalRoot {
-    /// The project root at its canonical path.
-    pub(crate) fn project(canonical: PathBuf) -> Self {
+    /// The project root at its located path.
+    pub(crate) fn project(dir: PathBuf, tree: Arc<dyn SourceFs>) -> Self {
         Self {
-            canonical,
+            dir,
+            tree,
             shown: PathBuf::new(),
         }
     }
@@ -84,7 +95,7 @@ pub(crate) enum Home {
     Local(Rc<LocalRoot>),
     /// A meta-schema definition document read from the local source: its
     /// relative locations follow its own directory unconfined.
-    Unconfined,
+    Unconfined(Rc<LocalRoot>),
     Named(String),
 }
 
@@ -94,17 +105,26 @@ pub(crate) enum Home {
 pub(crate) struct Place {
     pub(crate) home: Home,
     pub(crate) relative: String,
+    /// The host path a document the invocation names (an entry) or an
+    /// unconfined definition document is read by, as the host located
+    /// it: the path its identity names. `None` for a document read
+    /// through its source's tree.
+    pub(crate) file: Option<PathBuf>,
+}
+
+/// Where a placed document's bytes are read from.
+pub(crate) enum Opened {
+    /// The file `.1` of a source's tree.
+    Tree(Arc<dyn SourceFs>, NormPath),
+    /// The host file `.1`, read by its own path.
+    Host(Arc<dyn HostFs>, PathBuf),
 }
 
 /// One document a location resolved to.
 pub(crate) struct Target {
-    /// The invocation's identity: the canonical file of a directory-backed
-    /// source, or the shown spelling of an embedded file.
+    /// The invocation's identity, as the source's backing gives it.
     pub(crate) resolved: PathBuf,
     pub(crate) shown: String,
-    /// The text of an embedded file; a directory-backed file is read
-    /// from disk.
-    pub(crate) text: Option<Rc<str>>,
     pub(crate) place: Place,
 }
 
@@ -134,89 +154,46 @@ enum Missing {
     Unreadable(String),
 }
 
-/// What an asset location names; its bytes are read only when a digest
-/// or a host's open asks for them.
+/// What an asset location names, in the tree that holds it; its bytes
+/// are read only when a digest or a host's open asks for them.
 enum AssetContent {
-    File(FileContent),
-    Dir(DirContent),
-}
-
-enum FileContent {
-    /// The file's canonical path.
-    Disk(PathBuf),
-    Held(Rc<str>),
-}
-
-enum DirContent {
-    /// The directory's canonical path.
-    Disk(PathBuf),
-    /// The embedded files under it, keyed relative to it.
-    Held(Vec<(String, Rc<str>)>),
-}
-
-impl FileContent {
-    fn bytes(&self) -> Result<Vec<u8>, String> {
-        match self {
-            FileContent::Disk(path) => std::fs::read(path).map_err(|error| error.to_string()),
-            FileContent::Held(text) => Ok(text.as_bytes().to_vec()),
-        }
-    }
+    File(Arc<dyn SourceFs>, NormPath),
+    Dir(Arc<dyn SourceFs>, NormPath),
 }
 
 impl AssetContent {
+    /// A file's bytes.
+    fn bytes(tree: &dyn SourceFs, relative: &NormPath) -> Result<Vec<u8>, String> {
+        tree.read(relative).map_err(|error| error.message)
+    }
+
     /// The content digest: a file's bytes, or a directory's canonical
     /// tree digest, as a source is pinned by.
     fn digest(&self) -> Result<String, String> {
         match self {
-            AssetContent::File(file) => Ok(bytes_digest(&file.bytes()?)),
-            AssetContent::Dir(DirContent::Held(files)) => files_digest(
-                files
-                    .iter()
-                    .map(|(key, text)| (key.as_str(), text.as_bytes())),
-            ),
-            AssetContent::Dir(DirContent::Disk(root)) => tree_digest(root),
+            AssetContent::File(tree, relative) => {
+                Ok(bytes_digest(&Self::bytes(tree.as_ref(), relative)?))
+            }
+            AssetContent::Dir(tree, relative) => digest_tree(tree.as_ref(), relative),
         }
     }
 }
 
-/// An embedded source's file, or the directory its keys imply.
-fn embedded_asset(
-    files: &BTreeMap<String, Rc<str>>,
-    relative: &str,
-) -> Result<AssetContent, Missing> {
-    if let Some(text) = files.get(relative) {
-        return Ok(AssetContent::File(FileContent::Held(text.clone())));
-    }
-    let prefix = format!("{relative}/");
-    let under: Vec<(String, Rc<str>)> = files
-        .iter()
-        .filter_map(|(key, text)| Some((key.strip_prefix(&prefix)?.to_owned(), text.clone())))
-        .collect();
-    if under.is_empty() {
-        return Err(Missing::NoSuchFile);
-    }
-    Ok(AssetContent::Dir(DirContent::Held(under)))
-}
-
-/// A file or directory under the canonical root of a directory-backed
-/// source; a link whose target leaves the root leaves the source.
-fn disk_asset(root: &Path, relative: &str) -> Result<AssetContent, Missing> {
-    let resolved =
-        std::fs::canonicalize(root.join(relative)).map_err(|error| match error.kind() {
-            std::io::ErrorKind::NotFound => Missing::NoSuchFile,
-            _ => Missing::Unreadable(error.to_string()),
-        })?;
-    if !resolved.starts_with(root) {
-        return Err(Missing::Outside);
-    }
-    if resolved.is_dir() {
-        Ok(AssetContent::Dir(DirContent::Disk(resolved)))
-    } else if resolved.is_file() {
-        Ok(AssetContent::File(FileContent::Disk(resolved)))
-    } else {
-        Err(Missing::Unreadable(
+/// A file or directory under the root of `tree`; a link whose target
+/// leaves the tree leaves the source.
+fn tree_asset(tree: &Arc<dyn SourceFs>, relative: &str) -> Result<AssetContent, Missing> {
+    let path = norm(relative).map_err(Missing::Unreadable)?;
+    match tree.kind(&path) {
+        Ok(EntryKind::Dir) => Ok(AssetContent::Dir(tree.clone(), path)),
+        Ok(EntryKind::File) => Ok(AssetContent::File(tree.clone(), path)),
+        Ok(_) => Err(Missing::Unreadable(
             "neither a file nor a directory".to_owned(),
-        ))
+        )),
+        Err(error) => Err(match error.kind {
+            FsErrorKind::NotFound => Missing::NoSuchFile,
+            FsErrorKind::Outside => Missing::Outside,
+            _ => Missing::Unreadable(error.message),
+        }),
     }
 }
 
@@ -230,7 +207,9 @@ fn has_extension(name: &str, extension: &str) -> bool {
 /// The sources one reading resolves locations against, each validated
 /// before any document is read (see `crate::sources`).
 pub(crate) struct Sources {
-    /// The project root, canonical: the local source's root.
+    /// How the reading locates and opens the host's paths.
+    pub(crate) host: Arc<dyn HostFs>,
+    /// The project root, located: the local source's root.
     pub(crate) root: Rc<LocalRoot>,
     pub(crate) named: BTreeMap<String, Entry>,
     /// Identifies the trees: the root's and each directory's canonical
@@ -246,35 +225,59 @@ impl Sources {
         self.fingerprint
     }
 
-    /// The place of an entry document read from disk: under the project
-    /// root, the local source; otherwise an ad hoc local source rooted
-    /// at its own directory. A meta-schema definition's entries resolve
-    /// their relative locations unconfined.
-    pub(crate) fn entry_place(&self, canonical: &Path, shown: &str, confined: bool) -> Place {
-        let file = canonical.file_name().map_or_else(String::new, portable);
-        if !confined {
-            return Place {
-                home: Home::Unconfined,
-                relative: file,
-            };
-        }
-        if let Ok(relative) = canonical.strip_prefix(&self.root.canonical) {
+    /// The place of an entry document the host located at `located`:
+    /// under the project root, the local source; otherwise an ad hoc
+    /// local source rooted at its own directory. A meta-schema
+    /// definition's entries resolve their relative locations unconfined.
+    pub(crate) fn entry_place(&self, located: &Path, shown: &str, confined: bool) -> Place {
+        let file = located.file_name().map_or_else(String::new, portable);
+        if confined && let Ok(relative) = located.strip_prefix(&self.root.dir) {
             return Place {
                 home: Home::Local(self.root.clone()),
                 relative: portable(relative.as_os_str()),
+                file: Some(located.to_owned()),
             };
         }
-        let dir = canonical.parent().unwrap_or(Path::new("")).to_owned();
+        let dir = located.parent().unwrap_or(Path::new("")).to_owned();
         let shown = Path::new(shown)
             .parent()
             .unwrap_or(Path::new(""))
             .to_owned();
+        let root = Rc::new(LocalRoot {
+            tree: self.host.tree(&dir),
+            dir,
+            shown,
+        });
         Place {
-            home: Home::Local(Rc::new(LocalRoot {
-                canonical: dir,
-                shown,
-            })),
+            home: if confined {
+                Home::Local(root)
+            } else {
+                Home::Unconfined(root)
+            },
             relative: file,
+            file: Some(located.to_owned()),
+        }
+    }
+
+    /// Where the document at `place` is read from: the host file an
+    /// entry or an unconfined document was located at, else the file
+    /// of its source's tree.
+    pub(crate) fn opened(&self, place: &Place) -> Result<Opened, String> {
+        if let Some(file) = &place.file {
+            return Ok(Opened::Host(self.host.clone(), file.clone()));
+        }
+        let tree = self
+            .tree(&place.home)
+            .ok_or_else(|| "the document belongs to no source".to_owned())?;
+        Ok(Opened::Tree(tree, norm(&place.relative)?))
+    }
+
+    /// The tree a document of `home` is read from; `None` for a named
+    /// source the set does not hold or has not located.
+    pub(crate) fn tree(&self, home: &Home) -> Option<Arc<dyn SourceFs>> {
+        match home {
+            Home::Local(root) | Home::Unconfined(root) => Some(root.tree.clone()),
+            Home::Named(name) => self.view(name),
         }
     }
 
@@ -304,8 +307,8 @@ impl Sources {
                     ));
                 };
                 let place = importer.place;
-                if let Home::Unconfined = place.home {
-                    return self.unconfined(expression, &parsed, importer, rule, origin);
+                if let Home::Unconfined(root) = &place.home {
+                    return self.unconfined(expression, &parsed, (root, importer), rule, origin);
                 }
                 let start = match parsed.base {
                     Base::Root => String::new(),
@@ -379,62 +382,32 @@ impl Sources {
                 origin,
             ))
         };
-        let root = match home {
-            Home::Local(root) => root.canonical.clone(),
-            Home::Named(name) => match self.view(name) {
-                Some(View::Dir(root)) => root.to_path_buf(),
-                Some(View::Embedded(files)) => {
-                    return match files.get(&relative) {
-                        Some(text) => Ok(Target {
-                            resolved: PathBuf::from(&shown),
-                            shown,
-                            text: Some(text.clone()),
-                            place: Place {
-                                home: home.clone(),
-                                relative,
-                            },
-                        }),
-                        None => {
-                            let prefix = format!("{relative}/");
-                            let dir = files.keys().any(|key| key.starts_with(&prefix));
-                            let reason = if dir { NOT_A_FILE } else { NO_SUCH_FILE };
-                            Err(unresolved(&shown, reason, origin))
-                        }
-                    };
-                }
-                None => {
-                    return Err(unresolved(
-                        expression,
-                        "the source is not registered",
-                        origin,
-                    ));
-                }
-            },
-            Home::Unconfined => return Err(outside()),
+        let tree = match home {
+            Home::Unconfined(_) => return Err(outside()),
+            _ => self
+                .tree(home)
+                .ok_or_else(|| unresolved(expression, "the source is not registered", origin))?,
         };
-        // A missing file reads alike whatever backs the source.
-        let resolved = std::fs::canonicalize(root.join(&relative)).map_err(|error| {
-            let reason = match error.kind() {
-                std::io::ErrorKind::NotFound => NO_SUCH_FILE.to_owned(),
-                _ => error.to_string(),
-            };
-            unresolved(&shown, &reason, origin)
-        })?;
-        // A link inside the source whose target lies outside it leaves
-        // the source as surely as a `..` does.
-        if !resolved.starts_with(&root) {
-            return Err(outside());
-        }
-        if !resolved.is_file() {
+        let path = norm(&relative).map_err(|reason| unresolved(&shown, &reason, origin))?;
+        // A missing file reads alike whatever backs the source, and a
+        // link inside the source whose target lies outside it leaves the
+        // source as surely as a `..` does.
+        let failed = |error: FsError| match error.kind {
+            FsErrorKind::NotFound => unresolved(&shown, NO_SUCH_FILE, origin),
+            FsErrorKind::Outside => outside(),
+            _ => unresolved(&shown, &error.message, origin),
+        };
+        if tree.kind(&path).map_err(failed)? != EntryKind::File {
             return Err(unresolved(&shown, NOT_A_FILE, origin));
         }
+        let resolved = tree.identity(&path).map_err(failed)?;
         Ok(Target {
             resolved,
             shown,
-            text: None,
             place: Place {
                 home: home.clone(),
                 relative,
+                file: None,
             },
         })
     }
@@ -474,17 +447,11 @@ impl Sources {
         origin: &str,
     ) -> Result<Vec<String>, Box<DiagnosticRecord>> {
         Ok(match home {
-            Home::Local(root) => walk_matches(&root.canonical, pattern, origin)?,
-            Home::Named(name) => match self.view(name) {
-                Some(View::Dir(root)) => walk_matches(root, pattern, origin)?,
-                Some(View::Embedded(files)) => files
-                    .keys()
-                    .filter(|key| matches(pattern, &key.split('/').collect::<Vec<_>>()))
-                    .cloned()
-                    .collect(),
+            Home::Unconfined(_) => Vec::new(),
+            _ => match self.tree(home) {
+                Some(tree) => walk_matches(self.host.as_ref(), tree.as_ref(), pattern, origin)?,
                 None => Vec::new(),
             },
-            Home::Unconfined => Vec::new(),
         })
     }
 
@@ -542,7 +509,7 @@ impl Sources {
                 origin,
             ))
         };
-        if let Home::Unconfined = home {
+        if let Home::Unconfined(_) = home {
             return Err(outside());
         }
         let relatives = if parsed.patterns {
@@ -598,10 +565,10 @@ impl Sources {
         let mismatch =
             |reason: &str| Box::new(record(ASSET_MISMATCH, &[&shown, ty, reason], origin));
         match (decl.kind, &content) {
-            (AssetKind::File, AssetContent::Dir(_)) => {
+            (AssetKind::File, AssetContent::Dir(..)) => {
                 return Err(mismatch("it is a directory; the type admits a file"));
             }
-            (AssetKind::Dir, AssetContent::File(_)) => {
+            (AssetKind::Dir, AssetContent::File(..)) => {
                 return Err(mismatch("it is a file; the type admits a directory"));
             }
             _ => {}
@@ -639,13 +606,11 @@ impl Sources {
     /// What `relative` names under `home`'s root.
     fn content(&self, home: &Home, relative: &str) -> Result<AssetContent, Missing> {
         match home {
-            Home::Named(name) => match self.view(name) {
-                Some(View::Embedded(files)) => embedded_asset(files, relative),
-                Some(View::Dir(root)) => disk_asset(root, relative),
+            Home::Unconfined(_) => Err(Missing::Outside),
+            _ => match self.tree(home) {
+                Some(tree) => tree_asset(&tree, relative),
                 None => Err(Missing::NoSuchFile),
             },
-            Home::Local(root) => disk_asset(&root.canonical, relative),
-            Home::Unconfined => Err(Missing::Outside),
         }
     }
 
@@ -671,8 +636,8 @@ impl Sources {
             return Err(format!("{location} is not a normalized location"));
         }
         match self.content(&home, relative) {
-            Ok(AssetContent::File(file)) => file.bytes(),
-            Ok(AssetContent::Dir(_)) => Err(format!("{location} is a directory, not a file")),
+            Ok(AssetContent::File(tree, path)) => AssetContent::bytes(tree.as_ref(), &path),
+            Ok(AssetContent::Dir(..)) => Err(format!("{location} is a directory, not a file")),
             Err(Missing::NoSuchFile) => Err(format!("{location}: {NO_SUCH_FILE}")),
             Err(Missing::Outside) => Err(format!("{location} resolves outside its source")),
             Err(Missing::Unreadable(reason)) => Err(format!("{location}: {reason}")),
@@ -686,14 +651,14 @@ impl Sources {
         &self,
         expression: &str,
         parsed: &Parsed,
-        importer: Importer<'_>,
+        (own, importer): (&Rc<LocalRoot>, Importer<'_>),
         rule: Option<&LocationsDecl>,
         origin: &str,
     ) -> Result<Vec<Target>, Box<DiagnosticRecord>> {
-        let (dir, shown_dir) = match parsed.base {
-            Base::Root => (self.root.canonical.clone(), PathBuf::new()),
+        let (from, shown_dir) = match parsed.base {
+            Base::Root => (&self.root, PathBuf::new()),
             _ => (
-                importer.file.parent().unwrap_or(Path::new("")).to_owned(),
+                own,
                 Path::new(importer.shown)
                     .parent()
                     .unwrap_or(Path::new(""))
@@ -702,7 +667,7 @@ impl Sources {
         };
         let relatives: Vec<String> = if parsed.patterns {
             let pattern = parse_segments(&parsed.path);
-            let found = walk_matches(&dir, &pattern, origin)?;
+            let found = walk_matches(self.host.as_ref(), from.tree.as_ref(), &pattern, origin)?;
             if found.is_empty() && !rule.is_some_and(|rule| rule.allow_empty) {
                 return Err(unresolved(
                     expression,
@@ -717,19 +682,29 @@ impl Sources {
         let mut targets = Vec::with_capacity(relatives.len());
         for relative in relatives {
             let shown = shown_dir.join(&relative).display().to_string();
-            let resolved = std::fs::canonicalize(dir.join(&relative))
-                .map_err(|error| unresolved(&shown, &error.to_string(), origin))?;
-            if !resolved.is_file() {
+            let failed = |error: FsError| unresolved(&shown, &error.message, origin);
+            // An unconfined document is a host file, read by the path the
+            // host located it at, as its identity names it.
+            let located = self
+                .host
+                .locate(&from.dir.join(&relative))
+                .map_err(failed)?;
+            if self.host.file_kind(&located).map_err(failed)? != EntryKind::File {
                 return Err(unresolved(&shown, "not a file", origin));
             }
-            let file = resolved.file_name().map_or_else(String::new, portable);
+            let dir = located.parent().unwrap_or(Path::new("")).to_owned();
+            let name = located.file_name().map_or_else(String::new, portable);
             targets.push(Target {
-                resolved,
+                resolved: located.clone(),
                 shown,
-                text: None,
                 place: Place {
-                    home: Home::Unconfined,
-                    relative: file,
+                    home: Home::Unconfined(Rc::new(LocalRoot {
+                        tree: self.host.tree(&dir),
+                        dir,
+                        shown: PathBuf::new(),
+                    })),
+                    relative: name,
+                    file: Some(located),
                 },
             });
         }
@@ -741,8 +716,6 @@ impl Sources {
 #[derive(Clone, Copy)]
 pub(crate) struct Importer<'i> {
     pub(crate) place: &'i Place,
-    /// Its canonical file.
-    pub(crate) file: &'i Path,
     /// Its path as the reading shows it.
     pub(crate) shown: &'i str,
 }
@@ -909,115 +882,184 @@ fn join_pattern(start: &str, rest: &str) -> Option<Vec<Segment>> {
     Some(pattern)
 }
 
-/// Every file under `root` whose root-relative path `pattern` matches,
-/// in portable-path-byte order. Linked directories are not walked; a
-/// directory that cannot be read fails closed (`KDLITH-SRC001`).
+/// Every file of `tree` whose path from the tree's root `pattern`
+/// matches, in portable-path-byte order. A directory a literal segment
+/// names is followed through a link, as the host follows it, even one
+/// that leaves the tree (read through `host`): a match there is taken,
+/// so that locating it in a confined source reports the escape
+/// (`KDLITH-LOC002`), and an unconfined definition document reads it.
+/// A directory a pattern or a doublestar reaches is not followed
+/// through a link, nor one whose name is not UTF-8. A directory that
+/// cannot be read fails closed (`KDLITH-SRC001`).
 fn walk_matches(
-    root: &Path,
+    host: &dyn HostFs,
+    tree: &dyn SourceFs,
     pattern: &[Segment],
     origin: &str,
 ) -> Result<Vec<String>, Box<DiagnosticRecord>> {
     let mut found = Vec::new();
-    walk(root, root, pattern, &mut found, origin)?;
+    let walk = Walk {
+        host,
+        origin,
+        prefix: String::new(),
+    };
+    walk.walk(tree, &NormPath::root(), pattern, &mut found)?;
     found.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
     found.dedup();
     Ok(found)
 }
 
-fn walk(
-    root: &Path,
-    dir: &Path,
-    rest: &[Segment],
-    found: &mut Vec<String>,
-    origin: &str,
-) -> Result<(), Box<DiagnosticRecord>> {
-    let Some(segment) = rest.first() else {
-        return Ok(());
-    };
-    let further = &rest[1..];
-    let accept = |path: &Path, found: &mut Vec<String>| {
-        if path.is_file()
-            && let Ok(relative) = path.strip_prefix(root)
-        {
-            found.push(portable(relative.as_os_str()));
+/// One walk of a pattern through a tree, and through the trees beyond
+/// it a literal segment's link leads to.
+struct Walk<'w> {
+    host: &'w dyn HostFs,
+    origin: &'w str,
+    /// The path, from the walked source's root, of the tree being walked.
+    prefix: String,
+}
+
+impl Walk<'_> {
+    /// `path` of the tree being walked, from the source's root.
+    fn spelled(&self, path: &NormPath) -> String {
+        match (self.prefix.as_str(), path.as_str()) {
+            ("", path) => path.to_owned(),
+            (prefix, "") => prefix.to_owned(),
+            (prefix, path) => format!("{prefix}/{path}"),
         }
-    };
-    match segment {
-        Segment::Literal(text) => {
-            let next = dir.join(text);
-            if further.is_empty() {
-                accept(&next, found);
-                Ok(())
-            } else if next.is_dir() {
-                walk(root, &next, further, found, origin)
-            } else {
-                Ok(())
-            }
+    }
+
+    /// What `path` of `tree`, which leaves it, names on the host, links
+    /// followed: its host path, located, with its kind.
+    fn beyond(&self, tree: &dyn SourceFs, path: &NormPath) -> Option<(PathBuf, EntryKind)> {
+        let shown = tree.display(path)?;
+        let located = self.host.locate(&shown).ok()?;
+        let kind = self.host.file_kind(&located).ok()?;
+        Some((located, kind))
+    }
+
+    /// Take `path` when it names a file, a link to one included, inside
+    /// the tree or beyond it.
+    fn accept(&self, tree: &dyn SourceFs, path: &NormPath, found: &mut Vec<String>) {
+        let file = match tree.kind(path) {
+            Ok(kind) => kind == EntryKind::File,
+            Err(error) if error.kind == FsErrorKind::Outside => self
+                .beyond(tree, path)
+                .is_some_and(|(_, kind)| kind == EntryKind::File),
+            Err(_) => false,
+        };
+        if file {
+            found.push(self.spelled(path));
         }
-        Segment::Doublestar => {
-            walk(root, dir, further, found, origin)?;
-            if further.is_empty() {
-                for (child, _) in read_dir(dir, origin)? {
-                    accept(&child, found);
-                }
-            }
-            for (child, is_dir) in read_dir(dir, origin)? {
-                if is_dir {
-                    walk(root, &child, rest, found, origin)?;
-                }
-            }
-            Ok(())
+    }
+
+    /// Take a listed entry when it names a file.
+    fn accept_entry(
+        &self,
+        tree: &dyn SourceFs,
+        path: &NormPath,
+        kind: EntryKind,
+        found: &mut Vec<String>,
+    ) {
+        match kind {
+            EntryKind::File => found.push(self.spelled(path)),
+            EntryKind::Link => self.accept(tree, path, found),
+            _ => {}
         }
-        Segment::Pattern(text) => {
-            for (child, is_dir) in read_dir(dir, origin)? {
-                let Some(name) = child.file_name().and_then(|n| n.to_str()) else {
-                    continue;
+    }
+
+    fn walk(
+        &self,
+        tree: &dyn SourceFs,
+        dir: &NormPath,
+        rest: &[Segment],
+        found: &mut Vec<String>,
+    ) -> Result<(), Box<DiagnosticRecord>> {
+        let Some(segment) = rest.first() else {
+            return Ok(());
+        };
+        let further = &rest[1..];
+        match segment {
+            Segment::Literal(text) => {
+                let Ok(next) = dir.child(text) else {
+                    return Ok(());
                 };
-                if !matches_pattern(text, name) {
-                    continue;
-                }
                 if further.is_empty() {
-                    accept(&child, found);
-                } else if is_dir {
-                    walk(root, &child, further, found, origin)?;
+                    self.accept(tree, &next, found);
+                    return Ok(());
+                }
+                match tree.kind(&next) {
+                    Ok(EntryKind::Dir) => self.walk(tree, &next, further, found),
+                    // A directory link on the way that leaves the tree
+                    // is walked where it leads, as the host follows it.
+                    Err(error) if error.kind == FsErrorKind::Outside => {
+                        match self.beyond(tree, &next) {
+                            Some((located, EntryKind::Dir)) => {
+                                let walk = Walk {
+                                    host: self.host,
+                                    origin: self.origin,
+                                    prefix: self.spelled(&next),
+                                };
+                                let beyond = self.host.tree(&located);
+                                walk.walk(beyond.as_ref(), &NormPath::root(), further, found)
+                            }
+                            _ => Ok(()),
+                        }
+                    }
+                    _ => Ok(()),
                 }
             }
-            Ok(())
+            Segment::Doublestar => {
+                self.walk(tree, dir, further, found)?;
+                let entries = read_dir(tree, dir, self.origin)?;
+                if further.is_empty() {
+                    for (child, kind, _) in &entries {
+                        self.accept_entry(tree, child, *kind, found);
+                    }
+                }
+                for (child, kind, lossy) in &entries {
+                    // A directory whose name is not UTF-8 is not walked:
+                    // no path under it can be spelled.
+                    if *kind == EntryKind::Dir && !lossy {
+                        self.walk(tree, child, rest, found)?;
+                    }
+                }
+                Ok(())
+            }
+            Segment::Pattern(text) => {
+                for (child, kind, lossy) in read_dir(tree, dir, self.origin)? {
+                    // A name that is not UTF-8 matches no pattern.
+                    if lossy || !matches_pattern(text, child.file_name()) {
+                        continue;
+                    }
+                    if further.is_empty() {
+                        self.accept_entry(tree, &child, kind, found);
+                    } else if kind == EntryKind::Dir {
+                        self.walk(tree, &child, further, found)?;
+                    }
+                }
+                Ok(())
+            }
         }
     }
 }
 
-/// The entries of one directory, each with whether it is a directory
-/// that is not a link.
-fn read_dir(dir: &Path, origin: &str) -> Result<Vec<(PathBuf, bool)>, Box<DiagnosticRecord>> {
-    let read = std::fs::read_dir(dir).map_err(|error| {
-        let shown = dir.display().to_string();
-        Box::new(record(
-            SOURCE_UNREADABLE,
-            &[&shown, &error.to_string()],
-            origin,
-        ))
+/// The entries of one directory, each with its kind, links not
+/// followed, and whether its host name is not UTF-8.
+fn read_dir(
+    tree: &dyn SourceFs,
+    dir: &NormPath,
+    origin: &str,
+) -> Result<Vec<(NormPath, EntryKind, bool)>, Box<DiagnosticRecord>> {
+    let listed = tree.list(dir).map_err(|error| {
+        let shown = tree
+            .display(dir)
+            .map_or_else(|| dir.to_string(), |path| path.display().to_string());
+        Box::new(record(SOURCE_UNREADABLE, &[&shown, &error.message], origin))
     })?;
-    let mut entries = Vec::new();
-    for entry in read.flatten() {
-        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        entries.push((entry.path(), is_dir));
-    }
-    Ok(entries)
-}
-
-/// Whether a path's segments match a pattern's.
-fn matches(pattern: &[Segment], path: &[&str]) -> bool {
-    match pattern.first() {
-        None => path.is_empty(),
-        Some(Segment::Doublestar) => (0..=path.len()).any(|at| matches(&pattern[1..], &path[at..])),
-        Some(Segment::Literal(text)) => {
-            path.first() == Some(&text.as_str()) && matches(&pattern[1..], &path[1..])
-        }
-        Some(Segment::Pattern(text)) => path
-            .first()
-            .is_some_and(|name| matches_pattern(text, name) && matches(&pattern[1..], &path[1..])),
-    }
+    Ok(listed
+        .into_iter()
+        .filter_map(|entry| Some((dir.child(&entry.name).ok()?, entry.kind, entry.lossy)))
+        .collect())
 }
 
 /// `{a,b}` alternatives: one flat, non-empty, balanced brace group per
@@ -1187,32 +1229,55 @@ fn flag(node: &SyntaxNode, key: &str) -> bool {
     )
 }
 
-pub(crate) fn admit_tree(tree: &SourceTree) -> Result<Tree, String> {
+/// The tree a registered source names, as the reading reads it: a
+/// directory opened through the host backing, or embedded files held
+/// in memory under the source's name, so each file's identity is its
+/// shown spelling.
+pub(crate) fn admit_tree(host: &dyn HostFs, name: &str, tree: &SourceTree) -> Result<Tree, String> {
     match tree {
-        SourceTree::Dir(path) => canonical_dir(path).map(Tree::Dir),
+        SourceTree::Dir(path) => open_dir(host, path).map(|(dir, tree)| Tree::Dir(dir, tree)),
         SourceTree::Embedded(files) => {
             let mut held = BTreeMap::new();
+            let mut memory = kdlith_runtime::MemFs::new();
             for (key, text) in files {
                 if key.is_empty() || normalize(key).as_deref() != Some(key.as_str()) {
                     return Err(format!(
                         "embedded file key {key:?} is not a normalized relative path"
                     ));
                 }
+                memory.insert(&format!("${name}/{key}"), text.as_bytes());
                 held.insert(key.clone(), Rc::from(text.as_str()));
             }
-            Ok(Tree::Embedded(held))
+            let tree: Arc<dyn SourceFs> = Arc::new(memory.at(&format!("${name}")));
+            Ok(Tree::Embedded(held, tree))
         }
     }
 }
 
-pub(crate) fn canonical_dir(path: &Path) -> Result<PathBuf, String> {
-    let canonical = std::fs::canonicalize(path)
+/// The directory `path` names, located and opened through the host
+/// backing.
+pub(crate) fn open_dir(
+    host: &dyn HostFs,
+    path: &Path,
+) -> Result<(PathBuf, Arc<dyn SourceFs>), String> {
+    let located = host
+        .locate(path)
         .map_err(|error| format!("directory {} does not resolve: {error}", path.display()))?;
-    if canonical.is_dir() {
-        Ok(canonical)
+    let tree = host.tree(&located);
+    if tree.kind(&NormPath::root()) == Ok(EntryKind::Dir) {
+        Ok((located, tree))
     } else {
         Err(format!("{} is not a directory", path.display()))
     }
+}
+
+/// The path under a tree's root a normalized relative path names, each
+/// segment taken as a listing names an entry: a name a walk found keeps
+/// its backslash. A path no tree can hold is refused, never read as
+/// another.
+pub(crate) fn norm(relative: &str) -> Result<NormPath, String> {
+    NormPath::from_names(relative)
+        .map_err(|error| format!("the path {relative:?} names no file: {error}"))
 }
 
 /// `path` with `.` and empty segments dropped and each `..` taking back
@@ -1253,7 +1318,7 @@ fn shown(home: &Home, relative: &str) -> String {
         Home::Local(root) if root.shown.as_os_str().is_empty() => relative.to_owned(),
         Home::Local(root) => root.shown.join(relative).display().to_string(),
         Home::Named(name) => format!("${name}/{relative}"),
-        Home::Unconfined => relative.to_owned(),
+        Home::Unconfined(_) => relative.to_owned(),
     }
 }
 
@@ -1262,7 +1327,7 @@ fn home_name(home: &Home) -> String {
         Home::Named(name) => format!("${name}"),
         Home::Local(root) if root.shown.as_os_str().is_empty() => "the project root".to_owned(),
         Home::Local(root) => format!("the directory {}", root.shown.display()),
-        Home::Unconfined => "the project root".to_owned(),
+        Home::Unconfined(_) => "the project root".to_owned(),
     }
 }
 

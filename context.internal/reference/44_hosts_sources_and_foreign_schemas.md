@@ -249,13 +249,13 @@ and lexical elsewhere, and `shown` is unchanged (`$name/<path>`).
 **Path confinement.** `NormPath::parse` rejects absolute paths,
 backslashes, and any `..` that leaves the root, as the existing
 `normalize` in `locations.rs` does. For links, `StdFs` canonicalises
-and compares as today. `PreopenFs` checks every component of a path
-with `symlink_metadata` and `read_link`, both available on wasip1, and
-refuses a link whose target is absolute or contains `..` with
+and compares as today. `PreopenFs` resolves every link of a path
+itself with `symlink_metadata` and `read_link`, both available on
+wasip1, and refuses a resolution that leaves the tree with
 `KDLITH-LOC002`. It does not rely on the host's sandbox: Node's WASI is
-documented as not a security sandbox. Refusing the two link shapes that
-can leave a tree keeps native and WASI output byte-identical for every
-scenario that holds no such link (decision 5).
+documented as not a security sandbox. Native and WASI output stay
+byte-identical for every scenario but one holding a link that leaves
+the tree and comes back into it (decision 5).
 
 **Diagnostics.** None new: `KDLITH-LOC001`, `LOC002`, and the
 unreadable-source error stand.
@@ -780,13 +780,17 @@ stays open to revision through review of this record.
    prefixes `<path>`, and `KDLITH_WORKSPACE_DIRS` lookup is native only.
    A WASI host supplies bytes under a name; a second naming scheme
    would have no meaning there.
-5. **WASI link confinement.** `PreopenFs` checks every path component
-   with `symlink_metadata` and `read_link` and refuses a link whose
-   target is absolute or contains `..` with `KDLITH-LOC002`. It does not
-   rely on the host's sandbox, which Node's WASI documents as not a
-   security sandbox. Documents may be authored by an untrusted agent,
-   and refusing the two link shapes that can leave a tree closes the
-   case without a note and without making native and WASI output differ.
+5. **WASI link confinement.** `PreopenFs` resolves every link itself,
+   component by component with `symlink_metadata` and `read_link`, and
+   hands the host a path that holds no link; a path whose resolution
+   leaves the tree (an absolute target, a `..` past the root) is refused
+   with `KDLITH-LOC002`, unless the host would find nothing there or
+   loop, which it reports as a native reading does. It does not rely on
+   the host's sandbox, which Node's WASI documents as not a security
+   sandbox, since documents may be authored by an untrusted agent. One
+   shape reads differently: a link that leaves the tree and comes back
+   into it (`x -> ../tree/file.kdl`) is refused on WASI, where a native
+   reading, comparing real paths, follows it.
 6. **`kdlith fmt` with a schema emits a raw-bound node byte for byte.**
    Its lines are not reindented even when its parent's indentation
    changes. That keeps the slice safe for hashing and pass-through, and

@@ -23,7 +23,7 @@ const SKELETON_INPUTS: [&str; 15] = [
     "ParsedDocument",
     "ReadOptions",
     "TypedItem",
-    "check_reserved_name",
+    "check_reserved_name_with",
     "compile_meta_schema",
     "compile_meta_schema_input",
     "compile_schema_input",
@@ -420,6 +420,8 @@ fn gather(
     scope: CheckScope,
     options: ReadOptions,
 ) -> Result<DefinitionInput, Vec<DiagnosticRecord>> {
+    // The reserved-name check reads through the reading's own backing.
+    let host = options.fs();
     let typed = reader(meta_schema)?.with_options(options);
     let mut input = Gathering::default();
     let mut records: Vec<DiagnosticRecord> = Vec::new();
@@ -452,7 +454,7 @@ fn gather(
     // A definition named schema is this processor's meta-schema only when
     // it reads one of the embedded documents or describes its own root.
     let own = CANONICAL.map(|(_, text)| text);
-    check_reserved_name(&input.definition, &own)?;
+    check_reserved_name_with(&input.definition, &own, host.as_ref())?;
     // A reading's warnings and notes, such as an overridden source, ride
     // on the definition.
     let mut definition = input.definition;

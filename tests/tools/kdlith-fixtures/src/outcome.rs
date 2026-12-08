@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rustix::fd::OwnedFd;
 
-use crate::fxbin::{EMBEDDED_HELPER, ENV_KDLITH, ENV_SCENARIO, ENV_SCRATCH, ENV_SUITE};
+use crate::fxbin::{EMBEDDED_HELPER, ENV_KDLITH, ENV_SCENARIO, ENV_SCRATCH, ENV_SUITE, MEM_FLAG};
 use crate::scenario::{
     Expectation, GoldenFile, Goldens, Invocation, PlantKind, ScratchCheck, expand_args,
 };
@@ -28,6 +28,9 @@ pub(crate) struct RunEnv<'a> {
     /// The run root, opened once with `walk::open_root`; every scratch
     /// classification walks below it without following a link.
     pub(crate) root_fd: &'a OwnedFd,
+    /// Whether kdlith reads through the in-memory backing
+    /// (`--fx-fs mem`): every run goes through the embedded helper.
+    pub(crate) mem: bool,
 }
 
 /// Run the processor in `cwd` with the invocation's argv and judge it.
@@ -42,7 +45,12 @@ pub(crate) fn execute(
 ) -> Result<(), String> {
     let args = expand_args(&invocation.args, env.suite);
     let mut failures = Vec::new();
-    let output = if invocation.embedded.is_empty() {
+    let helper_path = env.bin_dir.join(EMBEDDED_HELPER);
+    let output = if invocation.embedded.is_empty() && env.mem {
+        let mut helper = vec![MEM_FLAG.to_owned(), "--".to_owned()];
+        helper.extend(args);
+        spawn(&helper_path, &helper, cwd, env)?
+    } else if invocation.embedded.is_empty() {
         spawn(env.kdlith, &args, cwd, env)?
     } else {
         // The pair: the same command line, its sources registered as
@@ -50,7 +58,10 @@ pub(crate) fn execute(
         // the helper. Any difference fails before the expectation is
         // judged against the embedded run.
         let mut sourced = args.clone();
-        let mut helper = Vec::with_capacity(args.len() + invocation.embedded.len() + 1);
+        let mut helper = Vec::with_capacity(args.len() + invocation.embedded.len() + 2);
+        if env.mem {
+            helper.push(MEM_FLAG.to_owned());
+        }
         for (name, dir) in &invocation.embedded {
             sourced.push("--source".to_owned());
             sourced.push(format!("{name}={dir}"));
@@ -58,8 +69,14 @@ pub(crate) fn execute(
         }
         helper.push("--".to_owned());
         helper.extend(args);
-        let dir_run = spawn(env.kdlith, &sourced, cwd, env)?;
-        let embedded_run = spawn(&env.bin_dir.join(EMBEDDED_HELPER), &helper, cwd, env)?;
+        let dir_run = if env.mem {
+            let mut mem = vec![MEM_FLAG.to_owned(), "--".to_owned()];
+            mem.extend(sourced);
+            spawn(&helper_path, &mem, cwd, env)?
+        } else {
+            spawn(env.kdlith, &sourced, cwd, env)?
+        };
+        let embedded_run = spawn(&helper_path, &helper, cwd, env)?;
         let names: Vec<&str> = invocation
             .embedded
             .iter()
@@ -497,4 +514,63 @@ fn mtime_floor(t: SystemTime) -> (i64, u32) {
             (secs.checked_neg().unwrap_or(i64::MIN), 0)
         }
     }
+}
+
+// ---- the `--fx-fs mem` subset ----------------------------------------------
+
+/// Why a scenario is outside the in-memory subset, or `None` when it
+/// runs: its streams must then be byte for byte those of a native run.
+pub(crate) fn mem_excluded(dir: &Path) -> Option<&'static str> {
+    // A manifest that fails to load runs, and fails loudly, as ever.
+    let scenario = crate::scenario::load(dir).ok()?;
+    if let crate::scenario::Scenario::Oracle(_) = scenario {
+        return Some("a codegen oracle drives cargo and the kdlith binary, not a reading");
+    }
+    if pins_os_error(dir) {
+        return Some("a golden pins the host's own error text (os error N)");
+    }
+    None
+}
+
+/// Why a run's command does disk access of the CLI's own, which the
+/// host backing does not serve (it reads; it does not write or keep a
+/// store), so the `--fx-fs mem` run stays in the scenario's copy:
+/// `fmt` rewrites the files it formats in place, `gen` writes a crate
+/// and reads the workspace it writes into, `--state` is the cache and
+/// snapshot store, and `--output` the file an export writes.
+pub(crate) fn own_disk_access(args: &[String]) -> Option<&'static str> {
+    match args.first().map(String::as_str) {
+        Some("fmt") => {
+            return Some("fmt reads and rewrites its files on disk, outside the backing");
+        }
+        Some("gen") => return Some("gen writes a crate on disk, outside the backing"),
+        _ => {}
+    }
+    let named = |option: &str| {
+        args.iter()
+            .any(|arg| arg == option || arg.starts_with(&format!("{option}=")))
+    };
+    if named("--state") {
+        return Some("the --state store is read and written on disk, outside the backing");
+    }
+    if named("--output") {
+        return Some("--output writes its file on disk, outside the backing");
+    }
+    None
+}
+
+/// Whether a file of the scenario pins the host's error text for a
+/// read the backing makes: the in-memory backing reports a missing
+/// file in words of its own. A cache diagnostic (`KDLITH-CAC…`) is the
+/// CLI's own disk access, which reads no source, and runs as ever.
+fn pins_os_error(dir: &Path) -> bool {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    read.flatten().any(|entry| {
+        std::fs::read_to_string(entry.path()).is_ok_and(|text| {
+            text.lines()
+                .any(|line| line.contains("(os error ") && !line.contains("[KDLITH-CAC"))
+        })
+    })
 }

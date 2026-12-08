@@ -1,0 +1,33 @@
+change source-backings {
+    summary "Read every source through a filesystem backing a host can replace"
+    category added
+    impact public
+    touches "pkg/rs/runtime" "pkg/rs/engine" "pkg/rs/codegen" "pkg/rs/schema-kdl" \
+            "pkg/rs/cli"
+    commit "92c8b053ec5a8e2b33e1145fcac556edf8c5005a"
+    commit "ae73aaf8deb3964f169f4008bd912876f34a4645"
+    commit "60c4f551aca3447749157aa3cc31b694964875fd"
+    commit "2eb677c57774273fc53798176b8b3fd845d3cae8"
+    commit "9220dcbf0e463bc801a16c4a6276d2af9be6ef39"
+    commit "b7e9aadcabf354cce4a423fefb20aff1f1dda05f"
+    commit "417a3447b75f33c9aa88129104aa3fe49c7bde21"
+    detail """
+        kdlith-runtime gains SourceFs, one filesystem backing per tree a reading \
+        resolves against, and HostFs, which locates the paths an invocation names and \
+        opens their trees. StdFs reads the host's files and confines by real paths, as \
+        before; PreopenFs reads them without resolving real paths, for wasm32-wasip1, \
+        resolving every link itself and refusing one that leaves its tree as \
+        KDLITH-LOC002; MemFs holds files in memory. The engine reads every document, \
+        import, asset, manifest and digest through them, and ReadOptions::with_fs \
+        hands a reading its host, which the import session, the reserved-name check \
+        and tree_digest_with also honour. On a native host the output is unchanged. On \
+        wasm32-wasip1 a reading defaults to PreopenFs and binds on one thread, and a \
+        link that leaves the tree and re-enters it is refused where a native reading \
+        follows it.
+        """
+    migration """
+        HostFs is a new trait with required methods; an embedding host that implements \
+        it implements them all. The generated reserved-name check now takes the \
+        reading's host: regenerate a generated crate to pick it up.
+        """
+}

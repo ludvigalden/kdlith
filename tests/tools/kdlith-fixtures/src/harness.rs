@@ -23,7 +23,7 @@ pub(crate) const EXIT_USAGE: u8 = 2;
 
 const USAGE: &str = "usage: kdlith-fixtures --fx-suite <dir> --fx-kdlith <path> \
 [--fx-scratch-root <dir>] [--fx-filter <substr>] [--fx-heavy] [--fx-list] \
-[--fx-keep-failed] [libtest-mimic options]";
+[--fx-keep-failed] [--fx-fs std|mem] [libtest-mimic options]";
 
 /// Run the harness CLI over argv and return the process exit code.
 pub(crate) fn run(argv: &[String]) -> u8 {
@@ -221,8 +221,10 @@ fn run_trials(
                 kdlith: Arc::clone(&kdlith),
                 keep_failed: opts.keep_failed,
                 kept: Arc::clone(&kept),
+                mem: opts.mem(),
             };
-            Trial::test(entry.name, move || ctx.run())
+            let excluded = opts.mem() && outcome::mem_excluded(&entry.dir).is_some();
+            Trial::test(entry.name, move || ctx.run()).with_ignored_flag(excluded)
         })
         .collect();
 
@@ -260,6 +262,7 @@ struct TrialCtx {
     kdlith: Arc<Path>,
     keep_failed: bool,
     kept: Arc<Mutex<Vec<PathBuf>>>,
+    mem: bool,
 }
 
 impl TrialCtx {
@@ -277,6 +280,7 @@ impl TrialCtx {
             scratch: &self.run_dir.root,
             bin_dir: &self.run_dir.bin_dir(),
             root_fd: &self.root_fd,
+            mem: self.mem,
         };
         let result = match &scenario {
             crate::scenario::Scenario::Invoke(invocation) => {

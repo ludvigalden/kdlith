@@ -2,6 +2,9 @@
 * text=auto eol=lf
 
 # The classes' attributes
+pnpm-lock.yaml linguist-generated
+yarn.lock linguist-generated
+package-lock.json linguist-generated
 Cargo.lock linguist-generated
 
 # Fixture data, kept byte for byte

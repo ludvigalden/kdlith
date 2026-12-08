@@ -32,6 +32,7 @@ Harness options:
 | `--fx-filter <substring>` | Run only scenarios whose name contains the substring                         |
 | `--fx-list`               | Print the selected scenario names and their count, then exit without running |
 | `--fx-keep-failed`        | Keep the scratch copy of each failed scenario and print where it is          |
+| `--fx-fs <std\|mem>`      | `mem`: run every kdlith invocation over an in-memory filesystem backing      |
 
 Value options accept `--fx-x value` or `--fx-x=value`. An unknown `--fx-*`
 option, a missing or empty value, or a repeated option is a usage error. Every
@@ -169,6 +170,34 @@ the local source and in a named one (`pattern-*`), `pattern-threads`
 pinning that `--threads` streams what `pattern-local` streams. Most share
 `processing/locations/schema.kdl`, whose locations rule admits the star
 pattern.
+
+`processing/fs/` holds the filesystem-backing scenarios:
+`identity-named` pins that a document's identity is its tree's, so a
+cycle and a repeat inside a named source are diagnosed through any
+spelling that reaches the document, shown as `$name/`.
+
+`--fx-fs mem` runs the whole suite with every kdlith invocation going
+through the `fx-kdlith-embedded` helper over a `MemFs`: the scenario's
+materialized copy, the committed `pkg/kdl` corpus, and every directory
+an argument names outside the copy are read into memory before kdlith
+starts, held under a root that does not exist on disk
+(`/kdlith-fx-mem-PID`), with the working directory and every absolute
+path an argument names moved under it, and the run itself moves to an
+empty directory of its own. A read that skips the backing, by an
+absolute or a relative path, therefore finds nothing and fails the
+scenario. One limit remains: a command with disk access of the CLI's
+own, which the backing does not serve (`fmt`, which rewrites its files
+in place; `gen`, which writes a crate; the `--state` store; an export's
+`--output` file), runs in the scenario's copy, so a read it makes past
+the backing is caught on an absolute path only (`own_disk_access` in
+`src/outcome.rs`). Each scenario must
+pass unchanged, so its streams are byte for byte the native ones. Two
+classes are left out by rule (`mem_excluded` in `src/outcome.rs`) and
+reported as ignored: codegen oracles, which drive cargo and the binary
+rather than a reading, and scenarios whose committed files pin the
+host's own error text (`(os error N)`) on a line that is not a cache
+diagnostic (`KDLITH-CAC…`, the CLI's own disk access, which runs as
+ever), since the in-memory backing words a failed read differently.
 
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports

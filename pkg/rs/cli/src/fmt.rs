@@ -293,7 +293,9 @@ fn walk(dir: &Path, found: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 /// Format the jobs on as many threads as the machine offers, each
-/// outcome in its job's place.
+/// outcome in its job's place. Without the `codegen` feature (the WASI
+/// build) there is the one thread.
+#[cfg(feature = "codegen")]
 fn format_all(jobs: &[Job<'_>], options: &Options) -> Vec<Outcome> {
     let threads = std::thread::available_parallelism()
         .map_or(1, std::num::NonZero::get)
@@ -314,6 +316,12 @@ fn format_all(jobs: &[Job<'_>], options: &Options) -> Vec<Outcome> {
             .flat_map(|handle| handle.join().unwrap_or_default())
             .collect()
     })
+}
+
+/// The single-thread path, one outcome per job in order.
+#[cfg(not(feature = "codegen"))]
+fn format_all(jobs: &[Job<'_>], options: &Options) -> Vec<Outcome> {
+    jobs.iter().map(|job| one(job, options)).collect()
 }
 
 fn read(path: &Path) -> Result<String, Box<DiagnosticRecord>> {

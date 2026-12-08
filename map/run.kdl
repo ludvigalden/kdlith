@@ -9,6 +9,7 @@ repo kdlith {
 
     import "$relmap/profiles/core/tools.kdl"
     import "$relmap/profiles/rust/tools.kdl"
+    import "$relmap/profiles/node/tools.kdl"
     import "$relmap/profiles/security/tools.kdl"
 
     // Everything; the fixture corpus holds Cargo crates that are data
@@ -82,6 +83,28 @@ repo kdlith {
         }
     }
 
+    // The CLI as a WASI command (wasm32-wasip1): kdlith-cli without code
+    // generation and the threaded `fmt` path. The action fixes its target,
+    // so `rust.check` and the native builds keep theirs:
+    // `relmap run kdlith.wasi --with wasi`.
+    action wasi kind=build tool=rust.cargo {
+        about "Builds kdlith as a WASI command (wasm32-wasip1)"
+        on repo
+        exclusive "cargo-build-dir"
+        label "wasi"
+        option target about="The target the build is for" fixed="wasm32-wasip1"
+        run "cargo" "build" "--locked" "--release" "--message-format=json" "--target" \
+                "{option.target}" "-p" "kdlith-wasi" {
+            ok 0
+            findings 101
+            parse rust.diagnostics
+            capture key="target.name" value="executable" {
+                where "reason" equals="compiler-artifact"
+                where "executable" exists=#true
+            }
+        }
+    }
+
     // ---- tests --------------------------------------------------------------
 
     // The harness is a libtest-mimic program: one JSON event stream,
@@ -104,6 +127,46 @@ repo kdlith {
         needs kdlith.bins
     }
 
+    // The same suite with every kdlith run reading through the
+    // in-memory filesystem backing: each scenario must pass unchanged,
+    // so its streams are byte for byte the native ones; the harness
+    // leaves out, as ignored, the classes its `mem_excluded` rule names.
+    action fixtures-mem kind=test {
+        about "Runs the fixture suite over the in-memory filesystem backing"
+        on repo
+        slots 2
+        timeout "1h"
+        attach "tools/kdlith" "tests/tools/kdlith-fixtures"
+        inputs "tests/fixtures/**" "pkg/kdl/**"
+        run "{capture.bins.kdlith-fixtures}" "--fx-suite" "tests/fixtures" "--fx-kdlith" \
+                "{capture.bins.kdlith}" "--fx-scratch-root" "{scratch}" "--fx-fs" "mem" "-Z" \
+                "unstable-options" "--format" "json" {
+            ok 0
+            findings 1 101
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.bins
+    }
+
+    // The WASI smoke: the WASI build over a small committed scenario under
+    // Node's WASI, its streams and exit code compared with goldens made by
+    // the native build. On request, with the build.
+    action wasi-smoke kind=test tool=node.node {
+        about "Runs the WASI smoke scenario against the WASI build"
+        on repo
+        timeout "10m"
+        attach "tools/kdlith-wasi" "tests/tools/kdlith-wasi"
+        inputs "tests/fixtures/wasi/**"
+        label "wasi"
+        run "node" "--no-warnings" "tests/tools/kdlith-wasi/smoke.mjs" \
+                "{capture.wasi.kdlith-wasi}" "tests/fixtures/wasi/smoke" {
+            ok 0
+            findings 1
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.wasi
+    }
+
     // The heavy tier, on request (`--with heavy`): every scenario, the
     // heavy ones included.
     action fixtures-heavy kind=test {
@@ -123,6 +186,62 @@ repo kdlith {
         }
         subsumes kdlith.fixtures
         needs kdlith.bins
+    }
+
+    // ---- the reading crates stay lexical -------------------------------------
+
+    // Path confinement is lexical in the engine and the runtime; only
+    // the native backing (`StdFs`) resolves real paths, since
+    // `wasm32-wasip1` cannot, and the backings' unit tests make their
+    // scratch root a real path for it. A canonicalize anywhere else is a
+    // finding. The gate fails closed: a grep that errors (exit 2), not
+    // one that finds nothing (exit 1), fails the task.
+    parser canonicalize format=lines {
+        match #"^(?<path>pkg/rs/[^:]+):(?<line>\d+):(?<message>.*)$"#
+    }
+    action lexical-paths kind=lint {
+        about "No path is canonicalised in the engine or the runtime outside StdFs"
+        on repo
+        inputs "pkg/rs/engine/src/**" "pkg/rs/runtime/src/**"
+        check "sh" "-c" """
+            found=$(grep -rn --include='*.rs' 'canonicalize' pkg/rs/engine/src pkg/rs/runtime/src)
+            status=$?
+            if [ "$status" -gt 1 ]; then
+                echo "lexical-paths: grep failed with exit $status" >&2
+                exit 2
+            fi
+            found=$(echo "$found" | grep -v -e '^$' -e '^pkg/rs/runtime/src/fs/std_fs.rs:' -e '^pkg/rs/runtime/src/fs/tests.rs:' -e '^pkg/rs/engine/src/fs_tests.rs:')
+            if [ -n "$found" ]; then
+                echo "$found"
+                exit 1
+            fi
+            """ {
+            ok 0
+            findings 1
+            parse kdlith.canonicalize
+        }
+    }
+
+    // ---- the filesystem backings' unit tests ---------------------------------
+
+    // The unit tests of reading through the filesystem backings against
+    // real links and names that are not UTF-8: kdlith-runtime's
+    // (`pkg/rs/runtime/src/fs/tests.rs`) and kdlith-engine's
+    // (`pkg/rs/engine/src/fs_tests.rs`). The fixture suite is the
+    // repository's test otherwise, so `rust.test` stays disabled and
+    // this action runs those two crates' library tests alone.
+    action backing-tests kind=test tool=rust.cargo {
+        about "Runs the filesystem backings' unit tests (kdlith-runtime, kdlith-engine)"
+        on repo
+        exclusive "cargo-build-dir"
+        inputs "pkg/rs/runtime/**" "pkg/rs/engine/**"
+        run "cargo" "test" "--locked" "--no-fail-fast" "-p" "kdlith-runtime" "-p" \
+                "kdlith-engine" "--lib" {
+            ok 0
+            findings 101
+            stream both
+            parse rust.libtest
+        }
     }
 
     // ---- the map and the changelog ------------------------------------------

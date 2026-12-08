@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "Documents of a named source are one document per (source, path) identity, whatever spelling reaches them: map/entry.kdl imports $lib/core/a.kdl, which imports b.kdl relative to itself, which imports ../core/a.kdl back, a cycle diagnosed as one through the active stack; the entry's second import, $lib/core/b.kdl, names the document b.kdl already reached and is a rejected repeat. Every chain and target is shown in the $lib/ spelling, and the run with lib embedded is byte-identical",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "map/entry.kdl"
+  ],
+  "source-embedded": ["lib=lib"],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

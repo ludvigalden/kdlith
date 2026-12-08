@@ -4,11 +4,13 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub use kdlith_model::Repeated;
 use kdlith_model::Value;
 
 use crate::context::{Context, ContextError, SlotId, stable_hash, stable_hash_step};
+use crate::fs::HostFs;
 
 /// Imports nest at most this deep; deeper chains fail closed.
 pub const MAX_IMPORT_DEPTH: usize = 64;
@@ -191,7 +193,11 @@ fn encode_value(out: &mut Vec<u8>, value: &Value) {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Invocation {
-    /// The canonical path, the source's identity in the session.
+    /// The document's identity in the session, as its backing gives it
+    /// ([`crate::SourceFs::identity`]), or for an entry the path its
+    /// host located it at ([`crate::HostFs::locate`]): its real path
+    /// natively, a lexical path under the other backings, the shown
+    /// spelling for a document held in memory.
     pub path: PathBuf,
     /// The path as written, joined onto its importer's shown directory.
     pub shown: String,
@@ -260,9 +266,11 @@ pub enum ImportFailure {
 }
 
 /// The invocations of one session and its active stack.
-#[derive(Debug)]
 pub struct Invocations {
     invocations: Vec<Invocation>,
+    /// How a path an entry or a request names is located and read
+    /// ([`Invocations::with_host`]); `None` is the default host.
+    host: Option<Arc<dyn HostFs>>,
     /// The first invocation of each resolved path, so a repeat is found
     /// without scanning every invocation.
     first: HashMap<PathBuf, InvocationId>,
@@ -277,10 +285,21 @@ pub struct Invocations {
     profiles: u64,
 }
 
+impl std::fmt::Debug for Invocations {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Invocations")
+            .field("invocations", &self.invocations)
+            .field("active", &self.active)
+            .field("limit", &self.limit)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Default for Invocations {
     fn default() -> Self {
         Self {
             invocations: Vec::new(),
+            host: None,
             first: HashMap::new(),
             active: Vec::new(),
             limit: MAX_INVOCATIONS,
@@ -303,6 +322,20 @@ impl Invocations {
     pub fn with_limit(mut self, limit: usize) -> Self {
         self.limit = limit;
         self
+    }
+
+    /// Locate and identify the documents an entry or a request names
+    /// through `host`, the backing the session's reading reads through,
+    /// in place of [`crate::fs::default_host`].
+    #[must_use]
+    pub fn with_host(mut self, host: Arc<dyn HostFs>) -> Self {
+        self.host = Some(host);
+        self
+    }
+
+    /// The host backing the session locates documents through.
+    fn host(&self) -> Arc<dyn HostFs> {
+        self.host.clone().unwrap_or_else(crate::fs::default_host)
     }
 
     /// Record the schema fingerprint every invocation of the session
@@ -330,7 +363,7 @@ impl Invocations {
         context: Context,
     ) -> Result<InvocationId, ImportFailure> {
         let shown = path.display().to_string();
-        let canonical = canonical(path, &shown)?;
+        let canonical = canonical(self.host().as_ref(), path, &shown)?;
         if let Some(first) = self.find(&canonical) {
             return Err(ImportFailure::Repeated {
                 target: shown,
@@ -338,6 +371,24 @@ impl Invocations {
             });
         }
         self.push(canonical, shown, context, None, Repeated::Reject)
+    }
+
+    /// Invoke an entry document the host already located, identified
+    /// by `identity` (see [`Invocation::path`]) and shown as `shown`:
+    /// the same registration [`Invocations::enter_root`] gives.
+    pub fn enter_root_at(
+        &mut self,
+        identity: PathBuf,
+        shown: String,
+        context: Context,
+    ) -> Result<InvocationId, ImportFailure> {
+        if let Some(first) = self.find(&identity) {
+            return Err(ImportFailure::Repeated {
+                target: shown,
+                first,
+            });
+        }
+        self.push(identity, shown, context, None, Repeated::Reject)
     }
 
     /// Invoke an entry document held in memory, shown as `shown`: the
@@ -395,7 +446,7 @@ impl Invocations {
         let base = caller.path.parent().unwrap_or(Path::new(""));
         let shown_base = Path::new(&caller.shown).parent().unwrap_or(Path::new(""));
         let shown = shown_base.join(target).display().to_string();
-        let resolved = canonical(&base.join(target), &shown)?;
+        let resolved = canonical(self.host().as_ref(), &base.join(target), &shown)?;
         self.admit(resolved, shown, repeated, context)
     }
 
@@ -555,18 +606,20 @@ fn index(at: usize) -> InvocationId {
     InvocationId(u32::try_from(at).unwrap_or(u32::MAX))
 }
 
-fn canonical(path: &Path, shown: &str) -> Result<PathBuf, ImportFailure> {
-    let resolved = std::fs::canonicalize(path).map_err(|error| ImportFailure::Unresolved {
+/// A document's identity, located through `host`: the path the host
+/// locates, which must name a file, and which the document is read by.
+fn canonical(host: &dyn HostFs, path: &Path, shown: &str) -> Result<PathBuf, ImportFailure> {
+    let unresolved = |reason: String| ImportFailure::Unresolved {
         target: shown.to_owned(),
-        reason: error.to_string(),
-    })?;
-    if resolved.is_file() {
-        Ok(resolved)
-    } else {
-        Err(ImportFailure::Unresolved {
-            target: shown.to_owned(),
-            reason: "not a file".to_owned(),
-        })
+        reason,
+    };
+    let located = host
+        .locate(path)
+        .map_err(|error| unresolved(error.to_string()))?;
+    match host.file_kind(&located) {
+        Ok(crate::fs::EntryKind::File) => Ok(located),
+        Ok(_) => Err(unresolved("not a file".to_owned())),
+        Err(error) => Err(unresolved(error.to_string())),
     }
 }
 

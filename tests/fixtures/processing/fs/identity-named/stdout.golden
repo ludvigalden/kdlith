@@ -1,0 +1,16 @@
+{"item":"document","data":{"source":0,"path":"map/entry.kdl"}}
+{"item":"import","data":{"node":{"source":0,"index":0},"expression":"$lib/core/a.kdl","targets":["$lib/core/a.kdl"],"namespace":null,"project":[],"repeated":"reject","site":{"source":0,"span":{"start":{"offset":0,"line":1,"column":1},"end":{"offset":3,"line":1,"column":4}}},"origin":0}}
+{"item":"document","data":{"source":1,"path":"$lib/core/a.kdl"}}
+{"item":"record","data":{"node":{"source":1,"index":0},"type_name":"Part","fields":[{"name":"id","value":{"kind":"string","value":"a"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"import","data":{"node":{"source":1,"index":1},"expression":"b.kdl","targets":["$lib/core/b.kdl"],"namespace":null,"project":[],"repeated":"reject","site":{"source":1,"span":{"start":{"offset":7,"line":2,"column":1},"end":{"offset":10,"line":2,"column":4}}},"origin":1}}
+{"item":"document","data":{"source":2,"path":"$lib/core/b.kdl"}}
+{"item":"record","data":{"node":{"source":2,"index":0},"type_name":"Part","fields":[{"name":"id","value":{"kind":"string","value":"b"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"import","data":{"node":{"source":2,"index":1},"expression":"../core/a.kdl","targets":["$lib/core/a.kdl"],"namespace":null,"project":[],"repeated":"reject","site":{"source":2,"span":{"start":{"offset":7,"line":2,"column":1},"end":{"offset":10,"line":2,"column":4}}},"origin":1}}
+{"item":"diagnostic","data":{"code":"KDLITH-IMP002","severity":"error","source_path":"$lib/core/b.kdl","span":{"start":7,"end":10},"line":2,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Break the cycle by removing one of the imports","message":"import cycle: $lib/core/a.kdl -> $lib/core/b.kdl -> $lib/core/a.kdl"}}
+{"item":"scope-complete","data":{"source":2,"scope":null}}
+{"item":"scope-complete","data":{"source":1,"scope":null}}
+{"item":"import","data":{"node":{"source":0,"index":1},"expression":"$lib/core/b.kdl","targets":["$lib/core/b.kdl"],"namespace":null,"project":[],"repeated":"reject","site":{"source":0,"span":{"start":{"offset":22,"line":2,"column":1},"end":{"offset":25,"line":2,"column":4}}},"origin":1}}
+{"item":"diagnostic","data":{"code":"KDLITH-IMP003","severity":"error","source_path":"map/entry.kdl","span":{"start":22,"end":25},"line":2,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Import the source once, or declare repeated=coalesce or repeated=instantiate on the request","message":"$lib/core/b.kdl is already imported in this session"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Part","fields":[{"name":"id","value":{"kind":"string","value":"entry"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"fingerprint":"sha256:2fa035a46b8453323283ac9590efc33dd7ea54f821fadf60f3d2943590749988","sources":[{"name":null,"kind":"local","identity":"sha256:a5ff1cb9c8fde01053f4fcd2184eb0a71080e111515fac22178e14f146c9adaf","overridden":false},{"name":"lib","kind":"embedded","identity":"sha256:1c04e71897cc7ac28952e5d5f31411414f09239d4eb3096ff562efe25762899b","pinned":true,"overridden":false}]}}
