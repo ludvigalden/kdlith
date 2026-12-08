@@ -1,0 +1,5 @@
+kdlith-snapshot format=2 canonicalization=2
+{"key":"221f30bd01d721e6","entry":"data.kdl","revision":"fnv1a64:b1b03d9e38830e05","schema":"fnv1a64:5525d8d101dadac2","profiles":"fnv1a64:e1b51df36e161fca","lineage":["data.kdl"],"records":3,"slots":1,"layout":"fnv1a64:c63f52fb0be76339","digest":"fnv1a64:56bca74ef9dc2b50"}
+{"identity":"alpha","type":"Part","digest":"fnv1a64:36bdb8244ceeaa7e","source":1,"node":0,"span":{"start":0,"end":4},"snapshot":"221f30bd01d721e6/0","validation":"validated","slots":[{"name":"locale","value":null,"layer":null}]}
+{"identity":"alpha","type":"Part","digest":"fnv1a64:36bdb8244ceeaa7e","source":2,"node":0,"span":{"start":0,"end":4},"snapshot":"221f30bd01d721e6/1","validation":"validated","slots":[{"name":"locale","value":null,"layer":null}]}
+{"identity":null,"type":"Stamp","digest":"fnv1a64:b1b03d9e38830e05","source":0,"node":3,"span":{"start":85,"end":90},"snapshot":"221f30bd01d721e6/2","validation":"validated","slots":[{"name":"locale","value":{"kind":"string","value":"en-gb"},"layer":null}]}

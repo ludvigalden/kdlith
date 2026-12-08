@@ -5,4 +5,4 @@
 {"item":"scope-complete","data":{"source":1,"scope":null}}
 {"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Stamp","fields":[{"name":"at","value":{"kind":"string","value":"en-gb"},"origin":2}],"origin":2,"validation":"valid"}}
 {"item":"scope-complete","data":{"source":0,"scope":null}}
-{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:d0406ea24cdd2420ec41a5ad068f73c245be5e1ddc232a805b314698f5fd7e08","overridden":false}]}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:{sha256}","overridden":false}]}}

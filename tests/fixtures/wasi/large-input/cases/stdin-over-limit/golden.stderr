@@ -1,0 +1,3 @@
+error[KDLITH-SRC003]: document size limit 16777216 exceeded
+  --> -
+  help: Read the documents in smaller batches or raise the invocation limit (--max-invocations); make a document past a size or nesting limit smaller

@@ -32,7 +32,7 @@ Harness options:
 | `--fx-filter <substring>` | Run only scenarios whose name contains the substring                         |
 | `--fx-list`               | Print the selected scenario names and their count, then exit without running |
 | `--fx-keep-failed`        | Keep the scratch copy of each failed scenario and print where it is          |
-| `--fx-fs <std\|mem>`      | `mem`: run every kdlith invocation over an in-memory filesystem backing      |
+| `--fx-fs <std\|mem\|wasi>` | `mem`: run every kdlith invocation over an in-memory filesystem backing; `wasi`: `--fx-kdlith` is a launcher running the WASI build |
 
 Value options accept `--fx-x value` or `--fx-x=value`. An unknown `--fx-*`
 option, a missing or empty value, or a repeated option is a usage error. Every
@@ -210,6 +210,22 @@ rather than a reading, and scenarios whose committed files pin the
 host's own error text (`(os error N)`) on a line that is not a cache
 diagnostic (`KDLITH-CAC…`, the CLI's own disk access, which runs as
 ever), since the in-memory backing words a failed read differently.
+
+`--fx-fs wasi` runs the suite against kdlith's WASI build: `--fx-kdlith` is
+a launcher that runs the module under Node's WASI with the host's root
+preopened (`tests/tools/kdlith-wasi/fixtures.sh` writes it), and every
+scenario's streams, exit and files must be what the native goldens pin,
+byte for byte. The shared subset is every scenario except the two classes
+`wasi_excluded` in `src/outcome.rs` names, reported as ignored: those the
+WASI build has no verb for (codegen oracles and `gen` runs: it writes and
+builds a crate) and those whose committed files pin an errno (`(os error
+N)`), which WASI numbers differently. Scenarios with embedded sources
+compare the WASI directory run with the native embedded run. The scenarios
+under `wasi/` are not run by this harness (they hold no `scenario.json`):
+`tests/tools/kdlith-wasi/scenarios.mjs` runs them, for the reasons its
+header gives (stdin of any size generated at run time, no preopen, links
+planted at run time), with goldens made by the native binary. The lane is
+`relmap run kdlith.wasi-fixtures --with wasi`.
 
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports
