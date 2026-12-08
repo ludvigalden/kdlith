@@ -381,6 +381,7 @@ pub(crate) fn glue(name: &str) -> Option<Glue> {
             types: &[
                 "NodeDef",
                 "LayoutRule",
+                "RawBinding",
                 "FieldBinding",
                 "Source",
                 "Effect",

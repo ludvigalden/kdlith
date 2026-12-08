@@ -8,7 +8,8 @@ use kdlith_engine::{
 
 use super::{
     ContextPolicy, DescendantRule, EffectGroup, ExactlyOneGroup, FieldName, IdentityBlock,
-    MemberName, NodeName, ProfileName, SequenceRule, SlotName, TypeExpression, TypeName,
+    MemberName, NamespaceName, NodeName, ProfileName, SequenceRule, SlotName, TypeExpression,
+    TypeName,
 };
 
 enum_type! {
@@ -35,6 +36,7 @@ object_type! {
         "root" => root: Option<bool>,
         "profile" => profile: Option<ProfileName>,
         "fields" => fields: OrderedMap<FieldName, FieldBinding>,
+        "raw" => raw: Option<RawBinding>,
         "children" => children: OrderedMap<NodeName, ChildRule>,
         "children-groups" => children_groups: OrderedMap<NodeGroupName, ChildRule>,
         "effects" => effects: Vec<EffectGroup>,
@@ -139,6 +141,15 @@ object_type! {
     /// the subject type the node's case dispatch selects.
     pub struct PathValueBinding {
         "field" => field: FieldName,
+    }
+}
+
+object_type! {
+    pub struct RawBinding {
+        "field" => field: FieldName,
+        "type" => ty: Option<TypeExpression>,
+        "schema" => schema: Option<NamespaceName>,
+        "profile" => profile: Option<ProfileName>,
     }
 }
 
@@ -373,6 +384,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     DependentTarget::SHAPE,
     BindingCodec::SHAPE,
     PathValueBinding::SHAPE,
+    RawBinding::SHAPE,
     CaseDispatch::SHAPE,
     CaseRule::SHAPE,
     Otherwise::SHAPE,

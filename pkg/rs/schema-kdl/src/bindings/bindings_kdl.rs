@@ -22,6 +22,7 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("field")
         .under(&["node", "case"])
         .ty("FieldBinding"),
+    NodeShape::new("raw").under(&["node"]).ty("RawBinding"),
     NodeShape::new("argument")
         .under(SOURCE_PARENTS)
         .ty("ArgumentSource"),

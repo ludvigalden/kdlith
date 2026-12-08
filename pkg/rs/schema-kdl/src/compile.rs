@@ -24,8 +24,8 @@ use crate::processors::{Item, reader};
 use crate::types::{
     AnnotationDef, AssetType, ChildRule, CodecType, Condition, Constraint, DefaultSpec,
     DocumentRule, Effect, EnumType, FieldBinding, LayoutRule, LocationsRule, MapType, MatchRule,
-    NodeDef, NodeGroupDef, ObjectType, ProfileDef, ReferenceDef, ResolutionPolicyDef, SchemaUse,
-    SecretProvider, Source, StringType, UnionType,
+    NodeDef, NodeGroupDef, ObjectType, ProfileDef, RawBinding, ReferenceDef, ResolutionPolicyDef,
+    SchemaUse, SecretProvider, Source, StringType, UnionType,
 };
 
 /// The canonical meta-schema's contributing documents, copied into
@@ -879,6 +879,7 @@ fn node_input(node: NodeDef) -> NodeInput {
             .fields
             .iter()
             .map(|(name, binding)| field_binding(name.as_str().to_owned(), binding))
+            .chain(node.raw.as_ref().map(raw_binding))
             .collect(),
         children: node
             .children
@@ -960,6 +961,23 @@ fn node_input(node: NodeDef) -> NodeInput {
             })
             .collect(),
         layout: node.layout.as_ref().map(layout_input),
+    }
+}
+
+/// A raw subtree binding, as the field binding of the field its text
+/// fills; it lands after the node's other field bindings.
+fn raw_binding(raw: &RawBinding) -> FieldBindingInput {
+    FieldBindingInput {
+        name: raw.field.as_str().to_owned(),
+        ty: raw.ty.as_ref().map(|ty| ty.as_str().to_owned()),
+        sources: vec![SourceInput::Raw {
+            schema: raw.schema.as_ref().map(|schema| schema.as_str().to_owned()),
+            profile: raw
+                .profile
+                .as_ref()
+                .map(|profile| profile.as_str().to_owned()),
+        }],
+        ..FieldBindingInput::default()
     }
 }
 

@@ -40,6 +40,7 @@ enum_type! {
         "Decimal" => Decimal,
         "U64" => U64,
         "ValueExpr" => ValueExpr,
+        "raw-kdl" => RawKdl,
     }
 }
 

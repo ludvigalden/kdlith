@@ -97,6 +97,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"PropertySource","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"Qualification","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"QualifierRule","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"RawBinding","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"ReferenceDef","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"RemoveArgsEffect","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"RemoveEffect","parameters":[],"kind":"object"}}}
@@ -204,6 +205,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"property","parents":["child","children","from"],"role":null,"type":"PropertySource","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"provider","parents":["schema"],"role":"declaration","type":"SecretProvider","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"qualifier","parents":["reference"],"role":null,"type":"QualifierRule","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"raw","parents":["node"],"role":null,"type":"RawBinding","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"reference","parents":["schema"],"role":"declaration","type":"ReferenceDef","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"remove","parents":["effects"],"role":null,"type":"RemoveEffect","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"remove-from-args","parents":["effects"],"role":null,"type":"RemoveArgsEffect","profile":null}}}
