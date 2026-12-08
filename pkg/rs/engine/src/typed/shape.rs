@@ -358,6 +358,10 @@ pub struct Declarations<T: 'static> {
     pub nodes: &'static [&'static [NodeShape]],
     pub slots: &'static [&'static [SlotShape]],
     pub handlers: &'static [&'static [Handler<T>]],
+    /// The used schemas whose types this processor reuses from their own
+    /// generated crates: each use's namespace and the digest of the
+    /// definition it resolved to when the processor was generated.
+    pub uses: &'static [(&'static str, &'static str)],
 }
 
 impl<T: 'static> Declarations<T> {
@@ -372,6 +376,7 @@ impl<T: 'static> Declarations<T> {
             nodes: &[],
             slots: &[],
             handlers: &[],
+            uses: &[],
         }
     }
 
@@ -392,6 +397,13 @@ impl<T: 'static> Declarations<T> {
 
     pub const fn handlers(mut self, handlers: &'static [&'static [Handler<T>]]) -> Self {
         self.handlers = handlers;
+        self
+    }
+
+    /// The reused used schemas, each as its namespace and the digest of
+    /// the definition the reused types were generated from.
+    pub const fn uses(mut self, uses: &'static [(&'static str, &'static str)]) -> Self {
+        self.uses = uses;
         self
     }
 }

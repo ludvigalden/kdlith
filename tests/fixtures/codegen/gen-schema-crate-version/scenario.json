@@ -1,0 +1,29 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "gen schema --crate-version sets the generated crate's version: 2.3.4 is written verbatim as version = \"2.3.4\", workspace writes version.workspace = true so the crate carries no version of its own and is accepted only with --kdlith-workspace (refused otherwise, and nothing is written), and with no flag the generator's own version is written as before; --check finds a crate generated with the flag current when given it again and Cargo.toml changed when not",
+  "form": "schema",
+  "entrypoint": "inputs/host.kdl",
+  "crate": "host-kdl",
+  "sources": [
+    "probe=inputs/foreign"
+  ],
+  "steps": [
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "run.sh"
+        ],
+        "stdout-contains": [
+          "ok: generated schema crate host-kdl at crates/literal (11 owned files)\nexit=0\nversion = \"2.3.4\"\n",
+          "version.workspace = true\n",
+          "crates/plain (11 owned files)\nexit=0\nversion = \"",
+          "error[KDLITH-CLI001]: --crate-version workspace inherits the workspace's version, which only --kdlith-workspace names\n  help: Pass a value of the documented form; see the command's --help\nexit=2\ninherited\nliteral\nplain\nprobe-kdl\n",
+          "ok: schema crate host-kdl at crates/literal is current (11 owned files)\nexit=0\n",
+          "error[KDLITH-GEN002]: Cargo.toml is changed\n"
+        ]
+      }
+    }
+  ]
+}

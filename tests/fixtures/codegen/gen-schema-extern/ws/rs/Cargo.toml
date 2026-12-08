@@ -1,0 +1,33 @@
+# The scratch workspace that compiles a generated schema processor and
+# the generated crate it reuses types from: the same inheritance tables
+# the repository root defines, so the copied engine crates resolve their
+# version, edition, lints, and dependency pins, plus the workspace
+# dependency lines a --kdlith-workspace crate and its extern crate name.
+# Kept in lockstep with the repository root manifest.
+[workspace]
+resolver = "2"
+members = ["diagnostic", "engine", "exercise", "host-proc", "model", "parse", "probe-proc", "runtime", "schema-kdl"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+
+[workspace.dependencies]
+clap = { version = "=4.6.7", features = ["derive"] }
+host-proc = { path = "host-proc" }
+kdlith-diagnostic = { path = "diagnostic" }
+kdlith-engine = { path = "engine" }
+kdlith-model = { path = "model" }
+kdlith-schema-kdl = { path = "schema-kdl" }
+libtest-mimic = "=0.8.2"
+probe-proc = { path = "probe-proc" }
+regex = "=1.13.1"
+rustix = { version = "=1.1.5", features = ["fs", "pipe", "process"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.151", features = ["preserve_order"] }
+sha2 = { version = "=0.10.9", default-features = false }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

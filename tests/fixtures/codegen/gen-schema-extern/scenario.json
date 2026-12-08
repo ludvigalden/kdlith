@@ -1,0 +1,51 @@
+{
+  "heavy": true,
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "gen schema --extern reuses a used schema's types from the used schema's own generated crate: the used schema's crate is generated first with --record-digest, then the host schema generates twice under --kdlith-workspace with --extern probe=probe-proc (a member found beside the output crate) and --crate-version workspace into two trees the harness requires byte-identical, and the host crate, which re-exports probe-proc's Viewport and Size under ProbeViewport and ProbeSize and declares neither, compiles in a scratch workspace materialized from this scenario's committed template next to probe-proc; the exercise crate passes the host's fields to functions typed by probe-proc's own types, so they are the same Rust types, loads the host schema with the used schema as a source, and reads a document through the host's reader, whose conformance check accepts the extern types under the names probe.Viewport and probe.Size the schema writes; a reader built over a used schema that is not the one the host was generated from is refused up front (the host pins each use's definition digest), naming the use",
+  "form": "schema",
+  "entrypoint": "inputs/host.kdl",
+  "crate": "host-proc",
+  "sources": ["probe=inputs/foreign"],
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "-c", "\"$KDLITH_FX_KDLITH\" gen schema inputs/foreign/probe.kdl --crate probe-proc --out ws/rs/probe-proc --kdlith-workspace --record-digest"],
+        "stdout-contains": ["ok: generated schema crate probe-proc at ws/rs/probe-proc (11 owned files)\n"]
+      }
+    },
+    {
+      "generate": {
+        "out": "ws/rs/host-proc",
+        "args": ["--kdlith-workspace", "--extern", "probe=probe-proc", "--crate-version", "workspace"]
+      }
+    },
+    {
+      "generate": {
+        "out": "ws/rs/host-again",
+        "args": ["--kdlith-workspace", "--extern", "probe=probe-proc", "--crate-version", "workspace"]
+      }
+    },
+    { "determinism": ["ws/rs/host-proc", "ws/rs/host-again"] },
+    {
+      "compile": {
+        "workspace": "ws",
+        "copy": {
+          "crates": ["diagnostic", "engine", "model", "parse", "runtime", "schema-kdl"],
+          "documents": ["schemas/schema"]
+        },
+        "command": ["cargo", "build", "--offline", "--manifest-path", "ws/rs/host-proc/Cargo.toml"]
+      }
+    },
+    {
+      "exercise": {
+        "command": ["cargo", "run", "--offline", "--quiet", "--manifest-path", "ws/rs/exercise/Cargo.toml", "--", "inputs/host.kdl", "inputs/foreign", "inputs/data.kdl", "inputs/foreign-changed"],
+        "stdout-contains": [
+          "changed probe: refused",
+          "use probe: its reused types were generated from definition digest",
+          "failed=false\ncheck home viewport=mobile size=None\ncheck docs viewport=desktop size=None\n"
+        ]
+      }
+    }
+  ]
+}

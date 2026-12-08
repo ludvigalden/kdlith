@@ -1,0 +1,15 @@
+// Two namespaces for one used schema: one crate, one dependency line.
+schema twice version="1" {
+    use "$probe/probe.kdl" as=one version="0"
+    use "$probe/probe.kdl" as=two version="0"
+    types {
+        object Check {
+            field first "one.Viewport"
+            field second "two.Size"
+        }
+    }
+    node check role=record type=Check {
+        field first arg=0
+        field second property=second
+    }
+}

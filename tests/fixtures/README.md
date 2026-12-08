@@ -197,6 +197,31 @@ positions, `KDLITH-RAW003`, and the note `KDLITH-RAW004` under
 pins that `fmt` copies each raw block byte for byte, and
 `codegen/gen-schema-raw-only` that a generated crate types the field `RawKdl`.
 
+`codegen/gen-schema-extern*` hold typed reuse of a used schema through
+`gen schema --extern`. Their foreign crate is never committed: each
+generates it with the binary under test (`--record-digest`) beside the
+host, since resolution reads only its `Cargo.toml` and `kdlith-manifest`,
+and a committed generated crate would be Rust the repository's own gates
+judge. `gen-schema-extern` is a heavy oracle (the host crate compiles
+beside the foreign one and its fields are the foreign crate's types),
+`-files` pins the written bytes in both dependency spellings against
+`expected/*.golden` with `diff`, and `-mismatch` and `-missing` run the
+`KDLITH-GEN010` and `KDLITH-GEN011` refusals through `run.sh`, which
+rewrites the foreign manifest one line at a time. `gen-schema-crate-version`
+pins `--crate-version`, and `gen-schema-check-foreign-drift` that `gen
+--check` reports the host's manifest and processors module changed once
+the used schema did. `gen-schema-extern-refusals` runs, through `run.sh`,
+what the extern settings may not do: two namespaces for one crate (one
+dependency line), one crate located two ways by the flags (a usage error), a reused type named like a
+declared or another reused type, a reused type in an inline union, an
+`--extern` no use declares (a warning), a malformed crate name, an
+escaped `--extern-path`, raw-only output unchanged by `--extern`, and
+`--crate-version workspace` without `--kdlith-workspace`. The `#@ use`
+digest covers the whole used source tree, so an unrelated file added to
+it moves `gen --check`. The digests they pin are kdlith's own (the compiled definition's, 16 hex
+digits, and the used tree's, `sha256:`): they move only when the foreign
+schema's text does.
+
 `processing/fs/` holds the filesystem-backing scenarios:
 `identity-named` pins that a document's identity is its tree's, so a
 cycle and a repeat inside a named source are diagnosed through any

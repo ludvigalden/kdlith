@@ -85,7 +85,9 @@ other, or a use chain deeper than 32, are `KDLITH-USE004`. A used schema's
 own uses resolve against the same sources and the root's `kdlith.lock`; a
 lock inside a used tree is ignored. Foreign documents are shown as
 `$NAME/rel`. A meta-schema uses no other schema, and a generated crate
-refuses a typed use (`KDLITH-GEN012`).
+reuses a used schema's type only through the used schema's own
+generated crate, which `gen schema --extern NAMESPACE=CRATE` names
+(`KDLITH-GEN012` without it).
 
 ## Profiles
 

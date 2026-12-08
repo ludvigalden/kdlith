@@ -1,0 +1,12 @@
+// A reused type in an inline union.
+schema union version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    types {
+        object Check {
+            field either "union<probe.Size, String>"
+        }
+    }
+    node check role=record type=Check {
+        field either arg=0
+    }
+}

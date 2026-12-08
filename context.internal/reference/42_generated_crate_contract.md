@@ -156,11 +156,67 @@ closure is a codegen constant (`SCHEMA_CLOSURE`); the
 repository's own `cargo metadata` resolve graph, since a partial patch
 resolves crates twice and an extra entry is an unused patch.
 
+## Reusing a used schema's types
+
 A schema whose types reuse a used schema's (`ns.Name` in a type
-expression) is refused before anything is planned or written,
-`KDLITH-GEN012` naming the schema, the qualified type and the used
-schema: a generated crate cannot carry the used definition yet, and
-holds no copy of its text. A schema whose uses no type names (uses
-only validation reads) generates byte for byte the crate the same
-schema without its `use` nodes generates: the uses reach neither the
-emission model nor the embedded seed.
+expression) generates only against the used schema's own generated
+crate, which `--extern NS=CRATE` names. Without one the schema is
+refused before anything is planned or written, `KDLITH-GEN012` naming
+the schema, the qualified type and the used schema. With one,
+resolution runs once, before emission, and is the only step that reads
+the working tree (the extern crate's `Cargo.toml` and `kdlith-manifest`);
+emission itself stays a pure function of its inputs.
+
+- The crate is a member of the `--kdlith-workspace` workspace, found
+  among the directories beside `--out` whose `Cargo.toml` `[package]`
+  names it (kdlith reads no workspace manifest), or the directory
+  `--extern-path NS=DIR` names, read relative to `--out`, lexically
+  (the output directory need not exist yet), and written verbatim.
+  Found nowhere, it is `KDLITH-GEN011`.
+- Its manifest must record the used schema as it resolves now:
+  `#@ definition` with the used schema's name and version, and
+  `#@ digest` with the digest of its compiled definition (the
+  canonical summary's FNV-1a digest, the one `inspect` prints). The
+  digest line is written only by a run given `--record-digest`: it is
+  opt-in so that no existing manifest moves. A different name, version
+  or digest, a missing manifest, or a missing digest is
+  `KDLITH-GEN010`.
+- The generated `Cargo.toml` depends on the crate after the kdlith
+  dependencies (`{ workspace = true }` for a member, `{ path = "DIR" }`
+  verbatim for an `--extern-path`, ordered by package name), and
+  `src/types/mod.rs` re-exports each type the schema reuses after its
+  own modules' glob re-exports, `pub use <crate>::types::Name as
+  NsName`, ordered by alias. A field's type renders as the alias, so
+  the field is the extern crate's own type and nothing of the used
+  schema is declared again. The alias joins the crate's type names:
+  one a declared type already takes fails closed.
+- The conformance check compares a declared field's type with the
+  shape the crate reads, which names the type by its own name
+  (`Viewport`), so a used schema's type compares unqualified there
+  (`TypeExpr::render_unqualified`).
+- The manifest records each reused schema after the packaging line,
+  `#@ use NS version="V" digest="sha256:…"`: the version the use
+  states and the digest of the used schema's source tree (`summary:`
+  and the definition digest when the tree has none, a link or a special
+  file in it). `--check` therefore reports the manifest changed
+  (`KDLITH-GEN002`) once a used schema changed, until the crate is
+  regenerated, and the extern crate regenerated first (else
+  `KDLITH-GEN010`).
+
+A schema whose uses no type names (uses only validation reads, or raw
+bindings) generates byte for byte the crate the same schema without its
+`use` nodes generates, with `--extern` given or not: the uses reach
+neither the emission model, the dependencies nor the manifest, and the
+used schema's text is never read.
+
+## The crate version
+
+`gen` writes `version = "<generator version>"` into `[package]` by
+default, which a consumer's workspace version can differ from, and
+`--check` blinds that one value to a generator upgrade. `--crate-version
+VER` writes `VER` verbatim (a version starting with a digit); `workspace`
+writes `version.workspace = true`, which Cargo resolves from the
+consuming workspace's `[workspace.package].version`, so the crate never
+carries a hand-set version. kdlith reads no TOML, so it cannot take the
+workspace's number itself, and with no flag the bytes are unchanged
+(`workspace` needs `--kdlith-workspace`, else the run is refused).

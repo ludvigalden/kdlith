@@ -8,6 +8,7 @@ use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_engine::{DefinitionKind, Names, ReferenceDecl, Role, TypeDecl, TypeExpr, TypeKind};
 
 use crate::catalog;
+use crate::foreign::{CrateVersion, Dependency};
 use crate::layout::{Expr, assignment, use_list, version_order};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Document, Emission, InlineUnion, ItemNode, kind_name};
@@ -36,6 +37,7 @@ pub struct GeneratedTree {
     /// The advisory diagnostics the definition's compilation raised;
     /// they shape no file.
     pub(crate) notes: Vec<DiagnosticRecord>,
+    pub(crate) warnings: Vec<String>,
     /// Which authoring level the definition belongs to: it decides the
     /// kdlith crates the manifest names.
     pub(crate) kind: DefinitionKind,
@@ -50,6 +52,12 @@ impl GeneratedTree {
     /// The definition's advisory diagnostics, in detection order.
     pub fn notes(&self) -> &[DiagnosticRecord] {
         &self.notes
+    }
+
+    /// Advisory lines about the run's settings, such as an `--extern`
+    /// no use declares; they shape no file.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
     }
 
     /// Every generator-owned path, sorted.
@@ -174,6 +182,18 @@ impl Emission<'_> {
         if self.kind == DefinitionKind::MetaSchema {
             files.push(("build.rs".to_owned(), self.build_rs()));
         }
+        let uses: Vec<(String, String, String)> = self
+            .plan
+            .externs
+            .iter()
+            .map(|ext| {
+                (
+                    ext.namespace.clone(),
+                    ext.version.clone(),
+                    ext.digest.clone(),
+                )
+            })
+            .collect();
         let provenance = Provenance {
             form: match self.kind {
                 DefinitionKind::MetaSchema => "meta-schema",
@@ -183,6 +203,11 @@ impl Emission<'_> {
             definition: &self.name,
             definition_version: &self.version,
             packaging: &self.packaging,
+            digest: self
+                .plan
+                .record_digest
+                .then_some(self.plan.definition_digest.as_str()),
+            uses: &uses,
         };
         files.push((
             MANIFEST_NAME.to_owned(),
@@ -192,6 +217,7 @@ impl Emission<'_> {
         Ok(GeneratedTree {
             files,
             notes: Vec::new(),
+            warnings: Vec::new(),
             kind: self.kind,
             packaging: self.packaging,
             crate_name: self.crate_name.clone(),
@@ -208,7 +234,13 @@ impl Emission<'_> {
         out.blank();
         out.line("[package]");
         out.line(&format!("name = \"{}\"", self.crate_name));
-        out.line(&format!("version = \"{}\"", crate::GENERATOR_VERSION));
+        match &self.plan.crate_version {
+            None => out.line(&format!("version = \"{}\"", crate::GENERATOR_VERSION)),
+            Some(CrateVersion::Literal(version)) => {
+                out.line(&format!("version = \"{version}\""));
+            }
+            Some(CrateVersion::Workspace) => out.line("version.workspace = true"),
+        }
         // Registry metadata: name, version, and description. The
         // license is the consumer's, never the generator's: workspace
         // packaging inherits it like the lints, other packagings omit
@@ -239,9 +271,29 @@ impl Emission<'_> {
         for dir in crate::dependency_dirs(self.kind) {
             out.line(&match &self.packaging {
                 Packaging::Sibling => format!("kdlith-{dir} = {{ path = \"../{dir}\" }}"),
-                Packaging::Path(root) => format!("kdlith-{dir} = {{ path = \"{root}/{dir}\" }}"),
+                Packaging::Path(root) => {
+                    let root = toml_escape(root);
+                    format!("kdlith-{dir} = {{ path = \"{root}/{dir}\" }}")
+                }
                 Packaging::Registry(version) => format!("kdlith-{dir} = \"{version}\""),
                 Packaging::Workspace => format!("kdlith-{dir} = {{ workspace = true }}"),
+            });
+        }
+        // The crates whose types this one reuses; it never declares
+        // them again.
+        // One line per package, however many namespaces name it: a
+        // package twice in one table is a Cargo error.
+        let mut written: Vec<&str> = Vec::new();
+        for ext in &self.plan.externs {
+            if written.contains(&ext.package.as_str()) {
+                continue;
+            }
+            written.push(&ext.package);
+            out.line(&match &ext.dependency {
+                Dependency::Workspace => format!("{} = {{ workspace = true }}", ext.package),
+                Dependency::Path(path) => {
+                    format!("{} = {{ path = \"{}\" }}", ext.package, toml_escape(path))
+                }
             });
         }
         out.finish()
@@ -916,6 +968,18 @@ fn cargo_env(name: &str) -> OsString {{
         for module in &sorted {
             out.line(&format!("pub use {module}::*;"));
         }
+        // A used schema's types are the extern crate's own, re-exported
+        // under the namespaced alias the documents name them by.
+        for ext in &self.plan.externs {
+            for ty in &ext.types {
+                out.line(&format!(
+                    "pub use {}::types::{} as {};",
+                    ext.ident(),
+                    ty.name,
+                    ty.alias
+                ));
+            }
+        }
         out.blank();
         out.line("/// Every type's shape, by contributing document.");
         let lhs = format!(
@@ -1326,6 +1390,19 @@ fn cargo_env(name: &str) -> OsString {{
         .method("nodes", vec![Expr::path("bindings::NODES")])
         .method("slots", vec![Expr::path("contexts::SLOTS")])
         .method("handlers", vec![Expr::path("HANDLERS")]);
+        // The reused types are only as right as the definition their
+        // crate was generated from: the reader checks each use's digest.
+        let value = if self.plan.externs.is_empty() {
+            value
+        } else {
+            let uses: Vec<String> = self
+                .plan
+                .externs
+                .iter()
+                .map(|ext| format!("({:?}, {:?})", ext.namespace, ext.definition_digest))
+                .collect();
+            value.method("uses", vec![Expr::path(format!("&[{}]", uses.join(", ")))])
+        };
         out.assign(
             &format!("pub static DECLARATIONS: {declarations}<{item}> ="),
             &value,
@@ -1744,4 +1821,20 @@ fn pascal_words(name: &str) -> Vec<&str> {
     }
     words.push(&name[start..]);
     words
+}
+
+/// `value` as the inside of a TOML basic string.
+fn toml_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
 }

@@ -1,0 +1,17 @@
+// A declared type named like a reused one.
+schema shadow version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    types {
+        enum Viewport {
+            member wide
+        }
+        object Check {
+            field mine Viewport
+            field theirs "probe.Viewport"
+        }
+    }
+    node check role=record type=Check {
+        field mine arg=0
+        field theirs property=theirs
+    }
+}

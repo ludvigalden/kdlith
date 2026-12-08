@@ -1,0 +1,13 @@
+schema other version="0" {
+    types {
+        enum Viewport {
+            member wide
+        }
+        object Frame {
+            field label String
+        }
+    }
+    node frame role=record type=Frame {
+        field label arg=0
+    }
+}

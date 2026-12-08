@@ -1,0 +1,35 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "gen schema --extern writes the reuse into the generated crate and nowhere else, pinned byte for byte in both spellings of the dependency: under --kdlith-workspace the extern crate is a member found beside the output crate and is named { workspace = true }, under --kdlith-path it is the crate --extern-path names and is named { path = ... } verbatim; either way Cargo.toml carries the dependency after the kdlith ones and the --crate-version, the types module re-exports each type the schema reuses under its namespaced alias after the glob re-exports (ProbeSize before ProbeViewport) and declares none of them, and the manifest records the digest of the used schema's tree on a use line after the packaging line",
+  "form": "schema",
+  "entrypoint": "inputs/host.kdl",
+  "crate": "host-kdl",
+  "sources": ["probe=inputs/foreign"],
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "-c", "\"$KDLITH_FX_KDLITH\" gen schema inputs/foreign/probe.kdl --crate probe-kdl --out crates/probe-kdl --kdlith-workspace --record-digest"],
+        "stdout-contains": ["ok: generated schema crate probe-kdl at crates/probe-kdl (11 owned files)\n"]
+      }
+    },
+    {
+      "generate": {
+        "out": "crates/host-kdl",
+        "args": ["--kdlith-workspace", "--extern", "probe=probe-kdl", "--crate-version", "1.4.0"]
+      }
+    },
+    {
+      "generate": {
+        "out": "crates/host-path",
+        "args": ["--kdlith-path", "..", "--extern", "probe=probe-kdl", "--extern-path", "probe=../probe-kdl"]
+      }
+    },
+    {
+      "exercise": {
+        "command": ["sh", "-c", "set -e; diff expected/workspace-cargo.toml.golden crates/host-kdl/Cargo.toml; diff expected/workspace-types-mod.rs.golden crates/host-kdl/src/types/mod.rs; diff expected/workspace-kdlith-manifest.golden crates/host-kdl/kdlith-manifest; diff expected/path-cargo.toml.golden crates/host-path/Cargo.toml; diff expected/path-kdlith-manifest.golden crates/host-path/kdlith-manifest; echo pinned"],
+        "stdout-contains": ["pinned\n"]
+      }
+    }
+  ]
+}

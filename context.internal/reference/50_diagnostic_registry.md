@@ -113,8 +113,10 @@ own because a code's severity is fixed); the `use` node's malformed
 forms reuse `BND003`/`BND004`, an unknown namespace or foreign name
 `SCH001`, a use path leaving its tree `LOC002` (on both spellings: one
 code for one rejected construct), and the lock's refusals
-`LOC005`–`LOC007`. `GEN012` joins
-with them for a typed use a generated crate cannot carry yet.
+`LOC005`–`LOC007`. `GEN010`–`GEN012` join
+them for the codegen side: an extern crate recording another definition
+than the used schema resolves to (`GEN010`), an extern crate found
+nowhere (`GEN011`), and a typed use no `--extern` names (`GEN012`).
 `EXP004` joins with `export schema`: a generic declaration named as the
 type to project, which has no JSON Schema until an instantiation fixes
 its parameters. An unknown `--type` reuses `SCH001`, whose trigger now covers it (its printed correction is unchanged).

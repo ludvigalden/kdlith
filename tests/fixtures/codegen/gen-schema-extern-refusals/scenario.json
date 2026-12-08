@@ -1,0 +1,36 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "gen schema --extern settings the generated crate cannot take, or only warns of: two namespaces naming one crate share one dependency line in Cargo.toml (no key twice), and the same crate located two ways by --extern-path is a usage error (exit 2); one type of one crate reached through two namespaces generates; a reused type whose own name is also a declared type's, or another reused type's, is refused (the reader compares a reused type by its own name); a reused type in an inline union is refused with the reason; an --extern no use declares warns on stderr and one for a raw-only use stays silent; a crate name that is no package name is refused; an --extern-path with a quote and a backslash is escaped in the manifest's TOML; a raw-only schema generates byte for byte the same with --extern given; --crate-version workspace without --kdlith-workspace is a usage error (exit 2)",
+  "form": "schema",
+  "entrypoint": "inputs/twice.kdl",
+  "crate": "twice-kdl",
+  "sources": [
+    "probe=inputs/foreign"
+  ],
+  "steps": [
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "run.sh"
+        ],
+        "stdout-contains": [
+          "--- two namespaces, one crate\ndependency lines: 1\nprobe-kdl = { workspace = true }\n",
+          "--- one crate, two spellings\nerror[KDLITH-CLI001]: --extern one=probe-kdl and --extern two=probe-kdl name one crate and locate it differently (--extern-path); give both the same --extern-path, or neither\n  help: Pass a value of the documented form; see the command's --help\nexit=2\n",
+          "--- one type of one crate through two namespaces\nplan: schema crate host-kdl -> crates/host-kdl (11 owned files, dry run)\nexit=0\n",
+          "--- a reused type named like a declared one\nkdlith: gen schema: the reused type `probe.Viewport` has the own name `Viewport`, which is also the name of a type the schema declares; the reader compares a reused type by its own name and could not tell them apart: rename one of the types\nexit=1\n",
+          "--- two reused types of one name\nkdlith: gen schema: the reused type `probe.Viewport` has the own name `Viewport`, which is also the name of a type another used schema's crate declares; the reader compares a reused type by its own name and could not tell them apart: rename one of the types\nexit=1\n",
+          "--- a reused type in an inline union\nkdlith: gen schema: the inline union `union<probe.Size, String>` has a used schema's type among its members, and a used schema's type cannot appear in an inline union: the reader tells union members apart by shape\nexit=1\n",
+          "--- an extern no use declares\nwarning: --extern probe=probe-kdl names a namespace no use of the schema declares\nplan: schema crate host-kdl",
+          "--- an extern of a raw-only use\nplan: schema crate host-kdl",
+          "--- a crate name that is no package name\nkdlith: gen schema: `Bad.Name` is not a valid crate name\nexit=1\n",
+          "--- an extern path to escape\nprobe-kdl = { path = \"../we\\\"ird\\\\dir\" }\n--- raw-only generates the same with --extern\nidentical\n--- crate version workspace without the workspace\nerror[KDLITH-CLI001]: --crate-version workspace inherits the workspace's version, which only --kdlith-workspace names\n  help: Pass a value of the documented form; see the command's --help\nexit=2\n"
+        ],
+        "stdout-not-contains": [
+          "generated schema crate twice-kdl"
+        ]
+      }
+    }
+  ]
+}

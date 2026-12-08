@@ -164,6 +164,15 @@ struct GenFormArgs {
     /// kdlith source (see gen workspace)
     #[arg(long)]
     kdlith_workspace: bool,
+    /// The version the generated crate carries, `1.2.3` verbatim or
+    /// `workspace` for `version.workspace = true` under
+    /// --kdlith-workspace (default: the generator's own version)
+    #[arg(long = "crate-version", value_name = "VER")]
+    crate_version: Option<String>,
+    /// Record the definition's digest in the output manifest, so a crate
+    /// generated from it can stand as another's --extern crate
+    #[arg(long)]
+    record_digest: bool,
 }
 
 #[derive(Args)]
@@ -176,6 +185,17 @@ struct GenSchemaArgs {
     /// (repeatable); generation admits the name and never runs it
     #[arg(long = "handler", value_name = "NAME", value_parser = handlers::parse_handler)]
     handlers: Vec<String>,
+    /// Reuse a used schema's types from its generated crate, written
+    /// NAMESPACE=CRATE (repeatable): the crate re-exports them and
+    /// depends on CRATE, a member of the --kdlith-workspace workspace
+    /// beside --out or the crate at --extern-path
+    #[arg(long = "extern", value_name = "NS=CRATE", value_parser = handlers::parse_extern)]
+    externs: Vec<(String, String)>,
+    /// The directory of an --extern crate, written verbatim into its path
+    /// dependency and read relative to --out, as NAMESPACE=DIR
+    /// (repeatable)
+    #[arg(long = "extern-path", value_name = "NS=DIR", value_parser = handlers::parse_extern)]
+    extern_paths: Vec<(String, String)>,
 }
 
 /// `kdlith gen workspace`.
