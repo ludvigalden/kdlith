@@ -1,0 +1,16 @@
+[package]
+name = "kdlith-wasi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+autotests = false
+
+[[bin]]
+name = "kdlith-wasi"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+kdlith-cli = { path = "../../pkg/rs/cli", default-features = false }

@@ -12,6 +12,7 @@ members = [
     "pkg/rs/schema-kdl",
     "tests/tools/kdlith-fixtures",
     "tools/kdlith",
+    "tools/kdlith-wasi",
 ]
 
 [workspace.package]

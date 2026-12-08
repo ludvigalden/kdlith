@@ -331,6 +331,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kdlith-wasi"
+version = "0.3.2"
+dependencies = [
+ "kdlith-cli",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.190"
 source = "registry+https://github.com/rust-lang/crates.io-index"

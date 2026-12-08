@@ -5,6 +5,7 @@ mod cache;
 mod changelog;
 mod export;
 mod fmt;
+#[cfg(feature = "codegen")]
 mod generate;
 mod handlers;
 mod inspect;
@@ -26,6 +27,7 @@ use kdlith_diagnostic::ExitStatus;
 use kdlith_engine::ReadOptions;
 
 pub use export::export;
+#[cfg(feature = "codegen")]
 pub use generate::{GenMode, GenTarget, generate};
 pub use inspect::inspect;
 pub use kdlith_engine::SourceTree;
@@ -981,7 +983,12 @@ where
     }
     report::fail_on_warnings(strict);
     match cli.command {
+        #[cfg(feature = "codegen")]
         Command::Gen(args) => generate::run(args.command),
+        #[cfg(not(feature = "codegen"))]
+        Command::Gen(_) => usage::report_invalid_argument(
+            "gen is not available in this build (kdlith-cli built without the `codegen` feature)",
+        ),
         Command::Vet(args) => vet::run(args.command),
         Command::Fmt(args) => fmt::dispatch(args.command),
         Command::Export(args) => export::run(args),

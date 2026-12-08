@@ -8,9 +8,14 @@ autotests = false
 [lints]
 workspace = true
 
+[features]
+default = ["codegen"]
+# `gen` and the threaded `fmt` path; the WASI build leaves it off.
+codegen = ["dep:kdlith-codegen"]
+
 [dependencies]
 clap = { workspace = true }
-kdlith-codegen = { path = "../codegen" }
+kdlith-codegen = { path = "../codegen", optional = true }
 kdlith-diagnostic = { path = "../diagnostic" }
 kdlith-engine = { path = "../engine" }
 kdlith-format = { path = "../format" }
