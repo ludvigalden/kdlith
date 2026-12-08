@@ -62,8 +62,7 @@
     },
     "Regex": {
       "type": "string",
-      "format": "regex",
-      "description": "A regular expression (kdlith format regex)."
+      "description": "Rust regex crate syntax, not ECMA-262: (?i), (?P<n>), \\z and [[:alpha:]] are valid (kdlith format regex)."
     },
     "Seconds": {
       "type": "string",

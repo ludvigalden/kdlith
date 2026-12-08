@@ -56,7 +56,7 @@ error[KDLITH-BND003]: url.value expects Url, found string "https://[::1"
   help: Supply a value of the declared type
 error[KDLITH-BND003]: url.value expects Url, found string "https://[zz]/"
   --> data.kdl:15:5
-  note: "zz" is not the shape of an IPv6 literal (data.kdl:15:5)
+  note: "zz" is not an IPv6 address (data.kdl:15:5)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: url.value expects Url, found string "https://x.org/a#b#c"
   --> data.kdl:16:5
@@ -77,4 +77,24 @@ error[KDLITH-BND003]: url.value expects Url, found string "https://x.org/a|b"
 error[KDLITH-BND003]: url.value expects Url, found string "https://x.org?a#b c"
   --> data.kdl:20:5
   note: ' ' is not allowed in the fragment (percent-encode it) (data.kdl:20:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[:::::]"
+  --> data.kdl:21:5
+  note: ":::::" is not an IPv6 address (data.kdl:21:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[1:2:3:4:5:6:7:8:9]"
+  --> data.kdl:22:5
+  note: "1:2:3:4:5:6:7:8:9" is not an IPv6 address (data.kdl:22:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[fe80::1%25eth0]/"
+  --> data.kdl:23:5
+  note: "fe80::1%25eth0" is not an IPv6 address (data.kdl:23:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[1:2:3:4:5:6:7]/"
+  --> data.kdl:24:5
+  note: "1:2:3:4:5:6:7" is not an IPv6 address (data.kdl:24:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: url.value expects Url, found string "http://[::1]x"
+  --> data.kdl:25:5
+  note: expected : or the end after ], found 'x' at byte 12 (data.kdl:25:5)
   help: Supply a value of the declared type

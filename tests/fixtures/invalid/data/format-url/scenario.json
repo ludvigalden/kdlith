@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "vet data on the url format: a URL breaks one rule each: another scheme, an uppercase scheme, no host, user information, an empty or too large or non-numeric port, a space or other forbidden character in the host, path, query or fragment, a bad percent escape, a host label that starts with - or is empty, an unclosed or malformed IPv6 literal, a second #, no scheme; each value is KDLITH-BND003 and carries the rule it breaks as a note",
+  "description": "vet data on the url format: a URL breaks one rule each: another scheme, an uppercase scheme, no host, user information, an empty or too large or non-numeric port, a space or other forbidden character in the host, path, query or fragment, a bad percent escape, a host label that starts with - or is empty, an unclosed IPv6 literal, one that is not an address (too few or too many groups, stray colons, a zone identifier), text after the bracket, a second #, no scheme; each value is KDLITH-BND003 and carries the rule it breaks as a note",
   "args": [
     "vet",
     "data",
