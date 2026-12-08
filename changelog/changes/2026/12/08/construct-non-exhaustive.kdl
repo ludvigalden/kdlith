@@ -1,0 +1,13 @@
+change construct-non-exhaustive {
+    summary "The engine's compile-input Construct enum is non-exhaustive"
+    category breaking
+    impact breaking
+    touches "pkg/rs/engine"
+    commit "bd13e252d13729ecaa237a22337e20b2889a2aa4"
+    detail """
+        kdlith_engine's Construct, the kind of declaration a compile input names, \
+        gains a Use variant for schema uses and is now marked #[non_exhaustive], so \
+        future variants are not breaking.
+        """
+    migration "A match on Construct outside kdlith needs a wildcard arm."
+}
