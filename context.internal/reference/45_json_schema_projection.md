@@ -84,9 +84,17 @@ a property, a child) never show; only the type does.
   descriptions, and text layout are not projected. A codec is its wire
   string with the anchored pattern and a description of its output
   type; an asset a string with a description of the location.
-- **Raw nodes.** The type kind has none yet; the match in `define` is
-  exhaustive, so adding the kind is one arm: a string with
-  `contentMediaType: "application/kdl"`.
+- **Raw nodes.** A `raw-kdl` field is its text, the node's children
+  block: `{"type": "string", "contentMediaType": "application/kdl"}`,
+  inline (never a `$defs` entry, like a built-in). The type has no
+  schema of its own; the raw bindings that fill the field are node
+  declarations, so `object` looks for the declarations whose `type` is
+  the object and whose raw binding fills the field. When all of them
+  name the same used schema and profile, the member carries the
+  `description` `KDL validated by used schema NS (profile P)` (without
+  the parenthesis when no profile is named); when they differ, or none
+  names a schema, there is no description, because no one schema
+  describes the text. A field's own `description` replaces it.
 
 ## Errors and the verb
 

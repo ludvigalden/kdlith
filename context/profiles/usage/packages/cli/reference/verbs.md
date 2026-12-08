@@ -81,6 +81,12 @@ declares. A name no schema declares is `KDLITH-SCH001`; a generic
 declaration, whose parameters are open, is `KDLITH-EXP004`. `--format`
 takes only `json-schema`; any other value is `KDLITH-CLI003`.
 
+A raw subtree field (`raw-kdl`) is a string with `contentMediaType`
+`application/kdl`: its KDL text. When every raw binding that fills it
+names the same used schema, its `description` says so (`KDL validated
+by used schema probe (profile desktop)`); where they differ it says
+nothing.
+
 The output is one pretty-printed JSON document on standard output,
 byte for byte the same for the same schema: `$defs` in name order,
 every other member in declaration order. `export` itself keeps its
