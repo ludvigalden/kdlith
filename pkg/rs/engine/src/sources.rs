@@ -315,6 +315,7 @@ impl Sources {
                 host,
                 named,
                 used: RefCell::new(BTreeSet::new()),
+                anchored: RefCell::new(BTreeMap::new()),
             },
             warnings,
         ))

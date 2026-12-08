@@ -218,6 +218,11 @@ pub(crate) struct Sources {
     pub(crate) fingerprint: u64,
     /// The named sources a location of the reading entered.
     pub(crate) used: RefCell<BTreeSet<String>>,
+    /// The identity of each anchored in-memory document, by the source
+    /// it is anchored in (`None` for the local source) and its
+    /// relative path: the file it stands for exists in the reading
+    /// whether the source holds one there or not.
+    pub(crate) anchored: RefCell<BTreeMap<(Option<String>, String), PathBuf>>,
 }
 
 impl Sources {
@@ -299,7 +304,7 @@ impl Sources {
         };
         let tree = self
             .tree(&home)
-            .ok_or_else(|| refused("the source is not registered"))?;
+            .ok_or_else(|| refused("the source is not located"))?;
         match tree.kind(dir) {
             Ok(EntryKind::Dir) => {}
             Ok(_) => return Err(refused("it is not a directory")),
@@ -312,7 +317,26 @@ impl Sources {
             }
         }
         let name = anchored_name(shown);
-        let relative = dir
+        // Where the directory really is under the local root, as a file
+        // entry's place is: a link on the way leads to the directory it
+        // names, so `../` from the document means that directory's
+        // parent. Elsewhere (a named source, a tree that gives no
+        // path under the root) the spelling is the place.
+        let canonical = match &home {
+            Home::Local(root) => tree
+                .identity(dir)
+                .ok()
+                .and_then(|id| {
+                    id.strip_prefix(&root.dir)
+                        .ok()
+                        .map(|under| portable(under.as_os_str()))
+                })
+                .and_then(|under| NormPath::parse(&under).ok()),
+            _ => None,
+        };
+        let relative = canonical
+            .as_ref()
+            .unwrap_or(dir)
             .child(&name)
             .map_err(|error| refused(&error.to_string()))?;
         let identity = match tree.identity(&relative) {
@@ -322,6 +346,13 @@ impl Sources {
                 .map(|dir| dir.join(&name))
                 .map_err(|error| refused(&error.message))?,
         };
+        let key = match &home {
+            Home::Named(name) => Some(name.clone()),
+            _ => None,
+        };
+        self.anchored
+            .borrow_mut()
+            .insert((key, relative.as_str().to_owned()), identity.clone());
         let place = Place {
             home,
             relative: relative.as_str().to_owned(),
@@ -468,10 +499,24 @@ impl Sources {
             FsErrorKind::Outside => outside(),
             _ => unresolved(&shown, &error.message, origin),
         };
-        if tree.kind(&path).map_err(failed)? != EntryKind::File {
-            return Err(unresolved(&shown, NOT_A_FILE, origin));
-        }
-        let resolved = tree.identity(&path).map_err(failed)?;
+        // An anchored in-memory document is there, whatever the source
+        // holds at its place.
+        let key = match home {
+            Home::Named(name) => Some(name.clone()),
+            _ => None,
+        };
+        let held = self
+            .anchored
+            .borrow()
+            .get(&(key, relative.clone()))
+            .cloned();
+        let resolved = match (tree.kind(&path), held) {
+            (Ok(EntryKind::File), _) => tree.identity(&path).map_err(failed)?,
+            (Ok(_), None) => return Err(unresolved(&shown, NOT_A_FILE, origin)),
+            (Ok(_), Some(identity)) => identity,
+            (Err(error), None) => return Err(failed(error)),
+            (Err(_), Some(identity)) => identity,
+        };
         Ok(Target {
             resolved,
             shown,

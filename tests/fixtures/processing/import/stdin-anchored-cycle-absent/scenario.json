@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "A cycle back to an anchored document with no file at its place is KDLITH-IMP002 as when a file is there: entry.kdl does not exist on disk, the document anchored as entry.kdl imports a.kdl, which imports entry.kdl, and the provenance names entry.kdl -> a.kdl -> entry.kdl",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/imports.kdl",
+    "--stdin-name",
+    "entry.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "error[KDLITH-IMP002]: import cycle: entry.kdl -> a.kdl -> entry.kdl\n  --> a.kdl:1:1\n"
+    ]
+  }
+}

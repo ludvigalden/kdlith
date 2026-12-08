@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "a document read from standard input keys the snapshot the file of its shown name does: the state is the real refresh of entry.kdl then the stdin shown as data.kdl (lineage [entry.kdl,data.kdl]), the read names - without --entry, which keys that same snapshot (a file named - would key none and replay silently), and the restore's lineage check fails with KDLITH-CTX004, exit 1",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "--stdin-name",
+    "data.kdl",
+    "-",
+    "one",
+    "--state",
+    "state"
+  ],
+  "stdin": "stdin.kdl",
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

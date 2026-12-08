@@ -394,6 +394,11 @@ impl Source {
     }
 }
 
+/// An entry document as a scan of its invocation spelling gives it: its
+/// text, snapshot key, profile selection, and the place and identity an
+/// anchored document takes.
+type Scanned = (String, String, ProfileSelection, Option<(Place, PathBuf)>);
+
 /// An entry as the reading locates it: a document on disk, or one held
 /// in memory under the spelling its provenance shows.
 pub(crate) enum EntrySource<'a> {
@@ -406,6 +411,14 @@ pub(crate) enum EntrySource<'a> {
 }
 
 impl<'a> EntrySource<'a> {
+    /// The spelling the entry's provenance shows.
+    pub(crate) fn shown(&self) -> String {
+        match self {
+            EntrySource::Path(path) => path.display().to_string(),
+            EntrySource::Memory { shown, .. } => (*shown).to_owned(),
+        }
+    }
+
     pub(crate) fn of(source: &'a Source) -> Self {
         EntrySource::Memory {
             shown: &source.shown,
@@ -744,16 +757,21 @@ impl<'d> DataReader<'d> {
         sink: &mut dyn FnMut(Item),
     ) -> Result<Restored, ReadError> {
         let def = self.def;
-        let Some((document, earlier)) = entries.split_last() else {
+        // Each entry is what the reading names it: a file, or `-`, the
+        // document held in memory, which is its own text and place.
+        let named: Vec<EntrySource> = entries.iter().map(|entry| options.entry(entry)).collect();
+        let Some((document, earlier)) = named.split_last() else {
             return Ok(Restored::Miss);
         };
         // A reading that rejects its sources reports it; so does replay.
         let Ok((sources, _)) = Sources::admit(&options.source_inputs(), ORIGIN) else {
             return Ok(Restored::Miss);
         };
-        let chain: Vec<String> = entries.iter().map(|e| e.display().to_string()).collect();
-        let shown = document.display().to_string();
-        let Some((text, key, selection)) = self.scanned(document, &shown, options) else {
+        let chain: Vec<String> = named.iter().map(EntrySource::shown).collect();
+        let shown = chain.last().cloned().unwrap_or_default();
+        let Some((text, key, selection, anchored)) =
+            self.scanned(document, &shown, options, &sources)
+        else {
             return Ok(Restored::Miss);
         };
         let (record, snapshot) = match load_snapshot(state, &key, identity) {
@@ -795,12 +813,11 @@ impl<'d> DataReader<'d> {
                 sink(item);
             }
         };
-        let earlier: Vec<EntrySource> = earlier.iter().map(|entry| options.entry(entry)).collect();
         let mode = Mode {
             resolving: false,
             ..Mode::plain(true)
         };
-        let before = self.read_inner(&earlier, options, &mut tap, Sides::none(), mode)?;
+        let before = self.read_inner(earlier, options, &mut tap, Sides::none(), mode)?;
         let source = SourceId(u32::try_from(before.entered).unwrap_or(u32::MAX));
         let Some((scope, enclosing)) = dispatch_scope(def, &text, record.node) else {
             return Ok(Restored::Miss);
@@ -821,11 +838,14 @@ impl<'d> DataReader<'d> {
         let mut failed = before.failed;
         // The restored record's assets resolve in its document's source,
         // as a replay of the whole document would resolve them.
-        let place = sources
-            .host
-            .locate(document)
-            .ok()
-            .map(|located| sources.entry_place(&located, &shown, true));
+        let place = match (document, anchored) {
+            (EntrySource::Path(path), _) => sources
+                .host
+                .locate(path)
+                .ok()
+                .map(|located| sources.entry_place(&located, &shown, true)),
+            (_, anchored) => anchored.map(|(place, _)| place),
+        };
         loop {
             match session.next_item() {
                 Ok(Some(item)) => {
@@ -855,17 +875,41 @@ impl<'d> DataReader<'d> {
     /// them; `None` when the text cannot be read.
     fn scanned(
         &self,
-        entry: &Path,
+        entry: &EntrySource<'_>,
         shown: &str,
         options: &ReadOptions,
-    ) -> Option<(String, String, ProfileSelection)> {
+        sources: &Sources,
+    ) -> Option<Scanned> {
         let def = self.def;
-        let host = options.fs();
-        let text = read_host_text(host.as_ref(), entry, shown, "document size", ORIGIN).ok()?;
-        let selection = options.selection(def, shown);
+        let (text, selection, anchored) = match entry {
+            EntrySource::Path(path) => {
+                let host = options.fs();
+                let text =
+                    read_host_text(host.as_ref(), path, shown, "document size", ORIGIN).ok()?;
+                (text, options.selection(def, shown), None)
+            }
+            // A document held in memory is its own text, selected as a
+            // read selects it, from the place its home gives it.
+            EntrySource::Memory { text, home, .. } => {
+                if text.len() as u64 > MAX_DOCUMENT_BYTES {
+                    return None;
+                }
+                let anchored = match home {
+                    Some(home) => Some(sources.anchor(home, shown, ORIGIN).ok()?),
+                    None => None,
+                };
+                let selection = match &anchored {
+                    Some((place, _)) if matches!(place.home, Home::Local(_)) => {
+                        options.selection_relative(def, &place.relative)
+                    }
+                    _ => options.selection(def, shown),
+                };
+                ((*text).to_owned(), selection, anchored)
+            }
+        };
         let profiles = selection_fingerprint(def, &selection);
         let key = snapshot_key(shown, stable_hash(text.as_bytes()), profiles);
-        Some((text, key, selection))
+        Some((text, key, selection, anchored))
     }
 
     /// Read the named entry documents only, giving each import request
@@ -1078,6 +1122,7 @@ impl<'d> DataReader<'d> {
             skips,
             ahead,
             held: HashMap::new(),
+            anchored: HashMap::new(),
             seen: HashSet::new(),
             bound: HashMap::new(),
             results: Vec::new(),
@@ -1099,20 +1144,7 @@ impl<'d> DataReader<'d> {
             // binds, from the explicit name or set and the entry's
             // root-relative source path — never from its content. The
             // documents its imports reach bind under this selection.
-            let shown = match entry {
-                EntrySource::Path(path) => path.display().to_string(),
-                EntrySource::Memory { shown, .. } => (*shown).to_owned(),
-            };
-            // A document held in memory is bounded as a file is.
-            if let EntrySource::Memory { text, .. } = entry
-                && text.len() as u64 > MAX_DOCUMENT_BYTES
-            {
-                let max = MAX_DOCUMENT_BYTES.to_string();
-                reading.diagnose(
-                    record(SOURCE_LIMIT, &["document size", &max], ORIGIN).with_source(&shown),
-                );
-                continue;
-            }
+            let shown = entry.shown();
             reading.chain.push(shown.clone());
             reading.selection = match &anchored {
                 Some((place, _)) if matches!(place.home, Home::Local(_)) => {
@@ -1139,13 +1171,17 @@ impl<'d> DataReader<'d> {
                     // a file of its place has, an unanchored one by
                     // its shown spelling.
                     match anchored {
-                        Some((place, identity)) => reading
-                            .invocations
-                            .enter_root_at(identity, shown.clone(), context)
-                            .inspect(|id| {
-                                reading.places.insert(*id, place);
-                                reading.held.insert(*id, Rc::from(*text));
-                            }),
+                        Some((place, identity)) => {
+                            let text: Rc<str> = Rc::from(*text);
+                            reading.anchored.insert(identity.clone(), text.clone());
+                            reading
+                                .invocations
+                                .enter_root_at(identity, shown.clone(), context)
+                                .inspect(|id| {
+                                    reading.places.insert(*id, place);
+                                    reading.held.insert(*id, text);
+                                })
+                        }
                         None => reading
                             .invocations
                             .enter_root_in_memory(&shown, context)
@@ -1548,6 +1584,11 @@ struct Reading<'r, 'd> {
     /// the invocation binds it: an entry given in memory, or a file of
     /// an embedded source. It is never read from disk.
     held: HashMap<InvocationId, Rc<str>>,
+    /// The text of each anchored in-memory entry, by the identity of the
+    /// file it stands in for, for the whole reading: an import that
+    /// resolves to that identity reads this text and never the file on
+    /// disk, whichever invocation it is, and no worker prebinds it.
+    anchored: HashMap<PathBuf, Rc<str>>,
     /// Every invocation semantics the reading has bound without keeping
     /// its result. A second invocation of the same semantics is kept,
     /// so a third replays: only a document invoked repeatedly ever costs
@@ -1611,6 +1652,14 @@ impl Reading<'_, '_> {
             // invocation reads through its source's tree.
             let read = match (ahead, self.held.remove(&id)) {
                 (Some(ahead), _) => ahead,
+                // Bounded as a file is, at its turn, so the invocation
+                // is registered as a file's is.
+                (None, Some(held)) if held.len() as u64 > MAX_DOCUMENT_BYTES => {
+                    let max = MAX_DOCUMENT_BYTES.to_string();
+                    Err(Box::new(
+                        record(SOURCE_LIMIT, &["document size", &max], ORIGIN).with_source(&shown),
+                    ))
+                }
                 (None, Some(held)) => Ok(Read::of(held.as_ref().to_owned())),
                 (None, None) => self.read_placed(id, &shown).map(Read::of),
             };
@@ -2126,7 +2175,13 @@ impl Reading<'_, '_> {
             if let Some(ahead) = self.ahead.as_ref().filter(|_| targets.len() > 1) {
                 while next < targets.len() && next <= at + ahead.width {
                     let ahead_of = &targets[next];
-                    let opened = self.sources.opened(&ahead_of.place).ok();
+                    // An anchored in-memory document is read from its
+                    // text, never prebound from the file at its place.
+                    let opened = self
+                        .sources
+                        .opened(&ahead_of.place)
+                        .ok()
+                        .filter(|_| !self.anchored.contains_key(&ahead_of.resolved));
                     let waiting = opened.map(|opened| {
                         ahead.start(Prebinding {
                             def: self.reader.def,
@@ -2154,6 +2209,9 @@ impl Reading<'_, '_> {
             match admitted {
                 Ok(Admission::Invoke(id)) => {
                     self.places.insert(id, target.place.clone());
+                    if let Some(text) = self.anchored.get(&target.resolved) {
+                        self.held.insert(id, text.clone());
+                    }
                     // A worker that is gone leaves the document to its
                     // turn.
                     let ahead = waiting.and_then(|waiting| waiting.recv().ok());

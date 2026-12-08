@@ -1,0 +1,30 @@
+{
+  "binary": "kdlith",
+  "description": "read data --state restores a record of a document read from standard input: the seeded state is the real cache refresh of entry.kdl then the same stdin shown as data.kdl, so the snapshot key and lineage are those the file twin (processing/read-data-entry-restore) holds, the state files are byte-identical to its, and the read resolves the document through its entry (its text, its shown name) rather than a file named -; the record line is the twin's",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "--stdin-name",
+    "data.kdl",
+    "--entry",
+    "entry.kdl",
+    "-",
+    "one",
+    "--state",
+    "state"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "files": {
+      "state/087115ac0fd96e64.kdlith-cache": "state/087115ac0fd96e64.kdlith-cache",
+      "state/18f93b1853515e00.kdlith-snapshot": "state/18f93b1853515e00.kdlith-snapshot",
+      "state/59d7e8266aada090.kdlith-cache": "state/59d7e8266aada090.kdlith-cache",
+      "state/839a746a454a83a7.kdlith-snapshot": "state/839a746a454a83a7.kdlith-snapshot"
+    },
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

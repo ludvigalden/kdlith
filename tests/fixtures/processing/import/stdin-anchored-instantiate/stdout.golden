@@ -1,0 +1,10 @@
+{"item":"document","data":{"source":0,"path":"entry.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Part","fields":[{"name":"id","value":{"kind":"string","value":"mem"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"document","data":{"source":1,"path":"b.kdl"}}
+{"item":"import","data":{"node":{"source":1,"index":0},"expression":"entry.kdl","targets":["entry.kdl"],"namespace":null,"project":[],"repeated":"instantiate","site":{"source":1,"span":{"start":{"offset":0,"line":1,"column":1},"end":{"offset":3,"line":1,"column":4}}},"origin":0}}
+{"item":"document","data":{"source":2,"path":"entry.kdl"}}
+{"item":"record","data":{"node":{"source":2,"index":0},"type_name":"Part","fields":[{"name":"id","value":{"kind":"string","value":"mem"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":2,"scope":null}}
+{"item":"scope-complete","data":{"source":1,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:143cbc72b03fc3dff361bb7fcdd615bf8f2752941d655614ca8741ff7da5e5cb","overridden":false}]}}
