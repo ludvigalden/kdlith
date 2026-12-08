@@ -7,7 +7,6 @@ use std::fmt;
 use crate::bindings::{NodeDecl, Role};
 use crate::definition::{Definition, ReferenceDecl};
 use crate::names::Names;
-use crate::summary::expr;
 use crate::typed::shape::{Declarations, NodeShape, TypeShape};
 use crate::types::{TypeDecl, TypeExpr, TypeKind};
 
@@ -454,4 +453,11 @@ fn item_types<'n>(names: &'n Names, decl: &NodeDecl) -> Vec<&'n str> {
         }
     }
     types
+}
+
+/// A declared type expression as a processor's shape spells it: a used
+/// schema's type by the name its own crate gives it, since a generated
+/// processor reuses that crate's type rather than declaring its own.
+fn expr(names: &Names, ty: &TypeExpr) -> String {
+    ty.render_unqualified(names)
 }

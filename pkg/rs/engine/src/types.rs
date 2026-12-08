@@ -86,8 +86,23 @@ impl TypeExpr {
     /// The expression in the definition's own spelling, as diagnostics
     /// and views print it: `optional<list<Name>>`, `map<K, V>`.
     pub fn render(&self, names: &Names) -> String {
+        self.render_as(names, true)
+    }
+
+    /// The expression as [`render`](Self::render) spells it, with a used
+    /// schema's type spelled as that schema's own name for it, without
+    /// the namespace: how a processor generated over the used schema's
+    /// crate names the type it reads.
+    pub fn render_unqualified(&self, names: &Names) -> String {
+        self.render_as(names, false)
+    }
+
+    fn render_as(&self, names: &Names, qualified: bool) -> String {
         let apply = |head: &str, args: &[&TypeExpr]| {
-            let args: Vec<String> = args.iter().map(|arg| arg.render(names)).collect();
+            let args: Vec<String> = args
+                .iter()
+                .map(|arg| arg.render_as(names, qualified))
+                .collect();
             format!("{head}<{}>", args.join(", "))
         };
         match self {
@@ -102,9 +117,10 @@ impl TypeExpr {
             TypeExpr::Map(key, value) => apply("map", &[key, value]),
             TypeExpr::OrderedMap(key, value) => apply("ordered-map", &[key, value]),
             TypeExpr::Union(members) => apply("union", &members.iter().collect::<Vec<_>>()),
-            TypeExpr::Foreign(namespace, name) => {
+            TypeExpr::Foreign(namespace, name) if qualified => {
                 format!("{}.{}", names.resolve(*namespace), names.resolve(*name))
             }
+            TypeExpr::Foreign(_, name) => names.resolve(*name).to_owned(),
         }
     }
 }
