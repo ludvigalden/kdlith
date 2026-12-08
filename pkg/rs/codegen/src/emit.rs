@@ -37,6 +37,7 @@ pub struct GeneratedTree {
     /// The advisory diagnostics the definition's compilation raised;
     /// they shape no file.
     pub(crate) notes: Vec<DiagnosticRecord>,
+    pub(crate) warnings: Vec<String>,
     /// Which authoring level the definition belongs to: it decides the
     /// kdlith crates the manifest names.
     pub(crate) kind: DefinitionKind,
@@ -51,6 +52,12 @@ impl GeneratedTree {
     /// The definition's advisory diagnostics, in detection order.
     pub fn notes(&self) -> &[DiagnosticRecord] {
         &self.notes
+    }
+
+    /// Advisory lines about the run's settings, such as an `--extern`
+    /// no use declares; they shape no file.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
     }
 
     /// Every generator-owned path, sorted.
@@ -210,6 +217,7 @@ impl Emission<'_> {
         Ok(GeneratedTree {
             files,
             notes: Vec::new(),
+            warnings: Vec::new(),
             kind: self.kind,
             packaging: self.packaging,
             crate_name: self.crate_name.clone(),
@@ -263,17 +271,29 @@ impl Emission<'_> {
         for dir in crate::dependency_dirs(self.kind) {
             out.line(&match &self.packaging {
                 Packaging::Sibling => format!("kdlith-{dir} = {{ path = \"../{dir}\" }}"),
-                Packaging::Path(root) => format!("kdlith-{dir} = {{ path = \"{root}/{dir}\" }}"),
+                Packaging::Path(root) => {
+                    let root = toml_escape(root);
+                    format!("kdlith-{dir} = {{ path = \"{root}/{dir}\" }}")
+                }
                 Packaging::Registry(version) => format!("kdlith-{dir} = \"{version}\""),
                 Packaging::Workspace => format!("kdlith-{dir} = {{ workspace = true }}"),
             });
         }
         // The crates whose types this one reuses; it never declares
         // them again.
+        // One line per package, however many namespaces name it: a
+        // package twice in one table is a Cargo error.
+        let mut written: Vec<&str> = Vec::new();
         for ext in &self.plan.externs {
+            if written.contains(&ext.package.as_str()) {
+                continue;
+            }
+            written.push(&ext.package);
             out.line(&match &ext.dependency {
                 Dependency::Workspace => format!("{} = {{ workspace = true }}", ext.package),
-                Dependency::Path(path) => format!("{} = {{ path = \"{path}\" }}", ext.package),
+                Dependency::Path(path) => {
+                    format!("{} = {{ path = \"{}\" }}", ext.package, toml_escape(path))
+                }
             });
         }
         out.finish()
@@ -1370,6 +1390,19 @@ fn cargo_env(name: &str) -> OsString {{
         .method("nodes", vec![Expr::path("bindings::NODES")])
         .method("slots", vec![Expr::path("contexts::SLOTS")])
         .method("handlers", vec![Expr::path("HANDLERS")]);
+        // The reused types are only as right as the definition their
+        // crate was generated from: the reader checks each use's digest.
+        let value = if self.plan.externs.is_empty() {
+            value
+        } else {
+            let uses: Vec<String> = self
+                .plan
+                .externs
+                .iter()
+                .map(|ext| format!("({:?}, {:?})", ext.namespace, ext.definition_digest))
+                .collect();
+            value.method("uses", vec![Expr::path(format!("&[{}]", uses.join(", ")))])
+        };
         out.assign(
             &format!("pub static DECLARATIONS: {declarations}<{item}> ="),
             &value,
@@ -1788,4 +1821,20 @@ fn pascal_words(name: &str) -> Vec<&str> {
     }
     words.push(&name[start..]);
     words
+}
+
+/// `value` as the inside of a TOML basic string.
+fn toml_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
 }

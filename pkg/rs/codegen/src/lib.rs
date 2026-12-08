@@ -67,6 +67,9 @@ pub enum Error {
     },
     /// A type expression with no Rust rendering this version defines.
     UnsupportedExpression { spelling: String },
+    /// A used schema's type among the members of an inline union, whose
+    /// members the reader tells apart by shape.
+    ReusedTypeInUnion { spelling: String },
     /// A declared type whose kind has no Rust rendering this version
     /// defines.
     UnsupportedTypeKind { name: String, kind: &'static str },
@@ -103,6 +106,13 @@ pub enum Error {
     /// (`KDLITH-GEN010`, `KDLITH-GEN011`, `KDLITH-GEN012`); the records
     /// say why.
     DefinitionRejected { records: Vec<DiagnosticRecord> },
+    /// Two extern namespaces name one crate at two locations, so the
+    /// manifest could not depend on it one way.
+    ConflictingExtern {
+        package: String,
+        first: String,
+        second: String,
+    },
     /// A `--crate-version` the packaging cannot carry.
     InvalidCrateVersion {
         version: String,
@@ -145,6 +155,12 @@ impl std::fmt::Display for Error {
             Self::UnsupportedExpression { spelling } => {
                 write!(f, "the type expression `{spelling}` has no Rust rendering")
             }
+            Self::ReusedTypeInUnion { spelling } => write!(
+                f,
+                "the inline union `{spelling}` has a used schema's type among its members, \
+                 and a used schema's type cannot appear in an inline union: the reader \
+                 tells union members apart by shape"
+            ),
             Self::UnsupportedTypeKind { name, kind } => write!(
                 f,
                 "the declared type `{name}` of kind `{kind}` has no Rust rendering"
@@ -182,6 +198,15 @@ impl std::fmt::Display for Error {
             Self::RecursiveType { types, edge } => {
                 f.write_str(&recursive_type(&types.join(" -> "), edge))
             }
+            Self::ConflictingExtern {
+                package,
+                first,
+                second,
+            } => write!(
+                f,
+                "the namespaces {first} and {second} name the crate `{package}` at two \
+                 different locations; name it one way"
+            ),
             Self::InvalidCrateVersion { version, reason } => {
                 write!(
                     f,
@@ -250,6 +275,16 @@ pub(crate) fn dependency_dirs(kind: DefinitionKind) -> Vec<&'static str> {
     dirs
 }
 
+/// Whether `name` is a package name a generated manifest can carry.
+pub(crate) fn valid_package_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+}
+
 /// The package name a definition's crate defaults to: the definition's
 /// name with the `-kdl` suffix. A convention, not an enforced one —
 /// kdlith's own `kdlith-schema-kdl` and `kdlith-sources-kdl` carry the
@@ -271,11 +306,13 @@ pub fn generate(
     settings: &Settings,
 ) -> Result<GeneratedTree, Error> {
     let plan = foreign::resolve(definition, &packaging, settings)?;
+    let warnings = plan.warnings.clone();
     let name = crate_name
         .map(str::to_owned)
         .unwrap_or_else(|| default_crate_name(definition));
     let mut tree = model::Emission::new(definition, &name, packaging, plan)?.emit()?;
     tree.notes.clone_from(&definition.notes);
+    tree.warnings = warnings;
     Ok(tree)
 }
 

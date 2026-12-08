@@ -104,6 +104,13 @@ fn settings_of(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<Setting
         .as_deref()
         .map(CrateVersion::parse)
         .transpose()?;
+    if settings.crate_version == Some(CrateVersion::Workspace) && !args.form.kdlith_workspace {
+        return Err(
+            "--crate-version workspace inherits the workspace's version, which only \
+             --kdlith-workspace names"
+                .to_owned(),
+        );
+    }
     settings.record_digest = args.form.record_digest;
     settings.externs = externs;
     Ok(settings)
@@ -294,6 +301,9 @@ pub fn generate(
         Err(error) => return failed(form, &error),
     };
     let crate_name = tree.crate_name();
+    for warning in tree.warnings() {
+        eprintln!("warning: {warning}");
+    }
     let noted = report_all(tree.notes());
     if noted != ExitStatus::Success {
         return noted;

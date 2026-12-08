@@ -15,6 +15,12 @@ use crate::{Error, Packaging};
 
 const MISMATCH: &str = "KDLITH-GEN010";
 const NOT_FOUND: &str = "KDLITH-GEN011";
+/// The reader compares a reused type with the definition's by its own
+/// name, so a name two types share could not be told apart.
+const SHADOWS_DECLARED: &str = "its own name is also the name of a type the schema declares, \
+     and the reader compares a reused type by its own name; rename the type in one schema";
+const SHADOWS_REUSED: &str = "its own name is also the name of a type another used schema \
+     reuses, and the reader compares a reused type by its own name; rename the type in one schema";
 const TYPED_USE: &str = "KDLITH-GEN012";
 
 /// The crate version spelling a generated `Cargo.toml` takes.
@@ -143,6 +149,9 @@ pub(crate) struct ExternCrate {
     pub version: String,
     /// The digest of the used schema's tree, as `sha256:…`.
     pub digest: String,
+    /// The summary digest of the used definition the types were read
+    /// from, which the generated reader checks at run time.
+    pub definition_digest: String,
     pub types: Vec<ForeignType>,
 }
 
@@ -156,6 +165,8 @@ impl ExternCrate {
 /// Everything emission needs beyond the definition and the packaging.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Plan {
+    /// Advisory lines the run prints; they shape no file.
+    pub warnings: Vec<String>,
     pub crate_version: Option<CrateVersion>,
     pub record_digest: bool,
     pub externs: Vec<ExternCrate>,
@@ -179,18 +190,39 @@ pub(crate) fn resolve(
             reason: "it inherits the workspace's version, which only --kdlith-workspace names",
         });
     }
+    for spec in &settings.externs {
+        if !crate::valid_package_name(&spec.crate_name) {
+            return Err(Error::InvalidCrateName {
+                name: spec.crate_name.clone(),
+            });
+        }
+    }
+    let warnings: Vec<String> = settings
+        .externs
+        .iter()
+        .filter(|spec| {
+            !definition
+                .uses
+                .iter()
+                .any(|decl| definition.names.resolve(decl.namespace) == spec.namespace)
+        })
+        .map(|spec| {
+            format!(
+                "--extern {}={} names a namespace no use of the schema declares",
+                spec.namespace, spec.crate_name
+            )
+        })
+        .collect();
     let mut externs = Vec::new();
     for decl in definition.uses.iter().filter(|decl| decl.typed) {
         let namespace = definition.names.resolve(decl.namespace);
         let Some(spec) = settings.externs.iter().find(|e| e.namespace == namespace) else {
             return Err(rejected(typed_use(definition, decl)));
         };
-        let resolved = decl.resolved.as_ref().ok_or_else(|| {
-            rejected(record(
-                TYPED_USE,
-                &[&definition.name, namespace, &decl.path, namespace],
-            ))
-        })?;
+        let resolved = decl
+            .resolved
+            .as_ref()
+            .ok_or_else(|| rejected(typed_use(definition, decl)))?;
         let (dir, dependency) = locate(spec, packaging, &settings.out)?;
         let used = &resolved.definition;
         let expected = format!(
@@ -239,17 +271,60 @@ pub(crate) fn resolve(
             });
         }
         types.sort_by(|one, other| one.alias.cmp(&other.alias));
+        if let Some(other) = externs.iter().find(|other: &&ExternCrate| {
+            other.package == spec.crate_name && other.dependency != dependency
+        }) {
+            return Err(Error::ConflictingExtern {
+                package: spec.crate_name.clone(),
+                first: other.namespace.clone(),
+                second: namespace.to_owned(),
+            });
+        }
         externs.push(ExternCrate {
             namespace: namespace.to_owned(),
             package: spec.crate_name.clone(),
             dependency,
             version: decl.version.clone(),
             digest,
+            definition_digest: used.digest(),
             types,
         });
     }
     externs.sort_by(|one, other| one.package.cmp(&other.package));
+    // The reader's conformance check names a reused type by its own
+    // name, so two types of one name could not be told apart by it.
+    let mut owned: Vec<(String, &'static str)> = Vec::new();
+    for (_, decl) in definition
+        .types
+        .iter()
+        .filter(|(_, d)| d.site.is_some() && d.parameters.is_empty())
+    {
+        owned.push((
+            definition.names.resolve(decl.name).to_owned(),
+            SHADOWS_DECLARED,
+        ));
+    }
+    for decl in &definition.references {
+        owned.push((
+            definition.names.resolve(decl.name).to_owned(),
+            SHADOWS_DECLARED,
+        ));
+    }
+    for ext in &externs {
+        for ty in &ext.types {
+            if let Some((_, what)) = owned.iter().find(|(name, _)| *name == ty.name) {
+                return Err(Error::UnspellableName {
+                    what: "extern type",
+                    owner: ty.qualified.clone(),
+                    name: ty.name.clone(),
+                    reason: what,
+                });
+            }
+            owned.push((ty.name.clone(), SHADOWS_REUSED));
+        }
+    }
     Ok(Plan {
+        warnings,
         crate_version: settings.crate_version.clone(),
         record_digest: settings.record_digest,
         externs,

@@ -162,13 +162,7 @@ impl<'d> Emission<'d> {
         packaging: Packaging,
         plan: Plan,
     ) -> Result<Self, Error> {
-        if crate_name.is_empty()
-            || !crate_name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
-            || crate_name.starts_with('-')
-            || crate_name.ends_with('-')
-        {
+        if !crate::valid_package_name(crate_name) {
             return Err(Error::InvalidCrateName {
                 name: crate_name.to_owned(),
             });
@@ -1054,6 +1048,18 @@ fn inline_unions(
                 });
             }
         };
+        // The binder keeps the bound value, not the member it fit, and
+        // reading re-selects by shape; the shape of a used schema's type
+        // is the extern crate's, so a member of one has none to compare.
+        if members.iter().any(|member| {
+            subexpressions(member)
+                .iter()
+                .any(|sub| matches!(sub, TypeExpr::Foreign(..)))
+        }) {
+            return Err(Error::ReusedTypeInUnion {
+                spelling: TypeExpr::Union(members.clone()).render(names),
+            });
+        }
         let key = names.resolve(key);
         let name = inline_union_name(&owner, key);
         let reason = unspellable_name(emission.kind, &name)
