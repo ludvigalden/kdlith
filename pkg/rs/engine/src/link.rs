@@ -1110,7 +1110,7 @@ fn names_declared(definition: &Definition, ty: &TypeExpr) -> bool {
             names_declared(definition, key) && names_declared(definition, value)
         }
         TypeExpr::Union(members) => members.iter().all(|m| names_declared(definition, m)),
-        TypeExpr::Instantiation(_, _) => false,
+        TypeExpr::Instantiation(_, _) | TypeExpr::Foreign(..) => false,
     }
 }
 

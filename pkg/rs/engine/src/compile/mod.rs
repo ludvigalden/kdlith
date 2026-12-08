@@ -18,6 +18,7 @@ mod nodes;
 mod reader;
 mod scopes;
 mod types;
+mod uses;
 
 use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_model::Value;
@@ -32,12 +33,13 @@ use crate::diag::{
     ROOT_MISMATCH, Site, TYPE_EXPRESSION, UNKNOWN_MEMBER, UNKNOWN_NODE, VALUE_TYPE,
 };
 use crate::extensions::{Extensions, TYPE_EXPRESSION_VALIDATOR, TYPE_EXPRESSION_VERSION};
-use crate::names::Names;
+use crate::names::{Names, Sym};
 use crate::plan;
 use crate::symbols::SymbolCatalog;
 use crate::syntax::{ParsedDocument, SyntaxNode};
 use crate::type_expr::{self, ExprError};
 use crate::types::{TypeCatalog, TypeExpr};
+use crate::uses::{UseMode, UseResolver};
 
 use input::DefinitionInput;
 
@@ -53,16 +55,46 @@ pub fn compile_meta_schema_input(
     extensions: &Extensions,
     scope: CheckScope,
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
-    compile_input(DefinitionKind::MetaSchema, input, None, extensions, scope)
+    compile_input(
+        DefinitionKind::MetaSchema,
+        input,
+        None,
+        extensions,
+        scope,
+        (&mut crate::uses::NoResolver, UseMode::Referenced),
+    )
 }
 
 /// Compile a schema definition from a reader's input, under its
-/// governing meta-schema, with the given checking scope.
+/// governing meta-schema, with the given checking scope. A use some
+/// type expression names fails closed (`KDLITH-USE001`, "no use
+/// resolver"): [`compile_schema_input_with_uses`] resolves uses.
 pub fn compile_schema_input(
     meta_schema: &Definition,
     input: &DefinitionInput,
     extensions: &Extensions,
     scope: CheckScope,
+) -> Result<Definition, Vec<DiagnosticRecord>> {
+    compile_schema_input_with_uses(
+        meta_schema,
+        input,
+        extensions,
+        scope,
+        &mut crate::uses::NoResolver,
+        UseMode::Referenced,
+    )
+}
+
+/// [`compile_schema_input`], resolving the schema's uses through `uses`:
+/// those `mode` selects, under complete checking. Under local checking
+/// no use resolves.
+pub fn compile_schema_input_with_uses(
+    meta_schema: &Definition,
+    input: &DefinitionInput,
+    extensions: &Extensions,
+    scope: CheckScope,
+    uses: &mut dyn UseResolver,
+    mode: UseMode,
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
     compile_input(
         DefinitionKind::Schema,
@@ -70,6 +102,7 @@ pub fn compile_schema_input(
         Some(meta_schema),
         extensions,
         scope,
+        (uses, mode),
     )
 }
 
@@ -95,7 +128,12 @@ pub fn compile_meta_schema(
     for &(doc, node) in &root.nodes {
         root_children(&mut cx, doc, node);
     }
-    finish(cx, documents, None)
+    finish(
+        cx,
+        documents,
+        None,
+        (&mut crate::uses::NoResolver, UseMode::Referenced),
+    )
 }
 
 fn compile_input(
@@ -104,6 +142,7 @@ fn compile_input(
     governing: Option<&Definition>,
     extensions: &Extensions,
     scope: CheckScope,
+    uses: (&mut dyn UseResolver, UseMode),
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
     let mut parsed = Vec::with_capacity(input.documents.len());
     for document in &input.documents {
@@ -118,7 +157,7 @@ fn compile_input(
         return Err(cx.diags.into_records());
     }
     collect::all(&mut cx, input);
-    let mut definition = finish(cx, documents, governing)?;
+    let mut definition = finish(cx, documents, governing, uses)?;
     definition.notes.splice(0..0, input.notes.iter().cloned());
     Ok(definition)
 }
@@ -256,6 +295,11 @@ pub(crate) struct Cx<'d> {
     /// The `include` markers read in type declarations, spliced by the
     /// complete-checking expansion pass.
     pub(crate) expansions: Vec<expansions::Pending>,
+    /// The schema's uses, in stream order.
+    pub(crate) uses: Vec<crate::definition::UseDecl>,
+    /// Each name this schema leaves undeclared that a used schema
+    /// declares: the used schema's name and the qualified spelling.
+    pub(crate) foreign_names: std::collections::BTreeMap<Sym, Vec<(String, String)>>,
     /// The identity every contributing document repeats, read by `roots`.
     pub(crate) name: Option<String>,
     pub(crate) version: Option<String>,
@@ -298,6 +342,8 @@ fn start<'d>(
         source_context: None,
         document_rule: None,
         expansions: Vec::new(),
+        uses: Vec::new(),
+        foreign_names: std::collections::BTreeMap::new(),
         name: None,
         version: None,
     };
@@ -328,6 +374,7 @@ fn finish<'d>(
     mut cx: Cx<'d>,
     documents: &'d [ParsedDocument],
     governing: Option<&Definition>,
+    (resolver, mode): (&mut dyn UseResolver, UseMode),
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
     let complete = cx.scope == CheckScope::Complete && !cx.diags.has_errors();
     if complete {
@@ -350,6 +397,9 @@ fn finish<'d>(
     collect::sibling_qualifiers(&mut cx, &bindings, &symbols);
     collect::derived_sources(&mut cx, &bindings, &symbols);
     if cx.scope == CheckScope::Complete && !cx.diags.has_errors() {
+        if !cx.uses.is_empty() {
+            uses::run(&mut cx, &bindings, &symbols, resolver, mode);
+        }
         link::run(&mut cx, &bindings, &symbols);
         if !cx.diags.has_errors() {
             literals::run(&mut cx, &bindings);
@@ -386,6 +436,7 @@ fn finish<'d>(
         document_rule: cx.document_rule,
         scope: cx.scope,
         notes: cx.diags.take_notes(),
+        uses: std::mem::take(&mut cx.uses),
         runtime: crate::bind::RuntimeCell::default(),
     };
     if cx.scope == CheckScope::Complete {

@@ -36,6 +36,7 @@ pub struct Located<T> {
 
 /// One declaration or request a definition document makes.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum Construct {
     Type(TypeInput),
     Node(Box<NodeInput>),
@@ -63,6 +64,8 @@ pub enum Construct {
     Resolution(ResolutionInput),
     Provider(ProviderInput),
     SourceContext(SourceContextInput),
+    /// A schema use: another schema this one refers to, never merged.
+    Use(UseInput),
 }
 
 /// A logical type declaration: what `string`, `enum`, `object`,
@@ -473,6 +476,16 @@ pub struct ImportInput {
     pub repeated: String,
     /// The namespace an `as=NAME` import carries.
     pub namespace: Option<String>,
+}
+
+/// A schema use as written: the used schema's root document, the
+/// namespace its types are reached through, and the root version this
+/// schema was written against.
+#[derive(Clone, Debug, Default)]
+pub struct UseInput {
+    pub path: String,
+    pub namespace: String,
+    pub version: String,
 }
 
 /// A document profile, as declared.

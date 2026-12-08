@@ -53,6 +53,12 @@ pub(crate) const ASSET_MISMATCH: &str = "KDLITH-LOC008";
 pub(crate) const SOURCE_OVERRIDDEN: &str = "KDLITH-LOC009";
 pub(crate) const SOURCE_UNPINNED: &str = "KDLITH-LOC010";
 pub(crate) const DOCUMENT_HOME_MISSING: &str = "KDLITH-LOC012";
+pub(crate) const USE_UNRESOLVED: &str = "KDLITH-USE001";
+pub(crate) const USE_VERSION_MISMATCH: &str = "KDLITH-USE002";
+pub(crate) const USE_UNQUALIFIED: &str = "KDLITH-USE003";
+pub(crate) const USE_CYCLE: &str = "KDLITH-USE004";
+pub(crate) const USE_DIGEST_DRIFT: &str = "KDLITH-USE005";
+pub(crate) const USE_NOT_REUSABLE: &str = "KDLITH-USE006";
 pub(crate) const SOURCE_UNREADABLE: &str = "KDLITH-SRC001";
 pub(crate) const SOURCE_NOT_UTF8: &str = "KDLITH-SRC002";
 pub(crate) const SOURCE_LIMIT: &str = "KDLITH-SRC003";
@@ -160,6 +166,32 @@ impl<'d> Diagnostics<'d> {
             record = record.with_label(label);
         }
         self.records.push(record);
+    }
+
+    /// A record another compilation or reading made, sited at `site`
+    /// when it carries no source of its own.
+    pub(crate) fn adopt(&mut self, record: DiagnosticRecord, site: Site) {
+        let record = if record.source_path.is_none() {
+            self.located(record, site)
+        } else {
+            record
+        };
+        self.records.push(record);
+    }
+
+    /// An advisory record another compilation or reading made.
+    /// A note already adopted (a used schema read twice) is kept once.
+    pub(crate) fn adopt_note(&mut self, record: DiagnosticRecord) {
+        if !self.notes.contains(&record) {
+            self.notes.push(record);
+        }
+    }
+
+    /// The path of document `doc`, as the compilation shows it.
+    pub(crate) fn document_path(&self, doc: usize) -> &str {
+        self.documents
+            .get(doc)
+            .map_or("", |document| document.path())
     }
 
     pub(crate) fn has_errors(&self) -> bool {

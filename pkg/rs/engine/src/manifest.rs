@@ -122,6 +122,20 @@ pub(crate) fn read_manifest(
     })
 }
 
+/// Read the `kdlith.lock` at `path`: a sources document holding origin
+/// sources only, each optionally pinned; a `dir=` source or an override
+/// in it is `KDLITH-LOC005`.
+pub(crate) fn read_lock(
+    host: &dyn HostFs,
+    path: &Path,
+    origin: &str,
+) -> Result<Vec<Declaration>, Vec<DiagnosticRecord>> {
+    let mut reader = FileReader::open(host, path, Layer::Manifest, origin)?;
+    reader.lock = true;
+    reader.root("sources", true);
+    reader.finish().map(|reader| reader.sources)
+}
+
 /// Read the overrides file at `path`: one `overrides` node holding
 /// `override` nodes.
 pub(crate) fn read_overrides(
@@ -139,6 +153,8 @@ struct FileReader<'o> {
     /// The directory paths in the file resolve from.
     base: PathBuf,
     layer: Layer,
+    /// Reading a `kdlith.lock`: origin sources only, no overrides.
+    lock: bool,
     origin: &'o str,
     failures: Vec<DiagnosticRecord>,
     sources: Vec<Declaration>,
@@ -160,6 +176,7 @@ impl<'o> FileReader<'o> {
             document: Rc::new(document),
             base: path.parent().unwrap_or(Path::new("")).to_path_buf(),
             layer,
+            lock: false,
             origin,
             failures: Vec::new(),
             sources: Vec::new(),
@@ -217,6 +234,10 @@ impl<'o> FileReader<'o> {
                 "source",
                 "an overrides file declares no sources; declare it in the sources manifest",
             ),
+            "override" if self.lock => {
+                let subject = self.name(node).unwrap_or_else(|| "override".to_owned());
+                self.fail(node.span, &subject, "a lock holds no overrides");
+            }
             "override" => self.override_node(node),
             other => {
                 let reason = format!("{other} is not a source or an override");
@@ -279,6 +300,10 @@ impl<'o> FileReader<'o> {
         };
         let props = self.props(node, &name, &["dir"]);
         if let Some((_, dir)) = props.into_iter().next() {
+            if self.lock {
+                self.fail(node.span, &name, "a lock declares origin sources only");
+                return;
+            }
             if !node.children.is_empty() {
                 self.fail(
                     node.span,

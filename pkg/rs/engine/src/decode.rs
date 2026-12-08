@@ -3,11 +3,12 @@
 //! literal a definition writes.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use kdlith_model::{Asset, Entry, Location, QualifiedName, Reference, Value};
 use regex::Regex;
 
-use crate::definition::{Qualification, ReferenceDecl};
+use crate::definition::{Definition, Qualification, ReferenceDecl};
 use crate::extensions::TYPE_EXPRESSION_VALIDATOR;
 use crate::names::{Names, Sym};
 use crate::pattern::anchored;
@@ -22,6 +23,11 @@ pub(crate) struct Decoder {
     patterns: BTreeMap<TypeId, Regex>,
     codecs: BTreeMap<TypeId, Regex>,
     references: BTreeMap<Sym, ReferenceSyntax>,
+    /// Each qualified type name the definition writes, by its namespace
+    /// and name symbols, to the used definition and its own symbol for
+    /// the type: a foreign value decodes through that definition's
+    /// decoder.
+    foreign: BTreeMap<(Sym, Sym), (Arc<Definition>, Sym)>,
 }
 
 /// How a field typed by a declared reference type decodes its spelling.
@@ -159,6 +165,22 @@ impl Decoder {
         self
     }
 
+    /// Install the qualified type names the definition's resolved uses
+    /// carry, so a field typed by one decodes as its used schema decodes
+    /// it.
+    pub(crate) fn with_foreign(mut self, def: &Definition) -> Self {
+        for decl in &def.uses {
+            let Some(resolved) = &decl.resolved else {
+                continue;
+            };
+            for (name, sym) in &resolved.types {
+                self.foreign
+                    .insert((decl.namespace, *name), (resolved.definition.clone(), *sym));
+            }
+        }
+        self
+    }
+
     /// Decode `value` as `ty`: `Some` with the decoded value (a `ref<T>`
     /// string becomes a reference; everything else is unchanged), or
     /// `None` when the value does not fit, leaving it to the caller's
@@ -269,6 +291,19 @@ impl Decoder {
             // A surviving instantiation means incomplete checking: fail
             // closed rather than guess the unsubstituted body.
             TypeExpr::Instantiation(_, _) => None,
+            // A used schema's type decodes through that schema's own
+            // decoder: its patterns, enums, codecs, and unions.
+            TypeExpr::Foreign(namespace, name) => {
+                let (foreign, sym) = self.foreign.get(&(*namespace, *name))?;
+                let runtime = foreign.runtime.get(foreign);
+                runtime.decoder.check(
+                    &foreign.types,
+                    &foreign.names,
+                    &TypeExpr::Named(*sym),
+                    value,
+                    at,
+                )
+            }
             TypeExpr::Named(name) => {
                 if let Some(syntax) = self.references.get(name) {
                     return self.reference(types, names, syntax, value, at);
@@ -498,15 +533,27 @@ pub(crate) enum Mismatch {
 }
 
 /// Classify a value that failed to decode as `ty`.
-pub(crate) fn mismatch(
-    types: &TypeCatalog,
-    names: &Names,
-    ty: &TypeExpr,
-    value: &Value,
-) -> Mismatch {
+pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismatch {
+    let (types, names) = (&def.types, &def.names);
     let mut ty = ty;
     while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
         ty = inner;
+    }
+    // A used schema's type is classified as that schema classifies it,
+    // and named as this one writes it.
+    if let TypeExpr::Foreign(namespace, name) = ty {
+        let Some((foreign, id)) = def.foreign_type(*namespace, *name) else {
+            return Mismatch::Value;
+        };
+        let Some(decl) = foreign.types.get(id) else {
+            return Mismatch::Value;
+        };
+        return match mismatch(foreign, &TypeExpr::Named(decl.name), value) {
+            Mismatch::Member { .. } => Mismatch::Member {
+                ty: ty.render(names),
+            },
+            other => other,
+        };
     }
     let (TypeExpr::Named(name), Value::String(text)) = (ty, value) else {
         return Mismatch::Value;

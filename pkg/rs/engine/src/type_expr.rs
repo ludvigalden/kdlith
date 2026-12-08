@@ -14,8 +14,9 @@ pub(crate) enum ExprError {
     Syntax(String),
 }
 
-/// Parse `name`, `constructor<arg, ...>`, and the generic
-/// instantiation `T<A, B>`, interning every type name.
+/// Parse `name`, `constructor<arg, ...>`, the generic instantiation
+/// `T<A, B>`, and the qualified `ns.Name` of a used schema's type,
+/// interning every name.
 pub(crate) fn parse(text: &str, names: &mut Names) -> Result<TypeExpr, ExprError> {
     let mut parser = ExprParser { text, at: 0 };
     let expr = parser.expr(names, 0)?;
@@ -43,6 +44,9 @@ impl<'t> ExprParser<'t> {
         }
         self.skip_space();
         let head = self.ident()?;
+        if self.eat('.') {
+            return self.qualified(head, names);
+        }
         self.skip_space();
         let args = if self.eat('<') {
             let mut args = vec![self.expr(names, depth + 1)?];
@@ -64,6 +68,27 @@ impl<'t> ExprParser<'t> {
             None
         };
         build(head, args, names)
+    }
+
+    /// The tail of `NAMESPACE.TypeName`, the dot already read: a type
+    /// a used schema declares, which takes no type arguments.
+    fn qualified(&mut self, namespace: &str, names: &mut Names) -> Result<TypeExpr, ExprError> {
+        let name = self.ident()?;
+        if !is_namespace(namespace) || !is_type_name(name) {
+            return Err(ExprError::Syntax(
+                "a qualified type is NAMESPACE.TypeName".to_owned(),
+            ));
+        }
+        self.skip_space();
+        if self.text[self.at..].starts_with('<') {
+            return Err(ExprError::Syntax(
+                "a qualified type takes no type arguments".to_owned(),
+            ));
+        }
+        Ok(TypeExpr::Foreign(
+            names.intern(namespace),
+            names.intern(name),
+        ))
     }
 
     fn ident(&mut self) -> Result<&'t str, ExprError> {
@@ -143,6 +168,20 @@ fn build(
         "map" => TypeExpr::Map(next(), next()),
         "ordered-map" => TypeExpr::OrderedMap(next(), next()),
         _ => TypeExpr::Union(args),
+    })
+}
+
+/// `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`, the meta-schema's `NamespaceName`.
+pub(crate) fn is_namespace(text: &str) -> bool {
+    text.split('-').enumerate().all(|(at, part)| {
+        let mut bytes = part.bytes();
+        let first = bytes.next();
+        let starts = if at == 0 {
+            first.is_some_and(|b| b.is_ascii_lowercase())
+        } else {
+            first.is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        };
+        starts && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
     })
 }
 

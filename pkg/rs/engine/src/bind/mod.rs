@@ -207,11 +207,10 @@ impl RuntimeCell {
     pub(crate) fn get(&self, def: &Definition) -> &Runtime {
         self.0.get_or_init(|| Runtime {
             tables: tables::build(def),
-            decoder: Decoder::new(&def.types).0.with_references(
-                &def.types,
-                &def.names,
-                def.symbols.references(),
-            ),
+            decoder: Decoder::new(&def.types)
+                .0
+                .with_references(&def.types, &def.names, def.symbols.references())
+                .with_foreign(def),
         })
     }
 }
@@ -568,7 +567,7 @@ impl<'d, 's> Binder<'d, 's> {
         } else {
             decode::found(value)
         };
-        match decode::mismatch(&def.types, &def.names, ty, value) {
+        match decode::mismatch(def, ty, value) {
             Mismatch::Value => {
                 let expected = summary::expr(&def.names, ty);
                 self.diagnose(cx, VALUE_TYPE, span, &[what, &expected, &found]);
@@ -3971,10 +3970,15 @@ fn enum_members<'d>(def: &'d Definition, ty: &TypeExpr) -> Vec<&'d str> {
     while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
         ty = inner;
     }
-    let TypeExpr::Named(name) = ty else {
-        return Vec::new();
+    let decl = match ty {
+        TypeExpr::Named(name) => def.types.lookup(*name).and_then(|id| def.types.get(id)),
+        // A used schema's enum names its own members.
+        TypeExpr::Foreign(namespace, name) => def
+            .foreign_type(*namespace, *name)
+            .and_then(|(foreign, id)| foreign.types.get(id)),
+        _ => return Vec::new(),
     };
-    match def.types.lookup(*name).and_then(|id| def.types.get(id)) {
+    match decl {
         Some(decl) => match &decl.kind {
             TypeKind::Enum(enumeration) => enumeration
                 .members

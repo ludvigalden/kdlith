@@ -189,6 +189,17 @@ impl Definition {
                 list(n, &rule.following)
             );
         }
+        // Only a schema with uses has these lines, so every digest of
+        // one without is unchanged; a used schema's content never enters.
+        for decl in &self.uses {
+            let _ = writeln!(
+                out,
+                "use {} path={} version={}",
+                n.resolve(decl.namespace),
+                decl.path,
+                decl.version
+            );
+        }
         out
     }
 

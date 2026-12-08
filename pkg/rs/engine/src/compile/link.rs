@@ -253,6 +253,10 @@ fn expr(cx: &mut Cx<'_>, symbols: &SymbolCatalog, site: Site, ty: &TypeExpr, par
                 expr(cx, symbols, site, arg, params);
             }
         }
+        // The uses pass resolved every qualified name, and reported the
+        // one under ref<...>.
+        TypeExpr::Foreign(..) => {}
+        TypeExpr::Ref(inner) if matches!(inner.as_ref(), TypeExpr::Foreign(..)) => {}
         TypeExpr::Ref(inner) => {
             let TypeExpr::Named(target) = inner.as_ref() else {
                 cx.diags.error(
@@ -299,6 +303,9 @@ fn expr(cx: &mut Cx<'_>, symbols: &SymbolCatalog, site: Site, ty: &TypeExpr, par
 fn named(cx: &mut Cx<'_>, site: Site, name: Sym) -> bool {
     if cx.types.lookup(name).is_some() {
         return true;
+    }
+    if crate::compile::uses::unqualified(cx, site, name) {
+        return false;
     }
     let spelled = cx.names.resolve(name).to_owned();
     unresolved(cx, site, "type", &spelled);
@@ -552,6 +559,8 @@ pub(crate) fn admits_only_strings(
         | TypeExpr::Map(..)
         | TypeExpr::OrderedMap(..)
         | TypeExpr::Ref(_) => false,
+        // A used schema's type: only its own definition says.
+        _ => false,
     }
 }
 

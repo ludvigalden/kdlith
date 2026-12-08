@@ -59,6 +59,7 @@ fn sources(root: &Path) -> Sources {
         overlay: None,
         overrides: &[],
         store: None,
+        lock: None,
     };
     match Sources::admit(&inputs, "data-document") {
         Ok((sources, _)) => sources,
@@ -273,6 +274,7 @@ fn an_anchored_home_through_a_link_takes_the_place_of_the_directory_it_names() {
         overlay: None,
         overrides: &[],
         store: None,
+        lock: None,
     };
     let sources = match Sources::admit(&inputs, "data-document") {
         Ok((sources, _)) => sources,

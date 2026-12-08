@@ -776,6 +776,22 @@ impl<'d, T: 'static> TypedReader<'d, T> {
         Ok(Reading::new(items, report, self.linking, (failed, assets)))
     }
 
+    /// Read the root document of a used schema, located by
+    /// [`crate::locate_use`], as [`TypedReader::read`] reads an entry:
+    /// its imports resolve beside it, in the tree it was found in, and
+    /// its `$name/` locations in that tree's source set.
+    pub fn read_use(
+        &self,
+        entry: &crate::uses::UseEntry,
+        sink: &mut dyn FnMut(TypedItem<T>),
+    ) -> Result<bool, ReadError> {
+        let options = entry.options(&self.options);
+        let source = entry.document();
+        let entries = [EntrySource::of(&source)];
+        self.read_over(&entries, &options, sink, true)
+            .map(|(failed, report)| failed || self.gates(report.as_ref()))
+    }
+
     /// Whether a reading's link report fails it: under complete scope
     /// only.
     fn gates(&self, report: Option<&LinkReport>) -> bool {
@@ -792,7 +808,7 @@ impl<'d, T: 'static> TypedReader<'d, T> {
             .iter()
             .map(|entry| self.options.entry(entry))
             .collect();
-        self.read_over(&entries, sink, follow)
+        self.read_over(&entries, &self.options, sink, follow)
     }
 
     fn sources_scoped(
@@ -802,12 +818,13 @@ impl<'d, T: 'static> TypedReader<'d, T> {
         follow: bool,
     ) -> Result<(bool, Option<LinkReport>), ReadError> {
         let entries: Vec<EntrySource> = sources.iter().map(EntrySource::of).collect();
-        self.read_over(&entries, sink, follow)
+        self.read_over(&entries, &self.options, sink, follow)
     }
 
     fn read_over(
         &self,
         entries: &[EntrySource<'_>],
+        options: &ReadOptions,
         sink: &mut dyn FnMut(TypedItem<T>),
         follow: bool,
     ) -> Result<(bool, Option<LinkReport>), ReadError> {
@@ -888,7 +905,7 @@ impl<'d, T: 'static> TypedReader<'d, T> {
         };
         let failed = self.reader.read_documents(
             entries,
-            &self.options,
+            options,
             &mut typing,
             Sides {
                 texts: Some(&mut texts),
