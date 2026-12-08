@@ -10,4 +10,12 @@ changelog {
     exempt style subject="style: " scoped=#true
     exempt build subject="build: " scoped=#true
     exempt config subject="config: " scoped=#true
+
+    // A merge of main into the extern branch whose only resolution is the
+    // diagnostic registry page's paragraph of codes; the work it carries is
+    // recorded by the extern-crates change.
+    exempt-commit "58d6ecc4fd2bea4cfa25557f912127d7ebe7a1c2" reason="""
+        merges main into a feature branch; its one resolution keeps both sides of a \
+        paragraph of the diagnostic registry page
+        """
 }

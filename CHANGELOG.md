@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.5.0 (2026-12-08)
+
+Schema uses, raw subtrees, extern crates
+
+A schema uses another's types by namespace, pinned by kdlith.lock. Raw subtrees
+embed another schema's syntax; generated hosts reuse its crate; types export as
+JSON Schema; eight string formats validate; confined opens follow no link.
+
+### Breaking
+
+- The engine's compile-input Construct enum is non-exhaustive
+- The engine's compile-input SourceInput enum is non-exhaustive
+
+### Added
+
+- Project a type to a JSON Schema with kdlith export schema
+- Generate a host crate that reuses a used schema's generated types
+- Embed another schema's syntax as a raw subtree, validated against it
+- Use another schema's types without copying them, pinned by kdlith.lock
+- Eight semantic string formats, from durations and URLs to CSS selectors
+
+### Changed
+
+- Typed-reuse refusals carry the codes GEN013 to GEN015
+- A regex format's JSON Schema says it is a Rust regular expression
+- The selector format accepts the full Selectors Level 4 grammar
+
+### Fixed
+
+- A link swapped into a confined path after its check is refused
+- A change below a used schema is caught at every depth
+
+### Performance
+
+- A data reading compiles the governing meta-schema once, not twice
+- The WASI module is 8% smaller, and the lane prints its size
+
+### Migration
+
+- A match on Construct outside kdlith needs a wildcard arm.
+- A match on SourceInput outside kdlith needs a wildcard arm.
+
 ## 0.4.0 (2026-12-08)
 
 Sources through host filesystems, stdin and WASI
@@ -68,23 +110,9 @@ meta-schemas read as before.
 
 Generated enum variants follow Rust camel case
 
-An enum value containing underscores now names its variant by its words, as a
-dashed value always did: not_assessed reads as NotAssessed, the KDL value stays
-the binding key, and two values spelling one variant remain a generation
-refusal.
-
-### Changed
-
 - Spell a generated enum variant in UpperCamelCase from the value's words, split
   at underscores and dashes, so `not_assessed` reads as `NotAssessed` while
   parsing and serialization keep the exact value strings
-
-### Migration
-
-- Schemas whose enum values contain only single words, dashes, or already-camel
-  spellings generate byte-identical crates. A schema whose values contain
-  underscores regenerates with renamed variants; code that names such a variant
-  updates with the regeneration.
 
 ## 0.3.0 (2026-11-12)
 
