@@ -1299,6 +1299,16 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Name a record type the schema declares, or select roots",
         retired: false,
     },
+    CodeDefinition {
+        code: "KDLITH-EXP004",
+        label: "schema-type-generic",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "export schema names a generic type declaration, whose parameters no JSON Schema can leave open",
+        message_template: "cannot project <type>: it is generic",
+        correction: "Name an instantiation of it, spelled as the schema renders it, such as Page<String>",
+        retired: false,
+    },
     // CAC
     CodeDefinition {
         code: "KDLITH-CAC001",
