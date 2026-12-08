@@ -359,8 +359,10 @@ pub struct Declarations<T: 'static> {
     pub slots: &'static [&'static [SlotShape]],
     pub handlers: &'static [&'static [Handler<T>]],
     /// The used schemas whose types this processor reuses from their own
-    /// generated crates: each use's namespace and the digest of the
-    /// definition it resolved to when the processor was generated.
+    /// generated crates, then their own typed uses, transitively: each
+    /// use's namespace (below a used schema, the path of namespaces
+    /// joined by `.`) and the digest of the definition it resolved to
+    /// when the processor was generated.
     pub uses: &'static [(&'static str, &'static str)],
 }
 
