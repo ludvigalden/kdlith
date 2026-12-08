@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A raw-bound node's children block binds as its verbatim text, byte for byte, between the braces: the comment on the brace line, a slashdashed node, a raw string, a block comment and a multi-line string all stay exactly as written, with the span of the text in the host document; an empty block is an empty text at the closing brace, a node without a block leaves the optional field absent, and the nodes inside are numbered but never bound (vet data validates nothing here, the binding naming no used schema)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,24 @@
+// A schema keeping a node's children as raw text for a used schema it
+// never names in a type expression: the generated crate holds RawKdl
+// fields and no foreign type.
+schema host version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    types {
+        object Flow {
+            field name String
+            field steps raw-kdl
+        }
+        object Note {
+            field body "optional<raw-kdl>"
+        }
+    }
+    node flow role=record type=Flow {
+        field name arg=0
+        raw steps {
+            schema probe
+        }
+    }
+    node note role=record type=Note {
+        raw body
+    }
+}

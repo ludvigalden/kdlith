@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A raw-bound node that moves to a new indentation takes only its header there: the lines of its block are never reindented, so the block's text, and the text a reading binds from it, stays byte for byte as written",
+  "args": [
+    "fmt",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "files": {
+      "input.kdl": "expected.kdl"
+    }
+  }
+}

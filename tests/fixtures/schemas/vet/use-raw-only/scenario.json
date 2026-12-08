@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "A use no type expression names is not resolved when the schema loads: list types reads the schema with no source registered for the used schema, and its own types list; vet schema, which resolves every use, fails the same schema (invalid/schemas/use-source-unregistered)",
+  "description": "A use no type expression names is not resolved when the schema loads, though a raw binding names it: list types reads the schema with no source registered for the used schema, and its own types list (raw-kdl is a built-in and lists with none of them); vet schema, which resolves every use, fails the same schema (invalid/schemas/use-source-unregistered), and vet data reports the raw subtree it cannot validate (invalid/data/raw-foreign-unavailable)",
   "args": [
     "list",
     "types",

@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "raw-kdl is the type a raw binding fills and no other field may take it: a field fed by an argument and typed raw-kdl is KDLITH-SCH020",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

@@ -1,0 +1,12 @@
+schema host version="1" {
+    types {
+        object Blob {
+            field name String
+            field body "optional<raw-kdl>"
+        }
+    }
+    node blob role=record type=Blob {
+        field name arg=0
+        raw body
+    }
+}

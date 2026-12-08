@@ -1,0 +1,7 @@
+schema host version="1" {
+    node check role=record {
+        raw flow {
+            schema probe
+        }
+    }
+}

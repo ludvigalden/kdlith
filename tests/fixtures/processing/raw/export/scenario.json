@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "export writes a raw value as every value kind is written, {\"kind\":\"raw\",\"value\":{...}}: the verbatim text, its source and span, and no schema or validation when the binding names none; the record's provenance places the field at the text's span",
+  "args": [
+    "export",
+    "--schema",
+    "host.kdl",
+    "data.kdl",
+    "--emit",
+    "Blob",
+    "--format",
+    "ndjson"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "Under --allow-unvalidated-raw, a raw subtree whose used schema does not resolve is left unvalidated with the note KDLITH-RAW004 instead of failing vet data, which exits 0",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--allow-unvalidated-raw",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

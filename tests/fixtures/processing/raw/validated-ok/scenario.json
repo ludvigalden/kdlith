@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "vet data reads a raw subtree naming a used schema with that schema, though no type expression names the use: the text conforms, so the raw value records the schema, version and digest that validated it and nothing is reported; the used schema is read alike from a directory and from an embedded source",
+  "source-embedded": [
+    "probe=foreign"
+  ],
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "fmt data --check accepts a document whose raw blocks are not in the canonical layout: only the headers of raw-bound nodes are laid out, and these already are",
+  "args": [
+    "fmt",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--check",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
