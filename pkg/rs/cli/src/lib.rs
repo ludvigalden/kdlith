@@ -1050,25 +1050,33 @@ struct ExportSchemaArgs {
 }
 
 /// Whether the command line is `export schema`: `export`, then `schema`,
-/// then a `--type` (or a help flag) and no `--emit`. `export` takes data
+/// then no `--emit` and a `--type`, a help flag, or no `--format`. `export` takes data
 /// documents as positional arguments, so `export schema --schema S --emit
 /// T --format ndjson` still exports a document named `schema`.
 fn is_export_schema(args: &[OsString]) -> bool {
+    if args.len() < 3 || args[1] != "export" || args[2] != "schema" {
+        return false;
+    }
+    let scanned = || {
+        args[3..]
+            .iter()
+            .take_while(|arg| *arg != "--")
+            .filter_map(|arg| arg.to_str())
+    };
     let named = |flag: &str| {
-        args[3..].iter().any(|arg| {
-            arg.to_str().is_some_and(|arg| {
-                arg == flag
-                    || arg
-                        .strip_prefix(flag)
-                        .is_some_and(|rest| rest.starts_with('='))
-            })
+        scanned().any(|arg| {
+            arg == flag
+                || arg
+                    .strip_prefix(flag)
+                    .is_some_and(|rest| rest.starts_with('='))
         })
     };
-    args.len() >= 3
-        && args[1] == "export"
-        && args[2] == "schema"
-        && !named("--emit")
-        && (named("--type") || args[3..].iter().any(|arg| arg == "--help" || arg == "-h"))
+    // `--type` or a help flag; or neither `--emit` nor `--format`, which
+    // no export line lacks, so the fault named is the missing `--type`.
+    !named("--emit")
+        && (named("--type")
+            || scanned().any(|arg| arg == "--help" || arg == "-h")
+            || !named("--format"))
 }
 
 /// Parse the process arguments, dispatch the verb, and resolve the

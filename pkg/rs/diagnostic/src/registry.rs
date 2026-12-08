@@ -559,7 +559,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "a schema definition references a type no linked schema declares, or export schema is asked for a type none declares",
         message_template: "unknown type <type>",
-        correction: "Declare the type or import the schema that declares it, or name a type the schema declares",
+        correction: "Declare the type or import the schema that declares it",
         retired: false,
     },
     CodeDefinition {

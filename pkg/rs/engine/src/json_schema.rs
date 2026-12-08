@@ -297,7 +297,7 @@ impl Projector {
             schema.insert("required".to_owned(), Json::Array(required));
         }
         schema.insert("additionalProperties".to_owned(), json!(false));
-        constrain(scope, &object.constraints, &mut schema);
+        constrain(scope, object, &mut schema);
         Ok(Json::Object(schema))
     }
 
@@ -322,21 +322,35 @@ impl Projector {
         for variant in &union.variants {
             let name = scope.def.names.resolve(variant.discriminator);
             let mut schema = self.expr(scope, &variant.ty)?;
-            if child_bound(scope, &variant.ty) {
-                schema = json!({
-                    "type": "object",
-                    "properties": {name: schema},
-                    "required": [name],
-                    "additionalProperties": false,
-                });
-            } else if let Json::Object(members) = &mut schema {
-                if let Some(prefix) = &variant.prefix {
-                    members.insert("pattern".to_owned(), json!(format!("^{}", escape(prefix))));
-                } else if !prefixes.is_empty() {
-                    members.insert(
-                        "not".to_owned(),
-                        json!({"pattern": format!("^(?:{})", prefixes.join("|"))}),
-                    );
+            match spelling(scope, &variant.ty) {
+                Spelling::Child => schema = wrapped(name, schema),
+                // A scalar of an inner union binds directly; only its
+                // child-bound variants are under the discriminator.
+                Spelling::Either => {
+                    schema = json!({"anyOf": [schema.clone(), wrapped(name, schema)]});
+                }
+                Spelling::Scalar => {
+                    if let Json::Object(members) = &mut schema {
+                        if let Some(prefix) = &variant.prefix {
+                            if !members.contains_key("type") {
+                                members.insert("type".to_owned(), json!("string"));
+                            }
+                            let pattern = json!(format!("^{}", escape(prefix)));
+                            if members.contains_key("pattern") {
+                                let all = members.entry("allOf").or_insert_with(|| json!([]));
+                                if let Json::Array(all) = all {
+                                    all.push(json!({"pattern": pattern}));
+                                }
+                            } else {
+                                members.insert("pattern".to_owned(), pattern);
+                            }
+                        } else if !prefixes.is_empty() {
+                            members.insert(
+                                "not".to_owned(),
+                                json!({"type": "string", "pattern": format!("^(?:{})", prefixes.join("|"))}),
+                            );
+                        }
+                    }
                 }
             }
             if let Json::Object(members) = &mut schema {
@@ -541,31 +555,51 @@ fn property_names(key: Json) -> Option<Json> {
     constrained.then_some(key)
 }
 
-/// Whether the union variant of type `ty` is spelled by a child node
-/// and bound under its discriminator: an object, map, or union.
-fn child_bound(scope: Scope<'_>, ty: &TypeExpr) -> bool {
+/// How the engine spells the value of a union variant of some type.
+enum Spelling {
+    /// A scalar, bound directly.
+    Scalar,
+    /// An object or map: a child node, bound under the discriminator.
+    Child,
+    /// A union: its scalar variants bind directly, its child-bound
+    /// ones under the discriminators.
+    Either,
+}
+
+fn spelling(scope: Scope<'_>, ty: &TypeExpr) -> Spelling {
     let (def, id) = match ty {
         TypeExpr::Named(sym) => match scope.def.types.lookup(*sym) {
             Some(id) => (scope.def, id),
-            None => return false,
+            None => return Spelling::Scalar,
         },
         TypeExpr::Foreign(namespace, name) => match scope.def.foreign_type(*namespace, *name) {
             Some(found) => found,
-            None => return false,
+            None => return Spelling::Scalar,
         },
-        _ => return false,
+        _ => return Spelling::Scalar,
     };
-    matches!(
-        def.types.get(id).map(|decl| &decl.kind),
-        Some(TypeKind::Object(_) | TypeKind::Map(_) | TypeKind::Union(_))
-    )
+    match def.types.get(id).map(|decl| &decl.kind) {
+        Some(TypeKind::Object(_) | TypeKind::Map(_)) => Spelling::Child,
+        Some(TypeKind::Union(_)) => Spelling::Either,
+        _ => Spelling::Scalar,
+    }
+}
+
+/// `schema` as the one-member object that carries it under `name`.
+fn wrapped(name: &str, schema: Json) -> Json {
+    json!({
+        "type": "object",
+        "properties": {name: schema},
+        "required": [name],
+        "additionalProperties": false,
+    })
 }
 
 /// The object constraints as JSON Schema keywords: a bound on the
 /// field's number (or on each element of a list), `dependentRequired`
 /// for `requires` and `all-or-none`, and `allOf` entries over
 /// `required` for `at-most-one` and `exactly-one-field`.
-fn constrain(scope: Scope<'_>, constraints: &[Constraint], schema: &mut Map<String, Json>) {
+fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Json>) {
     let name = |sym: &Sym| scope.def.names.resolve(*sym).to_owned();
     let mut dependent: Map<String, Json> = Map::new();
     let mut all_of = Vec::new();
@@ -578,16 +612,34 @@ fn constrain(scope: Scope<'_>, constraints: &[Constraint], schema: &mut Map<Stri
             }
         }
     };
-    for constraint in constraints {
+    let filled: Vec<&str> = object
+        .fields
+        .iter()
+        .filter(|field| field.fallback.is_some())
+        .map(|field| scope.def.names.resolve(field.name))
+        .collect();
+    for constraint in &object.constraints {
         match constraint {
             Constraint::AllOrNone(fields) => {
-                let names: Vec<String> = fields.iter().map(&name).collect();
+                let names: Vec<String> = fields
+                    .iter()
+                    .map(&name)
+                    .filter(|field| !filled.contains(&field.as_str()))
+                    .collect();
                 for field in &names {
                     let others = names.iter().filter(|other| *other != field).cloned();
                     depend(field.clone(), others.collect());
                 }
             }
-            Constraint::Requires { field, required } => depend(name(field), vec![name(required)]),
+            Constraint::Requires { field, required } => {
+                // A field with a fallback is always present: it neither
+                // triggers nor needs anything the reading cannot supply.
+                if !filled.contains(&name(field).as_str())
+                    && !filled.contains(&name(required).as_str())
+                {
+                    depend(name(field), vec![name(required)]);
+                }
+            }
             Constraint::AtMostOne(fields) => {
                 let names: Vec<String> = fields.iter().map(&name).collect();
                 let pairs: Vec<Json> = names
@@ -618,9 +670,21 @@ fn constrain(scope: Scope<'_>, constraints: &[Constraint], schema: &mut Map<Stri
                 else {
                     continue;
                 };
-                let target = match property.get_mut("items") {
-                    Some(Json::Object(items)) => items,
-                    _ => property,
+                // A list is bounded per element, also inside the `anyOf`
+                // a nullable list is.
+                let has_items = |schema: &Json| schema.get("items").is_some();
+                let target = if property.get("items").is_some() {
+                    match property.get_mut("items") {
+                        Some(Json::Object(items)) => items,
+                        _ => continue,
+                    }
+                } else if let Some(Json::Array(arms)) = property.get_mut("anyOf")
+                    && let Some(Json::Object(list)) = arms.iter_mut().find(|arm| has_items(arm))
+                    && let Some(Json::Object(items)) = list.get_mut("items")
+                {
+                    items
+                } else {
+                    property
                 };
                 if let Some(min) = min {
                     let held = target.get("minimum").and_then(Json::as_u64).unwrap_or(0);
