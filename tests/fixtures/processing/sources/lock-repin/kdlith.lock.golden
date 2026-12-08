@@ -1,0 +1,6 @@
+sources {
+    source probe {
+        origin git="https://github.com/example/probe" rev="0123456789abcdef0123456789abcdef01234567" path="schema"
+        pinned "sha256:b5d43733a8a758a5ba18526bb615752cf34fccecc8a07cd686c05097adee7491"
+    }
+}

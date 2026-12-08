@@ -1,0 +1,2 @@
+ok: schema host version 1 scope=complete documents=1 types=1 nodes=1 slots=0 profiles=0 digest=e9e9b6bccb156f03
+use probe: schema probe version 0 at $probe/probe.kdl via=source digest=sha256:5b88a5a0387bba747b6fe274862306ce5d894718d906bd24d1cf67e6b65363a6

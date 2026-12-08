@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A use's version= is the used schema's root version the host was written against: written against 1, the used schema declares 0, KDLITH-USE002 at the use",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

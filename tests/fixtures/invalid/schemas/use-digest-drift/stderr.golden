@@ -1,0 +1,2 @@
+warning[KDLITH-USE005]: used schema probe (source probe) is pinned sha256:5b88a5a0387bba747b6fe274862306ce5d894718d906bd24d1cf67e6b65363a6, but its tree at store/origin/52370585310983d45d88a0243249ec515aec3713c1dc3f1677919c0a3f229322 digests to sha256:b5d43733a8a758a5ba18526bb615752cf34fccecc8a07cd686c05097adee7491
+  help: Review the change, then pin the new digest with kdlith sources lock, or restore the pinned tree

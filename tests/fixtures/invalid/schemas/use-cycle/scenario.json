@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Schemas that use each other are a cycle, KDLITH-USE004, shown along the chain of used schemas and located at the use closing it",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "a=a",
+    "--source",
+    "b=b",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

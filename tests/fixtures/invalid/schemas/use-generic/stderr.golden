@@ -1,0 +1,3 @@
+error[KDLITH-USE006]: type probe.Page cannot be reused as a value type: it is generic
+  --> host.kdl:4:9
+  help: Embed the foreign document as a raw node instead, or reuse a foreign value type (a scalar, enum, or object no foreign node binds)

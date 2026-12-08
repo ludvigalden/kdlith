@@ -1,0 +1,3 @@
+error[KDLITH-LOC003]: location $probe/probe.kdl names unknown source probe: the reading has no named sources
+  --> host.kdl:2:5
+  help: Register the source (--source NAME=DIR, or a source the host provides), or correct its name

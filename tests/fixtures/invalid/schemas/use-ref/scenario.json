@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A ref<> to a foreign type is refused, KDLITH-USE006: the used schema's declarations are not this schema's to reference",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

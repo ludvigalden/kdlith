@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Check","fields":[{"name":"name","value":{"kind":"string","value":"home"},"origin":0},{"name":"viewport","value":{"kind":"string","value":"mobile"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:4397797ba7c969b60aee8a03e6daaa9ca8ed728f80e7010ed2af2d6aae6a3d36","overridden":false}]}}

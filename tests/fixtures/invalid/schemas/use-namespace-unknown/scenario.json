@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A qualified type whose namespace no use declares is an unknown type, KDLITH-SCH001",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

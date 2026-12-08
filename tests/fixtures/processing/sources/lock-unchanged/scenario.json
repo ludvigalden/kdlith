@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "sources lock over a lock already pinned to the tree's digest reports it unchanged and leaves the lock byte for byte as it was",
+  "args": [
+    "sources",
+    "lock",
+    "--store",
+    "store"
+  ],
+  "expect": {
+    "files": {
+      "kdlith.lock": "kdlith.lock.golden"
+    },
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "sources lock over a pin the tree no longer digests to repins it in place, the previous pin reported",
+  "args": [
+    "sources",
+    "lock",
+    "--store",
+    "store"
+  ],
+  "expect": {
+    "files": {
+      "kdlith.lock": "kdlith.lock.golden"
+    },
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

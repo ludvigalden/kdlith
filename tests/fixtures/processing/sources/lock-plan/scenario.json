@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "sources plan reads the kdlith.lock in the root with no --sources: the pinned origin's target is sha256/<pin>, not yet materialised",
+  "args": [
+    "sources",
+    "plan",
+    "--store",
+    "store"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

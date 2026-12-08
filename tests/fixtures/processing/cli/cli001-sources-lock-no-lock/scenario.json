@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "sources lock with no --lock and no kdlith.lock in the root fails its declared form: exit 2 under KDLITH-CLI001",
+  "args": [
+    "sources",
+    "lock"
+  ],
+  "expect": {
+    "exit": 2,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

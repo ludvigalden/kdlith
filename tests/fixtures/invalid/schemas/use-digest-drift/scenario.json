@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "vet schema --check-use digests each used schema's tree as the layers read it without its pin, here the store's unpinned origin/<key>, and warns KDLITH-USE005 where it differs from the lock's pin; --warnings-as-errors fails the run on it",
+  "args": [
+    "vet",
+    "schema",
+    "--check-use",
+    "--warnings-as-errors",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

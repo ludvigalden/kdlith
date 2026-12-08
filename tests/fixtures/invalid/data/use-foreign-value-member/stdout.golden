@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND008","severity":"error","source_path":"data.kdl","span":{"start":11,"end":26},"line":1,"col":12,"origin":"data-document","labels":[],"related":[],"correction":"Use one of the enum's members","message":"check.viewport expects a member of probe.Viewport, found string \"tablet\""}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:da0071ea1405a749aa9593349b993ca766d5a5399e8156eea38324322905fa49","overridden":false}]}}

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "vet schema resolves every use, so a $probe/ use with no source probe registered fails with KDLITH-LOC003 at the use, though nothing names its types (schemas/vet/use-raw-only loads the same schema)",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
