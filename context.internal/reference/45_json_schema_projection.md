@@ -84,10 +84,17 @@ a property, a child) never show; only the type does.
   `url` is `format: uri` and `timestamp` `format: date-time`, each with a
   `description` that says what kdlith checks beyond the JSON Schema
   format (an http or https URL without user information; seconds and an
-  uppercase `T` and `Z`). `regex` has no `format`: JSON Schema's `regex`
-  means ECMA-262, and kdlith accepts the Rust regex crate's dialect
-  (`(?i)`, `(?P<n>…)`, `\z`, `[[:alpha:]]`), a different language rather
-  than a stricter one, so only a `description` names it. `glob` and
+  uppercase `T` and `Z`). `regex` has no `format`, a decision made
+  on evidence: JSON Schema's `regex` means ECMA-262, and kdlith accepts
+  the Rust regex crate's dialect, a different language rather than a
+  stricter one. Node's `RegExp` throws on `(?i)abc` and `(?P<n>a)` with
+  or without the `u` flag, reads `a\z` as a literal `z` (an error under
+  `u`), and reads `[[:alpha:]]` as a class of `[:alph` followed by `]`
+  (an error under `u`, a nested class under `v`), while lookaround and
+  backreferences go the other way. A validator enforcing `format: regex`
+  would reject the common kdlith values, so only a `description` names
+  the dialect ("A Rust regular expression (regex crate syntax), not
+  ECMA-262") and says it is why there is no `format`. `glob` and
   `selector` have no exact regular expression, so a `description` names
   the kdlith format; `selector` has no `format` of its own because JSON
   Schema defines none for CSS. A validator cannot be expressed and is named in a

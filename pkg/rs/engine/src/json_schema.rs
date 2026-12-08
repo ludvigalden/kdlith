@@ -576,7 +576,7 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
         ),
         StringFormat::Regex => named(
             None,
-            "Rust regex crate syntax, not ECMA-262: (?i), (?P<n>), \\z and [[:alpha:]] are valid (kdlith format regex).",
+            "A Rust regular expression (regex crate syntax), not ECMA-262, so it carries no JSON Schema regex format: (?i), (?P<n>), \\z and [[:alpha:]] are valid; lookaround and backreferences are not (kdlith format regex).",
         ),
         StringFormat::Glob => named(
             None,

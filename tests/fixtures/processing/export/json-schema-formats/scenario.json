@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "export schema projects the semantic string formats: duration, byte-size and http-method as exact whole-string patterns, url, timestamp and regex as the JSON Schema formats uri, date-time and regex with a description of what kdlith checks beyond them, glob and selector as a description naming the kdlith format, and a type holding a format and a pattern keeps both",
+  "description": "export schema projects the semantic string formats: duration, byte-size and http-method as exact whole-string patterns, url and timestamp as the JSON Schema formats uri and date-time with a description of what kdlith checks beyond them, regex, glob and selector as a description naming the kdlith format, and a type holding a format and a pattern keeps both",
   "args": [
     "export",
     "schema",
