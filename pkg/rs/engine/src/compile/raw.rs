@@ -185,7 +185,8 @@ pub(crate) fn profiles(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             .get(&spelled)
             .is_some_and(|sym| foreign.profiles.iter().any(|p| p.name == sym));
         if !declared {
-            let name = format!("{spelled} of used schema {}", foreign.name);
+            let namespace = cx.names.resolve(schema).to_owned();
+            let name = format!("{spelled} of used schema {namespace}");
             cx.diags
                 .error(UNRESOLVED_SCHEMA, decl.site, &["profile", &name]);
         }
