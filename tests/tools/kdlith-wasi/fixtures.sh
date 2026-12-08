@@ -22,6 +22,8 @@ launcher="$(dirname "$module")/kdlith-wasi-run"
 printf '#!/bin/sh\nexec "%s" --no-warnings "%s" "%s" "$@"\n' \
 	"$node" "$here/kdlith-wasi.mjs" "$module" >"$launcher"
 chmod +x "$launcher"
+# The module's size is the number to track: it lands in the task's log.
+printf 'kdlith-wasi.wasm: %s bytes\n' "$(wc -c <"$module")" >&2
 # The exit is the first failing run's own, so a usage error (2) of the
 # harness is not read as a failed scenario (1).
 status=0
