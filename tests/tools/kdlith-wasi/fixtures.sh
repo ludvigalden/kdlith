@@ -22,7 +22,13 @@ launcher="$(dirname "$module")/kdlith-wasi-run"
 printf '#!/bin/sh\nexec "%s" --no-warnings "%s" "%s" "$@"\n' \
 	"$node" "$here/kdlith-wasi.mjs" "$module" >"$launcher"
 chmod +x "$launcher"
+# The exit is the first failing run's own, so a usage error (2) of the
+# harness is not read as a failed scenario (1).
 status=0
-"$harness" --fx-suite "$suite" --fx-fs wasi --fx-kdlith "$launcher" "$@" || status=1
-"$node" --no-warnings "$here/scenarios.mjs" "$module" "$suite/wasi" || status=1
+"$harness" --fx-suite "$suite" --fx-fs wasi --fx-kdlith "$launcher" "$@" || status=$?
+second=0
+"$node" --no-warnings "$here/scenarios.mjs" "$module" "$suite/wasi" || second=$?
+if [ "$status" -eq 0 ]; then
+	status=$second
+fi
 exit $status
