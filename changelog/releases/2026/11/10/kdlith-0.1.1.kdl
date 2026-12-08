@@ -11,4 +11,5 @@ release kdlith version="0.1.1" channel=stable {
                 covers=codegen-manifest-provenance
     }
     sealed at="19f3e40bd00c05560a1bcad08aefe276f1972465"
+    yanked reason="never published; superseded by 0.5.0"
 }

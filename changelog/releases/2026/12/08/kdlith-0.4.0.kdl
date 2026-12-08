@@ -9,4 +9,5 @@ release kdlith version="0.4.0" channel=stable {
             fmt-symlink opt-in-local-patch schema-layout-rules source-backings \
             stdin-anchored-documents wasi-cli-fixes
     sealed at="fdfc9943edfd407d3d64cf3fd712c8bb435e6e2f"
+    yanked reason="never published; superseded by 0.5.0"
 }

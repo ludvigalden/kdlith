@@ -15,4 +15,5 @@ release kdlith version="0.3.1" channel=stable {
             """ covers=enum-variants-camel-case
     }
     sealed at="5b88118b332ccb0f66ed0b258a74a260665debd5"
+    yanked reason="never published; superseded by 0.5.0"
 }
