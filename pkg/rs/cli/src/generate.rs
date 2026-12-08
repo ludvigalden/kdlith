@@ -97,6 +97,20 @@ fn settings_of(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<Setting
         }
         found.path = Some(path.clone());
     }
+    // One crate is one dependency: every namespace naming it must
+    // locate it the same way.
+    for (at, one) in externs.iter().enumerate() {
+        if let Some(other) = externs[..at]
+            .iter()
+            .find(|other| other.crate_name == one.crate_name && other.path != one.path)
+        {
+            return Err(format!(
+                "--extern {}={} and --extern {}={} name one crate and locate it differently \
+                 (--extern-path); give both the same --extern-path, or neither",
+                other.namespace, other.crate_name, one.namespace, one.crate_name
+            ));
+        }
+    }
     let mut settings = Settings::new(&args.form.out);
     settings.crate_version = args
         .form

@@ -15,12 +15,9 @@ use crate::{Error, Packaging};
 
 const MISMATCH: &str = "KDLITH-GEN010";
 const NOT_FOUND: &str = "KDLITH-GEN011";
-/// The reader compares a reused type with the definition's by its own
-/// name, so a name two types share could not be told apart.
-const SHADOWS_DECLARED: &str = "its own name is also the name of a type the schema declares, \
-     and the reader compares a reused type by its own name; rename the type in one schema";
-const SHADOWS_REUSED: &str = "its own name is also the name of a type another used schema \
-     reuses, and the reader compares a reused type by its own name; rename the type in one schema";
+/// What a reused type's own name is shared with, as the error words it.
+const DECLARED_TYPE: &str = "a type the schema declares";
+const REUSED_TYPE: &str = "a type another used schema's crate declares";
 const TYPED_USE: &str = "KDLITH-GEN012";
 
 /// The crate version spelling a generated `Cargo.toml` takes.
@@ -293,7 +290,9 @@ pub(crate) fn resolve(
     externs.sort_by(|one, other| one.package.cmp(&other.package));
     // The reader's conformance check names a reused type by its own
     // name, so two types of one name could not be told apart by it.
-    let mut owned: Vec<(String, &'static str)> = Vec::new();
+    // The same type of the same extern crate, reached through two
+    // namespaces, is one Rust type and nothing is ambiguous.
+    let mut owned: Vec<(String, &'static str, Option<&str>)> = Vec::new();
     for (_, decl) in definition
         .types
         .iter()
@@ -301,26 +300,30 @@ pub(crate) fn resolve(
     {
         owned.push((
             definition.names.resolve(decl.name).to_owned(),
-            SHADOWS_DECLARED,
+            DECLARED_TYPE,
+            None,
         ));
     }
     for decl in &definition.references {
         owned.push((
             definition.names.resolve(decl.name).to_owned(),
-            SHADOWS_DECLARED,
+            DECLARED_TYPE,
+            None,
         ));
     }
     for ext in &externs {
         for ty in &ext.types {
-            if let Some((_, what)) = owned.iter().find(|(name, _)| *name == ty.name) {
-                return Err(Error::UnspellableName {
-                    what: "extern type",
-                    owner: ty.qualified.clone(),
-                    name: ty.name.clone(),
-                    reason: what,
-                });
+            match owned.iter().find(|(name, _, _)| *name == ty.name) {
+                Some((_, _, Some(package))) if *package == ext.package => {}
+                Some((_, what, _)) => {
+                    return Err(Error::AmbiguousReusedType {
+                        qualified: ty.qualified.clone(),
+                        name: ty.name.clone(),
+                        other: what,
+                    });
+                }
+                None => owned.push((ty.name.clone(), REUSED_TYPE, Some(&ext.package))),
             }
-            owned.push((ty.name.clone(), SHADOWS_REUSED));
         }
     }
     Ok(Plan {

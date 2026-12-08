@@ -106,6 +106,14 @@ pub enum Error {
     /// (`KDLITH-GEN010`, `KDLITH-GEN011`, `KDLITH-GEN012`); the records
     /// say why.
     DefinitionRejected { records: Vec<DiagnosticRecord> },
+    /// A used schema's type shares its own name with another type of the
+    /// crate: the reader compares a reused type by its own name, so it
+    /// could not tell the two apart.
+    AmbiguousReusedType {
+        qualified: String,
+        name: String,
+        other: &'static str,
+    },
     /// Two extern namespaces name one crate at two locations, so the
     /// manifest could not depend on it one way.
     ConflictingExtern {
@@ -198,6 +206,16 @@ impl std::fmt::Display for Error {
             Self::RecursiveType { types, edge } => {
                 f.write_str(&recursive_type(&types.join(" -> "), edge))
             }
+            Self::AmbiguousReusedType {
+                qualified,
+                name,
+                other,
+            } => write!(
+                f,
+                "the reused type `{qualified}` has the own name `{name}`, which is also the \
+                 name of {other}; the reader compares a reused type by its own name and \
+                 could not tell them apart: rename one of the types"
+            ),
             Self::ConflictingExtern {
                 package,
                 first,
