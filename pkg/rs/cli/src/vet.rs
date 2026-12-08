@@ -102,18 +102,15 @@ pub(crate) fn definition_target(
 /// `schema schema`. A document that cannot be read or parsed declares no
 /// meta-schema here; the loader reports it.
 fn declares_meta_schema(path: &Path) -> bool {
-    use std::io::Read;
-    let mut text = String::new();
-    let Ok(file) = std::fs::File::open(path) else {
+    // Read through the host backing the reading reads through, at most
+    // the bytes a document may hold.
+    let Ok(mut bytes) = kdlith_engine::default_host().read_file(path) else {
         return false;
     };
-    if file
-        .take(kdlith_engine::MAX_DOCUMENT_BYTES)
-        .read_to_string(&mut text)
-        .is_err()
-    {
+    bytes.truncate(usize::try_from(kdlith_engine::MAX_DOCUMENT_BYTES).unwrap_or(usize::MAX));
+    let Ok(text) = String::from_utf8(bytes) else {
         return false;
-    }
+    };
     let mut parser = kdlith_parse::Parser::new(&text);
     let mut root = false;
     while let Ok(Some(event)) = parser.next_event() {

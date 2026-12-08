@@ -52,8 +52,10 @@ impl ValueResolver for FileResolver {
 /// (`KDLITH-CLI001`, exit 2).
 pub(crate) fn load(path: &Path) -> Result<SharedResolver, ExitStatus> {
     let shown = path.display().to_string();
-    if let Ok(meta) = std::fs::metadata(path)
-        && meta.len() > MAX_DOCUMENT_BYTES
+    let host = kdlith_engine::default_host();
+    if host
+        .file_size(path)
+        .is_some_and(|size| size > MAX_DOCUMENT_BYTES)
     {
         let max = MAX_DOCUMENT_BYTES.to_string();
         return Err(report(&source_error(
@@ -61,12 +63,9 @@ pub(crate) fn load(path: &Path) -> Result<SharedResolver, ExitStatus> {
             &["values file size", &max],
         )));
     }
-    let bytes = std::fs::read(path).map_err(|error| {
-        report(&source_error(
-            "KDLITH-SRC001",
-            &[&shown, &error.to_string()],
-        ))
-    })?;
+    let bytes = host
+        .read_file(path)
+        .map_err(|error| report(&source_error("KDLITH-SRC001", &[&shown, &error.message])))?;
     let text = String::from_utf8(bytes).map_err(|error| {
         let at = error.utf8_error().valid_up_to().to_string();
         report(&source_error("KDLITH-SRC002", &[&shown, &at]))

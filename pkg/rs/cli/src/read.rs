@@ -36,13 +36,11 @@ pub(crate) fn run(args: &ReadArgs) -> ExitStatus {
 /// code's exit stratum.
 pub fn read(path: &Path) -> ExitStatus {
     let shown = path.display().to_string();
-    let bytes = match std::fs::read(path) {
+    // Read through the host backing a reading reads through.
+    let bytes = match kdlith_engine::default_host().read_file(path) {
         Ok(bytes) => bytes,
         Err(error) => {
-            return report(&source_error(
-                "KDLITH-SRC001",
-                &[&shown, &error.to_string()],
-            ));
+            return report(&source_error("KDLITH-SRC001", &[&shown, &error.message]));
         }
     };
     let source = match std::str::from_utf8(&bytes) {

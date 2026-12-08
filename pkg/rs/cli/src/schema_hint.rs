@@ -32,7 +32,7 @@ pub(crate) fn on_failure(
 /// only sniffed: an unreadable or unparseable file, or one with no
 /// nodes, admits no hint, so the real failure output stands alone.
 fn opens_with_schema(path: &Path) -> bool {
-    let Ok(bytes) = std::fs::read(path) else {
+    let Ok(bytes) = kdlith_engine::default_host().read_file(path) else {
         return false;
     };
     let Ok(source) = std::str::from_utf8(&bytes) else {
