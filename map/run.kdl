@@ -11,6 +11,7 @@ repo kdlith {
     import "$relmap/profiles/rust/tools.kdl"
     import "$relmap/profiles/node/tools.kdl"
     import "$relmap/profiles/security/tools.kdl"
+    import "$relmap/profiles/github/tools.kdl"
 
     // Everything; the fixture corpus holds Cargo crates that are data
     // the suite generates into, never units of this workspace.
@@ -22,6 +23,10 @@ repo kdlith {
     disable rust.test
     // TOML formats as taplo.toml says.
     enable core.taplo-format
+    // The release workflow and the script its release-build runs are
+    // linted by actionlint, shellcheck and act's plan, none needing a
+    // container runtime.
+    enable core.shell-lint core.workflow-lint github.act-list
 
     // The corpus is data the suite compares byte for byte: generated
     // crate manifests as the generator writes them, and inputs whose
