@@ -2,7 +2,8 @@
 //! from the used schema's own generated crate: the host's fields are the
 //! extern crate's `Viewport` and `Size`, not copies, so a function typed
 //! by the extern crate takes them, and the host's reader still reads and
-//! conforms to its definition, which names those types as `probe.…`.
+//! conforms to its definition, which names those types as `probe.…`; a
+//! reader over a changed used schema is refused.
 
 use std::path::PathBuf;
 
@@ -25,11 +26,23 @@ fn width(size: &Option<Size>) -> Option<u64> {
 
 fn main() {
     let args: Vec<PathBuf> = std::env::args().skip(1).map(PathBuf::from).collect();
-    let [schema, probe, entry] = args.as_slice() else {
-        eprintln!("extern-exercise: usage: extern-exercise <schema> <probe-dir> <entry>");
+    let [schema, probe, entry, changed] = args.as_slice() else {
+        eprintln!(
+            "extern-exercise: usage: extern-exercise <schema> <probe-dir> <entry> <changed-probe-dir>"
+        );
         std::process::exit(2);
     };
     let extensions = Extensions::standard();
+    // The reused types are the extern crate's own, so a reader built
+    // over a used schema other than the one the host was generated from
+    // is refused up front, naming the use and both digests.
+    let options = ReadOptions::new().with_source("probe", SourceTree::dir(changed.as_path()));
+    let other = load_with(&[schema.as_path()], &extensions, CheckScope::Complete, options)
+        .unwrap_or_else(|_| std::process::exit(1));
+    match reader(&other) {
+        Ok(_) => println!("changed probe: accepted"),
+        Err(records) => println!("changed probe: refused {records:?}"),
+    }
     let options = ReadOptions::new().with_source("probe", SourceTree::dir(probe.as_path()));
     let definition = load_with(&[schema.as_path()], &extensions, CheckScope::Complete, options)
         .unwrap_or_else(|_| std::process::exit(1));

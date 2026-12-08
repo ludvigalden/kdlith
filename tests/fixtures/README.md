@@ -209,8 +209,16 @@ beside the foreign one and its fields are the foreign crate's types),
 `KDLITH-GEN010` and `KDLITH-GEN011` refusals through `run.sh`, which
 rewrites the foreign manifest one line at a time. `gen-schema-crate-version`
 pins `--crate-version`, and `gen-schema-check-foreign-drift` that `gen
---check` reports the host's manifest changed once the used schema did.
-The digests they pin are kdlith's own (the compiled definition's, 16 hex
+--check` reports the host's manifest and processors module changed once
+the used schema did. `gen-schema-extern-refusals` runs, through `run.sh`,
+what the extern settings may not do: two namespaces for one crate (one
+dependency line), one crate at two locations, a reused type named like a
+declared or another reused type, a reused type in an inline union, an
+`--extern` no use declares (a warning), a malformed crate name, an
+escaped `--extern-path`, raw-only output unchanged by `--extern`, and
+`--crate-version workspace` without `--kdlith-workspace`. The `#@ use`
+digest covers the whole used source tree, so an unrelated file added to
+it moves `gen --check`. The digests they pin are kdlith's own (the compiled definition's, 16 hex
 digits, and the used tree's, `sha256:`): they move only when the foreign
 schema's text does.
 

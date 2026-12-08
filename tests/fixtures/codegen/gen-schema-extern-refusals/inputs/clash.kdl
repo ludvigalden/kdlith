@@ -1,0 +1,15 @@
+// Two used schemas each reusing a type named Viewport.
+schema clash version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    use "$probe/other.kdl" as=other version="0"
+    types {
+        object Check {
+            field one "probe.Viewport"
+            field two "other.Viewport"
+        }
+    }
+    node check role=record type=Check {
+        field one arg=0
+        field two property=two
+    }
+}
