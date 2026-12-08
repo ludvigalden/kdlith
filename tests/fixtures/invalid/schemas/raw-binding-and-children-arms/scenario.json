@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "Every construct that binds or constrains a node's children is KDLITH-RAW001 beside a raw binding, each named in its own record: role=container, a children rule, a children-group rule, fields fed by children, entries, child-group and expand, a children rule in a case, descendants, a sequence, an exactly-one group, and value-from-path (the child source is invalid/schemas/raw-binding-and-children); the other codes are each arm's own unrelated faults",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

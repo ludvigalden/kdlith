@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "A host document read from standard input and anchored with --stdin-name sub/ok.kdl gives its raw subtrees that place: the slice's import of part.kdl names sub/part.kdl and the subtree is validated",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "lib=foreign",
+    "--stdin-name",
+    "sub/ok.kdl",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

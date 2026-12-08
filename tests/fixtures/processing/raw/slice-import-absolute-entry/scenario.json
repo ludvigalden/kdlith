@@ -1,0 +1,26 @@
+{
+  "binary": "kdlith",
+  "description": "A host document named by an absolute path under the project root anchors its raw subtrees at its own directory as a relative spelling does: the slice's import of part.kdl names sub/part.kdl and the subtree is validated",
+  "args": [
+    "vet",
+    "data",
+    "--root",
+    "{fx-suite}/processing/raw/slice-import-absolute-entry",
+    "--schema",
+    "{fx-suite}/processing/raw/slice-import-absolute-entry/host.kdl",
+    "--source",
+    "lib={fx-suite}/processing/raw/slice-import-absolute-entry/foreign",
+    "{fx-suite}/processing/raw/slice-import-absolute-entry/sub/ok.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "{\"name\":\"body\",\"value\":{\"kind\":\"raw\",\"value\":{\"text\":\"\\n    include \\\"part.kdl\\\"\\n\",",
+      "\"validated\":{\"schema\":\"lib\",\"version\":\"0\""
+    ],
+    "stdout-not-contains": [
+      "\"item\":\"diagnostic\""
+    ],
+    "stderr-golden": "stderr.golden"
+  }
+}

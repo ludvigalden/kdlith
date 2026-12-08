@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "An import inside a raw subtree resolves from the host document's own directory, under the used schema's reading: sub/ok.kdl's slice imports part.kdl, which names sub/part.kdl (whose part the used schema binds) and never the root's part.kdl (whose node it does not); the subtree is validated",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "lib=foreign",
+    "sub/ok.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

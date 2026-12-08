@@ -1,0 +1,6 @@
+tablet {
+    tap "https://a"
+}
+plain {
+    step "https://b"
+}

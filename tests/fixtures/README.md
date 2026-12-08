@@ -187,7 +187,10 @@ source, whose imports fail closed. `invalid/data/stdin-escape` and
 children block binds as its verbatim text with its span (`roundtrip`), export
 writes it as the `raw` value kind (`export`), `vet data` validates it with the
 used schema its binding names (`validated-ok`, an embedded-equivalence pair)
-and validates nothing under `--scope local` (`scope-local`). The
+and validates nothing under `--scope local` (`scope-local`); each subtree's own
+profile selects its reading (`profile-per-subtree-*`), the reading is anchored
+at the host document's place (`slice-import-*`), and a raw subtree inside one
+stays text (`raw-inside-raw`). The
 negatives are `invalid/data/raw-*` (the used schema's own codes at host
 positions, `KDLITH-RAW003`, and the note `KDLITH-RAW004` under
 `--allow-unvalidated-raw`) and `invalid/schemas/raw-*`; `format/raw-verbatim*`

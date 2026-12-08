@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Raw text inside raw text: the host keeps pack's block as text, so the pack inside it is never bound by the host, and the used schema's reading of that block keeps its own note's block as text in turn, unread (a nested reading validates no raw subtree of its own); the outer subtree is validated",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "lib=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

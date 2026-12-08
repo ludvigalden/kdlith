@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A used schema that is present but does not compile cannot validate a raw subtree: KDLITH-RAW003 carries the first of the used schema's own failures, its code among the related ones",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "lib=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

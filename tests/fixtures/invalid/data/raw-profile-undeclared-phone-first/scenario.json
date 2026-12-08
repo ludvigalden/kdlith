@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A raw binding naming a profile the used schema does not declare is KDLITH-SCH006 at each of its subtrees, as vet schema reports it at the binding, in whichever order the subtrees come; the other bindings' subtrees still validate under their own profiles (twin: the other order)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

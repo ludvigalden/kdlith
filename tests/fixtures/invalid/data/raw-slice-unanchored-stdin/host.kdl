@@ -1,0 +1,9 @@
+schema host version="1" {
+    use "$lib/lib.kdl" as=lib version="0"
+    node pack role=record {
+        field name String arg=0
+        raw body {
+            schema lib
+        }
+    }
+}
