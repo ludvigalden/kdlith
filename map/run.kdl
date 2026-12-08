@@ -192,7 +192,10 @@ repo kdlith {
 
     // Path confinement is lexical in the engine and the runtime; only
     // the native backing (`StdFs`) resolves real paths, since
-    // `wasm32-wasip1` cannot. A canonicalize anywhere else is a finding.
+    // `wasm32-wasip1` cannot, and the backings' unit tests make their
+    // scratch root a real path for it. A canonicalize anywhere else is a
+    // finding. The gate fails closed: a grep that errors (exit 2), not
+    // one that finds nothing (exit 1), fails the task.
     parser canonicalize format=lines {
         match #"^(?<path>pkg/rs/[^:]+):(?<line>\d+):(?<message>.*)$"#
     }
@@ -201,12 +204,43 @@ repo kdlith {
         on repo
         inputs "pkg/rs/engine/src/**" "pkg/rs/runtime/src/**"
         check "sh" "-c" """
-            ! grep -rn --include='*.rs' 'canonicalize' pkg/rs/engine/src \
-            pkg/rs/runtime/src | grep -v '^pkg/rs/runtime/src/fs/std_fs.rs:'
+            found=$(grep -rn --include='*.rs' 'canonicalize' pkg/rs/engine/src pkg/rs/runtime/src)
+            status=$?
+            if [ "$status" -gt 1 ]; then
+                echo "lexical-paths: grep failed with exit $status" >&2
+                exit 2
+            fi
+            found=$(echo "$found" | grep -v -e '^$' -e '^pkg/rs/runtime/src/fs/std_fs.rs:' -e '^pkg/rs/runtime/src/fs/tests.rs:' -e '^pkg/rs/engine/src/fs_tests.rs:')
+            if [ -n "$found" ]; then
+                echo "$found"
+                exit 1
+            fi
             """ {
             ok 0
             findings 1
             parse kdlith.canonicalize
+        }
+    }
+
+    // ---- the filesystem backings' unit tests ---------------------------------
+
+    // The unit tests of reading through the filesystem backings against
+    // real links and names that are not UTF-8: kdlith-runtime's
+    // (`pkg/rs/runtime/src/fs/tests.rs`) and kdlith-engine's
+    // (`pkg/rs/engine/src/fs_tests.rs`). The fixture suite is the
+    // repository's test otherwise, so `rust.test` stays disabled and
+    // this action runs those two crates' library tests alone.
+    action backing-tests kind=test tool=rust.cargo {
+        about "Runs the filesystem backings' unit tests (kdlith-runtime, kdlith-engine)"
+        on repo
+        exclusive "cargo-build-dir"
+        inputs "pkg/rs/runtime/**" "pkg/rs/engine/**"
+        run "cargo" "test" "--locked" "--no-fail-fast" "-p" "kdlith-runtime" "-p" \
+                "kdlith-engine" "--lib" {
+            ok 0
+            findings 101
+            stream both
+            parse rust.libtest
         }
     }
 

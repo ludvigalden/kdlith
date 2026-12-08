@@ -11,6 +11,16 @@ repo kdlith {
         }
     }
 
+    // The filesystem backings, and the engine's reading through them,
+    // are tested against real links and names that are not UTF-8 on the
+    // host, which the fixture corpus cannot hold. The module roots
+    // declare the test modules and hold no test of their own.
+    tests allow "pkg/rs/runtime/src/fs/tests.rs" "pkg/rs/runtime/src/fs/mod.rs" \
+            "pkg/rs/engine/src/fs_tests.rs" "pkg/rs/engine/src/lib.rs" reason="""
+                reading through the filesystem backings against real symbolic links and names \
+                that are not UTF-8, which the fixture corpus cannot hold
+                """
+
     exclude "untracked worked examples, never committed" {
         path "examples"
     }
