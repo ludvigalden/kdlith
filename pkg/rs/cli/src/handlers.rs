@@ -157,10 +157,20 @@ pub(crate) fn parse_kdlith_version(value: &str) -> Result<String, String> {
 }
 
 /// Validate one `--extern` or `--extern-path` value: `NAMESPACE=VALUE`,
-/// neither side empty.
+/// neither side empty, where NAMESPACE is a kebab-case namespace or a
+/// path of them joined by `.` (a used schema's own use, `probe.units`).
 pub(crate) fn parse_extern(value: &str) -> Result<(String, String), String> {
     match value.split_once('=') {
         Some((namespace, rest)) if !namespace.is_empty() && !rest.is_empty() => {
+            if let Some(segment) = namespace
+                .split('.')
+                .find(|segment| !StringFormat::KebabCase.matches(segment, None))
+            {
+                return Err(format!(
+                    "namespace {segment:?} of {value:?} is not a kebab name; NAMESPACE is a \
+                     kebab namespace or a path of them joined by `.`"
+                ));
+            }
             Ok((namespace.to_owned(), rest.to_owned()))
         }
         _ => Err(format!("{value:?} is not NAMESPACE=VALUE")),

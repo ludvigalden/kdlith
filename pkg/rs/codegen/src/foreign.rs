@@ -312,25 +312,36 @@ pub(crate) fn resolve(
         });
     }
     externs.sort_by(|one, other| one.package.cmp(&other.package));
-    // An `--extern` may name the crate of a used schema's own use, by
-    // that use's namespace, when the schema declares no use of the
-    // namespace itself: it adds nothing to the crate, and is checked like
-    // any extern crate, and against the crate of the use above it, which
-    // must depend on it.
+    // An `--extern` may name the crate of a used schema's own use: by its
+    // full path (`p.q.r`), or by its own namespace (`r`), which stands for
+    // every use path ending there and must then fit each, when the schema
+    // declares no use of that namespace itself. A path's own `--extern`
+    // wins over the bare namespace. It adds nothing to the crate, and is
+    // checked like any extern crate, and against the crate of the use
+    // above it, when that one is located, which must depend on it.
     let declared = |namespace: &str| {
         definition
             .uses
             .iter()
             .any(|decl| definition.names.resolve(decl.namespace) == namespace)
     };
-    for (path, inner) in &below {
+    let extern_for = |path: &str| {
         let namespace = path.rsplit('.').next().unwrap_or(path);
-        if declared(namespace) {
-            continue;
-        }
-        let Some(spec) = settings.externs.iter().find(|e| e.namespace == namespace) else {
+        settings
+            .externs
+            .iter()
+            .find(|e| e.namespace == path)
+            .or_else(|| {
+                (!declared(namespace))
+                    .then(|| settings.externs.iter().find(|e| e.namespace == namespace))
+                    .flatten()
+            })
+    };
+    for (path, inner) in &below {
+        let Some(spec) = extern_for(path) else {
             continue;
         };
+        let namespace = path.rsplit('.').next().unwrap_or(path);
         let (dir, _) = locate(spec, packaging, &settings.out)?;
         check_definition(&spec.crate_name, path, &dir, &inner.definition)?;
         let parent = path.rsplit_once('.').map_or("", |(parent, _)| parent);
@@ -355,10 +366,12 @@ pub(crate) fn resolve(
         .externs
         .iter()
         .filter(|spec| {
-            !declared(&spec.namespace)
-                && !below
-                    .iter()
-                    .any(|(path, _)| path.rsplit('.').next() == Some(spec.namespace.as_str()))
+            let reaches = |path: &String| {
+                *path == spec.namespace
+                    || (!spec.namespace.contains('.')
+                        && path.rsplit('.').next() == Some(spec.namespace.as_str()))
+            };
+            !declared(&spec.namespace) && !below.iter().any(|(path, _)| reaches(path))
         })
         .map(|spec| {
             format!(
