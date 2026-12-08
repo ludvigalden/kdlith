@@ -79,7 +79,10 @@ schema schema version="0" {
 
         // Built-in string formats. Each has a precisely documented grammar;
         // zero-padded with width=2 is a two-character digit string, not an
-        // integer that loses its leading zeros.
+        // integer that loses its leading zeros. The last eight are
+        // semantic: a duration, a byte size, an http(s) URL, an HTTP method,
+        // a glob, a regular expression, an RFC 3339 timestamp, and a CSS
+        // selector in a documented subset.
         enum StringFormat {
             member kebab-case
             member camel-case
@@ -87,6 +90,14 @@ schema schema version="0" {
             member upper-snake
             member uuid
             member zero-padded
+            member duration
+            member byte-size
+            member url
+            member http-method
+            member glob
+            member regex
+            member timestamp
+            member selector
         }
 
         // How a string type's values are written when a document is

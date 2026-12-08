@@ -532,6 +532,10 @@ pub(crate) enum Mismatch {
     Member { ty: String },
     /// A string the type-expression validator rejects.
     TypeExpression { reason: String },
+    /// A string a semantic format's grammar rejects, with the rule it
+    /// breaks. The value is still not of the type: the code is the one
+    /// every format uses, and the rule is its note.
+    Format { reason: String },
 }
 
 /// Classify a value that failed to decode as `ty`.
@@ -579,6 +583,10 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
                 Err(ExprError::Syntax(reason)) => Mismatch::TypeExpression { reason },
             }
         }
+        TypeKind::String(string) => string
+            .format
+            .and_then(|rule| rule.format.violation(text))
+            .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         _ => Mismatch::Value,
     }
 }

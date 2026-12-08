@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use kdlith_model::{Entry, FieldMerge, Value};
 
 use crate::diag::Site;
+use crate::formats;
 use crate::names::{Names, Sym};
 
 /// A type in its catalog; built-ins take the first ids.
@@ -334,6 +335,22 @@ pub enum StringFormat {
     Uuid,
     /// Exactly `width` ASCII digits, leading zeros kept.
     ZeroPadded,
+    /// `<digits><unit>` groups in descending order of `d h m s ms`.
+    Duration,
+    /// `<digits>` and one of `B KB MB GB TB KiB MiB GiB TiB`.
+    ByteSize,
+    /// An absolute `http` or `https` URL.
+    Url,
+    /// An uppercase HTTP request method.
+    HttpMethod,
+    /// A glob of `*`, `**`, `?`, classes, and alternations.
+    Glob,
+    /// A regular expression the engine's regex support compiles.
+    Regex,
+    /// An RFC 3339 date-time with a mandatory offset.
+    Timestamp,
+    /// A comma list of CSS selectors, in a documented subset.
+    Selector,
 }
 
 impl StringFormat {
@@ -345,12 +362,49 @@ impl StringFormat {
             "upper-snake" => StringFormat::UpperSnake,
             "uuid" => StringFormat::Uuid,
             "zero-padded" => StringFormat::ZeroPadded,
+            "duration" => StringFormat::Duration,
+            "byte-size" => StringFormat::ByteSize,
+            "url" => StringFormat::Url,
+            "http-method" => StringFormat::HttpMethod,
+            "glob" => StringFormat::Glob,
+            "regex" => StringFormat::Regex,
+            "timestamp" => StringFormat::Timestamp,
+            "selector" => StringFormat::Selector,
             _ => return None,
         })
     }
 
     /// Whether `text` follows the format; `width` applies to `zero-padded`.
     pub fn matches(self, text: &str, width: Option<u64>) -> bool {
+        match self.semantic_check(text) {
+            Some(checked) => checked.is_ok(),
+            None => self.matches_lexical(text, width),
+        }
+    }
+
+    /// The rule a value breaks, for the semantic formats, which name
+    /// theirs; `None` for a value that follows the format and for the
+    /// lexical formats, which are a shape and say no more.
+    pub fn violation(self, text: &str) -> Option<String> {
+        self.semantic_check(text)?.err()
+    }
+
+    /// The result of the grammar check of a semantic format.
+    fn semantic_check(self, text: &str) -> Option<Result<(), String>> {
+        Some(match self {
+            StringFormat::Duration => formats::duration(text),
+            StringFormat::ByteSize => formats::byte_size(text),
+            StringFormat::Url => formats::url(text),
+            StringFormat::HttpMethod => formats::http_method(text),
+            StringFormat::Glob => formats::glob(text),
+            StringFormat::Regex => formats::regex(text),
+            StringFormat::Timestamp => formats::timestamp(text),
+            StringFormat::Selector => formats::selector(text),
+            _ => return None,
+        })
+    }
+
+    fn matches_lexical(self, text: &str, width: Option<u64>) -> bool {
         match self {
             StringFormat::KebabCase => words(text, '-', |b| b.is_ascii_lowercase()),
             StringFormat::LowerSnake => words(text, '_', |b| b.is_ascii_lowercase()),
@@ -371,6 +425,7 @@ impl StringFormat {
                 width.is_some_and(|width| text.len() as u64 == width)
                     && text.bytes().all(|b| b.is_ascii_digit())
             }
+            _ => false,
         }
     }
 }

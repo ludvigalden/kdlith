@@ -10,6 +10,12 @@ pub(crate) fn anchored(pattern: &str) -> Result<Regex, regex::Error> {
     Regex::new(&format!("^(?:{pattern})$"))
 }
 
+/// The pattern as written, compiled with no anchors added: the text a
+/// `regex` string format holds is a regular expression of its own.
+pub(crate) fn compile(pattern: &str) -> Result<Regex, regex::Error> {
+    Regex::new(pattern)
+}
+
 /// Whether `line` matches `pattern` in full: the pattern must cover the
 /// whole line, never a fragment, exactly as the engine's pattern
 /// constraints require. A pattern that fails to compile matches nothing.
