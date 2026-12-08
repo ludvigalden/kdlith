@@ -1,0 +1,24 @@
+change wasi-cli-fixes {
+    summary """
+        Run kdlith on wasm32-wasip1 with native results across the fixture suite
+        """
+    category fixed
+    impact public
+    touches "pkg/rs/runtime" "pkg/rs/engine" "pkg/rs/cli"
+    commit "397ed7e1295f6267348723fecb483363bb1c1dbd"
+    commit "01671491a369a34f915950dfa05dfe7ff3b3d163"
+    commit "d922a35d5c936768ac2c6d21f87378647818d75b"
+    commit "ea6e675ed3483fd98a3dedb319efd6705cd9571c"
+    commit "d41c8d62399061cd20f5f7cc65a7e14f70fad7db"
+    commit "ee07f4de86eb7046ca8c9d5a2cc62273a71113f7"
+    detail """
+        On wasm32-wasip1 a context slot index hashes as eight bytes, so cached \
+        bindings key the same on every target; kdlith enters the launcher's PWD before \
+        it reads relative paths, in run and in run_with_sources; and fmt reads and \
+        replaces files through the platform host (platform_host), which follows a link \
+        physically, taking each target beside the directory the link is really in. \
+        PreopenHost reads, sizes and kinds of files follow links the same way, and \
+        fall back to the path as spelled only when it is missing or loops. Native \
+        builds are unchanged.
+        """
+}
