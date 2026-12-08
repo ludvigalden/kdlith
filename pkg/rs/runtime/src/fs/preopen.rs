@@ -1,20 +1,30 @@
 //! The WASI backing: `std::fs` under a preopened directory, confinement
-//! by lexical resolution. The host refuses to leave a preopen; inside
-//! one, a link whose target is absolute or walks back up with `..` is
-//! the one shape that can leave a tree, and it is refused as leaving
-//! it, so a native and a WASI reading report the same escape.
+//! by lexical resolution. The host refuses to leave a preopen, but
+//! inside one a link may point anywhere the preopen reaches. So the
+//! backing never lets the host follow a link: it resolves every link on
+//! the way itself, splicing its target in place of the link and
+//! checking each component that results, and hands the host a path
+//! that holds no link. A target that is absolute, a `..` that leaves
+//! the tree's root, or a chain longer than [`MAX_LINK_HOPS`] fails
+//! closed as leaving the tree, so a native and a WASI reading report
+//! the same escape.
 
+use std::collections::VecDeque;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use super::{
     DirEntry, EntryKind, FsError, HostFs, NormPath, SourceFs, followed_kind, lexical, list_dir,
+    std_file_kind, std_file_size, std_read_file,
 };
 
+/// The most links one path resolves through, as a host bounds a chain
+/// (Linux's `MAXSYMLINKS`).
+pub const MAX_LINK_HOPS: usize = 40;
+
 /// One tree of the host's files read through `std::fs` without
-/// resolving real paths, which `wasm32-wasip1` cannot: a path is
-/// confined lexically, and every link on the way to it whose target is
-/// absolute or holds `..` fails closed.
+/// resolving real paths, which `wasm32-wasip1` cannot: every link on
+/// the way to a path is resolved lexically under the tree's root.
 #[derive(Clone, Debug)]
 pub struct PreopenFs {
     root: PathBuf,
@@ -25,38 +35,74 @@ impl PreopenFs {
         Self { root: root.into() }
     }
 
-    /// The host path of `relative`, every link on the way checked.
+    /// The host path of `relative` with every link on the way resolved
+    /// under the root, so that the path holds no link: the one the
+    /// operation is then handed.
     fn confined(&self, relative: &NormPath) -> Result<PathBuf, FsError> {
-        let mut path = self.root.clone();
-        for segment in relative.segments() {
-            path.push(segment);
-            check_link(&path)?;
+        let outside =
+            |why: &str| FsError::outside(format!("{} {why}", relative.under(&self.root).display()));
+        let mut pending: VecDeque<String> = relative.segments().map(str::to_owned).collect();
+        let mut resolved: Vec<String> = Vec::new();
+        let mut hops = 0usize;
+        // Once a component is missing, the rest is resolved lexically
+        // alone: nothing under it can be a link.
+        let mut absent = false;
+        while let Some(segment) = pending.pop_front() {
+            match segment.as_str() {
+                "" | "." => continue,
+                ".." => {
+                    if resolved.pop().is_none() {
+                        return Err(outside("resolves through a link out of its tree"));
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+            if absent {
+                resolved.push(segment);
+                continue;
+            }
+            let mut path = self.root.clone();
+            path.extend(&resolved);
+            path.push(&segment);
+            let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                // What is not there is reported by the operation itself,
+                // on a path that holds no link.
+                absent = true;
+                resolved.push(segment);
+                continue;
+            };
+            if !meta.file_type().is_symlink() {
+                resolved.push(segment);
+                continue;
+            }
+            hops += 1;
+            if hops > MAX_LINK_HOPS {
+                return Err(outside("resolves through too many links"));
+            }
+            let target = std::fs::read_link(&path)?;
+            let mut spliced = Vec::new();
+            for component in target.components() {
+                match component {
+                    Component::Normal(name) => match name.to_str() {
+                        Some(name) => spliced.push(name.to_owned()),
+                        None => return Err(outside("is a link whose target is not UTF-8")),
+                    },
+                    Component::CurDir => {}
+                    Component::ParentDir => spliced.push("..".to_owned()),
+                    Component::RootDir | Component::Prefix(_) => {
+                        return Err(outside("is a link whose target is absolute"));
+                    }
+                }
+            }
+            for name in spliced.into_iter().rev() {
+                pending.push_front(name);
+            }
         }
+        let mut path = self.root.clone();
+        path.extend(&resolved);
         Ok(path)
     }
-}
-
-/// Refuse a link whose target can leave the tree it sits in.
-fn check_link(path: &Path) -> Result<(), FsError> {
-    let Ok(meta) = std::fs::symlink_metadata(path) else {
-        // What is not there is reported by the operation itself.
-        return Ok(());
-    };
-    if !meta.file_type().is_symlink() {
-        return Ok(());
-    }
-    let target = std::fs::read_link(path)?;
-    let leaves = target.is_absolute()
-        || target
-            .components()
-            .any(|component| matches!(component, Component::ParentDir | Component::RootDir));
-    if leaves {
-        return Err(FsError::outside(format!(
-            "{} is a link whose target is absolute or walks back up",
-            path.display()
-        )));
-    }
-    Ok(())
 }
 
 impl SourceFs for PreopenFs {
@@ -105,5 +151,17 @@ impl HostFs for PreopenHost {
 
     fn tree(&self, located: &Path) -> Arc<dyn SourceFs> {
         Arc::new(PreopenFs::new(located))
+    }
+
+    fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
+        std_read_file(path)
+    }
+
+    fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError> {
+        std_file_kind(path)
+    }
+
+    fn file_size(&self, path: &Path) -> Option<u64> {
+        std_file_size(path)
     }
 }

@@ -5,7 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::{DirEntry, EntryKind, FsError, HostFs, NormPath, SourceFs, followed_kind, list_dir};
+use super::{
+    DirEntry, EntryKind, FsError, HostFs, NormPath, SourceFs, followed_kind, list_dir,
+    std_file_kind, std_file_size, std_read_file,
+};
 
 /// One tree of the host's files read through `std::fs`. Its root is a
 /// real path, and a path under it is confined by comparing its real
@@ -47,7 +50,7 @@ impl SourceFs for StdFs {
     }
 
     fn list(&self, relative: &NormPath) -> Result<Vec<DirEntry>, FsError> {
-        list_dir(&relative.under(&self.root))
+        list_dir(&self.confined(relative)?)
     }
 
     fn identity(&self, relative: &NormPath) -> Result<PathBuf, FsError> {
@@ -59,9 +62,8 @@ impl SourceFs for StdFs {
     }
 
     fn size(&self, relative: &NormPath) -> Option<u64> {
-        std::fs::metadata(relative.under(&self.root))
-            .ok()
-            .map(|meta| meta.len())
+        let path = self.confined(relative).ok()?;
+        std::fs::metadata(path).ok().map(|meta| meta.len())
     }
 }
 
@@ -77,5 +79,17 @@ impl HostFs for StdHost {
 
     fn tree(&self, located: &Path) -> Arc<dyn SourceFs> {
         Arc::new(StdFs::new(located))
+    }
+
+    fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
+        std_read_file(path)
+    }
+
+    fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError> {
+        std_file_kind(path)
+    }
+
+    fn file_size(&self, path: &Path) -> Option<u64> {
+        std_file_size(path)
     }
 }

@@ -86,6 +86,16 @@ impl MemFs {
         }
     }
 
+    /// The key of the host path `path`, read from the base when it is
+    /// relative.
+    fn host_key(&self, path: &Path) -> String {
+        let path = match &self.base {
+            Some(base) if path.is_relative() => base.join(path),
+            _ => path.to_path_buf(),
+        };
+        lexical(&path).to_string_lossy().into_owned()
+    }
+
     /// What the key `key` names.
     fn kind_of(&self, key: &str) -> Option<EntryKind> {
         if self.files.contains_key(key) {
@@ -186,23 +196,41 @@ impl SourceFs for MemFs {
 
 impl HostFs for MemFs {
     fn locate(&self, path: &Path) -> Result<PathBuf, FsError> {
-        let path = match &self.base {
-            Some(base) if path.is_relative() => base.join(path),
-            _ => path.to_path_buf(),
-        };
-        let path = lexical(&path);
-        let key = path.to_string_lossy().into_owned();
+        let key = self.host_key(path);
         if self.kind_of(&key).is_some() {
-            Ok(path)
+            Ok(PathBuf::from(key))
         } else {
             Err(FsError::not_found(format!(
-                "{}: no such file held in memory",
-                path.display()
+                "{key}: no such file held in memory"
             )))
         }
     }
 
     fn tree(&self, located: &Path) -> Arc<dyn SourceFs> {
         Arc::new(self.at(&located.to_string_lossy()))
+    }
+
+    fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
+        let key = self.host_key(path);
+        match self.files.get(&key) {
+            Some(bytes) => Ok(bytes.to_vec()),
+            None if self.kind_of(&key).is_some() => {
+                Err(FsError::other(format!("{key} is a directory")))
+            }
+            None => Err(FsError::not_found(format!(
+                "{key}: no such file held in memory"
+            ))),
+        }
+    }
+
+    fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError> {
+        let key = self.host_key(path);
+        self.kind_of(&key)
+            .ok_or_else(|| FsError::not_found(format!("{key}: no such file held in memory")))
+    }
+
+    fn file_size(&self, path: &Path) -> Option<u64> {
+        let bytes = self.files.get(&self.host_key(path))?;
+        u64::try_from(bytes.len()).ok()
     }
 }

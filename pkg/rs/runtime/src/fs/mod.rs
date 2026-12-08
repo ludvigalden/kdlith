@@ -4,12 +4,16 @@
 //! is named in it by a normalised path under its root. Resolution is
 //! lexical; the one defence it cannot give, against an escape through a
 //! link, belongs to the backing: [`StdFs`] compares real paths,
-//! [`PreopenFs`] refuses the link shapes that can leave a tree, and
-//! [`MemFs`] has no links.
+//! [`PreopenFs`] resolves every link itself under the tree's root and
+//! refuses one that leaves it, and [`MemFs`] has no links. A document
+//! the invocation names (an entry, a manifest) is a host file, read
+//! through the [`HostFs`] by the path the host located it at.
 
 mod mem;
 mod preopen;
 mod std_fs;
+#[cfg(all(test, unix))]
+mod tests;
 
 use std::cell::RefCell;
 use std::fmt;
@@ -35,6 +39,8 @@ pub enum PathError {
     Backslash,
     /// A `..` leaves the root.
     Leaves,
+    /// A name of one entry is empty, `.`, `..`, or holds a `/`.
+    NotAName,
 }
 
 impl fmt::Display for PathError {
@@ -43,6 +49,7 @@ impl fmt::Display for PathError {
             PathError::Absolute => "it is absolute",
             PathError::Backslash => "it uses a backslash; paths separate with /",
             PathError::Leaves => "a .. leaves the root",
+            PathError::NotAName => "it is not the name of one entry",
         })
     }
 }
@@ -76,6 +83,30 @@ impl NormPath {
             }
         }
         Ok(Self(Arc::from(segments.join("/"))))
+    }
+
+    /// The entry `name` of this directory, as a listing names it. A
+    /// listed name is taken as it is, a backslash included; only a name
+    /// that is not one entry (empty, `.`, `..`, or holding a `/`) is
+    /// refused.
+    pub fn child(&self, name: &str) -> Result<Self, PathError> {
+        if matches!(name, "" | "." | "..") || name.contains('/') {
+            return Err(PathError::NotAName);
+        }
+        if self.is_root() {
+            Ok(Self(Arc::from(name)))
+        } else {
+            Ok(Self(Arc::from(format!("{}/{name}", self.0))))
+        }
+    }
+
+    /// The path the `/`-separated names `path` spell, each taken as
+    /// [`NormPath::child`] takes it; empty segments are dropped. The
+    /// inverse of [`NormPath::as_str`].
+    pub fn from_names(path: &str) -> Result<Self, PathError> {
+        path.split('/')
+            .filter(|segment| !segment.is_empty())
+            .try_fold(Self::root(), |path, name| path.child(name))
     }
 
     pub fn as_str(&self) -> &str {
@@ -152,6 +183,9 @@ pub enum EntryKind {
 pub struct DirEntry {
     pub name: String,
     pub kind: EntryKind,
+    /// The host's name is not UTF-8: `name` renders it with what is not
+    /// replaced, and names no entry the backing can serve.
+    pub lossy: bool,
 }
 
 impl DirEntry {
@@ -159,6 +193,15 @@ impl DirEntry {
         Self {
             name: name.into(),
             kind,
+            lossy: false,
+        }
+    }
+
+    /// An entry whose host name is not UTF-8, rendered as `name`.
+    pub fn lossy(name: impl Into<String>, kind: EntryKind) -> Self {
+        Self {
+            lossy: true,
+            ..Self::new(name, kind)
         }
     }
 }
@@ -239,9 +282,10 @@ pub trait SourceFs: Send + Sync {
 
     /// The identity of a confined path in a reading: two paths with
     /// one identity are one document (a repeat, a cycle, a replay).
-    /// [`StdFs`] gives the real path, so two spellings of one file
-    /// through a link are one document; the other backings give a
-    /// lexical key.
+    /// [`StdFs`] gives the real path and [`PreopenFs`] the path with
+    /// every link resolved lexically under the root, so two spellings
+    /// of one file through a link are one document; [`MemFs`], which
+    /// has no links, gives its key.
     fn identity(&self, relative: &NormPath) -> Result<PathBuf, FsError>;
 
     /// The host path a diagnostic may show; `None` for memory.
@@ -269,6 +313,17 @@ pub trait HostFs: Send + Sync {
     /// The tree rooted at the directory `located`, a path
     /// [`HostFs::locate`] gave.
     fn tree(&self, located: &Path) -> Arc<dyn SourceFs>;
+
+    /// The bytes of the host file `path`, read as the host names it:
+    /// a document the invocation names (an entry, a manifest, an
+    /// overrides file) is read by its own path, whatever its name.
+    fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError>;
+
+    /// What the host path `path` names, links followed.
+    fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError>;
+
+    /// The size of the host file `path`, when the host knows it.
+    fn file_size(&self, path: &Path) -> Option<u64>;
 }
 
 /// `path` with `.` dropped and each `..` taking back the component
@@ -320,10 +375,17 @@ pub fn default_host() -> Arc<dyn HostFs> {
 /// test seam: the fixture harness runs the suite over a [`MemFs`] so.
 #[doc(hidden)]
 pub fn with_default_host<T>(host: Arc<dyn HostFs>, f: impl FnOnce() -> T) -> T {
-    let previous = DEFAULT.with(|default| default.borrow_mut().replace(host));
-    let out = f();
-    DEFAULT.with(|default| *default.borrow_mut() = previous);
-    out
+    /// Puts the previous default back when dropped, so a panic caught
+    /// outside leaves the thread as it found it.
+    struct Restore(Option<Arc<dyn HostFs>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let previous = self.0.take();
+            DEFAULT.with(|default| *default.borrow_mut() = previous);
+        }
+    }
+    let _restore = Restore(DEFAULT.with(|default| default.borrow_mut().replace(host)));
+    f()
 }
 
 /// The entry kind of a file type, links not followed.
@@ -351,12 +413,31 @@ fn followed_kind(meta: &std::fs::Metadata) -> EntryKind {
 }
 
 /// A directory's entries as the host lists them, links not followed.
+/// An entry the host fails to read, or whose type it fails to give,
+/// fails the listing: a listing is whole or it is an error.
 fn list_dir(dir: &Path) -> Result<Vec<DirEntry>, FsError> {
     let mut entries = Vec::new();
-    for entry in std::fs::read_dir(dir)?.flatten() {
-        let kind = entry.file_type().map_or(EntryKind::Other, listed_kind);
-        let name = entry.file_name().to_string_lossy().into_owned();
-        entries.push(DirEntry::new(name, kind));
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let kind = listed_kind(entry.file_type()?);
+        entries.push(match entry.file_name().into_string() {
+            Ok(name) => DirEntry::new(name, kind),
+            Err(name) => DirEntry::lossy(name.to_string_lossy(), kind),
+        });
     }
     Ok(entries)
+}
+
+/// The host file `path` read through `std::fs`, as the native and the
+/// WASI hosts read a path the invocation names.
+fn std_read_file(path: &Path) -> Result<Vec<u8>, FsError> {
+    Ok(std::fs::read(path)?)
+}
+
+fn std_file_kind(path: &Path) -> Result<EntryKind, FsError> {
+    Ok(followed_kind(&std::fs::metadata(path)?))
+}
+
+fn std_file_size(path: &Path) -> Option<u64> {
+    std::fs::metadata(path).ok().map(|meta| meta.len())
 }
