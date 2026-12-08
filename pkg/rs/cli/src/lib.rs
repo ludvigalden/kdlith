@@ -973,7 +973,26 @@ struct ExportArgs {
 /// (`KDLITH-CLI001`-`004`) with clap's statement of the fault and exit
 /// 2; `--help` and `--version` print to stdout and exit 0.
 pub fn run() -> ExitStatus {
+    #[cfg(target_os = "wasi")]
+    enter_launcher_dir();
     run_with_sources(std::env::args_os(), Vec::new())
+}
+
+/// Stand in the directory the launcher stood in, as a native process
+/// does. A WASI process's working directory is emulated from `/`, so
+/// with a preopen of `/` (or a parent of the launcher's directory) every
+/// relative path the CLI opens itself (an entry, a state directory, an
+/// output file, a file to format) would read from the root. The launcher
+/// hands its directory over as `PWD`; where the guest cannot reach it (a
+/// preopen of `.` alone) the working directory stays what it was, and
+/// `.` is what relative paths read from.
+#[cfg(target_os = "wasi")]
+fn enter_launcher_dir() {
+    if let Some(pwd) = std::env::var_os("PWD").map(std::path::PathBuf::from)
+        && pwd.is_absolute()
+    {
+        let _ = std::env::set_current_dir(pwd);
+    }
 }
 
 /// Run the command line `args` (the program name first) as [`run`]
