@@ -58,4 +58,5 @@ release kdlith version="0.2.0" channel=stable {
         item "Find a typed reading's links by site" covers=typed-links-by-site
     }
     sealed at="2d199b8d03371209b563010171ea446d605d1780"
+    yanked reason="never published; superseded by 0.5.0"
 }

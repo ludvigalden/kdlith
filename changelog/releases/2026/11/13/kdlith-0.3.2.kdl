@@ -13,4 +13,5 @@ release kdlith version="0.3.2" channel=stable {
             """ covers=reserved-schema-name
     }
     sealed at="ec4f8f14dec20ebc03b341648b44e2f03798ac22"
+    yanked reason="never published; superseded by 0.5.0"
 }

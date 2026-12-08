@@ -24,4 +24,5 @@ release kdlith version="0.3.0" channel=stable {
                 covers=generated-crate-names
     }
     sealed at="4ae6dd4599e2ca711ba101164ce8f00b241f5799"
+    yanked reason="never published; superseded by 0.5.0"
 }

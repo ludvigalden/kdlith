@@ -800,4 +800,5 @@ release kdlith version="0.1.0" channel=stable {
             """
     }
     sealed at="c9aa4549540f67710cb1dcdf3ccb0b1184a8efcc"
+    yanked reason="never published; superseded by 0.5.0"
 }
