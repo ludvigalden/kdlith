@@ -1,2 +1,2 @@
 error[KDLITH-GEN012]: schema host reuses the type probe.Viewport of used schema probe, and no extern crate is named for namespace probe
-  help: Name the used schema's generated crate for the namespace once gen schema takes --extern, or embed the foreign document as a raw node instead of a typed field
+  help: Name the used schema's generated crate for the namespace with --extern NAMESPACE=CRATE, or embed the foreign document as a raw node instead of a typed field
