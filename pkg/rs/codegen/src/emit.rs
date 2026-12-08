@@ -186,12 +186,19 @@ impl Emission<'_> {
             .plan
             .externs
             .iter()
-            .map(|ext| {
-                (
+            .flat_map(|ext| {
+                std::iter::once((
                     ext.namespace.clone(),
                     ext.version.clone(),
                     ext.digest.clone(),
-                )
+                ))
+                .chain(ext.transitive.iter().map(|pin| {
+                    (
+                        format!("{}.{}", ext.namespace, pin.path),
+                        pin.version.clone(),
+                        pin.digest.clone(),
+                    )
+                }))
             })
             .collect();
         let provenance = Provenance {
@@ -1391,7 +1398,9 @@ fn cargo_env(name: &str) -> OsString {{
         .method("slots", vec![Expr::path("contexts::SLOTS")])
         .method("handlers", vec![Expr::path("HANDLERS")]);
         // The reused types are only as right as the definition their
-        // crate was generated from: the reader checks each use's digest.
+        // crate was generated from: the reader checks each use's digest,
+        // and each of the used schema's own typed uses' by its path, since
+        // a used schema's digest does not cover what it uses.
         let value = if self.plan.externs.is_empty() {
             value
         } else {
@@ -1399,7 +1408,19 @@ fn cargo_env(name: &str) -> OsString {{
                 .plan
                 .externs
                 .iter()
-                .map(|ext| format!("({:?}, {:?})", ext.namespace, ext.definition_digest))
+                .flat_map(|ext| {
+                    std::iter::once(format!(
+                        "({:?}, {:?})",
+                        ext.namespace, ext.definition_digest
+                    ))
+                    .chain(ext.transitive.iter().map(|pin| {
+                        format!(
+                            "({:?}, {:?})",
+                            format!("{}.{}", ext.namespace, pin.path),
+                            pin.definition_digest
+                        )
+                    }))
+                })
                 .collect();
             value.method("uses", vec![Expr::path(format!("&[{}]", uses.join(", ")))])
         };

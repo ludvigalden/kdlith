@@ -88,8 +88,10 @@ pub(crate) struct Provenance<'a> {
     pub(crate) packaging: &'a Packaging,
     /// The definition's digest, when the run records it.
     pub(crate) digest: Option<&'a str>,
-    /// Each used schema whose types the crate reuses: namespace,
-    /// version as written, and the digest of its tree.
+    /// Each used schema whose types the crate reuses, then each of that
+    /// schema's own typed uses, transitively: the namespace (a path of
+    /// namespaces joined by `.` below a used schema), the version as
+    /// written, and the digest of its tree.
     pub(crate) uses: &'a [(String, String, String)],
 }
 
@@ -130,9 +132,8 @@ pub(crate) fn manifest_text<'a>(
     lines.push(format!("{PROVENANCE}packaging {packaging}"));
     for (namespace, version, digest) in provenance.uses {
         lines.push(format!(
-            "{PROVENANCE}use {namespace} version={} digest={}",
-            quoted(version),
-            quoted(digest)
+            "{PROVENANCE}{}",
+            crate::foreign::use_line(namespace, version, digest)
         ));
     }
     for line in lines {
@@ -147,7 +148,7 @@ pub(crate) fn manifest_text<'a>(
 }
 
 /// A KDL string: quoted, with its quotes and backslashes escaped.
-fn quoted(value: &str) -> String {
+pub(crate) fn quoted(value: &str) -> String {
     format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 

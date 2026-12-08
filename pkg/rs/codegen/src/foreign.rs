@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use kdlith_diagnostic::{DiagnosticRecord, registry};
-use kdlith_engine::Definition;
+use kdlith_engine::{Definition, ResolvedUse, UseDecl};
 
 use crate::manifest::{MANIFEST_NAME, record};
 use crate::render::{is_identifier, pascal};
@@ -19,6 +19,12 @@ const NOT_FOUND: &str = "KDLITH-GEN011";
 const DECLARED_TYPE: &str = "a type the schema declares";
 const REUSED_TYPE: &str = "a type another used schema's crate declares";
 const TYPED_USE: &str = "KDLITH-GEN012";
+const AMBIGUOUS: &str = "KDLITH-GEN014";
+const CONFLICT: &str = "KDLITH-GEN015";
+/// How deep a use chain is followed: the engine refuses a deeper one
+/// (`KDLITH-USE004`), so the bound only guards a definition built some
+/// other way.
+const MAX_USE_DEPTH: usize = 32;
 
 /// The crate version spelling a generated `Cargo.toml` takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -135,6 +141,23 @@ pub(crate) struct ForeignType {
     pub alias: String,
 }
 
+/// A typed use of the used schema's own, at any depth: the extern crate
+/// reuses its types through its own extern crate, so the generated crate
+/// names none of them, but pins the definition they were generated from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TransitiveUse {
+    /// The namespaces from the used schema down, joined by `.`: `q` for
+    /// the used schema's own use `q`, `q.r` for that one's use `r`.
+    pub path: String,
+    /// The use's version, as written.
+    pub version: String,
+    /// The digest of the use's tree, as the extern crate's manifest
+    /// records it.
+    pub digest: String,
+    /// The summary digest of the definition the use resolves to.
+    pub definition_digest: String,
+}
+
 /// An extern crate, resolved: where it is, what it records, and the
 /// types of the used schema the generated crate reuses from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,6 +173,9 @@ pub(crate) struct ExternCrate {
     /// from, which the generated reader checks at run time.
     pub definition_digest: String,
     pub types: Vec<ForeignType>,
+    /// The used schema's own typed uses, transitively, in declaration
+    /// order, each before its own.
+    pub transitive: Vec<TransitiveUse>,
 }
 
 impl ExternCrate {
@@ -173,8 +199,9 @@ pub(crate) struct Plan {
 
 /// Resolve what `settings` name against the definition's typed uses:
 /// every typed use needs an extern crate that is found and records the
-/// definition the use resolves to now. A definition with no typed use
-/// needs, and reads, nothing.
+/// definition the use resolves to now, and records each typed use of
+/// that definition's own, transitively, as it resolves now. A definition
+/// with no typed use needs, and reads, nothing.
 pub(crate) fn resolve(
     definition: &Definition,
     packaging: &Packaging,
@@ -194,23 +221,13 @@ pub(crate) fn resolve(
             });
         }
     }
-    let warnings: Vec<String> = settings
-        .externs
-        .iter()
-        .filter(|spec| {
-            !definition
-                .uses
-                .iter()
-                .any(|decl| definition.names.resolve(decl.namespace) == spec.namespace)
-        })
-        .map(|spec| {
-            format!(
-                "--extern {}={} names a namespace no use of the schema declares",
-                spec.namespace, spec.crate_name
-            )
-        })
-        .collect();
     let mut externs = Vec::new();
+    // The crate directory found for each use path: the direct uses', and
+    // those of the transitive uses an `--extern` names.
+    let mut located: Vec<(String, PathBuf)> = Vec::new();
+    // Every typed use below a direct one, by its full path, each before
+    // its own.
+    let mut below: Vec<(String, &ResolvedUse)> = Vec::new();
     for decl in definition.uses.iter().filter(|decl| decl.typed) {
         let namespace = definition.names.resolve(decl.namespace);
         let Some(spec) = settings.externs.iter().find(|e| e.namespace == namespace) else {
@@ -222,33 +239,31 @@ pub(crate) fn resolve(
             .ok_or_else(|| rejected(typed_use(definition, decl)))?;
         let (dir, dependency) = locate(spec, packaging, &settings.out)?;
         let used = &resolved.definition;
-        let expected = format!(
-            "definition {:?} version={:?} digest={:?}",
-            used.name,
-            used.version.as_deref().unwrap_or("-"),
-            used.digest()
-        );
-        let recorded = recorded_definition(&dir.join(MANIFEST_NAME));
-        if let Some(reason) = differs(&recorded, used) {
-            let shown = recorded
-                .as_ref()
-                .map_or_else(|| "no definition".to_owned(), Recorded::describe);
-            return Err(rejected(record(
-                MISMATCH,
-                &[
-                    &spec.crate_name,
-                    namespace,
-                    &shown,
-                    &used.name,
-                    &expected,
-                    reason,
-                ],
-            )));
+        check_definition(&spec.crate_name, namespace, &dir, used)?;
+        // The extern crate reuses its own uses' types through their
+        // crates, so this crate names none of them; it only checks that
+        // the extern crate was generated against them as they are now.
+        let mut nested = Vec::new();
+        typed_uses(used, "", 0, &mut nested);
+        let recorded = recorded_uses(&dir.join(MANIFEST_NAME));
+        let mut transitive = Vec::new();
+        for (path, decl, inner) in nested {
+            let pin = TransitiveUse {
+                path,
+                version: decl.version.clone(),
+                digest: tree_digest(inner),
+                definition_digest: inner.definition.digest(),
+            };
+            check_use(
+                &spec.crate_name,
+                namespace,
+                &recorded,
+                &pin,
+                &inner.definition,
+            )?;
+            below.push((format!("{namespace}.{}", pin.path), inner));
+            transitive.push(pin);
         }
-        let digest = match resolved.entry.digest() {
-            Ok(digest) => digest.to_owned(),
-            Err(_) => format!("summary:{}", used.digest()),
-        };
         let mut types = Vec::new();
         for sym in resolved.reused() {
             let name = definition.names.resolve(sym).to_owned();
@@ -268,26 +283,90 @@ pub(crate) fn resolve(
             });
         }
         types.sort_by(|one, other| one.alias.cmp(&other.alias));
+        // The CLI refuses these flags first (`KDLITH-CLI001`); a library
+        // caller meets the code.
         if let Some(other) = externs.iter().find(|other: &&ExternCrate| {
             other.package == spec.crate_name && other.dependency != dependency
         }) {
-            return Err(Error::ConflictingExtern {
-                package: spec.crate_name.clone(),
-                first: other.namespace.clone(),
-                second: namespace.to_owned(),
-            });
+            let other = format!("namespace {}", other.namespace);
+            return Err(rejected(record(
+                CONFLICT,
+                &[
+                    &spec.crate_name,
+                    namespace,
+                    &other,
+                    "the two name the crate at two different locations; name it one way",
+                ],
+            )));
         }
+        located.push((namespace.to_owned(), dir));
         externs.push(ExternCrate {
             namespace: namespace.to_owned(),
             package: spec.crate_name.clone(),
             dependency,
             version: decl.version.clone(),
-            digest,
+            digest: tree_digest(resolved),
             definition_digest: used.digest(),
             types,
+            transitive,
         });
     }
     externs.sort_by(|one, other| one.package.cmp(&other.package));
+    // An `--extern` may name the crate of a used schema's own use, by
+    // that use's namespace, when the schema declares no use of the
+    // namespace itself: it adds nothing to the crate, and is checked like
+    // any extern crate, and against the crate of the use above it, which
+    // must depend on it.
+    let declared = |namespace: &str| {
+        definition
+            .uses
+            .iter()
+            .any(|decl| definition.names.resolve(decl.namespace) == namespace)
+    };
+    for (path, inner) in &below {
+        let namespace = path.rsplit('.').next().unwrap_or(path);
+        if declared(namespace) {
+            continue;
+        }
+        let Some(spec) = settings.externs.iter().find(|e| e.namespace == namespace) else {
+            continue;
+        };
+        let (dir, _) = locate(spec, packaging, &settings.out)?;
+        check_definition(&spec.crate_name, path, &dir, &inner.definition)?;
+        let parent = path.rsplit_once('.').map_or("", |(parent, _)| parent);
+        if let Some((_, above)) = located.iter().find(|(at, _)| at == parent)
+            && let Some(package) = package_name(above)
+            && !dependency_names(above).contains(&spec.crate_name)
+        {
+            let other = format!("the crate {package} for namespace {parent}");
+            let reason = format!(
+                "{package} reuses the types of its use {namespace} from another crate: it does \
+                 not depend on {}",
+                spec.crate_name
+            );
+            return Err(rejected(record(
+                CONFLICT,
+                &[&spec.crate_name, path, &other, &reason],
+            )));
+        }
+        located.push((path.clone(), dir));
+    }
+    let warnings: Vec<String> = settings
+        .externs
+        .iter()
+        .filter(|spec| {
+            !declared(&spec.namespace)
+                && !below
+                    .iter()
+                    .any(|(path, _)| path.rsplit('.').next() == Some(spec.namespace.as_str()))
+        })
+        .map(|spec| {
+            format!(
+                "--extern {}={} names a namespace no use of the schema declares",
+                spec.namespace, spec.crate_name
+            )
+        })
+        .collect();
     // The reader's conformance check names a reused type by its own
     // name, so two types of one name could not be told apart by it.
     // The same type of the same extern crate, reached through two
@@ -316,11 +395,10 @@ pub(crate) fn resolve(
             match owned.iter().find(|(name, _, _)| *name == ty.name) {
                 Some((_, _, Some(package))) if *package == ext.package => {}
                 Some((_, what, _)) => {
-                    return Err(Error::AmbiguousReusedType {
-                        qualified: ty.qualified.clone(),
-                        name: ty.name.clone(),
-                        other: what,
-                    });
+                    return Err(rejected(record(
+                        AMBIGUOUS,
+                        &[&ty.qualified, &ty.name, what],
+                    )));
                 }
                 None => owned.push((ty.name.clone(), REUSED_TYPE, Some(&ext.package))),
             }
@@ -335,10 +413,106 @@ pub(crate) fn resolve(
     })
 }
 
-fn rejected(record: DiagnosticRecord) -> Error {
+pub(crate) fn rejected(record: DiagnosticRecord) -> Error {
     Error::DefinitionRejected {
         records: vec![record],
     }
+}
+
+/// The digest of the tree a use was read from, as a manifest's `#@ use`
+/// line records it: the definition's summary digest when the tree has
+/// none.
+fn tree_digest(resolved: &ResolvedUse) -> String {
+    match resolved.entry.digest() {
+        Ok(digest) => digest.to_owned(),
+        Err(_) => format!("summary:{}", resolved.definition.digest()),
+    }
+}
+
+/// Every typed use of `definition`, and of the definitions they resolve
+/// to, in declaration order, each before its own: the path of
+/// namespaces from `definition` down, the use, and its resolution.
+fn typed_uses<'d>(
+    definition: &'d Definition,
+    prefix: &str,
+    depth: usize,
+    out: &mut Vec<(String, &'d UseDecl, &'d ResolvedUse)>,
+) {
+    if depth >= MAX_USE_DEPTH {
+        return;
+    }
+    for decl in definition.uses.iter().filter(|decl| decl.typed) {
+        let Some(resolved) = &decl.resolved else {
+            continue;
+        };
+        let path = format!("{prefix}{}", definition.names.resolve(decl.namespace));
+        out.push((path.clone(), decl, resolved));
+        typed_uses(&resolved.definition, &format!("{path}."), depth + 1, out);
+    }
+}
+
+/// The `KDLITH-GEN010` refusal of an extern crate whose manifest does
+/// not record `used` as it resolves now.
+fn check_definition(
+    crate_name: &str,
+    namespace: &str,
+    dir: &Path,
+    used: &Definition,
+) -> Result<(), Error> {
+    let recorded = recorded_definition(&dir.join(MANIFEST_NAME));
+    let Some(reason) = differs(&recorded, used) else {
+        return Ok(());
+    };
+    let expected = format!(
+        "definition {:?} version={:?} digest={:?}",
+        used.name,
+        used.version.as_deref().unwrap_or("-"),
+        used.digest()
+    );
+    let shown = recorded
+        .as_ref()
+        .map_or_else(|| "no definition".to_owned(), Recorded::describe);
+    Err(rejected(record(
+        MISMATCH,
+        &[crate_name, namespace, &shown, &used.name, &expected, reason],
+    )))
+}
+
+/// The `KDLITH-GEN010` refusal of an extern crate whose manifest does
+/// not record one of the used schema's own typed uses as it resolves
+/// now: the crate's types were generated against another schema there.
+fn check_use(
+    crate_name: &str,
+    namespace: &str,
+    recorded: &[(String, String)],
+    pin: &TransitiveUse,
+    used: &Definition,
+) -> Result<(), Error> {
+    let expected = use_line(&pin.path, &pin.version, &pin.digest);
+    let found = recorded.iter().find(|(path, _)| *path == pin.path);
+    let reason = match found {
+        Some((_, line)) if *line == expected => return Ok(()),
+        Some(_) => {
+            "the crate was generated against another tree of the schema this use names: \
+             regenerate it, after that schema's own crate"
+        }
+        None => "the crate records no such use: regenerate it with this kdlith",
+    };
+    let shown = found.map_or_else(|| format!("no use {}", pin.path), |(_, line)| line.clone());
+    let label = format!("{namespace}.{}", pin.path);
+    Err(rejected(record(
+        MISMATCH,
+        &[crate_name, &label, &shown, &used.name, &expected, reason],
+    )))
+}
+
+/// A manifest's `#@ use` line, without its `#@ ` prefix.
+pub(crate) fn use_line(path: &str, version: &str, digest: &str) -> String {
+    format!(
+        "use {path} version={} digest={}",
+        crate::manifest::quoted(version),
+        crate::manifest::quoted(digest)
+    )
 }
 
 /// The `KDLITH-GEN012` refusal of a typed use no `--extern` names.
@@ -444,6 +618,49 @@ fn package_name(dir: &Path) -> Option<String> {
         }
     }
     None
+}
+
+/// The names of the crates the crate at `dir` depends on: the keys of
+/// its `Cargo.toml`'s `[dependencies]` table, and the tables named
+/// `[dependencies.NAME]`, as a generated manifest spells them.
+fn dependency_names(dir: &Path) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(dir.join("Cargo.toml")) else {
+        return Vec::new();
+    };
+    let mut names = Vec::new();
+    let mut in_dependencies = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if let Some(table) = line.strip_prefix('[') {
+            let table = table.trim_end_matches(']');
+            in_dependencies = table == "dependencies";
+            if let Some(name) = table.strip_prefix("dependencies.") {
+                names.push(name.trim().to_owned());
+            }
+        } else if in_dependencies && let Some((key, _)) = line.split_once('=') {
+            let key = key.trim();
+            if !key.is_empty() && !key.starts_with('#') {
+                names.push(key.split('.').next().unwrap_or(key).to_owned());
+            }
+        }
+    }
+    names
+}
+
+/// The uses an extern crate's manifest records, each as its path and its
+/// line without the `#@ ` prefix.
+fn recorded_uses(manifest: &Path) -> Vec<(String, String)> {
+    let Ok(text) = std::fs::read_to_string(manifest) else {
+        return Vec::new();
+    };
+    text.lines()
+        .filter_map(|line| line.strip_prefix("#@ "))
+        .filter(|line| line.starts_with("use "))
+        .filter_map(|line| {
+            let path = line["use ".len()..].split(' ').next()?;
+            Some((path.to_owned(), line.to_owned()))
+        })
+        .collect()
 }
 
 /// The definition an extern crate's manifest records.

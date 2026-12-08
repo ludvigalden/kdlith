@@ -67,9 +67,6 @@ pub enum Error {
     },
     /// A type expression with no Rust rendering this version defines.
     UnsupportedExpression { spelling: String },
-    /// A used schema's type among the members of an inline union, whose
-    /// members the reader tells apart by shape.
-    ReusedTypeInUnion { spelling: String },
     /// A declared type whose kind has no Rust rendering this version
     /// defines.
     UnsupportedTypeKind { name: String, kind: &'static str },
@@ -102,25 +99,10 @@ pub enum Error {
     /// The rendered types form a cycle with no Rust indirection, so the
     /// emitted crate cannot size them: `KDLITH-GEN005`.
     RecursiveType { types: Vec<String>, edge: String },
-    /// The entry documents do not compile, or an extern crate is refused
-    /// (`KDLITH-GEN010`, `KDLITH-GEN011`, `KDLITH-GEN012`); the records
-    /// say why.
+    /// The entry documents do not compile, or the typed reuse of a used
+    /// schema is refused (`KDLITH-GEN010` to `KDLITH-GEN015`); the
+    /// records say why.
     DefinitionRejected { records: Vec<DiagnosticRecord> },
-    /// A used schema's type shares its own name with another type of the
-    /// crate: the reader compares a reused type by its own name, so it
-    /// could not tell the two apart.
-    AmbiguousReusedType {
-        qualified: String,
-        name: String,
-        other: &'static str,
-    },
-    /// Two extern namespaces name one crate at two locations, so the
-    /// manifest could not depend on it one way.
-    ConflictingExtern {
-        package: String,
-        first: String,
-        second: String,
-    },
     /// A `--crate-version` the packaging cannot carry.
     InvalidCrateVersion {
         version: String,
@@ -163,12 +145,6 @@ impl std::fmt::Display for Error {
             Self::UnsupportedExpression { spelling } => {
                 write!(f, "the type expression `{spelling}` has no Rust rendering")
             }
-            Self::ReusedTypeInUnion { spelling } => write!(
-                f,
-                "the inline union `{spelling}` has a used schema's type among its members, \
-                 and a used schema's type cannot appear in an inline union: the reader \
-                 tells union members apart by shape"
-            ),
             Self::UnsupportedTypeKind { name, kind } => write!(
                 f,
                 "the declared type `{name}` of kind `{kind}` has no Rust rendering"
@@ -206,25 +182,6 @@ impl std::fmt::Display for Error {
             Self::RecursiveType { types, edge } => {
                 f.write_str(&recursive_type(&types.join(" -> "), edge))
             }
-            Self::AmbiguousReusedType {
-                qualified,
-                name,
-                other,
-            } => write!(
-                f,
-                "the reused type `{qualified}` has the own name `{name}`, which is also the \
-                 name of {other}; the reader compares a reused type by its own name and \
-                 could not tell them apart: rename one of the types"
-            ),
-            Self::ConflictingExtern {
-                package,
-                first,
-                second,
-            } => write!(
-                f,
-                "the namespaces {first} and {second} name the crate `{package}` at two \
-                 different locations; name it one way"
-            ),
             Self::InvalidCrateVersion { version, reason } => {
                 write!(
                     f,
