@@ -5,7 +5,7 @@
 use std::fmt;
 
 use crate::bindings::{NodeDecl, Role};
-use crate::definition::{Definition, ReferenceDecl};
+use crate::definition::{Definition, ReferenceDecl, ResolvedUse};
 use crate::names::Names;
 use crate::typed::shape::{Declarations, NodeShape, TypeShape};
 use crate::types::{TypeDecl, TypeExpr, TypeKind};
@@ -68,15 +68,13 @@ fn root<T>(found: &mut Vec<Disagreement>, def: &Definition, declarations: &Decla
 
 /// A reused type is the extern crate's own, so it is only as right as
 /// the definition that crate was generated from: the used schema
-/// resolved now must be that definition.
+/// resolved now must be that definition. A used schema's digest does not
+/// cover the schemas it uses, so the processor also pins each of their
+/// typed uses, by its path of namespaces (`probe.units`).
 fn uses<T>(found: &mut Vec<Disagreement>, def: &Definition, declarations: &Declarations<T>) {
     for (namespace, digest) in declarations.uses {
         let subject = format!("use {namespace}");
-        let current = def
-            .uses
-            .iter()
-            .find(|decl| def.names.resolve(decl.namespace) == *namespace)
-            .and_then(|decl| decl.resolved.as_ref());
+        let current = used_at(def, namespace);
         match current {
             None => found.push(Disagreement::new(
                 subject,
@@ -493,4 +491,22 @@ fn item_types<'n>(names: &'n Names, decl: &NodeDecl) -> Vec<&'n str> {
 /// processor reuses that crate's type rather than declaring its own.
 fn expr(names: &Names, ty: &TypeExpr) -> String {
     ty.render_unqualified(names)
+}
+
+/// The use `path` names: namespaces joined by `.`, each a use of the
+/// definition the one before it resolved to.
+fn used_at<'d>(def: &'d Definition, path: &str) -> Option<&'d ResolvedUse> {
+    let mut at = def;
+    let mut found = None;
+    for namespace in path.split('.') {
+        let resolved = at
+            .uses
+            .iter()
+            .find(|decl| at.names.resolve(decl.namespace) == namespace)?
+            .resolved
+            .as_ref()?;
+        at = resolved.definition.as_ref();
+        found = Some(resolved);
+    }
+    found
 }

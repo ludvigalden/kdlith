@@ -213,7 +213,7 @@ pins `--crate-version`, and `gen-schema-check-foreign-drift` that `gen
 the used schema did. `gen-schema-extern-refusals` runs, through `run.sh`,
 what the extern settings may not do: two namespaces for one crate (one
 dependency line), one crate located two ways by the flags (a usage error), a reused type named like a
-declared or another reused type, a reused type in an inline union, an
+declared or another reused type (`KDLITH-GEN014`), a reused type in an inline union (`KDLITH-GEN013`), an
 `--extern` no use declares (a warning), a malformed crate name, an
 escaped `--extern-path`, raw-only output unchanged by `--extern`, and
 `--crate-version workspace` without `--kdlith-workspace`. The `#@ use`

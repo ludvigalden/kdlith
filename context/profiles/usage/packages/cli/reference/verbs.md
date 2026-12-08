@@ -228,7 +228,16 @@ read relative to `--out` and written verbatim as `{ path = "DIR" }`. A
 typed use no `--extern` names is `KDLITH-GEN012`; a crate found nowhere
 is `KDLITH-GEN011`; a crate whose manifest records another definition
 than the used schema resolves to now (another name, version or digest,
-or no digest) is `KDLITH-GEN010`. A use only raw bindings and
+or no digest) is `KDLITH-GEN010`. A used schema's own typed uses need
+no `--extern`: its crate already holds their types, and its manifest
+must record each one's definition as it resolves now (`KDLITH-GEN010`
+otherwise). NAMESPACE may also be the path of such a use,
+`--extern probe.units=CRATE` (and `--extern-path probe.units=DIR`),
+to name its crate apart from another use of the same namespace; each
+segment must be kebab-case (`KDLITH-CLI001`, exit 2). A
+reused type in an inline union is `KDLITH-GEN013`, a reused type whose
+own name another type of the crate has is `KDLITH-GEN014`, and extern
+crates that disagree are `KDLITH-GEN015`. A use only raw bindings and
 validation name needs no `--extern`, and generates as if it were not
 there.
 

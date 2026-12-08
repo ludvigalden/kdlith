@@ -85,7 +85,11 @@ sibling packaging that resolves to no kdlith crate beside the output,
 wrote, `GEN010` an extern crate whose manifest records another
 definition than the used schema resolves to, `GEN011` an extern crate
 found nowhere, `GEN012` a schema whose types reuse a used schema's with
-no `--extern` naming its crate);
+no `--extern` naming its crate, `GEN013` a used schema's type among an
+inline union's members, `GEN014` a reused type whose own name another
+type of the crate also has, `GEN015` extern crates that disagree: one
+crate located two ways, or an `--extern` for a used schema's own use
+naming a crate the used schema's crate does not depend on);
 argument faults (`CLI001`–`CLI004`, exit 2, before any document is
 read); syntax faults (`SYN…` from the KDL parser); export faults
 (`EXP002` provisional delivery, `EXP004` a generic type named for a JSON Schema); changelog faults (`CHG001` a binary

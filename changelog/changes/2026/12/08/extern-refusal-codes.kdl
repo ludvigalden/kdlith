@@ -1,0 +1,15 @@
+change extern-refusal-codes {
+    summary "Typed-reuse refusals carry the codes GEN013 to GEN015"
+    category changed
+    impact public
+    touches "pkg/rs/diagnostic" "pkg/rs/codegen" "input:fixtures" "context" \
+            "context.internal"
+    commit "dbbe4fbd603581375b203925a0989abdee6ad0c8"
+    commit "0fea49fcec89d91af5551d46504760c6967bd40e"
+    detail """
+        A reused type inside an inline union (GEN013), a reused type whose name \
+        another type of the crate has (GEN014) and extern crates that disagree \
+        (GEN015) print as coded rejected-definition records, like GEN010 to GEN012, \
+        instead of one-line refusals.
+        """
+}

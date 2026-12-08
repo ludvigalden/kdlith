@@ -11,11 +11,15 @@ use kdlith_engine::{
 
 use crate::emit::{declaration_expressions, placement_parents};
 use crate::foreign::Plan;
+use crate::manifest::record;
 use crate::render::{
     Spelling, enum_variant, field_name, inline_union_name, is_identifier, mangle, normalize_path,
     pascal, rust_type, subexpressions, variant_name,
 };
 use crate::{Error, Packaging};
+
+/// A used schema's type among an inline union's members.
+const REUSED_IN_UNION: &str = "KDLITH-GEN013";
 
 /// One contributing document and what it declares.
 pub(crate) struct Document<'d> {
@@ -1051,14 +1055,17 @@ fn inline_unions(
         // The binder keeps the bound value, not the member it fit, and
         // reading re-selects by shape; the shape of a used schema's type
         // is the extern crate's, so a member of one has none to compare.
-        if members.iter().any(|member| {
+        let reused = members.iter().find_map(|member| {
             subexpressions(member)
-                .iter()
-                .any(|sub| matches!(sub, TypeExpr::Foreign(..)))
-        }) {
-            return Err(Error::ReusedTypeInUnion {
-                spelling: TypeExpr::Union(members.clone()).render(names),
-            });
+                .into_iter()
+                .find(|sub| matches!(sub, TypeExpr::Foreign(..)))
+        });
+        if let Some(reused) = reused {
+            let union = TypeExpr::Union(members.clone()).render(names);
+            return Err(crate::foreign::rejected(record(
+                REUSED_IN_UNION,
+                &[&union, &reused.render(names)],
+            )));
         }
         let key = names.resolve(key);
         let name = inline_union_name(&owner, key);
