@@ -145,7 +145,8 @@ impl HostFs for StdHost {
 /// opens it; `fstatat` for a kind or a size, which opens nothing). A
 /// real path holds no link, so on a tree nobody changes every
 /// operation reads what `std::fs` would read by that path, and fails
-/// as it fails.
+/// as it fails. Like `std::fs`, each call is retried when a signal
+/// interrupts it (`EINTR`).
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub(super) mod open {
     use std::ffi::OsStr;
@@ -155,7 +156,7 @@ pub(super) mod open {
     use std::path::{Component, Path};
 
     use rustix::fs::{AtFlags, CWD, Dir, FileType, Mode, OFlags, Stat};
-    use rustix::io::Errno;
+    use rustix::io::{Errno, retry_on_intr};
 
     use crate::fs::{DirEntry, EntryKind, FsError};
 
@@ -200,12 +201,14 @@ pub(super) mod open {
             return Err(Errno::INVAL.into());
         }
         let last = names.pop();
-        let mut dir = rustix::fs::openat(
-            CWD,
-            "/",
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-            Mode::empty(),
-        )?;
+        let mut dir = retry_on_intr(|| {
+            rustix::fs::openat(
+                CWD,
+                "/",
+                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+                Mode::empty(),
+            )
+        })?;
         for name in names {
             dir = at(&dir, name, OFlags::PATH | OFlags::DIRECTORY)?;
         }
@@ -215,12 +218,14 @@ pub(super) mod open {
     /// `name` in `dir`, opened with `flags` and no link followed. A
     /// failure where `name` is a link now is [`Refusal::Link`].
     fn at(dir: &OwnedFd, name: &OsStr, flags: OFlags) -> Result<OwnedFd, Refusal> {
-        rustix::fs::openat(
-            dir,
-            name,
-            flags | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::empty(),
-        )
+        retry_on_intr(|| {
+            rustix::fs::openat(
+                dir,
+                name,
+                flags | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                Mode::empty(),
+            )
+        })
         .map_err(|errno| match lstat(dir, name) {
             Ok(stat) if is_link(&stat) => Refusal::Link,
             _ => errno.into(),
@@ -228,7 +233,7 @@ pub(super) mod open {
     }
 
     fn lstat(dir: &OwnedFd, name: &OsStr) -> Result<Stat, Errno> {
-        rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW)
+        retry_on_intr(|| rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW))
     }
 
     fn is_link(stat: &Stat) -> bool {
@@ -248,7 +253,7 @@ pub(super) mod open {
     fn stat(path: &Path) -> Result<Stat, Refusal> {
         let stat = match parent(path)? {
             (dir, Some(name)) => lstat(&dir, name)?,
-            (dir, None) => rustix::fs::fstat(&dir)?,
+            (dir, None) => retry_on_intr(|| rustix::fs::fstat(&dir))?,
         };
         if is_link(&stat) {
             return Err(Refusal::Link);
@@ -280,16 +285,15 @@ pub(super) mod open {
     pub(in crate::fs) fn list(path: &Path) -> Result<Vec<DirEntry>, Refusal> {
         let dir = open(path, OFlags::RDONLY | OFlags::DIRECTORY)?;
         let mut entries = Vec::new();
-        for entry in Dir::read_from(&dir)? {
+        // `getdents64` is retried on `EINTR` by `Dir` itself.
+        for entry in retry_on_intr(|| Dir::read_from(&dir))? {
             let entry = entry?;
             let name = OsStr::from_bytes(entry.file_name().to_bytes());
             if name == "." || name == ".." {
                 continue;
             }
             let file_type = match entry.file_type() {
-                FileType::Unknown => FileType::from_raw_mode(
-                    rustix::fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW)?.st_mode,
-                ),
+                FileType::Unknown => FileType::from_raw_mode(lstat(&dir, name)?.st_mode),
                 known => known,
             };
             let kind = match file_type {
