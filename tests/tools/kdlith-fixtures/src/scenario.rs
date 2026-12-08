@@ -286,7 +286,7 @@ fn invoke(dir: &Path, root: &Map<String, Value>) -> Result<Scenario, String> {
     check_placeholders(&args)?;
     let stdin = match root.get("stdin") {
         None => None,
-        Some(Value::String(s)) => Some(golden_file(dir, s, "stdin")?),
+        Some(Value::String(s)) => Some(committed_file(dir, s, "stdin", "input")?),
         Some(_) => return Err(format!("{MANIFEST}: \"stdin\" must be a string")),
     };
     let embedded = match root.get("source-embedded") {
@@ -726,7 +726,9 @@ fn goldens(dir: &Path, obj: &Map<String, Value>) -> Result<Goldens, String> {
     let stream = |key: &str| -> Result<Option<GoldenFile>, String> {
         match obj.get(key) {
             None => Ok(None),
-            Some(Value::String(s)) => golden_file(dir, s, &format!("expect.{key}")).map(Some),
+            Some(Value::String(s)) => {
+                committed_file(dir, s, &format!("expect.{key}"), "golden").map(Some)
+            }
             Some(_) => Err(format!("{MANIFEST}: \"expect.{key}\" must be a string")),
         }
     };
@@ -745,7 +747,10 @@ fn goldens(dir: &Path, obj: &Map<String, Value>) -> Result<Goldens, String> {
             let golden = golden.as_str().ok_or_else(|| {
                 format!("{MANIFEST}: \"expect.files\" values must be golden file paths")
             })?;
-            files.push((produced.clone(), golden_file(dir, golden, "expect.files")?));
+            files.push((
+                produced.clone(),
+                committed_file(dir, golden, "expect.files", "golden")?,
+            ));
         }
     }
     let absent = match obj.get("absent") {
@@ -769,11 +774,12 @@ fn goldens(dir: &Path, obj: &Map<String, Value>) -> Result<Goldens, String> {
     })
 }
 
-/// Read a committed golden inside the scenario directory.
-fn golden_file(dir: &Path, raw: &str, what: &str) -> Result<GoldenFile, String> {
-    let path = contained(raw, &format!("\"{what}\" golden"))?;
+/// Read a committed file inside the scenario directory: a golden an
+/// output is compared with, or an input (`kind`) a run is given.
+fn committed_file(dir: &Path, raw: &str, what: &str, kind: &str) -> Result<GoldenFile, String> {
+    let path = contained(raw, &format!("\"{what}\" {kind}"))?;
     let bytes = std::fs::read(dir.join(&path))
-        .map_err(|e| format!("{MANIFEST}: cannot read {what} golden {path:?}: {e}"))?;
+        .map_err(|e| format!("{MANIFEST}: cannot read {what} {kind} {path:?}: {e}"))?;
     Ok(GoldenFile { path, bytes })
 }
 
