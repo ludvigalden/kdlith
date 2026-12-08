@@ -32,8 +32,9 @@ pub(crate) struct RunEnv<'a> {
     /// (`--fx-fs mem`): every run goes through the embedded helper.
     pub(crate) mem: bool,
     /// Whether `--fx-kdlith` runs kdlith's WASI build (`--fx-fs wasi`):
-    /// an embedded pair then runs the native helper first and the
-    /// WASI run last, so the files judged are the WASI build's.
+    /// an embedded pair then runs the native helper first, renews the
+    /// scenario copy, and runs the WASI build last, so the files judged
+    /// are the WASI build's alone.
     pub(crate) wasi: bool,
 }
 
@@ -83,13 +84,15 @@ pub(crate) fn execute(
                 spawn(env.kdlith, &sourced, cwd, env, stdin)
             }
         };
-        // Both runs leave their files in the one copy, so the last run
-        // is the one whose files are judged: the embedded run, or under
-        // `--fx-fs wasi` the WASI build's directory run (the streams
-        // judged are the embedded run's either way, since a directory
-        // run's sources digest names directories, not embedded files).
+        // Both runs write into the one copy. Under `--fx-fs wasi` the
+        // native helper runs first, then the copy is materialized
+        // afresh, so the files judged are the WASI build's alone (the
+        // streams judged are the embedded run's either way, since a
+        // directory run's sources digest names directories, not
+        // embedded files).
         let (dir_run, embedded_run) = if env.wasi {
             let embedded_run = spawn(&helper_path, &helper, cwd, env, stdin)?;
+            rematerialize(cwd, source)?;
             (run_dir()?, embedded_run)
         } else {
             let dir_run = run_dir()?;
@@ -115,6 +118,21 @@ pub(crate) fn execute(
     } else {
         Err(report(&failures, &output))
     }
+}
+
+/// Replace the scenario copy at `cwd` with a fresh copy of `source`, so
+/// nothing an earlier run wrote is seen by the next.
+fn rematerialize(cwd: &Path, source: &Path) -> Result<(), String> {
+    let left = crate::cleanrun::remove_tree(cwd);
+    if !left.is_empty() {
+        return Err(format!(
+            "cannot clear {}: {}",
+            cwd.display(),
+            left.join(", ")
+        ));
+    }
+    std::fs::create_dir(cwd).map_err(|e| format!("cannot create {}: {e}", cwd.display()))?;
+    crate::scratch::copy_tree(source, cwd)
 }
 
 /// Run `program` over `args` in `cwd` under the run's environment, with
