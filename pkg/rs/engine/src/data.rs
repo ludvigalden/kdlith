@@ -25,6 +25,7 @@ use crate::locations::{
     DeclaredLocations, Home, Importer, Opened, Place, SourceTree, Sources, Target,
 };
 use crate::names::Sym;
+use crate::raw_check::{RawCheck, RawPolicy, RawUse, binds_raw};
 use crate::resolution::{SharedContributionResolver, failure_record, resolve};
 use crate::snapshot_store::{SnapshotLoad, load_snapshot};
 use crate::snapshots::{
@@ -73,6 +74,8 @@ pub struct ReadOptions {
     /// found none, as diagnostics name it.
     lock_beside: Option<String>,
     workspace_dirs: Vec<PathBuf>,
+    raw_policy: RawPolicy,
+    raw_uses: Vec<(String, RawUse)>,
 }
 
 /// The host backing a reading's options name, held as the options are
@@ -181,6 +184,91 @@ impl ReadOptions {
     pub fn with_threads(mut self, threads: usize) -> Self {
         self.threads = Some(threads.max(1));
         self
+    }
+
+    /// Validate each raw subtree whose binding names a used schema by
+    /// reading it with that schema, at the point its item reaches the
+    /// caller; the nested reading's records follow the item, moved to
+    /// host positions. `vet data` asks for it; every other reading keeps
+    /// raw subtrees as text ([`RawPolicy::Off`]).
+    #[must_use]
+    pub fn with_raw_validation(mut self, policy: RawPolicy) -> Self {
+        self.raw_policy = policy;
+        self
+    }
+
+    /// A used schema the host already holds for the raw subtrees naming
+    /// `namespace`, read where the schema's own use did not resolve it;
+    /// `shown` is its root document as a use shows it.
+    #[must_use]
+    pub fn with_raw_schema(
+        mut self,
+        namespace: impl Into<String>,
+        definition: Arc<Definition>,
+        shown: Option<String>,
+    ) -> Self {
+        let namespace = namespace.into();
+        self.raw_uses.retain(|(name, _)| *name != namespace);
+        self.raw_uses
+            .push((namespace, RawUse::Found { definition, shown }));
+        self
+    }
+
+    /// Why the used schema for the raw subtrees naming `namespace`
+    /// could not be had: each of those subtrees is reported
+    /// unavailable with the first record's message.
+    #[must_use]
+    pub fn with_raw_unavailable(
+        mut self,
+        namespace: impl Into<String>,
+        records: Vec<DiagnosticRecord>,
+    ) -> Self {
+        let namespace = namespace.into();
+        self.raw_uses.retain(|(name, _)| *name != namespace);
+        self.raw_uses
+            .push((namespace, RawUse::Unavailable(records)));
+        self
+    }
+
+    /// How the reading treats raw subtrees.
+    pub fn raw_policy(&self) -> RawPolicy {
+        self.raw_policy
+    }
+
+    /// What the host passed for `namespace`'s raw subtrees.
+    pub(crate) fn raw_use(&self, namespace: &str) -> Option<&RawUse> {
+        self.raw_uses
+            .iter()
+            .find(|(name, _)| name == namespace)
+            .map(|(_, used)| used)
+    }
+
+    /// The options a raw subtree's nested reading takes: this reading's
+    /// root, sources, lock, store, overrides, workspace directories and
+    /// backing, under `profile`, with nothing else of its own. Nested
+    /// subtrees inside it stay text.
+    pub(crate) fn for_raw(&self, profile: Option<&str>) -> ReadOptions {
+        ReadOptions {
+            profile: profile.map(str::to_owned),
+            profiles: Vec::new(),
+            sources: self.sources.clone(),
+            root: self.root.clone(),
+            manifest: self.manifest.clone(),
+            overlay: self.overlay.clone(),
+            overrides: self.overrides.clone(),
+            store: self.store.clone(),
+            output_policy: None,
+            max_invocations: self.max_invocations,
+            threads: None,
+            demand: None,
+            host: self.host.clone(),
+            stdin: None,
+            lock: self.lock.clone(),
+            lock_beside: self.lock_beside.clone(),
+            workspace_dirs: self.workspace_dirs.clone(),
+            raw_policy: RawPolicy::Off,
+            raw_uses: Vec::new(),
+        }
     }
 
     /// Register one named source: a location written `$name/PATH`
@@ -1036,6 +1124,29 @@ impl<'d> DataReader<'d> {
     /// One reading under `mode`: what it follows, resolves, and keeps
     /// beyond its item stream.
     fn read_inner(
+        &self,
+        entries: &[EntrySource<'_>],
+        options: &ReadOptions,
+        sink: &mut dyn FnMut(Item),
+        sides: Sides<'_, '_, '_>,
+        mode: Mode,
+    ) -> Result<Outcome, ReadError> {
+        if options.raw_policy == RawPolicy::Off || !binds_raw(self.def) {
+            return self.read_threaded(entries, options, sink, sides, mode);
+        }
+        let mut check = RawCheck::new(self.def, options);
+        let outcome = {
+            let mut deliver = |item: Item| check.deliver(item, sink);
+            self.read_threaded(entries, options, &mut deliver, sides, mode)
+        };
+        outcome.map(|mut outcome| {
+            outcome.failed |= check.failed;
+            outcome
+        })
+    }
+
+    /// [`DataReader::read_inner`] with raw subtrees kept as text.
+    fn read_threaded(
         &self,
         entries: &[EntrySource<'_>],
         options: &ReadOptions,

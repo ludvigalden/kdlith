@@ -10,11 +10,13 @@ use std::sync::Arc;
 
 use kdlith_engine::{
     CheckScope, DataReader, Definition, EntryContext, Extensions, Handlers, LAYERED, Layered,
-    LinkInputs, LinkReport, ReadOptions, ResolvedUse, SharedResolver, SourceTree, UseMode,
-    check_reading, check_uses, link_reading, resolved_uses,
+    LinkInputs, LinkReport, RawPolicy, ReadOptions, ResolvedUse, SharedResolver, SourceTree,
+    UseMode, check_reading, check_uses, link_reading, resolved_uses,
 };
 use kdlith_model::{Item, SourceId};
-use kdlith_schema_kdl::{load_meta_schema, load_schema_with, load_schema_with_uses, seed};
+use kdlith_schema_kdl::{
+    load_meta_schema, load_schema_with, load_schema_with_uses, seed, with_raw_uses,
+};
 
 use crate::handlers;
 use crate::report::{mirror_diagnostics_as_json, report_all};
@@ -42,9 +44,18 @@ pub(crate) fn run(command: VetCommand) -> ExitStatus {
             mirror_diagnostics_as_json(args.diagnostics.is_some_and(DiagnosticsArg::json));
             match args.profiles.data_options(args.locations, args.handlers) {
                 Ok(options) => {
+                    let scope = scope_of(args.scope);
+                    // A local reading resolves no use, so it reads no
+                    // raw subtree with one.
+                    let raw = match (scope, args.allow_unvalidated_raw) {
+                        (CheckScope::Local, _) => RawPolicy::Off,
+                        (_, true) => RawPolicy::AllowUnvalidated,
+                        (_, false) => RawPolicy::Require,
+                    };
                     let options = options
                         .with_meta_schema(args.meta_schema)
-                        .with_scope(scope_of(args.scope));
+                        .with_scope(scope)
+                        .with_raw(raw);
                     vet_data(args.schema.as_deref(), &paths(&args.files), &options)
                 }
                 Err(status) => status,
@@ -297,6 +308,7 @@ pub struct DataOptions {
     threads: Option<u32>,
     stdin_name: Option<String>,
     stdin_unanchored: bool,
+    raw: RawPolicy,
 }
 
 impl DataOptions {
@@ -320,6 +332,7 @@ impl DataOptions {
             threads: None,
             stdin_name: None,
             stdin_unanchored: false,
+            raw: RawPolicy::Off,
         }
     }
 
@@ -410,6 +423,13 @@ impl DataOptions {
     #[must_use]
     pub fn with_scope(mut self, scope: CheckScope) -> Self {
         self.scope = scope;
+        self
+    }
+
+    /// The same options validating raw subtrees under `policy`.
+    #[must_use]
+    pub(crate) fn with_raw(mut self, policy: RawPolicy) -> Self {
+        self.raw = policy;
         self
     }
 
@@ -538,6 +558,27 @@ impl DataOptions {
             .map(|source| options.with_stdin(source))
     }
 
+    /// `read_options` validating raw subtrees as these options ask, with
+    /// the used schemas the schema's raw bindings name resolved from it.
+    fn raw_options(
+        &self,
+        schema: Option<&Path>,
+        definition: &Definition,
+        extensions: &Extensions,
+        read_options: ReadOptions,
+    ) -> ReadOptions {
+        if self.raw == RawPolicy::Off {
+            return read_options;
+        }
+        let read_options = read_options.with_raw_validation(self.raw);
+        match (schema, self.governing(extensions)) {
+            (Some(file), Ok(governing)) => {
+                with_raw_uses(&governing, &[file], extensions, definition, read_options)
+            }
+            _ => read_options,
+        }
+    }
+
     /// The reader options: the named profile or profile set, the root
     /// and sources, and the invocation bound.
     pub(crate) fn read_options(&self) -> ReadOptions {
@@ -631,7 +672,7 @@ pub(crate) fn stream_data_then(
         }
     };
     let read_options = match options.read_options_for(entries) {
-        Ok(read_options) => read_options,
+        Ok(read_options) => options.raw_options(schema, &definition, &extensions, read_options),
         Err(status) => return finish(Some(&definition), &[], None, status),
     };
     let reader = options.reader(&definition);

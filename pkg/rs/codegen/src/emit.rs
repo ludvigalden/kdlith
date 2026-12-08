@@ -351,6 +351,7 @@ fn cargo_env(name: &str) -> OsString {{
                 "load_schema_with",
                 "load_schema_with_uses",
                 "seed",
+                "with_raw_uses",
             ]),
             _ => names(&["load", "load_sources", "load_sources_with", "load_with"]),
         };

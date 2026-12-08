@@ -11,7 +11,7 @@ use crate::model::Emission;
 
 /// Engine names the compile skeleton uses regardless of which items the
 /// definition declares.
-const SKELETON_INPUTS: [&str; 19] = [
+const SKELETON_INPUTS: [&str; 21] = [
     "CheckScope",
     "Construct",
     "Definition",
@@ -26,6 +26,8 @@ const SKELETON_INPUTS: [&str; 19] = [
     "TypedItem",
     "UseEntry",
     "UseMode",
+    "UseRequest",
+    "UseResolver",
     "check_reserved_name_with",
     "compile_meta_schema",
     "compile_meta_schema_input",
@@ -411,6 +413,51 @@ pub fn load_schema_with_uses(
         resolver = resolver.with_root(identity, shown);
     }
     compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
+}
+
+/// `options` with each used schema `definition`'s raw subtrees name and
+/// its load left unresolved (a raw-only use is untyped), resolved as a
+/// load resolves a use from `entries`, or the records saying why not:
+/// what a reading validating raw subtrees reads them with.
+pub fn with_raw_uses(
+    meta_schema: &Definition,
+    entries: &[&Path],
+    extensions: &Extensions,
+    definition: &Definition,
+    options: ReadOptions,
+) -> ReadOptions {
+    let namespaces = kdlith_engine::unresolved_raw_uses(definition);
+    if namespaces.is_empty() {
+        return options;
+    }
+    let first = entries.first().copied();
+    let uses = options.for_uses(first);
+    let gather_use = |entry: &UseEntry, options: &ReadOptions| {
+        gather(
+            meta_schema,
+            Entries::Use(entry),
+            CheckScope::Complete,
+            options.clone(),
+        )
+    };
+    let root = first.map(|first| (root_identity(&uses, first), first.display().to_string()));
+    let mode = UseMode::Referenced;
+    let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
+    if let Some((identity, shown)) = root {
+        resolver = resolver.with_root(identity, shown);
+    }
+    let mut options = options;
+    for namespace in namespaces {
+        let Some(decl) = definition.used(&namespace) else {
+            continue;
+        };
+        let request = UseRequest::new(&namespace, &decl.path, &decl.version);
+        options = match resolver.resolve(&request) {
+            Ok((used, entry)) => options.with_raw_schema(namespace, used, Some(entry.shown())),
+            Err(records) => options.with_raw_unavailable(namespace, records),
+        };
+    }
+    options
 }
 
 /// Load a schema definition as [`load_schema`] does, over documents
@@ -880,7 +927,10 @@ fn raw_binding(raw: &RawBinding) -> FieldBindingInput {
         ty: raw.ty.as_ref().map(|ty| ty.as_str().to_owned()),
         sources: vec![SourceInput::Raw {
             schema: raw.schema.as_ref().map(|schema| schema.as_str().to_owned()),
-            profile: raw.profile.as_ref().map(|profile| profile.as_str().to_owned()),
+            profile: raw
+                .profile
+                .as_ref()
+                .map(|profile| profile.as_str().to_owned()),
         }],
         ..FieldBindingInput::default()
     }

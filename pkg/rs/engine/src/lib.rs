@@ -27,6 +27,7 @@ mod names;
 mod overlap;
 mod pattern;
 mod plan;
+mod raw_check;
 mod resolution;
 mod snapshot_store;
 mod snapshots;
@@ -127,6 +128,7 @@ pub use pattern::{Regex, matches_line};
 pub use plan::{
     ContextPlan, ContextRead, DeferredBinding, EffectStep, EffectSteps, NodePlan, ProcessingPlan,
 };
+pub use raw_check::{RawPolicy, unresolved_raw_uses};
 pub use resolution::{ResolutionError, SharedContributionResolver, resolve};
 pub use snapshot_store::{SnapshotLoad, encode_snapshot_entry, load_snapshot};
 pub use snapshots::{
