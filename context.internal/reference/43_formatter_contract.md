@@ -38,6 +38,11 @@ guarantees, how it decides, and where each decision lives.
   descend into the block, so the read-back check compares it as written.
   Without a schema the formatter cannot know a node is raw, and lays it
   out like any other.
+  On a document with CRLF line ends the formatter writes LF, but a
+  raw block's line ends are bytes of the block and keep their CR: the
+  header and every line outside a block end in LF, each line inside one
+  in CRLF as written. A second run finds nothing to change, and the
+  bytes between `{` and `}` are still the source's.
 
 ## Where it lives
 

@@ -175,6 +175,13 @@ host positions with `raw.rebase(record)`. A generated reader never
 validates raw text itself: `ReadOptions::with_raw_validation` asks for
 it.
 
+Serialized, a `RawKdl` is the value of the export's `raw` kind: its
+`text`, its `span`, and `schema` when a validating reading set it.
+The `origin` is not written, since the record's own provenance names
+the host document, and neither is the binding's namespace or profile:
+an unvalidated value says which schema reads it only through the
+binding in the host schema.
+
 ## Naming limits
 
 Generation renders every declared name as a Rust identifier

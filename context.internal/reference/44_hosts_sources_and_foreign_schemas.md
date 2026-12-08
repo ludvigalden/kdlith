@@ -620,8 +620,13 @@ definition itself resolved (typed, or under `vet schema`) wins. At the
 point bound items reach the caller's sink in document order (after any
 worker threads merge), each raw value naming a namespace is read as an
 unbased in-memory `Source` (item B) shown as the host document and
-anchored at its directory, with the host's sources, root, lock and store,
-under the binding's profile, and linked under complete scope. Each kept
+anchored at the place the reader gave the host document (a local
+directory or a named source's; an unanchored host, `--stdin-unanchored`,
+gives an unanchored slice), with the host's sources, root, lock and
+store, under the binding's profile, and linked under complete scope. The
+used schema compiles once per namespace; each subtree's profile is
+checked against it on its own, an undeclared one being
+`KDLITH-SCH006` at the text's span on every path. Each kept
 record is then rebased: its offsets shift by the text's start, a position
 on the text's first line continues the host line after the `{`, a later
 line keeps its column (ruling E: a post-pass over records, not a based
