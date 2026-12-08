@@ -376,3 +376,32 @@ fn a_bounded_read_stops_at_its_bound() {
         b"abcd"
     );
 }
+
+#[test]
+fn a_host_follows_a_link_to_the_file_it_names() {
+    let scratch = Scratch::new();
+    let base = &scratch.0;
+    write(&base.join("real/x.kdl"), "x\n");
+    symlink("real/x.kdl", base.join("l.kdl")).unwrap();
+    symlink("../l.kdl", base.join("real/up.kdl")).unwrap();
+    symlink("l.kdl", base.join("m.kdl")).unwrap();
+    symlink("n.kdl", base.join("n.kdl")).unwrap();
+    let real = base.join("real/x.kdl");
+    let plain = base.join("real/x.kdl");
+    let preopen = super::PreopenHost::new();
+    for host in [&StdHost as &dyn HostFs, &preopen] {
+        // A file is its own, whatever the host.
+        assert_eq!(host.follow_link(&plain).unwrap(), plain);
+        // A link names the file it ends at: the StdHost's real path,
+        // the PreopenHost's link-free spelling of it.
+        let found = |name: &str| {
+            let at = host.follow_link(&base.join(name)).unwrap();
+            std::fs::canonicalize(at).unwrap()
+        };
+        assert_eq!(found("l.kdl"), real);
+        assert_eq!(found("m.kdl"), real);
+        assert_eq!(found("real/up.kdl"), real);
+        assert!(host.follow_link(&base.join("missing.kdl")).is_err());
+    }
+    assert!(preopen.follow_link(&base.join("n.kdl")).is_err());
+}

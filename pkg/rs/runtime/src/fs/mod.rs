@@ -330,6 +330,14 @@ pub trait HostFs: Send + Sync {
     /// The size of the host file `path`, when the host knows it.
     fn file_size(&self, path: &Path) -> Option<u64>;
 
+    /// The file the host path `path` names when it is a symbolic link,
+    /// `path` itself when it is not: where a write that must replace the
+    /// file a link names (`fmt`) puts its staged copy. The default has
+    /// no links.
+    fn follow_link(&self, path: &Path) -> Result<PathBuf, FsError> {
+        Ok(path.to_path_buf())
+    }
+
     /// The directory the host reads a relative path from, as the
     /// reading gives it a lexical base: profile match rules compare an
     /// entry's path made absolute from it. `None` when the host has

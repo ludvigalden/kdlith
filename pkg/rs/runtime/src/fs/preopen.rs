@@ -297,6 +297,27 @@ impl HostFs for PreopenHost {
         Arc::new(PreopenFs::new(located))
     }
 
+    /// The link chain of the last component, read link by link: a
+    /// target is taken beside the link it is read from (as the host
+    /// reads it, `..` and all), and the path keeps the spelling it was
+    /// given, a relative one included, which a preopen of `.` reaches
+    /// and an absolute one does not. Real paths are not available.
+    fn follow_link(&self, path: &Path) -> Result<PathBuf, FsError> {
+        let mut path = path.to_path_buf();
+        let mut hops = 0usize;
+        while std::fs::symlink_metadata(&path)?.file_type().is_symlink() {
+            hops += 1;
+            if hops > MAX_LINK_HOPS {
+                return Err(loop_error());
+            }
+            let target = std::fs::read_link(&path)?;
+            path = path
+                .parent()
+                .map_or(target.clone(), |dir| dir.join(&target));
+        }
+        Ok(path)
+    }
+
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
         std_read_file(path)
     }

@@ -81,6 +81,14 @@ impl HostFs for StdHost {
         Arc::new(StdFs::new(located))
     }
 
+    fn follow_link(&self, path: &Path) -> Result<PathBuf, FsError> {
+        if std::fs::symlink_metadata(path)?.file_type().is_symlink() {
+            Ok(std::fs::canonicalize(path)?)
+        } else {
+            Ok(path.to_path_buf())
+        }
+    }
+
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError> {
         std_read_file(path)
     }
