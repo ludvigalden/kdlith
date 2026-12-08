@@ -86,10 +86,16 @@ repo kdlith {
     // The CLI as a WASI command (wasm32-wasip1): kdlith-cli without code
     // generation and the threaded `fmt` path. The action fixes its target,
     // so `rust.check` and the native builds keep theirs:
-    // `relmap run kdlith.wasi --with wasi`.
+    // `relmap run kdlith.wasi --with wasi`. The module is built for size
+    // through the release profile's environment, so the workspace's own
+    // profile and every native build are untouched.
     action wasi kind=build tool=rust.cargo {
-        about "Builds kdlith as a WASI command (wasm32-wasip1)"
+        about "Builds kdlith as a WASI command (wasm32-wasip1), optimised for size"
         on repo
+        env CARGO_PROFILE_RELEASE_OPT_LEVEL "z"
+        env CARGO_PROFILE_RELEASE_LTO "true"
+        env CARGO_PROFILE_RELEASE_STRIP "symbols"
+        env CARGO_PROFILE_RELEASE_CODEGEN_UNITS "1"
         exclusive "cargo-build-dir"
         label "wasi"
         option target about="The target the build is for" fixed="wasm32-wasip1"
@@ -148,23 +154,27 @@ repo kdlith {
         needs kdlith.bins
     }
 
-    // The WASI smoke: the WASI build over a small committed scenario under
-    // Node's WASI, its streams and exit code compared with goldens made by
-    // the native build. On request, with the build.
-    action wasi-smoke kind=test tool=node.node {
-        about "Runs the WASI smoke scenario against the WASI build"
+    // The WASI lane: the fixture harness runs every scenario the WASI
+    // build can run (`--fx-fs wasi`) against it through Node's WASI, the
+    // native goldens judging each run byte for byte, then the scenarios
+    // only this lane runs (tests/fixtures/wasi). On request, with the
+    // build: `relmap run kdlith.wasi-fixtures --with wasi`.
+    action wasi-fixtures kind=test tool=node.node {
+        about "Runs the fixture suite against the WASI build under Node's WASI"
         on repo
-        timeout "10m"
+        slots 2
+        timeout "30m"
         attach "tools/kdlith-wasi" "tests/tools/kdlith-wasi"
-        inputs "tests/fixtures/wasi/**"
+        inputs "tests/fixtures/**" "pkg/kdl/**"
         label "wasi"
-        run "node" "--no-warnings" "tests/tools/kdlith-wasi/smoke.mjs" \
-                "{capture.wasi.kdlith-wasi}" "tests/fixtures/wasi/smoke" {
+        run "sh" "tests/tools/kdlith-wasi/fixtures.sh" "{capture.wasi.kdlith-wasi}" \
+                "{capture.bins.kdlith-fixtures}" "tests/fixtures" "--fx-scratch-root" \
+                "{scratch}" "-Z" "unstable-options" "--format" "json" {
             ok 0
-            findings 1
+            findings 1 101
             parse rust.libtest-json path="tests/fixtures/{name}"
         }
-        needs kdlith.wasi
+        needs kdlith.bins kdlith.wasi
     }
 
     // The heavy tier, on request (`--with heavy`): every scenario, the
@@ -211,6 +221,39 @@ repo kdlith {
                 exit 2
             fi
             found=$(echo "$found" | grep -v -e '^$' -e '^pkg/rs/runtime/src/fs/std_fs.rs:' -e '^pkg/rs/runtime/src/fs/tests.rs:' -e '^pkg/rs/engine/src/fs_tests.rs:')
+            if [ -n "$found" ]; then
+                echo "$found"
+                exit 1
+            fi
+            """ {
+            ok 0
+            findings 1
+            parse kdlith.canonicalize
+        }
+    }
+
+    // The crates the WASI build links spawn no thread and no process: on
+    // `wasm32-wasip1` both compile and fail only at run time, so a build
+    // finds neither. The two uses that remain are gated off the WASI
+    // target (the engine's `--threads` binding by `cfg!(target_os =
+    // "wasi")`, the CLI's threaded `fmt` by the `codegen` feature the
+    // WASI build leaves off) and are named here; any other is a finding.
+    // The gate fails closed like the one above.
+    action wasi-closure kind=lint {
+        about """
+            No thread or process is spawned in the WASI build's crates outside the gated \
+            uses
+            """
+        on repo
+        inputs "pkg/rs/*/src/**"
+        check "sh" "-c" """
+            found=$(grep -rnE --include='*.rs' 'thread::(spawn|scope|Builder)|process::Command|Command::new' pkg/rs/engine/src pkg/rs/runtime/src pkg/rs/cli/src pkg/rs/schema-kdl/src pkg/rs/model/src pkg/rs/parse/src pkg/rs/format/src pkg/rs/diagnostic/src)
+            status=$?
+            if [ "$status" -gt 1 ]; then
+                echo "wasi-closure: grep failed with exit $status" >&2
+                exit 2
+            fi
+            found=$(echo "$found" | grep -v -e '^$' -e '^pkg/rs/engine/src/data.rs:[0-9]*: *std::thread::scope(' -e '^pkg/rs/cli/src/fmt.rs:[0-9]*: *std::thread::scope(')
             if [ -n "$found" ]; then
                 echo "$found"
                 exit 1
