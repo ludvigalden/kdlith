@@ -1,0 +1,15 @@
+// Two namespaces reaching one type of one extern crate: one Rust type, nothing ambiguous.
+schema same version="1" {
+    use "$probe/probe.kdl" as=one version="0"
+    use "$probe/probe.kdl" as=two version="0"
+    types {
+        object Check {
+            field a "one.Viewport"
+            field b "two.Viewport"
+        }
+    }
+    node check role=record type=Check {
+        field a property=a
+        field b property=b
+    }
+}

@@ -18,6 +18,8 @@ echo "dependency lines: $(grep -c '^probe-kdl' crates/twice-kdl/Cargo.toml)"
 grep '^probe-kdl' crates/twice-kdl/Cargo.toml
 echo "--- one crate, two spellings"
 gen twice --kdlith-workspace --extern one=probe-kdl --extern two=probe-kdl --extern-path two=../probe-kdl
+echo "--- one type of one crate through two namespaces"
+gen same --kdlith-workspace --extern one=probe-kdl --extern two=probe-kdl | grep -v '^  '
 echo "--- a reused type named like a declared one"
 gen shadow --kdlith-workspace --extern probe=probe-kdl
 echo "--- two reused types of one name"

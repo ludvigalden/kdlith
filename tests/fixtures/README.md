@@ -212,7 +212,7 @@ pins `--crate-version`, and `gen-schema-check-foreign-drift` that `gen
 --check` reports the host's manifest and processors module changed once
 the used schema did. `gen-schema-extern-refusals` runs, through `run.sh`,
 what the extern settings may not do: two namespaces for one crate (one
-dependency line), one crate at two locations, a reused type named like a
+dependency line), one crate located two ways by the flags (a usage error), a reused type named like a
 declared or another reused type, a reused type in an inline union, an
 `--extern` no use declares (a warning), a malformed crate name, an
 escaped `--extern-path`, raw-only output unchanged by `--extern`, and
