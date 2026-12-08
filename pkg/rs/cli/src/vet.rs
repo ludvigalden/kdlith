@@ -10,10 +10,11 @@ use std::sync::Arc;
 
 use kdlith_engine::{
     CheckScope, DataReader, Definition, EntryContext, Extensions, Handlers, LAYERED, Layered,
-    LinkInputs, LinkReport, ReadOptions, SharedResolver, SourceTree, check_reading, link_reading,
+    LinkInputs, LinkReport, ReadOptions, ResolvedUse, SharedResolver, SourceTree, UseMode,
+    check_reading, check_uses, link_reading, resolved_uses,
 };
 use kdlith_model::{Item, SourceId};
-use kdlith_schema_kdl::{load_meta_schema, load_schema_with, seed};
+use kdlith_schema_kdl::{load_meta_schema, load_schema_with, load_schema_with_uses, seed};
 
 use crate::handlers;
 use crate::report::{mirror_diagnostics_as_json, report_all};
@@ -26,12 +27,13 @@ pub(crate) fn run(command: VetCommand) -> ExitStatus {
         VetCommand::Schema(args) => {
             let entries = paths(&args.files);
             match definition_target(&entries, args.meta_schema.as_deref()) {
-                Ok(target) => vet(
+                Ok(target) => vet_with(
                     target,
                     args.meta_schema.as_deref(),
                     &entries,
                     scope_of(args.scope),
                     args.locations.read_options(),
+                    args.check_use,
                 ),
                 Err(status) => status,
             }
@@ -160,11 +162,35 @@ pub fn vet(
     scope: CheckScope,
     options: ReadOptions,
 ) -> ExitStatus {
+    vet_with(target, meta_schema, entries, scope, options, false)
+}
+
+/// [`vet`], a schema's every use resolved, transitively: one line per
+/// use follows the `ok:` line, naming the schema it resolved to and
+/// where. With `check_use`, each used schema's tree, read without its
+/// pin, is checked against the pin kdlith.lock records
+/// (`KDLITH-USE005`, a warning).
+pub fn vet_with(
+    target: VetTarget,
+    meta_schema: Option<&Path>,
+    entries: &[&Path],
+    scope: CheckScope,
+    options: ReadOptions,
+    check_use: bool,
+) -> ExitStatus {
     let extensions = definition_extensions();
+    let uses = options.for_uses(entries.first().copied());
     let loaded = match target {
         VetTarget::MetaSchema => load_meta_schema(entries, &extensions, scope),
         VetTarget::Schema => match governing_meta_schema(meta_schema, &extensions) {
-            Ok(governing) => load_schema_with(&governing, entries, &extensions, scope, options),
+            Ok(governing) => load_schema_with_uses(
+                &governing,
+                entries,
+                &extensions,
+                scope,
+                options,
+                UseMode::All,
+            ),
             Err(records) => Err(records),
         },
         VetTarget::Data => {
@@ -174,12 +200,36 @@ pub fn vet(
     };
     match loaded {
         Ok(definition) => {
-            let status = report_all(&definition.notes);
+            let mut notes: Vec<DiagnosticRecord> = definition.notes.clone();
+            if check_use {
+                notes.extend(check_uses(&definition, &uses));
+            }
+            let status = report_all(&notes);
             println!("{}", summary_line(&definition));
+            for (namespace, _, resolved) in resolved_uses(&definition) {
+                println!("{}", use_line(&namespace, resolved));
+            }
             status
         }
         Err(records) => report_all(&records),
     }
+}
+
+/// One resolved use as `vet schema` prints it.
+fn use_line(namespace: &str, resolved: &ResolvedUse) -> String {
+    let used = &resolved.definition;
+    let mut line = format!(
+        "use {namespace}: schema {} version {} at {} via={}",
+        used.name,
+        used.version.as_deref().unwrap_or("-"),
+        resolved.entry.shown(),
+        resolved.entry.via.name(),
+    );
+    if let Some(digest) = &resolved.entry.digest {
+        line.push_str(" digest=");
+        line.push_str(digest);
+    }
+    line
 }
 
 /// The extensions a schema loads under on every verb that reads a
@@ -228,6 +278,8 @@ pub struct DataOptions {
     overlay: Option<PathBuf>,
     overrides: Vec<(String, PathBuf)>,
     store: Option<PathBuf>,
+    lock: Option<PathBuf>,
+    workspace_dirs: Vec<PathBuf>,
     profile: Option<String>,
     profiles: Vec<String>,
     handlers: Vec<String>,
@@ -249,6 +301,8 @@ impl DataOptions {
             overlay: None,
             overrides: Vec::new(),
             store: None,
+            lock: None,
+            workspace_dirs: Vec::new(),
             profile,
             profiles: Vec::new(),
             handlers,
@@ -293,6 +347,16 @@ impl DataOptions {
         self.overlay = overlay;
         self.overrides = overrides;
         self.store = store;
+        self
+    }
+
+    /// The same options reading the kdlith.lock `lock` (else the one
+    /// beside a schema's root document, for its uses) and searching
+    /// `workspace_dirs` for a used schema's checkout.
+    #[must_use]
+    pub fn with_uses(mut self, lock: Option<PathBuf>, workspace_dirs: Vec<PathBuf>) -> Self {
+        self.lock = lock;
+        self.workspace_dirs = workspace_dirs;
         self
     }
 
@@ -444,7 +508,10 @@ impl DataOptions {
         if let Some(store) = &self.store {
             options = options.with_store(store.clone());
         }
-        options
+        if let Some(lock) = &self.lock {
+            options = options.with_lock(lock.clone());
+        }
+        options.with_workspace_dirs(self.workspace_dirs.clone())
     }
 
     /// [`DataOptions::read_options`] for a reading of `entries`: where
