@@ -116,13 +116,32 @@ in the repository.
 
 ### 2.5 WASI blockers
 
-Static survey, to be corrected from the WASI lane's runs. No build for
-`wasm32-wasip1` has run yet, so every `std` claim in the table is from
-the documented behaviour of the target, and the table follows the
-lane's output (decision 9). On that target `canonicalize`,
+Static survey, corrected from the first build and smoke run of the
+WASI lane (decision 9). On `wasm32-wasip1`, `canonicalize`,
 `set_permissions`, thread spawning, and `process::Command` compile and
 fail only at run time, so a build alone finds none of them; the lane
-builds and runs (item F).
+builds and runs (item F). What the first run showed, with item A in
+place:
+
+- The CLI built for the target with no change beyond item A and the
+  code generation feature split (6.25 MB, release, not yet optimised
+  for size).
+- `vet data` with a relative import, run under Node's WASI with the
+  scenario directory preopened as `.`, matched the native run byte for
+  byte, the sources digest included.
+- `--threads` falls back to the single-thread path on the target, and
+  `gen` reports itself unavailable through the CLI's usage error.
+- B7 holds: `fmt` writing a file fails with "Function not implemented"
+  and writes nothing; `fmt --check` works.
+- B5 has a second site: the WASI host's `locate` takes the process's
+  working directory, which wasi-libc emulates from `/`. Relative paths
+  resolve only when the launcher preopens `.`; with `/` preopened they
+  fail to open.
+- B13, new: an absolute path under a `/` preopen prints in shown paths
+  without its leading slash where native prints the relative form, and
+  the sources digest differs. Item B's declared root fixes the base.
+- Not yet exercised: `export` output, and cache and state-directory
+  writes (B8).
 
 The dependencies build for `wasm32-wasip1`: `regex`, `serde`,
 `serde_json`, `sha2`, and `clap`. `rustix` is not a dependency of the
@@ -151,6 +170,7 @@ is harmless on WASI.
 | B10 | `pkg/rs/cli/build.rs`, `schema-kdl/build.rs`                                                     | `cli/build.rs` runs relmap and canonicalizes; `schema-kdl/build.rs` only copies the canonical schema into the output directory | Build scripts run on the host, so not a WASI blocker          | Document; consumers keep git or path pins                                            |
 | B11 | `cli/src/lib.rs` (`args_os`)                                                                     | Command line                                                         | Works under WASI                                                           | None                                                                                 |
 | B12 | `Rc`, `RefCell`, `OnceCell` throughout the engine                                                | Single-threaded design                                               | Fine for WASI; the engine's `Rc` design stays                              | None; the filesystem seam is `Send + Sync` because `--threads` reads on workers (A)  |
+| B13 | `runtime/src/fs/preopen.rs` (`PreopenHost::locate`)                                            | Locates a path lexically from the working directory                  | Absolute paths under a `/` preopen lose their root in shown paths      | Locate from the declared root (B)                                                    |
 
 The CLI also reads files in `resolve.rs`, `read.rs`, `vet.rs`,
 `schema_hint.rs`, and lists a directory in `fmt.rs`; those join B4 on
