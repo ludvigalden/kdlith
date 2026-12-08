@@ -45,15 +45,17 @@ string Url {
 | `url`         | `http://` or `https://` (lowercase only), a host, an optional `:port` of one to five digits up to 65535, then an optional path, `?query`, and `#fragment`; see below  |
 | `http-method` | one of `GET HEAD POST PUT DELETE CONNECT OPTIONS TRACE PATCH`, uppercase                                                                                                |
 | `glob`        | a non-empty glob; see below                                                                                                                                            |
-| `regex`       | text the engine's regular-expression support compiles as written, unanchored (a `pattern` is wrapped `^(?:…)$`, a `regex` value is not); the note carries the compile error. The empty expression compiles |
+| `regex`       | text the engine's regular-expression support (the Rust `regex` crate's syntax) compiles as written, unanchored (a `pattern` is wrapped `^(?:…)$`, a `regex` value is not); the note carries the compile error. The empty expression compiles |
 | `timestamp`   | an RFC 3339 date-time: `YYYY-MM-DDTHH:MM:SS`, an optional `.` and one or more fraction digits, then the offset `Z` or `+hh:mm` / `-hh:mm`; see below                    |
 | `selector`    | a CSS selector in the subset below                                                                                                                                      |
 
 **url.** The host is a name of dot-separated labels (ASCII letters,
 digits, `-`, `_`; no empty label, none starting or ending with `-`,
 one optional trailing dot, so an IPv4 address is a name) or an IPv6
-literal in brackets (hex digits, `:`, `.`, at least two colons; the
-groups are not counted). No user information (`user@`). The path,
+literal in brackets, written as Rust's `Ipv6Addr` parses it (RFC 4291
+text forms, an IPv4 tail included; `[::1]`, `[2001:db8::1]`,
+`[::ffff:192.0.2.1]`). A zone identifier (`%25eth0`) is rejected: a zone
+names an interface of one machine. No user information (`user@`). The path,
 query, and fragment hold ASCII letters and digits, `-._~!$&'()*+,;=:@/`
 (and `?` in the query and fragment), and `%` followed by two hex digits;
 anything else, a space and any non-ASCII text included, is percent-encoded
