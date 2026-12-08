@@ -44,7 +44,7 @@ fn load_listed(args: &ListSchemaArgs) -> Result<Definition, ExitStatus> {
 /// The schema loaded under the options' governing meta-schema with complete
 /// checking, its import locations resolved under the options' root and
 /// sources; a failed load is reported and decides the exit.
-fn load(
+pub(crate) fn load(
     schema: &Path,
     options: &DataOptions,
     extensions: &Extensions,
