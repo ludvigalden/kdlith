@@ -414,8 +414,11 @@ target of a raw node (item D, the primary path).
 only by raw nodes resolves only when validation is asked for: `vet`, or
 a host that validates. `KDLITH-USE001` fires only when resolution is
 required. A generated loader needs a foreign schema's text only for
-typed reuse, and then gets it from the extern crate's own loader, never
-from a copy.
+typed reuse. The generated crate does not carry or load it: the
+extern crate holds the used schema's types, not its text, so the
+consumer supplies the text at run time (a source registration, a lock, or
+an embedded tree), and it must be the text the extern crate was generated
+from; the host's reader checks that (see the as-built list in 7.1).
 
 **Qualified type names.** The type-expression grammar
 (`pkg/rs/engine/src/type_expr.rs`, whose name characters are
@@ -768,9 +771,33 @@ without the foreign crate present when only raw nodes are used.
 - The generated reader's conformance check names a reused type by its
   own name; the declared side renders it unqualified for that
   comparison, and the host's definition keeps `probe.Viewport`.
+- The host crate pins each typed use's namespace and the definition
+  digest it was generated against (the `uses` of its `DECLARATIONS`,
+  emitted only when there are extern crates), and `reader()` compares it
+  with the digest of the used schema resolved at run time: a mismatch is
+  `KDLITH-GEN003` up front, naming the use and both digests. The
+  conformance comparison itself is by own name, so generation refuses,
+  as `has no Rust spelling` (the unspellable-name error), a reused type
+  whose own name is also a declared type's or another used schema's
+  reused type's; the alias would have kept the Rust names apart, but the
+  reader could not tell the two apart.
+- Two namespaces for one used schema (`as=one`, `as=two`) name one
+  crate: the manifest has one dependency line per package, and one crate
+  named at two locations (a workspace member and an `--extern-path`, or
+  two different paths) is refused. The `--extern-path` and
+  `--kdlith-path` strings are TOML-escaped in the manifest, and the
+  crate of an `--extern` is checked as a package name like `--crate`. An
+  `--extern` whose namespace no `use` declares warns on standard error;
+  one for a raw-only use is silent.
+- `--crate-version workspace` without `--kdlith-workspace` is a usage
+  error (exit 2, `KDLITH-CLI001`).
+- A reused type in an inline union fails with its own reason.
+- The `#@ use` digest covers the used source tree as a whole, so an
+  unrelated file added to it moves the digest and `gen --check` reports
+  the manifest changed, though no type did.
 - A reused type inside an inline union is not supported: the union's
   members must be disjoint by value shape, which a foreign type's is
-  not known as here, so generation fails closed.
+  not known as here, so generation fails closed, saying so.
 
 ### 7.2 Item F: the WASI build lane
 

@@ -139,6 +139,25 @@ probe=DIR`. The alias is the namespace in Pascal case followed by the
 type's name. The reader's conformance check accepts the extern type
 under the name the schema writes, `probe.Viewport`.
 
+The extern crate holds the used schema's Rust types, not its text. A
+program that reads with the host's `reader(&definition)` still loads the
+host schema, which names the used schema, so it must supply the used
+schema's text at run time as for any use: a source registration
+(`ReadOptions::with_source`, `--source`), a sources manifest and lock, or
+an embedded tree such as `SourceTree::embedded`. It must be the text the
+extern crate was generated from. The host pins the digest of the
+definition each use resolved to when it was generated, and `reader()`
+compares it with the used schema it is given: another definition is
+refused up front as `KDLITH-GEN003` (`use probe: its reused types were
+generated from definition digest …, and the used schema resolves to
+digest …`), before anything is read. Two uses of one used schema share
+one `[dependencies]` line, and one crate named at two different
+locations is refused. A reused type whose own name is also the name of a
+type the schema declares, or of one another used schema reuses, is
+refused at generation, because the reader compares a reused type by its
+own name. `--extern` for a namespace no `use` declares warns on standard
+error.
+
 Before writing anything, `gen schema` requires the extern crate's own
 manifest to record the used schema as it resolves now: the
 definition's name, version and digest, the digest only when that crate
@@ -148,9 +167,12 @@ was generated with `--record-digest`. A crate found nowhere is
 Regenerate the used schema's crate first, then the host's. A schema
 whose uses are all raw-only or untyped generates exactly as without
 them: no dependency and no `use` line, so it builds with and without
-the used schema's crate present. A used schema's generic type or a type a node binds is already
-`KDLITH-USE006`; a reused type inside an inline `union<…>` is refused by
-generation, which fails closed (`optional<…>`, `list<…>` and `map<…>`
+the used schema's crate present. The manifest's `#@ use` digest covers the used source tree as a whole,
+so an unrelated file added to the tree moves it and `gen --check`
+reports the manifest changed though no type did. A used schema's generic
+type or a type a node binds is already `KDLITH-USE006`; a reused type
+inside an inline `union<…>` is refused by generation with that reason
+(a union's members are told apart by shape) (`optional<…>`, `list<…>` and `map<…>`
 of one generate).
 
 ## Workspace dependencies
