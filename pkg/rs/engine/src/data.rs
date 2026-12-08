@@ -22,7 +22,7 @@ use crate::digest::{bytes_hex, lines_digest};
 use crate::documents::{MAX_DOCUMENT_BYTES, import_failure, read_host_text, read_opened};
 use crate::list::record_identity;
 use crate::locations::{
-    DeclaredLocations, Home, Importer, Opened, Place, SourceTree, Sources, Target,
+    DeclaredLocations, Home, Importer, LocalRoot, Opened, Place, SourceTree, Sources, Target,
 };
 use crate::names::Sym;
 use crate::raw_check::{RawCheck, RawPolicy, RawUse, binds_raw};
@@ -2010,7 +2010,10 @@ impl Reading<'_, '_> {
     /// it binds under, to whoever asked for them.
     fn document(&mut self, id: InvocationId, shown: &str, digest: &str, text: &str) {
         let source = SourceId(u32::try_from(id.index()).unwrap_or(u32::MAX));
-        let place = self.places.get(&id).and_then(document_place);
+        let place = self
+            .places
+            .get(&id)
+            .and_then(|place| document_place(place, &self.sources.root));
         (self.profiling)(&self.selection);
         (self.texts)(text);
         (self.sink)(Item::Document(
@@ -2681,11 +2684,18 @@ fn at_request(record: DiagnosticRecord, shown: &str, request: &ImportRequest) ->
 /// The source directory a placed document is a file of: the local
 /// source or a named one. A definition document read unconfined has no
 /// place a nested reading could take.
-fn document_place(place: &Place) -> Option<kdlith_model::DocumentPlace> {
+/// Where a raw subtree read from this document is anchored: beside it in
+/// the local source or a named one. An entry outside the project root
+/// sits in an ad hoc local source of its own directory, which an
+/// in-memory document cannot be anchored in, so it has none and its
+/// slice's relative locations fail closed, as an unanchored host's do.
+fn document_place(place: &Place, root: &Rc<LocalRoot>) -> Option<kdlith_model::DocumentPlace> {
     let dir = place.relative.rsplit_once('/').map_or("", |(dir, _)| dir);
     match &place.home {
-        Home::Local(_) => Some(kdlith_model::DocumentPlace::new(None, dir)),
+        Home::Local(local) if Rc::ptr_eq(local, root) => {
+            Some(kdlith_model::DocumentPlace::new(None, dir))
+        }
         Home::Named(name) => Some(kdlith_model::DocumentPlace::new(Some(name.clone()), dir)),
-        Home::Unconfined(_) => None,
+        Home::Local(_) | Home::Unconfined(_) => None,
     }
 }

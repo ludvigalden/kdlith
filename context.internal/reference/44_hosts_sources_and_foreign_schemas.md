@@ -622,7 +622,9 @@ worker threads merge), each raw value naming a namespace is read as an
 unbased in-memory `Source` (item B) shown as the host document and
 anchored at the place the reader gave the host document (a local
 directory or a named source's; an unanchored host, `--stdin-unanchored`,
-gives an unanchored slice), with the host's sources, root, lock and
+gives an unanchored slice, and so does an entry outside the project
+root, whose ad hoc source of its own directory no in-memory document can
+be anchored in), with the host's sources, root, lock and
 store, under the binding's profile, and linked under complete scope. The
 used schema compiles once per namespace; each subtree's profile is
 checked against it on its own, an undeclared one being
