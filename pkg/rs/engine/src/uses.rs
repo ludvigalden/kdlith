@@ -502,7 +502,10 @@ fn find(
             }
             match tree.filter(|tree| is_file(tree.as_ref(), &full)) {
                 Some(tree) => {
-                    let pin = matched.as_ref().and_then(|_| sources.host_pin(&name));
+                    let pin = matched
+                        .as_ref()
+                        .and_then(|_| sources.host_pin(&name))
+                        .map(|(pin, _)| pin);
                     let target = format!("${name}");
                     let registration = (!sub.is_empty()).then(|| subtree(&registration, &sub));
                     let entry = entry(
@@ -651,15 +654,23 @@ fn named(
             ORIGIN,
         )]);
     };
+    // A registered tree stands for its repository, as on the module-path
+    // spelling: the lock's pin covers it at the entry's origin path.
+    let (pin, digest_root) = match sources.host_pin(name) {
+        Some((pin, sub)) => (
+            Some(pin),
+            NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root()),
+        ),
+        None => (None, NormPath::root()),
+    };
     let entry = entry(
         name,
         &tree,
         (&rel_path, rel_path.as_str()),
         UseVia::Source,
-        NormPath::root(),
+        digest_root,
         None,
     )?;
-    let pin = sources.host_pin(name);
     let target = format!("${name}");
     if honour_pin && let Some(pin) = &pin {
         check_pin(&entry, name, pin, &target)?;

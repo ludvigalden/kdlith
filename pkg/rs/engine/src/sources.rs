@@ -57,8 +57,9 @@ pub(crate) struct Entry {
     /// Declared by a `kdlith.lock`, not the sources manifest.
     pub(crate) locked: bool,
     /// The pin a `kdlith.lock` declares for the name of a source the
-    /// host registers: what a use reading that source checks it against.
-    host_pin: Option<String>,
+    /// host registers, with the entry's origin `path`: a use reading that
+    /// source checks the registered tree at that path against the pin.
+    host_pin: Option<(String, String)>,
 }
 
 /// An origin source's tree in the store.
@@ -272,7 +273,8 @@ impl Sources {
                             // checked against the lock's pin where a use
                             // reads it.
                             Some(entry) if entry.spot.is_none() => {
-                                entry.host_pin = pinned;
+                                entry.host_pin =
+                                    pinned.map(|pin| (pin, tree.path.clone().unwrap_or_default()));
                                 continue;
                             }
                             Some(entry) if entry.locked => "the source is declared more than once",
@@ -454,8 +456,9 @@ impl Sources {
         self.named.get(name)?.origin.as_ref()?.pinned.clone()
     }
 
-    /// The pin the lock declares for `name`, a source the host registers.
-    pub(crate) fn host_pin(&self, name: &str) -> Option<String> {
+    /// The pin the lock declares for `name`, a source the host
+    /// registers, and the path in the registered tree the pin covers.
+    pub(crate) fn host_pin(&self, name: &str) -> Option<(String, String)> {
         self.named.get(name)?.host_pin.clone()
     }
 

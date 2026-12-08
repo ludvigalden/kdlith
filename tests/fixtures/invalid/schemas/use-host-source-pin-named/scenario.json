@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "The $name/ twin of use-host-source-pin: a $probe/ use of a source the host registers, whose name kdlith.lock pins, is checked against the pin as the module-path spelling is; --source probe holds a tree digesting otherwise, KDLITH-LOC007",
+  "description": "The $name/ twin of use-host-source-pin, over the same layout: --source probe stands for the repository, the lock's pin covers it at the entry's path schema, and a $probe/schema/ use of a tree there that digests otherwise is KDLITH-LOC007, as the module-path spelling is",
   "args": [
     "vet",
     "schema",
