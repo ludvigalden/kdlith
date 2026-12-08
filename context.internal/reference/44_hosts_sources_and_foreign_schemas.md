@@ -135,8 +135,9 @@ now:
   `scenarios.mjs` the same way, with `.` and `/` preopens and with none.
   Streams of a scenario with embedded sources are the native helper's
   run, which the WASI directory run must equal but for the sources
-  digest, and its files are the WASI run's. The exceptions to
-  byte-for-byte are the two below.
+  digest, and its files are the WASI run's alone (the scenario copy is
+  materialized afresh after the native helper's run). The exceptions to
+  byte-for-byte are the three below.
 - `--threads` falls back to the single-thread path on the target, and
   `gen` reports itself unavailable through the CLI's usage error.
 - B5 and B13 (the working directory and shown paths): the launcher
@@ -158,7 +159,11 @@ now:
 - A link that leaves the tree and comes back into it is refused on WASI
   and followed natively (the second exception; decision 5).
 - A trap (a Rust panic) ends the launcher with exit 101 and a message,
-  as a native panic does.
+  as a native panic does; the launcher's own stderr line, `kdlith-wasi:
+  the module trapped: ...`, follows the guest's output and has no native
+  counterpart (the third exception). A module that cannot be loaded
+  (missing or corrupt) is the launcher's failure, not a trap: its own
+  message and exit 2.
 
 The dependencies build for `wasm32-wasip1`: `regex`, `serde`,
 `serde_json`, `sha2`, and `clap`. `rustix` is not a dependency of the
