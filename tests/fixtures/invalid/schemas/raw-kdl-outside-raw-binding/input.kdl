@@ -1,0 +1,5 @@
+schema host version="1" {
+    node check role=record {
+        field flow raw-kdl arg=0
+    }
+}

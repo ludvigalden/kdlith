@@ -116,7 +116,7 @@ pub fn list_types(def: &Definition) -> Vec<TypeEntry> {
 
 fn kind_name(kind: &TypeKind) -> &'static str {
     match kind {
-        TypeKind::Builtin(_) => "builtin",
+        TypeKind::Builtin(_) | TypeKind::RawKdl => "builtin",
         TypeKind::String(_) => "string",
         TypeKind::Enum(_) => "enum",
         TypeKind::Object(_) => "object",

@@ -539,7 +539,7 @@ pub(crate) fn admits_only_strings(
             match &decl.kind {
                 TypeKind::Builtin(builtin) => *builtin == Builtin::String,
                 TypeKind::String(_) | TypeKind::Enum(_) => true,
-                TypeKind::Asset(_) => false,
+                TypeKind::Asset(_) | TypeKind::RawKdl => false,
                 TypeKind::Codec(codec) => admits_only_strings(cx, symbols, &codec.output, next),
                 TypeKind::Union(union) => union
                     .variants
@@ -606,7 +606,7 @@ fn foreign_strings(foreign: &Definition, ty: &TypeExpr, depth: u8) -> bool {
             match &decl.kind {
                 TypeKind::Builtin(builtin) => *builtin == Builtin::String,
                 TypeKind::String(_) | TypeKind::Enum(_) => true,
-                TypeKind::Asset(_) => false,
+                TypeKind::Asset(_) | TypeKind::RawKdl => false,
                 TypeKind::Codec(codec) => foreign_strings(foreign, &codec.output, next),
                 TypeKind::Union(union) => union
                     .variants

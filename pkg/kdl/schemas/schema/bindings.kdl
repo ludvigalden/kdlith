@@ -5,8 +5,8 @@
 // representations in a data document. This document contributes the
 // node declaration with its description and annotation metadata, the
 // roles vocabulary, the binding sources (arguments, properties,
-// children, and entries envelopes), the collision and duplicate-key
-// policies, and per-child cardinality.
+// children, and entries envelopes), the raw subtree binding, the
+// collision and duplicate-key policies, and per-child cardinality.
 //
 // Dispatch is by parent binding, node name, and explicit discriminators,
 // never by trying every schema until one accepts. Bindings are compiled
@@ -53,6 +53,7 @@ schema schema version="0" {
             field root "optional<Bool>"
             field profile "optional<ProfileName>"
             field fields "ordered-map<FieldName, FieldBinding>"
+            field raw "optional<RawBinding>"
             field children "ordered-map<NodeName, ChildRule>"
             field children-groups "ordered-map<NodeGroupName, ChildRule>"
             field effects "list<EffectGroup>"
@@ -172,6 +173,22 @@ schema schema version="0" {
         // leaves its payload a pending typed binding, preserved raw.
         object PathValueBinding {
             field field FieldName
+        }
+
+        // A raw subtree binding: the node's children are not bound. The
+        // text between its children block's braces, exactly as written,
+        // fills the named field, whose type is the built-in raw-kdl (or
+        // optional<raw-kdl>: a node written without a children block
+        // leaves the field absent). type is the field's inline type, as a
+        // field binding's second argument is. schema names a use
+        // namespace whose schema validates the text when a reading asks
+        // for it (vet data); profile names the used schema's profile the
+        // text is read under, by default the used schema's own selection.
+        object RawBinding {
+            field field FieldName
+            field type "optional<TypeExpression>"
+            field schema "optional<NamespaceName>"
+            field profile "optional<ProfileName>"
         }
 
         // A case dispatch: the logical type a node binds as, selected by
@@ -432,6 +449,7 @@ schema schema version="0" {
             }
             duplicate-keys reject
         }
+        field raw child=raw
         field effects {
             from {
                 children effects
@@ -481,6 +499,7 @@ schema schema version="0" {
         children annotation
         children children-group
         children layout max-occurs=1
+        children raw max-occurs=1
     }
 
     // A node declaration's layout rule: `layout width=N content-width=N
@@ -556,6 +575,18 @@ schema schema version="0" {
         children from max-occurs=1
         children collision max-occurs=1
         children duplicate-keys max-occurs=1
+    }
+
+    // A raw subtree binding: `raw FIELD [TYPE]`, with optional `schema NS`
+    // and `profile NAME` children. Only a node declaration carries one; a
+    // case does not.
+    node raw type=RawBinding parent=node {
+        field field arg=0
+        field type arg=1
+        field schema child=schema
+        field profile child=profile
+        children schema max-occurs=1
+        children profile max-occurs=1
     }
 
     // Source nodes appear in a from block and, nested, inside child and

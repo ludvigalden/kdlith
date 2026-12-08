@@ -1,0 +1,13 @@
+change source-input-non-exhaustive {
+    summary "The engine's compile-input SourceInput enum is non-exhaustive"
+    category breaking
+    impact breaking
+    touches "pkg/rs/engine"
+    commit "96caa5c1bb3d220f30861e572de790b3d8ea4477"
+    detail """
+        kdlith_engine's SourceInput, where a binding's field takes its value from, \
+        gains a variant for raw subtrees and is now marked #[non_exhaustive], so \
+        future variants are not breaking.
+        """
+    migration "A match on SourceInput outside kdlith needs a wildcard arm."
+}

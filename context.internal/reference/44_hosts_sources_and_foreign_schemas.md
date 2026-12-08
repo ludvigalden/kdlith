@@ -546,63 +546,107 @@ Effort M to L.
 **Problem.** A host must embed a foreign document, in the foreign
 syntax, and hand it on unmodified, with spans for diagnostics.
 
-**Design.** Raw is a node binding, not a processing role: `Role`
-(`bindings.kdl`) names processing, and structure and role are separate.
-The shape is a built-in field type `raw-kdl` and a node binding `raw`
-that fills a field of that type from the node's children. The binder
-does not bind those children; it records the subtree. The `schema`
-child (a `use` namespace) and the `document` child (the foreign root
-rule, defaulting to the foreign schema's document rule) are new. The
-spelling below is indicative; the item's implementer finalises it with
-fixtures, and this record fixes the shape.
+**Design, as built.** Raw is a node binding, not a processing role:
+`Role` (`bindings.kdl`) names processing, and structure and role are
+separate. The shape is the built-in field type `raw-kdl` and a `raw`
+member of a node declaration that fills a field of that type from the
+declaring node's own children block. The binder does not bind those
+children; it records the text between the block's braces. A host field
+filled from a named child is composed from a node declaration with a raw
+member: the child node declares `raw`, and the parent binds that child
+as usual (ruling A).
 
 ```kdl
-node probe parent=op {
-    raw flow {          // fills field `flow`, of type raw-kdl
-        schema "webprobe"   // optional: a `use` namespace, validated at vet
-        document "webprobe" // the foreign root rule
+node probe role=record parent=op {
+    field name String arg=0
+    raw flow {            // fills field `flow`: raw-kdl, or optional<raw-kdl>
+        schema webprobe   // optional: a `use` namespace, validated by vet data
+        profile strict    // optional: a profile the used schema declares
     }
 }
 ```
 
-The raw value lives in `kdlith-model` as a value variant that carries
-`text: String` (or `Arc<str>`) and its span, so it travels in `Item` and
-`BoundItem` across threads; it holds no `Rc`. The engine's typed API
-exposes a `RawKdl` built from it:
+`raw FIELD [TYPE]` names the field and optionally its inline type; on a
+typed node the field's type comes from the node's object type. The type
+is `raw-kdl`, or `optional<raw-kdl>` when the node may be written without
+a block, and nothing else takes either (`KDLITH-SCH020`). The child that
+selects how the used schema reads the text is `profile`, not `document`
+(ruling B): a used schema's profile is the unit it already selects
+document rules by. One declaration carries at most one raw member; its
+arguments and properties bind as usual, and every construct that binds
+or constrains its children is `KDLITH-RAW001`.
+
+The value is `Value::Raw(Box<RawSubtree>)` in `kdlith-model` (boxed so
+every other value stays small): `text: Arc<str>`, `source`, `span` (a
+`Span`, offsets with lines and columns), the binding's `schema` and
+`profile`, and `validated` (schema, version, digest), set only by a
+validating reading. It holds no `Rc`, so it travels in `Item` across
+threads. The text is sliced from the retained document text between the
+pull parser's `Children` and `End` events, which the binder already
+receives; the nodes inside are numbered (`Disposition::Pass`) but never
+bound, and the reading path builds no lossless tree. The engine's typed
+API exposes `RawKdl`, re-exported from the engine root:
 
 ```rust
-// kdlith-engine, re-exported by generated crates
 pub struct RawKdl {
-    pub text: Arc<str>,  // verbatim KDL of the node's children
-    pub span: ByteSpan,  // in the host document
-    pub origin: Origin,  // typed origin: host document, namespace
-    pub schema: Option<RawSchema>, // namespace, root, digest, when validated
+    pub text: Arc<str>,             // verbatim KDL between the braces
+    pub span: Span,                 // in the host document
+    pub origin: Origin,             // path: host document; namespace: the use namespace
+    pub schema: Option<RawSchema>,  // namespace, schema, version, profile, digest, when validated
+}
+impl RawKdl {
+    pub fn source(&self, home: Option<SourceHome>) -> Source;
+    pub fn rebase(&self, record: DiagnosticRecord) -> DiagnosticRecord;
 }
 ```
 
-The text is the node's children; a variant that would keep the node
-line too is not taken. It is sliced from the
-retained document text by the pull parser's event spans, preserving
-comments and spellings; the reading path does not build the lossless
-tree (`05_workspace_architecture.md`, `43_formatter_contract.md`). The
-roundtrip is exact: the text equals the source slice byte for byte. The
-provenance origin enum (`pkg/rs/model/src/origin.rs`) is not changed;
-`origin` here is the typed origin, which already carries `namespace`.
+`span` is a `Span`, not a `ByteSpan`, because rebasing needs the start's
+line and column; `origin.namespace` holds the binding's use namespace,
+while the host document's own import namespace stays on the enclosing
+item's origin (ruling D). A raw value read back from serialized form, a
+cache line, has an empty host path: the limitation is accepted, since no
+typed reading consumes deserialized items.
 
-**Validation is optional.** With `schema` set and the foreign
-`Definition` loaded (item C), `vet` runs a nested reader over the slice
-as an in-memory `Source` with an offset base, against the `document`
-rule. A foreign diagnostic inside the slice keeps its own code, for
-example `KDLITH-BND001`; its spans are rebased onto host coordinates and
-a note names the foreign schema. Imports inside the slice resolve under
-the foreign schema's own locations rule, relative to the host
-document's directory (item B). A raw node without `schema` is
-unvalidated and costs nothing beyond the slice.
+**Validation is asked for, never implied.** `ReadOptions::with_raw_validation(RawPolicy)`
+(`Off` by default, `Require`, `AllowUnvalidated`) turns it on; `vet data`
+sets `Require` under complete scope, `AllowUnvalidated` under
+`--allow-unvalidated-raw`, and `Off` under `--scope local`. Every other
+verb, typed readers and generated loaders keep the text unread. A `use`
+only raw bindings name is untyped, so a schema load leaves it unresolved;
+the host resolves it for the reading (`kdlith_schema_kdl::with_raw_uses`,
+the same resolver a load runs) and passes the outcome as
+`ReadOptions::with_raw_schema` or `with_raw_unavailable`. A use the
+definition itself resolved (typed, or under `vet schema`) wins. At the
+point bound items reach the caller's sink in document order (after any
+worker threads merge), each raw value naming a namespace is read as an
+unbased in-memory `Source` (item B) shown as the host document and
+anchored at the place the reader gave the host document (a local
+directory or a named source's; an unanchored host, `--stdin-unanchored`,
+gives an unanchored slice, and so does an entry outside the project
+root, whose ad hoc source of its own directory no in-memory document can
+be anchored in), with the host's sources, root, lock and
+store, under the binding's profile, and linked under complete scope. The
+used schema compiles once per namespace; each subtree's profile is
+checked against it on its own, an undeclared one being
+`KDLITH-SCH006` at the text's span on every path. Each kept
+record is then rebased: its offsets shift by the text's start, a position
+on the text's first line continues the host line after the `{`, a later
+line keeps its column (ruling E: a post-pass over records, not a based
+`Source`, whose spans the link stage would re-locate against the slice).
+Every kept record gains the note "in used schema NS, read as schema N
+version V" with the used schema's root document. With no error kept, the
+value records `validated` before it is delivered. A used schema that
+cannot be had is `KDLITH-RAW003` at the text's span (`KDLITH-RAW004`, a
+note, under `AllowUnvalidated`), carrying the first failure's message and
+codes. A raw subtree inside a validated one stays text: the nested
+reading does not validate recursively.
 
-`export` emits `{kind:"raw", text, span}` for the item in NDJSON.
-`kdlith fmt` with a schema emits a raw-bound node byte for byte, its
-lines not reindented even when its parent's indentation changes
-(decision 6; `43_formatter_contract.md`).
+`export` writes the value as every value kind is written,
+`{"kind":"raw","value":{"text":…,"source":…,"span":…}}`, with `schema`,
+`profile` and `validated` where present (ruling C).
+`kdlith fmt` with a schema lays out a raw-bound node's header canonically
+and copies each of its children blocks, real or slashdashed, from `{` to
+`}` byte for byte (decision 6, ruling F; `43_formatter_contract.md`).
 
 **Raw subtree compared with regenerating the foreign types.**
 
@@ -623,10 +667,10 @@ reference to the foreign crate (item E), never as a regenerated copy.
 
 | Code            | Condition                                                                         |
 | --------------- | --------------------------------------------------------------------------------- |
-| `KDLITH-RAW001` | A raw-bound node that also declares child bindings or fields of its own           |
+| `KDLITH-RAW001` | A raw-bound node that also binds or constrains its children                       |
 | `KDLITH-RAW002` | `schema` names no `use` namespace                                                 |
-| `KDLITH-RAW003` | The foreign schema is unavailable at vet (error)                                  |
-| `KDLITH-RAW004` | The foreign schema is unavailable under `--allow-unvalidated-raw` (note)          |
+| `KDLITH-RAW003` | The used schema is unavailable when `vet data` validates (error)                  |
+| `KDLITH-RAW004` | The used schema is unavailable under `--allow-unvalidated-raw` (note)             |
 
 A code's severity is fixed for life, so the error and its note are two
 codes, each with its own fixture. The `RAW` area is new in
@@ -634,7 +678,7 @@ codes, each with its own fixture. The `RAW` area is new in
 
 **Meta-schema change.** `Role` is untouched. The `raw` node-binding
 member, the built-in type name `raw-kdl`, and the `schema` and
-`document` children move the canonical digest and the oracle; they
+`profile` children move the canonical digest and the oracle; they
 regenerate `kdlith-schema-kdl` and follow `90_changing_the_meta_schema.md`.
 The change is additive (decision 1).
 
@@ -864,10 +908,14 @@ stays open to revision through review of this record.
    shape reads differently: a link that leaves the tree and comes back
    into it (`x -> ../tree/file.kdl`) is refused on WASI, where a native
    reading, comparing real paths, follows it.
-6. **`kdlith fmt` with a schema emits a raw-bound node byte for byte.**
-   Its lines are not reindented even when its parent's indentation
-   changes. That keeps the slice safe for hashing and pass-through, and
-   reformatting it would need the foreign schema's layout loaded.
+6. **`kdlith fmt` with a schema lays out a raw-bound node's header
+   canonically and copies its children block from `{` to `}` byte for
+   byte.** The header (name, entries, their order and line breaks) is
+   laid out as any node's; the block's lines are never reindented, even
+   when the node's indentation changes, and a `//` comment after the
+   last entry stays in the header rather than moving onto the `{` line.
+   That keeps the text safe for hashing and pass-through, and
+   reformatting it would need the used schema's layout loaded.
    Schema-less `fmt` cannot know a node is raw and is not covered.
 7. **Serialised definitions (G5) are built only if the first WASI
    startup measurement justifies them.** They add a second source of
@@ -1019,11 +1067,19 @@ neighbours.
   when `vet` validates and the foreign schema is unavailable.
 - `invalid/data/raw-foreign-unavailable-allowed` (negative):
   `KDLITH-RAW004` as a note under `--allow-unvalidated-raw`.
-- `processing/raw/export`: `export` emits `{kind:"raw", text, span}`.
-- `format/raw-verbatim`: `fmt` with a schema leaves the raw slice
-  untouched and `--check` reports no change for it.
+- `processing/raw/export`: `export` writes the `raw` value kind.
+- `processing/raw/scope-local`: `vet data --scope local` validates nothing.
+- `invalid/schemas/raw-field-type-mismatch`,
+  `invalid/schemas/raw-kdl-outside-raw-binding` (negatives):
+  `KDLITH-SCH020` for a raw field of another type and for `raw-kdl`
+  anywhere a raw binding does not fill.
+- `invalid/schemas/raw-unknown-profile` (negative): a profile the
+  resolved used schema lacks, `KDLITH-SCH006`.
+- `format/raw-verbatim`, `format/raw-verbatim-check`: `fmt` with a
+  schema lays out the header and leaves each raw block untouched, and
+  `--check` reports no change for it.
 - `format/raw-verbatim-reindented`: the raw node's parent changes
-  indentation under `fmt`, and the slice's lines are emitted byte for
+  indentation under `fmt`, and the block's lines are emitted byte for
   byte, not reindented.
 
 ### E. Code generation

@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "raw-kdl takes no type arguments: raw-kdl<String> is a type-expression syntax error, KDLITH-DLC007",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

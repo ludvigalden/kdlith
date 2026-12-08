@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "A raw binding's schema must name the namespace of a use the schema declares: probe names none, KDLITH-RAW002",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

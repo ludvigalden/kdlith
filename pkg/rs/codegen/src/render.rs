@@ -243,6 +243,7 @@ pub fn rust_type(
                 "Integer" => "i64".to_owned(),
                 "Decimal" => spelling.engine("Decimal"),
                 "ValueExpr" => spelling.engine("ValueExpr"),
+                "raw-kdl" => spelling.engine("RawKdl"),
                 declared => instances
                     .get(declared)
                     .cloned()
@@ -385,6 +386,7 @@ fn collect_engine_names(expr: &TypeExpr, names: &Names, found: &mut Vec<&'static
         TypeExpr::Named(sym) => match names.resolve(*sym) {
             "ValueExpr" => push("ValueExpr", found),
             "Decimal" => push("Decimal", found),
+            "raw-kdl" => push("RawKdl", found),
             _ => {}
         },
         TypeExpr::Ref(inner) => {

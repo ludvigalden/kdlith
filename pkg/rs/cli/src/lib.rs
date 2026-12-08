@@ -387,6 +387,10 @@ struct VetDataArgs {
     /// resolve to exactly one declaration (complete)
     #[arg(long, value_enum, default_value_t = ScopeArg::Complete)]
     scope: ScopeArg,
+    /// Vet raw subtrees whose used schema is unavailable without
+    /// validating them, noting each
+    #[arg(long = "allow-unvalidated-raw")]
+    allow_unvalidated_raw: bool,
     /// Also write every diagnostic of the run to stdout as one compact
     /// JSON line per record, beside the unchanged stderr text; the exit
     /// is unchanged

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A host document with CRLF line ends rebases a raw subtree's records by bytes: an error on the brace line continues the host line's column after the brace, one on a later line keeps its own column, and each offset counts the carriage returns",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "lib=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

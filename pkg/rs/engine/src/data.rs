@@ -22,9 +22,10 @@ use crate::digest::{bytes_hex, lines_digest};
 use crate::documents::{MAX_DOCUMENT_BYTES, import_failure, read_host_text, read_opened};
 use crate::list::record_identity;
 use crate::locations::{
-    DeclaredLocations, Home, Importer, Opened, Place, SourceTree, Sources, Target,
+    DeclaredLocations, Home, Importer, LocalRoot, Opened, Place, SourceTree, Sources, Target,
 };
 use crate::names::Sym;
+use crate::raw_check::{RawCheck, RawPolicy, RawUse, binds_raw};
 use crate::resolution::{SharedContributionResolver, failure_record, resolve};
 use crate::snapshot_store::{SnapshotLoad, load_snapshot};
 use crate::snapshots::{
@@ -73,6 +74,8 @@ pub struct ReadOptions {
     /// found none, as diagnostics name it.
     lock_beside: Option<String>,
     workspace_dirs: Vec<PathBuf>,
+    raw_policy: RawPolicy,
+    raw_uses: Vec<(String, RawUse)>,
 }
 
 /// The host backing a reading's options name, held as the options are
@@ -181,6 +184,91 @@ impl ReadOptions {
     pub fn with_threads(mut self, threads: usize) -> Self {
         self.threads = Some(threads.max(1));
         self
+    }
+
+    /// Validate each raw subtree whose binding names a used schema by
+    /// reading it with that schema, at the point its item reaches the
+    /// caller; the nested reading's records follow the item, moved to
+    /// host positions. `vet data` asks for it; every other reading keeps
+    /// raw subtrees as text ([`RawPolicy::Off`]).
+    #[must_use]
+    pub fn with_raw_validation(mut self, policy: RawPolicy) -> Self {
+        self.raw_policy = policy;
+        self
+    }
+
+    /// A used schema the host already holds for the raw subtrees naming
+    /// `namespace`, read where the schema's own use did not resolve it;
+    /// `shown` is its root document as a use shows it.
+    #[must_use]
+    pub fn with_raw_schema(
+        mut self,
+        namespace: impl Into<String>,
+        definition: Arc<Definition>,
+        shown: Option<String>,
+    ) -> Self {
+        let namespace = namespace.into();
+        self.raw_uses.retain(|(name, _)| *name != namespace);
+        self.raw_uses
+            .push((namespace, RawUse::Found { definition, shown }));
+        self
+    }
+
+    /// Why the used schema for the raw subtrees naming `namespace`
+    /// could not be had: each of those subtrees is reported
+    /// unavailable with the first record's message.
+    #[must_use]
+    pub fn with_raw_unavailable(
+        mut self,
+        namespace: impl Into<String>,
+        records: Vec<DiagnosticRecord>,
+    ) -> Self {
+        let namespace = namespace.into();
+        self.raw_uses.retain(|(name, _)| *name != namespace);
+        self.raw_uses
+            .push((namespace, RawUse::Unavailable(records)));
+        self
+    }
+
+    /// How the reading treats raw subtrees.
+    pub fn raw_policy(&self) -> RawPolicy {
+        self.raw_policy
+    }
+
+    /// What the host passed for `namespace`'s raw subtrees.
+    pub(crate) fn raw_use(&self, namespace: &str) -> Option<&RawUse> {
+        self.raw_uses
+            .iter()
+            .find(|(name, _)| name == namespace)
+            .map(|(_, used)| used)
+    }
+
+    /// The options a raw subtree's nested reading takes: this reading's
+    /// root, sources, lock, store, overrides, workspace directories and
+    /// backing, under `profile`, with nothing else of its own. Nested
+    /// subtrees inside it stay text.
+    pub(crate) fn for_raw(&self, profile: Option<&str>) -> ReadOptions {
+        ReadOptions {
+            profile: profile.map(str::to_owned),
+            profiles: Vec::new(),
+            sources: self.sources.clone(),
+            root: self.root.clone(),
+            manifest: self.manifest.clone(),
+            overlay: self.overlay.clone(),
+            overrides: self.overrides.clone(),
+            store: self.store.clone(),
+            output_policy: None,
+            max_invocations: self.max_invocations,
+            threads: None,
+            demand: None,
+            host: self.host.clone(),
+            stdin: None,
+            lock: self.lock.clone(),
+            lock_beside: self.lock_beside.clone(),
+            workspace_dirs: self.workspace_dirs.clone(),
+            raw_policy: RawPolicy::Off,
+            raw_uses: Vec::new(),
+        }
     }
 
     /// Register one named source: a location written `$name/PATH`
@@ -1043,6 +1131,29 @@ impl<'d> DataReader<'d> {
         sides: Sides<'_, '_, '_>,
         mode: Mode,
     ) -> Result<Outcome, ReadError> {
+        if options.raw_policy == RawPolicy::Off || !binds_raw(self.def) {
+            return self.read_threaded(entries, options, sink, sides, mode);
+        }
+        let mut check = RawCheck::new(self.def, options);
+        let outcome = {
+            let mut deliver = |item: Item| check.deliver(item, sink);
+            self.read_threaded(entries, options, &mut deliver, sides, mode)
+        };
+        outcome.map(|mut outcome| {
+            outcome.failed |= check.failed;
+            outcome
+        })
+    }
+
+    /// [`DataReader::read_inner`] with raw subtrees kept as text.
+    fn read_threaded(
+        &self,
+        entries: &[EntrySource<'_>],
+        options: &ReadOptions,
+        sink: &mut dyn FnMut(Item),
+        sides: Sides<'_, '_, '_>,
+        mode: Mode,
+    ) -> Result<Outcome, ReadError> {
         let threads = options.threads.unwrap_or(1);
         // A handler or a resolver is the consuming program's code: it
         // runs in document order, on the reading's own thread.
@@ -1863,7 +1974,7 @@ impl Reading<'_, '_> {
         bound: &[Vec<Option<SlotValue>>],
     ) {
         let source = SourceId(u32::try_from(id.index()).unwrap_or(u32::MAX));
-        self.document(source, shown, digest, text);
+        self.document(id, shown, digest, text);
         let mut bound = bound.iter();
         for item in cached {
             if let Some(entering) = &mut self.entering
@@ -1897,11 +2008,18 @@ impl Reading<'_, '_> {
 
     /// Give a document's item, its text first, and the entry selection
     /// it binds under, to whoever asked for them.
-    fn document(&mut self, source: SourceId, shown: &str, digest: &str, text: &str) {
+    fn document(&mut self, id: InvocationId, shown: &str, digest: &str, text: &str) {
+        let source = SourceId(u32::try_from(id.index()).unwrap_or(u32::MAX));
+        let place = self
+            .places
+            .get(&id)
+            .and_then(|place| document_place(place, &self.sources.root));
         (self.profiling)(&self.selection);
         (self.texts)(text);
         (self.sink)(Item::Document(
-            SourceDocument::new(source, shown.to_owned()).with_digest(digest),
+            SourceDocument::new(source, shown.to_owned())
+                .with_digest(digest)
+                .with_place(place),
         ));
     }
 
@@ -2008,7 +2126,7 @@ impl Reading<'_, '_> {
             .get(id)
             .and_then(|i| i.revision)
             .unwrap_or_default();
-        self.document(source, shown, digest, text);
+        self.document(id, shown, digest, text);
         Binding {
             id,
             source,
@@ -2476,6 +2594,9 @@ fn relocate_value(value: &mut kdlith_model::Value, from: SourceId, to: SourceId)
                 relocate_value(&mut entry.value, from, to);
             }
         }
+        kdlith_model::Value::Raw(raw) if raw.source == from => {
+            raw.source = to;
+        }
         _ => {}
     }
 }
@@ -2558,4 +2679,21 @@ fn at_request(record: DiagnosticRecord, shown: &str, request: &ImportRequest) ->
         Some(start.line),
         Some(start.column),
     )
+}
+
+/// Where a raw subtree read from this document is anchored: beside it in
+/// the local source or a named one. An entry outside the project root
+/// sits in an ad hoc local source of its own directory, which an
+/// in-memory document cannot be anchored in, so it has none and its
+/// slice's relative locations fail closed, as an unanchored host's do.
+/// A definition document read unconfined has no place either.
+fn document_place(place: &Place, root: &Rc<LocalRoot>) -> Option<kdlith_model::DocumentPlace> {
+    let dir = place.relative.rsplit_once('/').map_or("", |(dir, _)| dir);
+    match &place.home {
+        Home::Local(local) if Rc::ptr_eq(local, root) => {
+            Some(kdlith_model::DocumentPlace::new(None, dir))
+        }
+        Home::Named(name) => Some(kdlith_model::DocumentPlace::new(Some(name.clone()), dir)),
+        Home::Local(_) | Home::Unconfined(_) => None,
+    }
 }

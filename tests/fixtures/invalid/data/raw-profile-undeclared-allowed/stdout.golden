@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"phone","fields":[{"name":"flow","value":{"kind":"raw","value":{"text":"\n    step \"https://c\"\n","source":0,"span":{"start":{"offset":7,"line":1,"column":8},"end":{"offset":29,"line":3,"column":1}},"schema":"probe","profile":"phone"}},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"diagnostic","data":{"code":"KDLITH-SCH006","severity":"error","source_path":"data.kdl","span":{"start":7,"end":29},"line":1,"col":8,"origin":"data-document","labels":[],"related":[],"correction":"Declare it in a contributing document, or fix the reference","message":"profile phone of used schema probe is not declared"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:d19c357a6407949d4ceb39da8660d008ac9168169e2b3261f5777ddb5740e701","overridden":false}]}}

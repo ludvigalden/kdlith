@@ -15,8 +15,9 @@ use kdlith_engine::{
     NodeInput, OpenWorldInput, ParsedDocument, PathValueInput, ProfileInput, ProviderInput,
     QualifierInput, ReadOptions, ReferenceInput, ResolutionInput, SchemaUses, SequenceInput,
     SlotInput, SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, TypedItem,
-    UseEntry, UseInput, UseMode, ValidatorInput, VariantInput, check_reserved_name_with,
-    compile_meta_schema, compile_meta_schema_input, compile_schema_input_with_uses, root_identity,
+    UseEntry, UseInput, UseMode, UseRequest, UseResolver, ValidatorInput, VariantInput,
+    check_reserved_name_with, compile_meta_schema, compile_meta_schema_input,
+    compile_schema_input_with_uses, root_identity,
 };
 use kdlith_runtime::Repeated;
 
@@ -24,8 +25,8 @@ use crate::processors::{Item, reader};
 use crate::types::{
     AnnotationDef, AssetType, ChildRule, CodecType, Condition, Constraint, DefaultSpec,
     DocumentRule, Effect, EnumType, FieldBinding, LayoutRule, LocationsRule, MapType, MatchRule,
-    NodeDef, NodeGroupDef, ObjectType, ProfileDef, ReferenceDef, ResolutionPolicyDef, SchemaUse,
-    SecretProvider, Source, StringType, UnionType,
+    NodeDef, NodeGroupDef, ObjectType, ProfileDef, RawBinding, ReferenceDef, ResolutionPolicyDef,
+    SchemaUse, SecretProvider, Source, StringType, UnionType,
 };
 
 /// The canonical meta-schema's contributing documents, copied into
@@ -164,6 +165,51 @@ pub fn load_schema_with_uses(
         resolver = resolver.with_root(identity, shown);
     }
     compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
+}
+
+/// `options` with each used schema `definition`'s raw subtrees name and
+/// its load left unresolved (a raw-only use is untyped), resolved as a
+/// load resolves a use from `entries`, or the records saying why not:
+/// what a reading validating raw subtrees reads them with.
+pub fn with_raw_uses(
+    meta_schema: &Definition,
+    entries: &[&Path],
+    extensions: &Extensions,
+    definition: &Definition,
+    options: ReadOptions,
+) -> ReadOptions {
+    let namespaces = kdlith_engine::unresolved_raw_uses(definition);
+    if namespaces.is_empty() {
+        return options;
+    }
+    let first = entries.first().copied();
+    let uses = options.for_uses(first);
+    let gather_use = |entry: &UseEntry, options: &ReadOptions| {
+        gather(
+            meta_schema,
+            Entries::Use(entry),
+            CheckScope::Complete,
+            options.clone(),
+        )
+    };
+    let root = first.map(|first| (root_identity(&uses, first), first.display().to_string()));
+    let mode = UseMode::Referenced;
+    let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
+    if let Some((identity, shown)) = root {
+        resolver = resolver.with_root(identity, shown);
+    }
+    let mut options = options;
+    for namespace in namespaces {
+        let Some(decl) = definition.used(&namespace) else {
+            continue;
+        };
+        let request = UseRequest::new(&namespace, &decl.path, &decl.version);
+        options = match resolver.resolve(&request) {
+            Ok((used, entry)) => options.with_raw_schema(namespace, used, Some(entry.shown())),
+            Err(records) => options.with_raw_unavailable(namespace, records),
+        };
+    }
+    options
 }
 
 /// Load a schema definition as [`load_schema`] does, over documents
@@ -879,6 +925,7 @@ fn node_input(node: NodeDef) -> NodeInput {
             .fields
             .iter()
             .map(|(name, binding)| field_binding(name.as_str().to_owned(), binding))
+            .chain(node.raw.as_ref().map(raw_binding))
             .collect(),
         children: node
             .children
@@ -960,6 +1007,23 @@ fn node_input(node: NodeDef) -> NodeInput {
             })
             .collect(),
         layout: node.layout.as_ref().map(layout_input),
+    }
+}
+
+/// A raw subtree binding, as the field binding of the field its text
+/// fills; it lands after the node's other field bindings.
+fn raw_binding(raw: &RawBinding) -> FieldBindingInput {
+    FieldBindingInput {
+        name: raw.field.as_str().to_owned(),
+        ty: raw.ty.as_ref().map(|ty| ty.as_str().to_owned()),
+        sources: vec![SourceInput::Raw {
+            schema: raw.schema.as_ref().map(|schema| schema.as_str().to_owned()),
+            profile: raw
+                .profile
+                .as_ref()
+                .map(|profile| profile.as_str().to_owned()),
+        }],
+        ..FieldBindingInput::default()
     }
 }
 

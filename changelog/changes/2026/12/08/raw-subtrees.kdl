@@ -1,0 +1,40 @@
+change raw-subtrees {
+    summary "Embed another schema's syntax as a raw subtree, validated against it"
+    category added
+    impact public
+    touches "pkg/rs/diagnostic" "pkg/rs/model" "pkg/rs/parse" "pkg/rs/format" \
+            "pkg/rs/runtime" "pkg/rs/engine" "pkg/rs/schema-kdl" "pkg/rs/codegen" \
+            "pkg/rs/cli" "input:meta-schema" "input:fixtures" "context" "context.internal"
+    commit "8a188ace51c364f0ec763caf257c833f887fdd7b"
+    commit "96caa5c1bb3d220f30861e572de790b3d8ea4477"
+    commit "41280549173f8096bd38995781af14a8bd053e21"
+    commit "b238fe2846e73177fc33a3a1f23bb50bfcc8365c"
+    commit "10ea4b87cdd253cdc65810991aae46177ea75e71"
+    commit "b68295b145dad4e0b4da1b721d1ea5981a572dca"
+    commit "33a1256316248c33910215545ecdce0700a3fde9"
+    commit "8809c7d0b96caf1b860b44066e765eaa8abbf184"
+    commit "7091256d53fbd5848af7a93414c1c5c8b90afd59"
+    commit "2878c712f0ebe723019894e7180ded916c28f01e"
+    commit "61bb6cfca16437aa8ea74b7c5901c97562f2ad61"
+    commit "6f80a9964c15a67e47234220a1d5f3979f7c4116"
+    commit "ff9b1122f0f7b680012086943138af0a04ef2148"
+    commit "4b93a7212c8d2cebcc22d919180837911cd5c82d"
+    commit "b16c29f969571178ac59a12d54e1ab7052faf967"
+    commit "082a7e03f4007c414e7fcc99266c38ed288dd5cc"
+    commit "15b2a86089798d3f68cae67146b94bedb266b79f"
+    commit "eccfc4a1d86e2fb97132306350a2fe3c294916cd"
+    commit "9924acab1fa9c930e1904fd288907f3f1bb7299c"
+    detail """
+        A node may bind its children block raw, as raw FIELD with schema NS and an \
+        optional profile, where NS is a schema the host uses. The field is typed \
+        raw-kdl and holds the block's verbatim text with its span and origin; the \
+        typed reader gives a RawKdl, export writes it as kind raw, and fmt copies the \
+        block byte for byte. vet data reads each subtree against the used schema under \
+        the binding's profile, anchored where its host document was opened, and \
+        reports the nested reading's diagnostics at their places in the host file; \
+        --allow-unvalidated-raw accepts a subtree whose schema is unavailable. New \
+        codes KDLITH-RAW001 to RAW004; an undeclared profile is KDLITH-SCH006 on every \
+        path. The model gains DocumentPlace and SourceDocument a place. The \
+        meta-schema gains the raw binding and the raw-kdl type, which moves its digest.
+        """
+}

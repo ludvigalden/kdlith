@@ -110,6 +110,9 @@ pub struct BindFrame {
     pub(crate) traces: Vec<Trace>,
     /// The child bound last, while no later child has opened.
     pub(crate) last_child: Option<Sibling>,
+    /// A raw-bound node's open children block: the offset just after
+    /// its `{`, where the raw text starts.
+    pub(crate) raw_open: Option<u32>,
 }
 
 /// What a new frame is made of.
@@ -156,6 +159,7 @@ impl BindFrame {
             excluded: 0,
             traces: Vec::new(),
             last_child: None,
+            raw_open: None,
         }
     }
 

@@ -1,0 +1,9 @@
+schema host version="1" {
+    node check role=record {
+        field name String child=name
+        raw flow
+    }
+    node name parent=check {
+        field value String arg=0
+    }
+}

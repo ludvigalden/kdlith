@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "fmt data lays out a raw-bound node's header canonically and copies each of its children blocks, real or slashdashed, from { to } byte for byte: the spacing and indentation inside the block, its block comment and its multi-line string stay as written; a // comment written after the last entry stays a header comment through \\\\ // rather than moving onto the { line, which would put bytes inside the block",
+  "args": [
+    "fmt",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "files": {
+      "input.kdl": "expected.kdl"
+    }
+  }
+}

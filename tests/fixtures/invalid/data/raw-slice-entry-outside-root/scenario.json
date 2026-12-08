@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "A host document outside the project root sits in an ad hoc local source of its own directory, in which an in-memory document cannot be anchored: its raw subtree's relative import fails closed (KDLITH-LOC001) rather than resolving at the project root, where proj/part.kdl would be read in place of the host's neighbour outside/part.kdl",
+  "args": [
+    "vet",
+    "data",
+    "--root",
+    "proj",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "lib=foreign",
+    "outside/ok.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

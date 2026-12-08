@@ -1,0 +1,3 @@
+error[KDLITH-RAW003]: the raw subtree in field body of node pack cannot be validated: used schema lib is unavailable: unknown type Strin
+  --> data.kdl:1:13
+  help: Make the used schema resolvable (register its source, a KDLITH_WORKSPACE_DIRS checkout, or kdlith.lock and the store), or pass --allow-unvalidated-raw to vet without validating it

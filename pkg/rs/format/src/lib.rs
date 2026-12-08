@@ -94,7 +94,7 @@ pub fn format(
     let marks = policy
         .map(|policy| policy.apply(&mut document.block))
         .unwrap_or_default();
-    let mut renderer = render::Renderer::new(options, policy, &marks, source.len());
+    let mut renderer = render::Renderer::new(source, options, policy, &marks);
     renderer.document(&document.block);
     let out = renderer.out;
     let expected = verify::tokens(&document.block);

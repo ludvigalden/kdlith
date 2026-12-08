@@ -1,0 +1,11 @@
+blob   "keep"   \ // the header comment stays in the header
+{
+  size    0x10   1_000
+      /* odd */   path "x"
+    note """
+        two
+        """
+}
+blob   empty    {}
+  blob absent
+/-blob gone {   q   }

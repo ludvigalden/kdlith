@@ -1,0 +1,45 @@
+error[KDLITH-RAW001]: node container-arm keeps its children as raw text in field body, but also declares role=container
+  --> input.kdl:20:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node children-arm keeps its children as raw text in field body, but also declares children rule leaf
+  --> input.kdl:23:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node children-group-arm keeps its children as raw text in field body, but also declares children-group rule things
+  --> input.kdl:27:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node children-source-arm keeps its children as raw text in field body, but also declares field items fed by children leaf
+  --> input.kdl:31:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node entries-arm keeps its children as raw text in field body, but also declares field table fed by entries leaf
+  --> input.kdl:41:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node case-arm keeps its children as raw text in field body, but also declares children rule leaf in case kind=String("a")
+  --> input.kdl:49:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node descendants-arm keeps its children as raw text in field body, but also declares descendants rule leaf
+  --> input.kdl:58:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node sequence-arm keeps its children as raw text in field body, but also declares a sequence
+  --> input.kdl:62:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node exactly-one-arm keeps its children as raw text in field body, but also declares an exactly-one group
+  --> input.kdl:68:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node child-group-arm keeps its children as raw text in field body, but also declares field one fed by child-group things
+  --> input.kdl:72:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node expand-arm keeps its children as raw text in field body, but also declares field items fed by expand Kv
+  --> input.kdl:80:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-RAW001]: node path-arm keeps its children as raw text in field body, but also declares value-from-path
+  --> input.kdl:88:5
+  help: Remove the child bindings, or give the raw text a node of its own and bind that node as a child
+error[KDLITH-SCH005]: node sequence-arm: sequence names leaf, which is not a permitted child
+  --> input.kdl:62:5
+  help: Bind every argument, property, and child exactly once and consistently
+error[KDLITH-SCH005]: node exactly-one-arm: exactly-one names leaf, which is not a permitted child
+  --> input.kdl:68:5
+  help: Bind every argument, property, and child exactly once and consistently
+error[KDLITH-SCH005]: node exactly-one-arm: exactly-one names other, which is not a permitted child
+  --> input.kdl:68:5
+  help: Bind every argument, property, and child exactly once and consistently

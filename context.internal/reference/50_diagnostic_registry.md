@@ -114,4 +114,11 @@ forms reuse `BND003`/`BND004`, an unknown namespace or foreign name
 `SCH001`, a use path leaving its tree `LOC002` (on both spellings: one
 code for one rejected construct), and the lock's refusals
 `LOC005`–`LOC007`. `GEN012` joins
-with them for a typed use a generated crate cannot carry yet.
+with them for a typed use a generated crate cannot carry yet. The `RAW` area joins with raw subtrees:
+`RAW001` (a raw-bound declaration that also binds or constrains its
+children), `RAW002` (a raw binding naming no use), `RAW003` (a used
+schema `vet data` cannot have) and `RAW004` (the same under
+`--allow-unvalidated-raw`, a note and so a code of its own). The type of
+a raw field and `raw-kdl` used anywhere else reuse `SCH020`, a profile
+the used schema lacks `SCH006`; a subtree that does not conform reports
+the used schema's own codes at host positions.

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "Once vet schema resolves the use a raw binding names, the binding's profile must be one the used schema declares: probe declares no profile strict, KDLITH-SCH006",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=foreign",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

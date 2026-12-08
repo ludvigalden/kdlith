@@ -124,6 +124,8 @@ pub struct Entry<'src> {
 pub struct Children<'src> {
     pub slashdash: bool,
     pub block: Block<'src>,
+    /// From the block's `{` to just after its `}`.
+    pub span: ByteSpan,
 }
 
 /// A value with the way it was spelled.
@@ -531,6 +533,7 @@ impl<'src> Builder<'src> {
                 parts.push(Part::Children(Children {
                     slashdash: entry_slashdash,
                     block,
+                    span: ByteSpan::new(offset(at), offset(self.scan.at())),
                 }));
                 entries = false;
                 ended |= !entry_slashdash;

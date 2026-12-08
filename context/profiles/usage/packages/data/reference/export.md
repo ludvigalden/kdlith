@@ -39,6 +39,14 @@ An asset field exports as the `asset` value kind,
 `digest` where its type records one; its origin is the literal
 spelling's site.
 
+## Raw values
+
+A raw field exports as the `raw` value kind,
+`{"kind":"raw","value":{"text":…,"source":…,"span":…}}`, with the
+binding's `schema` and `profile` where it names them and `validated`
+(the used schema's name, version and digest) when a validating reading
+read the text with it. Export never validates.
+
 ## Sensitivity
 
 An explicit output policy decides how sensitive fields are emitted —

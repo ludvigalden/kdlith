@@ -14,7 +14,13 @@ type as they arrive. An entries envelope consumes its key argument
 once; a repeated key under `duplicate-keys reject` and a second
 source under `collision reject` are rejected. A union value is kept
 under the name of the node that spelled its variant; a value whose
-type is a codec decodes through it as it arrives.
+type is a codec decodes through it as it arrives. A node whose
+declaration has a raw member binds its arguments and properties as
+usual, while its children block is kept as text: the binder slices the
+retained document between the block's `Children` and `End` events, passes
+every node inside (`Disposition::Pass`: numbered, never bound) and
+supplies the text, with its span, through the raw field's bind at the
+node's close; a block-less node leaves the field absent.
 
 An entries envelope's key decodes against its map's key type: a
 string-keyed entry keys by the decoded string, a reference-typed key

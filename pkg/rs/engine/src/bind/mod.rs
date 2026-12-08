@@ -238,6 +238,8 @@ pub struct Binder<'d, 's> {
     tables: &'d Tables,
     decoder: &'d Decoder,
     path: String,
+    /// The document text, which a raw subtree is sliced from.
+    text: &'s str,
     locator: Locator<'s>,
     source: SourceId,
     root: ScopeState,
@@ -394,6 +396,7 @@ impl<'d, 's> Binder<'d, 's> {
             tables: &runtime.tables,
             decoder: &runtime.decoder,
             path: path.into(),
+            text,
             locator: Locator::new(text),
             source,
             root,
@@ -853,6 +856,31 @@ impl<'d, 's> Binder<'d, 's> {
                 .map(|element| Value::List(vec![element])),
             _ => self.check_as(cx, Some(ty), what, value, span, how),
         }
+    }
+
+    /// Supply a raw-bound node's raw field with the text strictly
+    /// between its children block's braces, at that span: the event
+    /// closing the node is the block's `}`.
+    fn raw(&mut self, cx: &mut Cx<'_>, frame: &mut BindFrame, open: u32) {
+        let Kind::Declared { decl, .. } = frame.kind else {
+            return;
+        };
+        let Some(raw) = self.tables.decls[decl.index()].raw.clone() else {
+            return;
+        };
+        let close = cx.span().start.max(open);
+        let Some(text) = self.text.get(open as usize..close as usize) else {
+            return;
+        };
+        let span = ByteSpan::new(open, close);
+        let subtree = kdlith_model::RawSubtree::new(
+            std::sync::Arc::from(text),
+            self.source,
+            self.locator.locate(span),
+            self.path.clone(),
+        )
+        .with_schema(raw.schema, raw.profile);
+        self.take(cx, frame, raw.bind, Value::Raw(Box::new(subtree)), span);
     }
 
     /// Decode one scalar of a node's syntax and hand it to its field.
@@ -3564,6 +3592,14 @@ impl<'s> Processor for Binder<'_, 's> {
         mut parent: Option<&mut BindFrame>,
         node: NodeStart<'s>,
     ) -> Disposition<BindFrame> {
+        // A raw-bound node's children are its text, never bound: each is
+        // passed over, numbered as binding it would number it.
+        if parent
+            .as_ref()
+            .is_some_and(|frame| frame.raw_open.is_some())
+        {
+            return Disposition::Pass;
+        }
         let span = cx.span();
         let mark = self.errors;
         let def = self.def;
@@ -3889,6 +3925,9 @@ impl<'s> Processor for Binder<'_, 's> {
         let Kind::Declared { decl, .. } = frame.kind else {
             return;
         };
+        if has_children && self.tables.decls[decl.index()].raw.is_some() {
+            frame.raw_open = Some(cx.span().end);
+        }
         let def = self.def;
         let Some(plan) = def.plan.node(decl).filter(|_| has_children) else {
             return;
@@ -3909,9 +3948,12 @@ impl<'s> Processor for Binder<'_, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         parent: Option<&mut BindFrame>,
-        frame: BindFrame,
+        mut frame: BindFrame,
         following: &mut FollowingEffects<'_>,
     ) -> Completion {
+        if let Some(open) = frame.raw_open.take() {
+            self.raw(cx, &mut frame, open);
+        }
         self.close_frame(cx, parent, frame, Some(following))
     }
 

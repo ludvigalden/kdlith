@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"plain","fields":[{"name":"flow","value":{"kind":"raw","value":{"text":"\n    step \"https://b\"\n","source":0,"span":{"start":{"offset":7,"line":1,"column":8},"end":{"offset":29,"line":3,"column":1}},"schema":"probe","validated":{"schema":"probe","version":"0","digest":"c5bf1b2fe02a1aa5"}}},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"tablet","fields":[{"name":"flow","value":{"kind":"raw","value":{"text":"\n    tap \"https://a\"\n","source":0,"span":{"start":{"offset":39,"line":4,"column":9},"end":{"offset":60,"line":6,"column":1}},"schema":"probe","profile":"tablet","validated":{"schema":"probe","version":"0","digest":"c5bf1b2fe02a1aa5"}}},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:647f21a35d077dbe74fe8f16726e994ca946c05c37c2c56cbde7bf60028d770b","overridden":false}]}}

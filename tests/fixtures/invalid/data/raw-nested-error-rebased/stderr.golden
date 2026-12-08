@@ -1,0 +1,9 @@
+error[KDLITH-BND003]: step.url expects Url, found string "nope"
+  --> data.kdl:1:19
+  note: in used schema probe, read as schema probe version 0 ($probe/probe.kdl)
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node stp under the document root
+  --> data.kdl:2:5
+  note: did you mean step? (data.kdl:2:5)
+  note: in used schema probe, read as schema probe version 0 ($probe/probe.kdl)
+  help: Remove the node or use one the schema binds here

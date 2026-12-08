@@ -152,6 +152,12 @@ impl Rules<'_> {
             rule.order = order(Some(layout));
         }
         self.ranks(decl, &mut rule);
+        rule.raw = fields(decl).any(|field| {
+            field
+                .sources
+                .iter()
+                .any(|source| matches!(source, FieldSource::Raw { .. }))
+        });
         let mut nested = Vec::new();
         let owner = rule.name.clone();
         for field in fields(decl) {

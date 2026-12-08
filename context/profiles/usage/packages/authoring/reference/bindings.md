@@ -262,6 +262,47 @@ strings, and no `value` block may sit beside it (`KDLITH-DLC005`); a
 path-typed value is never a reference and never enters the link
 stage.
 
+## Raw subtrees
+
+A `raw FIELD [TYPE]` member keeps the node's own children block as
+text instead of binding it: the field holds the block's verbatim KDL
+between its braces, byte for byte (comments, slashdashed nodes and
+string spellings included), with its span in the host document. The
+field's type is the built-in `raw-kdl`, or `optional<raw-kdl>` when the
+node may be written without a block; no other field takes either type
+(`KDLITH-SCH020`). `schema NS` names the use whose schema the text is
+written in, and `profile P` a profile that schema declares
+(`KDLITH-RAW002` for a namespace no use declares, `KDLITH-SCH006` for a
+profile the used schema lacks):
+
+```kdl
+schema host version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    node check role=record {
+        field name String arg=0
+        raw flow {
+            schema probe
+        }
+    }
+}
+```
+
+```kdl
+check home {
+    step "https://example.com"
+}
+```
+
+The node's arguments and properties bind as usual; its children are
+never bound by the host, so a declaration with a raw member may not also
+bind or constrain them (children rules, a field fed by a child,
+`children`, `entries`, `expand` or group sources, descendants, a
+sequence, `value-from-path`, or `role=container`: `KDLITH-RAW001`). To
+keep only part of a node's children as text, give the text a node of its
+own and bind that node as a child. A `use` only a raw binding names is
+untyped, so loading the schema never reads the used schema. Only `vet
+data` reads the text with it (see the data verbs).
+
 ## Include expansion
 
 An `include NAME` child splices the entries of the named keyed member

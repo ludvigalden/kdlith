@@ -1,0 +1,78 @@
+{
+  "heavy": true,
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "The raw subtree generation fixture: gen schema generates a schema whose records keep a node's children as raw text (one binding naming a use no type expression names, one naming none, the second optional) twice into two scratch trees the harness requires byte-identical, and the generated crate, whose raw fields are typed RawKdl and which names no type of the used schema, compiles inside a scratch workspace materialized from this scenario's committed template without the used schema's text. The exercise crate depends on the generated crate alone and reads one document: each raw field holds the block's verbatim text with its span in the host document and the binding's use namespace on its origin, unvalidated, and a node written without a block leaves the optional field absent",
+  "form": "schema",
+  "entrypoint": "inputs/host.kdl",
+  "crate": "raw-proc",
+  "steps": [
+    {
+      "generate": {
+        "out": "ws/rs/raw-proc",
+        "args": [
+          "--kdlith-path",
+          ".."
+        ]
+      }
+    },
+    {
+      "generate": {
+        "out": "gen-again",
+        "args": [
+          "--kdlith-path",
+          ".."
+        ]
+      }
+    },
+    {
+      "determinism": [
+        "ws/rs/raw-proc",
+        "gen-again"
+      ]
+    },
+    {
+      "compile": {
+        "workspace": "ws",
+        "copy": {
+          "crates": [
+            "diagnostic",
+            "engine",
+            "model",
+            "parse",
+            "runtime",
+            "schema-kdl"
+          ],
+          "documents": [
+            "schemas/schema"
+          ]
+        },
+        "command": [
+          "cargo",
+          "build",
+          "--offline",
+          "--manifest-path",
+          "ws/rs/raw-proc/Cargo.toml"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "cargo",
+          "run",
+          "--offline",
+          "--quiet",
+          "--manifest-path",
+          "ws/rs/exercise/Cargo.toml",
+          "--",
+          "inputs/host.kdl",
+          "inputs/data.kdl"
+        ],
+        "stdout-contains": [
+          "failed=false\nflow home text=\"\\n    step \\\"https://example.com\\\"\\n\" at 1:12..3:1 in inputs/data.kdl schema=Some(\"probe\") validated=false\nnote text=\" free text \" offsets=51..62 schema=None\nnote absent\n"
+        ]
+      }
+    }
+  ]
+}

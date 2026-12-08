@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "A host document read from standard input with --stdin-unanchored belongs to no source, and so does its raw subtree: the slice's relative import fails closed (KDLITH-LOC001) as the host's own would, never reaching the project root's part.kdl",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "lib=foreign",
+    "--stdin-unanchored",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

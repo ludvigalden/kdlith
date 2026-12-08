@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "--allow-unvalidated-raw covers only a used schema that cannot be had: a profile the used schema does not declare stays the error KDLITH-SCH006, never the note KDLITH-RAW004",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "--allow-unvalidated-raw",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

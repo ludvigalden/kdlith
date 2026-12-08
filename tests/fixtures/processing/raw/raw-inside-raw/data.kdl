@@ -1,0 +1,6 @@
+pack outer {
+    part one
+    note {
+        pack inner { anything at all }
+    }
+}

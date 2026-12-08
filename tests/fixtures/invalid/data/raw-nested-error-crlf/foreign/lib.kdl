@@ -1,0 +1,16 @@
+schema lib version="0" {
+    types {
+        object Part {
+            field id String
+        }
+    }
+    node part role=record type=Part {
+        field id arg=0
+    }
+    node note role=record {
+        raw text
+    }
+    node include role=source-import {
+        field path String arg=0
+    }
+}

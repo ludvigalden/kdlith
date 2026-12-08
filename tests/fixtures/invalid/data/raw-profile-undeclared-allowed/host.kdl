@@ -1,0 +1,20 @@
+schema host version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    node tablet role=record {
+        raw flow {
+            schema probe
+            profile tablet
+        }
+    }
+    node plain role=record {
+        raw flow {
+            schema probe
+        }
+    }
+    node phone role=record {
+        raw flow {
+            schema probe
+            profile phone
+        }
+    }
+}

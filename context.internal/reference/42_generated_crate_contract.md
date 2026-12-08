@@ -4,7 +4,9 @@
 types and enum members or union variants in Pascal case, field keys
 in snake case (a Rust keyword as a raw identifier, `type` as `ty`),
 and each contributing document as a module named after its file stem.
-A field's type imports every engine item it spells at any depth. The
+A field's type imports every engine item it spells at any depth. A field a raw binding fills is `::kdlith_engine::RawKdl` (or
+`Option<RawKdl>`), imported only by a crate that has one, so no other
+crate's bytes move; the crate needs no crate of the used schema. The
 meta-schema admits names Rust cannot spell, so generation checks them
 before writing anything and fails closed, naming the name and the
 reason, when: a member, variant, or field key is no Rust identifier;

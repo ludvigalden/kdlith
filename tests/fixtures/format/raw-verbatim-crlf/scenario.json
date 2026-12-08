@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "fmt data on a document with CRLF line ends writes LF everywhere but inside a raw block, which it copies byte for byte with its carriage returns: the header and every other line end in LF, the block's lines keep CRLF, and formatting the result again changes nothing",
+  "args": [
+    "fmt",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "files": {
+      "input.kdl": "expected.kdl"
+    }
+  }
+}

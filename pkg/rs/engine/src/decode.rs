@@ -380,6 +380,8 @@ impl Decoder {
                 Asset::written(names.resolve(decl.name), text.clone(), (at.site)()),
             ))),
             (TypeKind::Asset(_), Value::Asset(_)) => Some(Decoded::Same),
+            // Only a raw binding fills raw-kdl, with the slice it took.
+            (TypeKind::RawKdl, Value::Raw(_)) => Some(Decoded::Same),
             // Object, union, and map values are bound from node structure,
             // which the binding already checked field by field.
             (TypeKind::Object(_) | TypeKind::Union(_) | TypeKind::Map(_), Value::Map(_)) => {
@@ -643,6 +645,7 @@ pub(crate) fn found(value: &Value) -> String {
         Value::Map(_) => "a node with fields".to_owned(),
         Value::Reference(reference) => format!("reference {:?}", reference.written),
         Value::Asset(asset) => format!("asset {:?}", asset.location),
+        Value::Raw(raw) => format!("raw KDL ({} bytes)", raw.text.len()),
         _ => "an unsupported value".to_owned(),
     }
 }

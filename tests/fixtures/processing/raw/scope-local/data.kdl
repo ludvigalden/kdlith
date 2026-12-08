@@ -1,0 +1,3 @@
+check home {
+    step "https://example.com"
+}

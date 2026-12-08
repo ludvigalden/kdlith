@@ -183,6 +183,20 @@ the document is `KDLITH-IMP002` (`stdin-anchored-cycle`).
 source, whose imports fail closed. `invalid/data/stdin-escape` and
 `invalid/data/stdin-home-missing` pin `KDLITH-LOC002` and `KDLITH-LOC012`.
 
+`processing/raw/` holds the raw subtree scenarios: a raw-bound node's
+children block binds as its verbatim text with its span (`roundtrip`), export
+writes it as the `raw` value kind (`export`), `vet data` validates it with the
+used schema its binding names (`validated-ok`, an embedded-equivalence pair)
+and validates nothing under `--scope local` (`scope-local`); each subtree's own
+profile selects its reading (`profile-per-subtree-*`), the reading is anchored
+at the host document's place (`slice-import-*`), and a raw subtree inside one
+stays text (`raw-inside-raw`). The
+negatives are `invalid/data/raw-*` (the used schema's own codes at host
+positions, `KDLITH-RAW003`, and the note `KDLITH-RAW004` under
+`--allow-unvalidated-raw`) and `invalid/schemas/raw-*`; `format/raw-verbatim*`
+pins that `fmt` copies each raw block byte for byte, and
+`codegen/gen-schema-raw-only` that a generated crate types the field `RawKdl`.
+
 `processing/fs/` holds the filesystem-backing scenarios:
 `identity-named` pins that a document's identity is its tree's, so a
 cycle and a repeat inside a named source are diagnosed through any

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A raw subtree that does not conform to its used schema fails vet data with the used schema's own codes (KDLITH-BND003 for a value outside its string type, KDLITH-BND001 for a node it does not bind), each placed at its host position: on the brace line the column continues after the brace, on a later line it is the line's own, and a note names the used schema and its root document; the raw value records no validation",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

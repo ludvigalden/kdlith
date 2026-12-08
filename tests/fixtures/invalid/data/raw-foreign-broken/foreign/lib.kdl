@@ -1,0 +1,5 @@
+schema lib version="0" {
+    node part role=record {
+        field id Strin arg=0
+    }
+}

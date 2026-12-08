@@ -239,6 +239,30 @@ pub struct SourceDocument {
     /// form.
     #[serde(skip)]
     pub digest: Option<String>,
+    /// Where the document sits in a source, when it does; not part of
+    /// the item's serialized form. A document held in memory without an
+    /// anchor sits nowhere.
+    #[serde(skip)]
+    pub place: Option<DocumentPlace>,
+}
+
+/// The directory of a source a document is a file of: the named source
+/// `source`, or the local source when it is `None`, and the directory's
+/// `/`-separated path under that source's root (empty for the root).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DocumentPlace {
+    pub source: Option<String>,
+    pub dir: String,
+}
+
+impl DocumentPlace {
+    pub fn new(source: Option<String>, dir: impl Into<String>) -> Self {
+        Self {
+            source,
+            dir: dir.into(),
+        }
+    }
 }
 
 impl SourceDocument {
@@ -247,7 +271,15 @@ impl SourceDocument {
             source,
             path: path.into(),
             digest: None,
+            place: None,
         }
+    }
+
+    /// The document sitting at `place`.
+    #[must_use]
+    pub fn with_place(mut self, place: Option<DocumentPlace>) -> Self {
+        self.place = place;
+        self
     }
 
     /// The document with the digest of the revision it was read at.

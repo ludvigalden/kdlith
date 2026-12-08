@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "A node declaration whose children a raw binding keeps as text may not also bind them: a field fed by a child beside the raw binding is KDLITH-RAW001",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

@@ -1,0 +1,9 @@
+error[KDLITH-BND003]: part.id expects String, found number 1
+  --> data.kdl:1:18
+  note: in used schema lib, read as schema lib version 0 ($lib/lib.kdl)
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node prt under the document root
+  --> data.kdl:2:5
+  note: did you mean part? (data.kdl:2:5)
+  note: in used schema lib, read as schema lib version 0 ($lib/lib.kdl)
+  help: Remove the node or use one the schema binds here

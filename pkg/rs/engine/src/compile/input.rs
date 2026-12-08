@@ -318,6 +318,7 @@ pub struct FieldBindingInput {
 /// Where a field's value comes from; shorthand spellings and `from`
 /// blocks arrive as the same sources.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum SourceInput {
     Argument(u64),
     Args,
@@ -369,6 +370,13 @@ pub enum SourceInput {
     /// A parent-derived source: the enclosing node's field.
     Parent {
         field: String,
+    },
+    /// A raw subtree binding (`raw FIELD`): the verbatim text of the
+    /// node's children block, validated by the use namespace `schema`
+    /// under its profile `profile` when a reading asks.
+    Raw {
+        schema: Option<String>,
+        profile: Option<String>,
     },
 }
 

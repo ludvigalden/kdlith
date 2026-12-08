@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data cannot validate a raw subtree whose used schema does not resolve (no source probe is registered): KDLITH-RAW003 at the raw text's span, carrying the resolution's own message, with its code among the related ones",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

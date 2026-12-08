@@ -1,0 +1,93 @@
+schema arms version="1" {
+    types {
+        object Kv {
+            field v String
+        }
+        object Cased {
+            field kind String
+            field body "optional<raw-kdl>"
+        }
+    }
+    group things leaf
+    node leaf type=Kv {
+        parents children-arm children-group-arm entries-arm case-arm descendants-arm sequence-arm exactly-one-arm child-group-arm
+        field v arg=1
+    }
+    node other {
+        parents exactly-one-arm
+        field v String arg=0
+    }
+    node container-arm role=container {
+        raw body
+    }
+    node children-arm {
+        raw body
+        children leaf
+    }
+    node children-group-arm {
+        raw body
+        children-group things
+    }
+    node children-source-arm {
+        field items "list<String>" {
+            from {
+                children leaf {
+                    args
+                }
+            }
+        }
+        raw body
+    }
+    node entries-arm {
+        field table "map<String, Kv>" {
+            from {
+                entries leaf key="arg(0)" value=Kv
+            }
+        }
+        raw body
+    }
+    node case-arm type=Cased {
+        field kind property=kind
+        raw body
+        cases {
+            case property=kind equals=a type=Cased {
+                children leaf
+            }
+        }
+    }
+    node descendants-arm {
+        raw body
+        descendants leaf max-occurs=1
+    }
+    node sequence-arm {
+        raw body
+        sequence {
+            step leaf
+        }
+    }
+    node exactly-one-arm {
+        raw body
+        exactly-one leaf other
+    }
+    node child-group-arm {
+        field one String {
+            from {
+                child-group things
+            }
+        }
+        raw body
+    }
+    node expand-arm {
+        field items "list<Kv>" {
+            from {
+                expand target=Kv member=v
+            }
+        }
+        raw body
+    }
+    node path-arm type=Cased {
+        field kind arg=0
+        raw body
+        value-from-path field=kind
+    }
+}

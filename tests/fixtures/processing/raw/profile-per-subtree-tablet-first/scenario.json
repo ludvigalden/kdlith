@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Each raw subtree is read under its own binding's profile, whichever comes first: tablet's text binds tap, a node only the tablet profile admits, and plain's binds under the used schema's default profile; both are validated (twin of processing/raw/profile-per-subtree-plain-first, the other order)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

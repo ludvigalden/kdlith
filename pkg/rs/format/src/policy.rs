@@ -95,6 +95,10 @@ pub struct NodeRule {
     pub args: Vec<ValueRule>,
     pub rest: ValueRule,
     pub properties: HashMap<String, ValueRule>,
+    /// The node's children are a raw subtree its schema keeps as text:
+    /// every children block is written byte for byte, and no rule
+    /// reaches inside it.
+    pub raw: bool,
 }
 
 impl NodeRule {
@@ -174,6 +178,11 @@ impl Policy {
             .map(RuleId)
     }
 
+    /// Whether the rule keeps its node's children as raw text.
+    pub(crate) fn raw(&self, rule: RuleId) -> bool {
+        self.rules[rule.0].raw
+    }
+
     pub(crate) fn limits(&self, rule: RuleId, inherited: Limits) -> Limits {
         let rule = &self.rules[rule.0];
         Limits {
@@ -210,6 +219,9 @@ impl Policy {
             let order = rule.and_then(|rule| rule.order).unwrap_or(order);
             if let Some(rule) = rule {
                 rule.apply(node, order, marks);
+            }
+            if rule.is_some_and(|rule| rule.raw) {
+                continue;
             }
             for part in &mut node.parts {
                 if let Part::Children(children) = part {

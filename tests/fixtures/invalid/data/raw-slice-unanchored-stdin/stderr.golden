@@ -1,0 +1,4 @@
+error[KDLITH-LOC001]: location part.kdl does not resolve: a document held in memory belongs to no source; name one with $name/
+  --> -:2:5
+  note: in used schema lib, read as schema lib version 0 ($lib/lib.kdl)
+  help: Point the location at an existing document, or allow an empty match in the locations rule

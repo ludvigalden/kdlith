@@ -42,6 +42,14 @@ and links nothing, so it requires `--emit TYPE` and `--scope local`;
 without either it is `KDLITH-CLI001`. Every data verb takes
 `--threads N`.
 
+`vet data` under complete scope reads each raw subtree whose binding
+names a used schema with that schema, resolving the use as `vet schema`
+would: the used schema's own codes are reported at host positions with
+a note naming it, and a subtree that conforms records what validated it.
+A used schema that cannot be resolved is `KDLITH-RAW003`;
+`--allow-unvalidated-raw` makes it the note `KDLITH-RAW004`, and
+`--scope local` validates nothing. No other verb validates raw subtrees.
+
 `read data` reads the last entry document and prints one record
 identified by `--record`; earlier entries bind so imports and
 numbering match. `--state DIR` restores the record from a snapshot

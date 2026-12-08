@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --scope local resolves no use, so it reads no raw subtree with its used schema: the unresolvable use is neither validated nor reported",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--scope",
+    "local",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

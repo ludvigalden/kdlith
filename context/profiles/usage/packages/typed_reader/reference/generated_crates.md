@@ -160,6 +160,28 @@ The variables apply to that one command, and the checkout must hold
 the pinned commit. Once a lock file resolved with the patch exists, the
 origin is not needed again.
 
+## Raw fields
+
+A field a raw binding fills generates as `kdlith_engine::RawKdl`
+(`Option<RawKdl>` under `optional<raw-kdl>`), and the crate needs no
+crate of the used schema. `RawKdl` holds the block's verbatim `text`, its
+`span` in the host document (offsets, lines and columns), an `origin`
+whose `path` is the host document and whose `namespace` is the binding's
+use namespace, and `schema`, set only when a validating reading read the
+text with the used schema. To read the text with that schema's own
+generated crate, pass `raw.source(home)` (an in-memory document shown as
+the host document) to its reader, and move each record it reports to
+host positions with `raw.rebase(record)`. A generated reader never
+validates raw text itself: `ReadOptions::with_raw_validation` asks for
+it.
+
+Serialized, a `RawKdl` is the value of the export's `raw` kind: its
+`text`, its `span`, and `schema` when a validating reading set it.
+The `origin` is not written, since the record's own provenance names
+the host document, and neither is the binding's namespace or profile:
+an unvalidated value says which schema reads it only through the
+binding in the host schema.
+
 ## Naming limits
 
 Generation renders every declared name as a Rust identifier

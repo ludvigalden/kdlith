@@ -42,6 +42,8 @@ schema schema version="0" {
         // are required unless their type is optional<T>; absence, null,
         // and an empty list are distinct states. A type a schema uses is
         // named NAMESPACE.TypeName, the namespace being the use's as=.
+        // raw-kdl, the type a raw binding fills, stands alone or in
+        // optional<...>.
         string TypeExpression {
             validator type-expression version="0"
         }
@@ -57,6 +59,10 @@ schema schema version="0" {
             member Decimal
             member U64
             member ValueExpr
+            member raw-kdl description="""
+                The verbatim text of a raw-bound node's children block, with its span; only a \
+                raw binding fills it
+                """
         }
 
         // The type-expression constructors.

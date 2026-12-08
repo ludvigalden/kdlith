@@ -2,7 +2,7 @@
 //! grammar inside a quoted string, compiled once to a [`TypeExpr`].
 
 use crate::names::Names;
-use crate::types::TypeExpr;
+use crate::types::{RAW_KDL, TypeExpr};
 
 /// Constructors nest at most this deep; deeper input fails closed.
 const MAX_DEPTH: usize = 32;
@@ -128,6 +128,16 @@ fn build(
     args: Option<Vec<TypeExpr>>,
     names: &mut Names,
 ) -> Result<TypeExpr, ExprError> {
+    // raw-kdl is the one built-in that is not a type name: the type a
+    // raw binding fills, never instantiated.
+    if head == RAW_KDL {
+        return match args {
+            None => Ok(TypeExpr::Named(names.intern(RAW_KDL))),
+            Some(_) => Err(ExprError::Syntax(
+                "raw-kdl takes no type arguments".to_owned(),
+            )),
+        };
+    }
     let arity = match head {
         "optional" | "nullable" | "list" | "ref" => Some(1),
         "map" | "ordered-map" => Some(2),
