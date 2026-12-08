@@ -180,13 +180,17 @@ spelling that reaches the document, shown as `$name/`.
 through the `fx-kdlith-embedded` helper over a `MemFs`: the scenario's
 materialized copy, the committed `pkg/kdl` corpus, and every directory
 an argument names outside the copy are read into memory before kdlith
-starts, and the reading reads nothing else from disk. Each scenario
-must pass unchanged, so its streams are byte for byte the native
-ones. Two classes are left out by rule (`mem_excluded` in `src/outcome.rs`) and reported
-as ignored: codegen oracles, which drive cargo and the binary rather
-than a reading, and scenarios whose committed files pin the host's own
-error text (`(os error N)`), which the in-memory backing words
-differently.
+starts, held under a root that does not exist on disk
+(`/kdlith-fx-mem-PID`), with the working directory and every absolute
+path an argument names moved under it. A read that skips the backing
+therefore finds nothing and fails the scenario. Each scenario must
+pass unchanged, so its streams are byte for byte the native ones. Two
+classes are left out by rule (`mem_excluded` in `src/outcome.rs`) and
+reported as ignored: codegen oracles, which drive cargo and the binary
+rather than a reading, and scenarios whose committed files pin the
+host's own error text (`(os error N)`) on a line that is not a cache
+diagnostic (`KDLITH-CAC…`, the CLI's own disk access, which runs as
+ever), since the in-memory backing words a failed read differently.
 
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports

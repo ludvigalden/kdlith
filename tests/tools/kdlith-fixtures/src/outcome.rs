@@ -532,14 +532,18 @@ pub(crate) fn mem_excluded(dir: &Path) -> Option<&'static str> {
     None
 }
 
-/// Whether a file of the scenario holds the host's error text: the
-/// in-memory backing reports a missing file in words of its own.
+/// Whether a file of the scenario pins the host's error text for a
+/// read the backing makes: the in-memory backing reports a missing
+/// file in words of its own. A cache diagnostic (`KDLITH-CAC…`) is the
+/// CLI's own disk access, which reads no source, and runs as ever.
 fn pins_os_error(dir: &Path) -> bool {
     let Ok(read) = std::fs::read_dir(dir) else {
         return false;
     };
     read.flatten().any(|entry| {
-        std::fs::read(entry.path())
-            .is_ok_and(|bytes| bytes.windows(10).any(|window| window == b"(os error "))
+        std::fs::read_to_string(entry.path()).is_ok_and(|text| {
+            text.lines()
+                .any(|line| line.contains("(os error ") && !line.contains("[KDLITH-CAC"))
+        })
     })
 }
