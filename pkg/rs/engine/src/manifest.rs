@@ -136,6 +136,19 @@ pub(crate) fn read_lock(
     reader.finish().map(|reader| reader.sources)
 }
 
+/// Read `text` as the `kdlith.lock` at `path`, as [`read_lock`] reads the
+/// file: how `kdlith sources lock` checks the text it would write.
+pub(crate) fn read_lock_text(
+    path: &Path,
+    text: &str,
+    origin: &str,
+) -> Result<Vec<Declaration>, Vec<DiagnosticRecord>> {
+    let mut reader = FileReader::from_text(path, text, Layer::Manifest, origin)?;
+    reader.lock = true;
+    reader.root("sources", true);
+    reader.finish().map(|reader| reader.sources)
+}
+
 /// Read the overrides file at `path`: one `overrides` node holding
 /// `override` nodes.
 pub(crate) fn read_overrides(
@@ -171,7 +184,17 @@ impl<'o> FileReader<'o> {
         let shown = path.display().to_string();
         let text =
             read_host_text(host, path, &shown, "document size", origin).map_err(|r| vec![*r])?;
-        let document = ParsedDocument::parse(shown, &text).map_err(|r| vec![*r])?;
+        Self::from_text(path, &text, layer, origin)
+    }
+
+    fn from_text(
+        path: &Path,
+        text: &str,
+        layer: Layer,
+        origin: &'o str,
+    ) -> Result<Self, Vec<DiagnosticRecord>> {
+        let shown = path.display().to_string();
+        let document = ParsedDocument::parse(shown, text).map_err(|r| vec![*r])?;
         Ok(Self {
             document: Rc::new(document),
             base: path.parent().unwrap_or(Path::new("")).to_path_buf(),

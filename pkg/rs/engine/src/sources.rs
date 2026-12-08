@@ -23,7 +23,7 @@ use crate::locations::{
 };
 use crate::manifest::{
     Declared, Layer, Override, SourceOrigin, Spot, describe_origin, origin_key, read_lock,
-    read_manifest, read_overrides,
+    read_lock_text, read_manifest, read_overrides,
 };
 
 /// A named source as a reading resolves against it.
@@ -1001,14 +1001,17 @@ pub fn lock_sources(options: &crate::ReadOptions) -> Result<LockReport, Vec<Diag
     if !failures.is_empty() {
         return Err(failures);
     }
-    let rewritten = (!edits.is_empty()).then(|| {
+    let rewritten = if edits.is_empty() {
+        None
+    } else {
         let mut out = text.clone();
         edits.sort_by_key(|edit| std::cmp::Reverse(edit.0));
         for (start, end, replacement) in edits {
             out.replace_range(start..end, &replacement);
         }
-        out
-    });
+        verify_pins(path, &out, &declared, &lines)?;
+        Some(out)
+    };
     Ok(LockReport {
         report: SourcesReport {
             lines,
@@ -1017,6 +1020,59 @@ pub fn lock_sources(options: &crate::ReadOptions) -> Result<LockReport, Vec<Diag
         path: path.to_path_buf(),
         rewritten,
     })
+}
+
+/// Read the rewritten lock `text` back and require that it declares the
+/// same origins, each pinned as `lines` report: an edit that does not read
+/// back as the lock it meant is refused, and nothing is written.
+fn verify_pins(
+    path: &Path,
+    text: &str,
+    declared: &[crate::manifest::Declaration],
+    lines: &[Json],
+) -> Result<(), Vec<DiagnosticRecord>> {
+    let refuse = |reason: String| {
+        vec![record(
+            SOURCE_INVALID,
+            &[
+                &path.display().to_string(),
+                &format!("the pinned lock does not read back ({reason}); nothing is written"),
+            ],
+            ORIGIN,
+        )]
+    };
+    let mut reread = read_lock_text(path, text, ORIGIN).map_err(|records| {
+        let reason = records
+            .first()
+            .map(|r| r.message.clone().unwrap_or_else(|| r.code.clone()))
+            .unwrap_or_else(|| "it does not parse".to_owned());
+        refuse(reason)
+    })?;
+    reread.sort_by(|a, b| a.name.cmp(&b.name));
+    let names = |decls: &[crate::manifest::Declaration]| {
+        decls
+            .iter()
+            .map(|decl| decl.name.clone())
+            .collect::<Vec<_>>()
+    };
+    if names(&reread) != names(declared) {
+        return Err(refuse("its sources differ".to_owned()));
+    }
+    for line in lines {
+        let name = line["source"].as_str().unwrap_or_default();
+        let want = line["pinned"].as_str();
+        let found = reread
+            .iter()
+            .find(|decl| decl.name == name)
+            .and_then(|decl| match &decl.declared {
+                Declared::Origin { pinned, .. } => pinned.as_deref(),
+                Declared::Dir(_) => None,
+            });
+        if found != want {
+            return Err(refuse(format!("source {name} is not pinned as computed")));
+        }
+    }
+    Ok(())
 }
 
 /// The edit pinning source `name` of the lock `parsed` to `digest`: its
@@ -1054,12 +1110,20 @@ fn pin_edit(
         .max()
         .unwrap_or(origin.span.end as usize);
     let mut line_end = text[last..].find('\n').map_or(text.len(), |at| last + at);
-    let newline = if line_end > 0 && text.as_bytes()[line_end - 1] == b'\r' {
+    let newline = if line_end > last && text.as_bytes()[line_end - 1] == b'\r' {
         line_end -= 1;
         "\r\n"
     } else {
         "\n"
     };
+    // The origin alone on its line: a line of its own after it. Anything
+    // else beside it on the line (`source probe { origin …; }`): the
+    // pin joins the origin's line, after its last entry.
+    let rest = text[last..line_end].trim();
+    let alone = indent.chars().all(char::is_whitespace) && (rest.is_empty() || rest == ";");
+    if !alone {
+        return Some((last, last, format!("; pinned {quoted}")));
+    }
     Some((
         line_end,
         line_end,
