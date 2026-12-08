@@ -205,6 +205,29 @@ fn a_dotdot_after_a_missing_component_fails_as_the_host_fails_it() {
     );
 }
 
+/// The native backing opens the real path its check resolved without
+/// following a link, so a link in the place of any component of that
+/// path, as one swapped in after the check would be, is refused rather
+/// than followed: here a link stands in a path that is handed to the
+/// open as if the check had resolved it.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[test]
+fn the_native_open_follows_no_link_in_a_checked_path() {
+    use super::std_fs::open::{self, Refusal};
+    let (_scratch, tree) = layout();
+    let link = |result: Result<(), Refusal>| matches!(result, Err(Refusal::Link));
+    for at in ["alias", "dirlink/inner.kdl", "abs"] {
+        let at = tree.join(at);
+        assert!(link(open::read(&at).map(drop)), "read {}", at.display());
+        assert!(link(open::kind(&at).map(drop)), "kind {}", at.display());
+        assert!(link(open::size(&at).map(drop)), "size {}", at.display());
+    }
+    assert!(link(open::list(&tree.join("dirlink")).map(drop)), "list");
+    assert_eq!(open::read(&tree.join("dir/inner.kdl")).unwrap(), b"inner\n");
+    assert_eq!(open::kind(&tree.join("dir")).unwrap(), EntryKind::Dir);
+    assert_eq!(open::size(&tree.join("file.kdl")).unwrap(), 5);
+}
+
 #[test]
 fn a_host_locates_a_path_through_its_links() {
     let (scratch, tree) = layout();

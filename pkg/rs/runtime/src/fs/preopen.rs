@@ -11,6 +11,14 @@
 //! reports what a native reading reports. One shape differs: a link
 //! that leaves the tree and comes back into it is refused here, where
 //! a native reading, comparing real paths, follows it.
+//!
+//! The resolution and the open are two steps. Stable `std` on
+//! `wasm32-wasip1` offers neither `openat` nor `O_NOFOLLOW`, so the
+//! host opens the resolved path by name and follows a link on it: one
+//! swapped into the path between the two is followed. The preopen
+//! bounds where that can lead, but a tree's root is usually below its
+//! preopen (a launcher may preopen `/`), so inside the preopen the
+//! resolution here is the only confinement, and it is not atomic.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;

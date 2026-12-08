@@ -317,6 +317,7 @@ version = "0.3.2"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-model",
+ "rustix",
  "serde",
  "serde_json",
 ]
