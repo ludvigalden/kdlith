@@ -8,7 +8,16 @@ names. The meta-schema itself, the schema named `schema`, is vetted
 the same way and is recognised by its root: `kdlith vet schema
 pkg/kdl/schemas/schema/schema.kdl`. Compilation resolves imports,
 links every reference, and walks the documents through the
-meta-schema's own bindings; any error exits 1.
+meta-schema's own bindings; any error exits 1. It resolves every
+schema `use`, transitively, and after the `ok:` line prints one line
+per use, in declaration order:
+`use probe: schema probe version 0 at $probe/probe.kdl via=store digest=sha256:…`
+(`via` is `source`, `workspace`, or `store`; `digest` is the checked
+pin, or the tree's digest). `--check-use` also digests each pinned
+use's tree as read without its pin (the host source, else the
+workspace checkout, else the store's `origin/<key>`) and warns
+`KDLITH-USE005` where it differs from the `kdlith.lock` pin;
+`--warnings-as-errors` makes that exit 1.
 
 `kdlith list types|nodes SCHEMA` prints a definition's types or node
 declarations. `kdlith list items` lists the items a data reading
@@ -101,7 +110,20 @@ one line per origin with `status` `verified`, `unpinned`, `mismatch`
 the tree's `digest`. `sources list` prints every source with its
 `kind`, who `declared` it (`manifest` or `host`), `pinned`, the
 `digest` of the tree a reading reads (the value to pin it by), and
-`overridden`. Nothing is fetched.
+`overridden`; a source a `kdlith.lock` declares is `declared` `lock`.
+Without `--sources`, `plan` and `verify` read the lock (`--lock FILE`,
+else `kdlith.lock` in the root), and with neither are `KDLITH-CLI001`.
+
+`kdlith sources lock [--lock FILE] --store DIR` pins each origin the lock
+declares to the digest of its tree at the store's unpinned
+`origin/<key>`, one JSON line per origin in name order:
+`{"source":…,"target":"origin/<key>","pinned":"sha256:…","previous":<pin|false>,"status":"pinned|repinned|unchanged"}`.
+It rewrites the lock in place, atomically and only when a pin changed,
+preserving every other byte: an existing `pinned` value is replaced,
+otherwise one `pinned "sha256:…"` line is inserted after the `origin`.
+An absent tree is `KDLITH-LOC006` and writes nothing; it never reads or
+writes the store's `sha256/`. Without a lock it is `KDLITH-CLI001`.
+Nothing is fetched.
 
 ## gen
 

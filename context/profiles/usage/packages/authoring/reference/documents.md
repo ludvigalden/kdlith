@@ -42,6 +42,49 @@ Pattern syntax (`*`, `**`, flat `{a,b}`) is admitted only where a
 rule enables it, with `allow-empty=#true` for empty matches. No rule
 admits environment-variable interpolation.
 
+## Schema uses
+
+`use PATH as=NAMESPACE version=VERSION` (a child of `schema`) refers to
+another schema, written and versioned elsewhere, without contributing to
+this one: the used schema compiles as its own definition, and none of its
+declarations merge into this schema's. `PATH` is `$name/rel`, a document
+in a named source, or a module path `HOST/OWNER/REPO/PATH` (for example
+`github.com/example/probe/schema/probe.kdl`), resolved in order through a
+source the host registers under the repository's name (or the name a
+`kdlith.lock` entry gives it), a checkout under a `KDLITH_WORKSPACE_DIRS`
+directory, and the store through `kdlith.lock`; kdlith never fetches.
+`version=` is the used schema's root version this schema was written
+against (a difference is `KDLITH-USE002`); `as=` is a free alias, a
+kebab name unique among the schema's uses. Both are required.
+
+```kdl
+schema "host" version="0" {
+    use "github.com/example/probe/schema/probe.kdl" as="probe" version="0"
+    types {
+        object Window { field viewport probe.Viewport }
+    }
+}
+```
+
+A used schema's types are reachable only qualified, `NAMESPACE.TypeName`,
+wherever a bare type name may stand; a qualified type takes no type
+arguments. A bare name this schema does not declare but a used one does
+is `KDLITH-USE003`, an unknown namespace or a name the used schema does
+not declare `KDLITH-SCH001`. Typed reuse carries value types only: a
+foreign type a foreign node binds (directly or through its fields), a
+generic one, or `ref<>` to one is `KDLITH-USE006`. A value of a foreign
+type is decoded by the used schema's own rules, so an unknown enum
+member is `KDLITH-BND008` with the type shown `probe.Viewport`.
+
+A use a type names resolves whenever the schema loads; one no type names
+resolves only under `kdlith vet schema`, which resolves every use,
+transitively, and prints one `use` line for each. Schemas that use each
+other, or a use chain deeper than 32, are `KDLITH-USE004`. A used schema's
+own uses resolve against the same sources and the root's `kdlith.lock`; a
+lock inside a used tree is ignored. Foreign documents are shown as
+`$NAME/rel`. A meta-schema uses no other schema, and a generated crate
+refuses a typed use (`KDLITH-GEN012`).
+
 ## Profiles
 
 `profile NAME { roots { allow TYPE ... } }` names a selection of
