@@ -1,0 +1,52 @@
+schema formats version="1" {
+    types {
+        string Duration {
+            format duration
+        }
+        string ByteSize {
+            format byte-size
+        }
+        string Url {
+            format url
+        }
+        string HttpMethod {
+            format http-method
+        }
+        string Glob {
+            format glob
+        }
+        string Regex {
+            format regex
+        }
+        string Timestamp {
+            format timestamp
+        }
+        string Selector {
+            format selector
+        }
+    }
+    node duration role=record {
+        field value Duration arg=0
+    }
+    node byte-size role=record {
+        field value ByteSize arg=0
+    }
+    node url role=record {
+        field value Url arg=0
+    }
+    node http-method role=record {
+        field value HttpMethod arg=0
+    }
+    node glob role=record {
+        field value Glob arg=0
+    }
+    node regex role=record {
+        field value Regex arg=0
+    }
+    node timestamp role=record {
+        field value Timestamp arg=0
+    }
+    node selector role=record {
+        field value Selector arg=0
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the selector format: selectors in the documented subset bind: type, *, #id, .class, attribute forms with every operator shape and the i and s flags, pseudo-classes with and without arguments, nested parentheses, and every combinator",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

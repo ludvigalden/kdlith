@@ -1,0 +1,24 @@
+error[KDLITH-BND003]: http-method.value expects HttpMethod, found string "get"
+  --> data.kdl:1:13
+  note: "get" is not an HTTP method; the methods are GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH, uppercase (data.kdl:1:13)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: http-method.value expects HttpMethod, found string "Get"
+  --> data.kdl:2:13
+  note: "Get" is not an HTTP method; the methods are GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH, uppercase (data.kdl:2:13)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: http-method.value expects HttpMethod, found string "FETCH"
+  --> data.kdl:3:13
+  note: "FETCH" is not an HTTP method; the methods are GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH, uppercase (data.kdl:3:13)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: http-method.value expects HttpMethod, found string ""
+  --> data.kdl:4:13
+  note: "" is not an HTTP method; the methods are GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH, uppercase (data.kdl:4:13)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: http-method.value expects HttpMethod, found string "GET "
+  --> data.kdl:5:13
+  note: "GET " is not an HTTP method; the methods are GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH, uppercase (data.kdl:5:13)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: http-method.value expects HttpMethod, found string "TRACK"
+  --> data.kdl:6:13
+  note: "TRACK" is not an HTTP method; the methods are GET, HEAD, POST, PUT, DELETE, CONNECT, OPTIONS, TRACE, PATCH, uppercase (data.kdl:6:13)
+  help: Supply a value of the declared type

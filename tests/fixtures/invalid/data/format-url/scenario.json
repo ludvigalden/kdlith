@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the url format: a URL breaks one rule each: another scheme, an uppercase scheme, no host, user information, an empty or too large or non-numeric port, a space or other forbidden character in the host, path, query or fragment, a bad percent escape, a host label that starts with - or is empty, an unclosed or malformed IPv6 literal, a second #, no scheme; each value is KDLITH-BND003 and carries the rule it breaks as a note",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Setting",
+  "type": "object",
+  "properties": {
+    "duration": {
+      "$ref": "#/$defs/Duration"
+    },
+    "size": {
+      "$ref": "#/$defs/ByteSize"
+    },
+    "homepage": {
+      "$ref": "#/$defs/Url"
+    },
+    "method": {
+      "$ref": "#/$defs/HttpMethod"
+    },
+    "files": {
+      "$ref": "#/$defs/Glob"
+    },
+    "filter": {
+      "$ref": "#/$defs/Regex"
+    },
+    "at": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "target": {
+      "$ref": "#/$defs/Selector"
+    },
+    "timeout": {
+      "$ref": "#/$defs/Seconds"
+    }
+  },
+  "required": [
+    "duration",
+    "size",
+    "homepage",
+    "method",
+    "files",
+    "filter",
+    "at",
+    "target",
+    "timeout"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "ByteSize": {
+      "type": "string",
+      "pattern": "^[0-9]+(?:B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$"
+    },
+    "Duration": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+d(?:[0-9]+h)?(?:[0-9]+m)?(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+h(?:[0-9]+m)?(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+m(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+s(?:[0-9]+ms)?|[0-9]+ms)$"
+    },
+    "Glob": {
+      "type": "string",
+      "description": "A glob of *, **, ?, [...] classes and {a,b} alternations, with backslash escapes (kdlith format glob)."
+    },
+    "HttpMethod": {
+      "type": "string",
+      "pattern": "^(?:GET|HEAD|POST|PUT|DELETE|CONNECT|OPTIONS|TRACE|PATCH)$"
+    },
+    "Regex": {
+      "type": "string",
+      "format": "regex",
+      "description": "A regular expression (kdlith format regex)."
+    },
+    "Seconds": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+s)$",
+      "allOf": [
+        {
+          "pattern": "^(?:[0-9]+d(?:[0-9]+h)?(?:[0-9]+m)?(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+h(?:[0-9]+m)?(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+m(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+s(?:[0-9]+ms)?|[0-9]+ms)$"
+        }
+      ]
+    },
+    "Selector": {
+      "type": "string",
+      "description": "A comma list of CSS selectors in kdlith's documented subset (kdlith format selector)."
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "An RFC 3339 date-time with seconds and a mandatory offset, uppercase T and Z (kdlith format timestamp)."
+    },
+    "Url": {
+      "type": "string",
+      "format": "uri",
+      "description": "An absolute http or https URL with a host and no user information (kdlith format url)."
+    }
+  }
+}

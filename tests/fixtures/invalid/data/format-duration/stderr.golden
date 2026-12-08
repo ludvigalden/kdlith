@@ -1,0 +1,56 @@
+error[KDLITH-BND003]: duration.value expects Duration, found string ""
+  --> data.kdl:1:10
+  note: a duration is not empty (data.kdl:1:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "1.5s"
+  --> data.kdl:2:10
+  note: expected a unit (d, h, m, s, ms) after the digits, found '.' at byte 1 (data.kdl:2:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "-1s"
+  --> data.kdl:3:10
+  note: expected digits for a duration group, found '-' at byte 0 (data.kdl:3:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "1h 30m"
+  --> data.kdl:4:10
+  note: expected digits for a duration group, found ' ' at byte 2 (data.kdl:4:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "30m1h"
+  --> data.kdl:5:10
+  note: unit h follows a smaller unit; groups run in the order d, h, m, s, ms (data.kdl:5:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "1h1h"
+  --> data.kdl:6:10
+  note: unit h appears twice (data.kdl:6:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "5x"
+  --> data.kdl:7:10
+  note: "x" is not a duration unit; the units are d, h, m, s, ms (data.kdl:7:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "5"
+  --> data.kdl:8:10
+  note: expected a unit (d, h, m, s, ms) after the digits, found the end of the text (data.kdl:8:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "h"
+  --> data.kdl:9:10
+  note: expected digits for a duration group, found 'h' at byte 0 (data.kdl:9:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "1M"
+  --> data.kdl:10:10
+  note: "M" is not a duration unit; the units are d, h, m, s, ms (data.kdl:10:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "1ms1s"
+  --> data.kdl:11:10
+  note: unit s follows a smaller unit; groups run in the order d, h, m, s, ms (data.kdl:11:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "1H"
+  --> data.kdl:12:10
+  note: "H" is not a duration unit; the units are d, h, m, s, ms (data.kdl:12:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "1hh"
+  --> data.kdl:13:10
+  note: "hh" is not a duration unit; the units are d, h, m, s, ms (data.kdl:13:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: duration.value expects Duration, found string "+1s"
+  --> data.kdl:14:10
+  note: expected digits for a duration group, found '+' at byte 0 (data.kdl:14:10)
+  help: Supply a value of the declared type

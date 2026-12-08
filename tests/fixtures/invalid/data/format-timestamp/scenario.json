@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the timestamp format: a timestamp breaks one rule each: a non-leap Feb 29 (2023 and 1900), a month, day, hour, minute or second out of range, a leap second off 23:59 UTC, no seconds, no offset, a malformed or out-of-range offset, lowercase t and z, a space for T, a short field, a date alone, text after the offset; each value is KDLITH-BND003 and carries the rule it breaks as a note",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

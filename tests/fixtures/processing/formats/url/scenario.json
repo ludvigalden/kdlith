@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the url format: absolute http and https URLs bind: a bare host, a port, a path with percent escapes and sub-delims, a query, a fragment, an IPv6 literal, a trailing-dot host, and an IPv4 address",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

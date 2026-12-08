@@ -1,0 +1,8 @@
+regex #"("#
+regex #"a)"#
+regex #"[a-"#
+regex #"*a"#
+regex #"a{2,1}"#
+regex #"(?P<n>a)(?P<n>b)"#
+regex #"\p{Nope}"#
+regex #"(?z)"#

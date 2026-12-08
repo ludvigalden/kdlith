@@ -1,0 +1,40 @@
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "512 KiB"
+  --> data.kdl:1:11
+  note: " KiB" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:1:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "512kib"
+  --> data.kdl:2:11
+  note: "kib" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:2:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "KiB"
+  --> data.kdl:3:11
+  note: expected digits first, found 'K' at byte 0 (data.kdl:3:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "1.5GB"
+  --> data.kdl:4:11
+  note: ".5GB" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:4:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "512"
+  --> data.kdl:5:11
+  note: expected a unit after the digits (B, KB, MB, GB, TB, KiB, MiB, GiB, TiB) (data.kdl:5:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "1PB"
+  --> data.kdl:6:11
+  note: "PB" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:6:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "-1B"
+  --> data.kdl:7:11
+  note: expected digits first, found '-' at byte 0 (data.kdl:7:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "1Kb"
+  --> data.kdl:8:11
+  note: "Kb" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:8:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "1 B"
+  --> data.kdl:9:11
+  note: " B" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:9:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: byte-size.value expects ByteSize, found string "1KIB"
+  --> data.kdl:10:11
+  note: "KIB" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:10:11)
+  help: Supply a value of the declared type

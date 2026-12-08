@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the byte-size format: digits and one of B, KB, MB, GB, TB, KiB, MiB, GiB, TiB bind",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

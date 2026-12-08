@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the timestamp format: RFC 3339 date-times bind: a leap day, offsets of Z, +00:00, -00:00, +14:00 and -05:30, a fraction of one and of three digits, year 0001, a 30-day month end, and a leap second at 23:59:60 UTC written in two offsets",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,43 @@
+schema settings version="1" {
+    types {
+        string Duration {
+            format duration
+        }
+        string ByteSize {
+            format byte-size
+        }
+        string Url {
+            format url
+        }
+        string HttpMethod {
+            format http-method
+        }
+        string Glob {
+            format glob
+        }
+        string Regex {
+            format regex
+        }
+        string Timestamp {
+            format timestamp
+        }
+        string Selector {
+            format selector
+        }
+        string Seconds {
+            format duration
+            pattern "[0-9]+s"
+        }
+        object Setting {
+            field duration Duration
+            field size ByteSize
+            field homepage Url
+            field method HttpMethod
+            field files Glob
+            field filter Regex
+            field at Timestamp
+            field target Selector
+            field timeout Seconds
+        }
+    }
+}

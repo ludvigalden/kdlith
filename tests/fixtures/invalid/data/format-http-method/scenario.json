@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the http-method format: a method that is lowercase, mixed case, unknown, empty, or padded is rejected; each value is KDLITH-BND003 and carries the rule it breaks as a note",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

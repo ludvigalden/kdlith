@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data on the regex format: a regular expression the engine does not compile is rejected, each note carrying the compiler message: an unclosed or unopened group, an unclosed class, a repetition with nothing to repeat, a backwards repetition range, a duplicate group name, an unknown Unicode property, an unknown flag; each value is KDLITH-BND003 and carries the rule it breaks as a note",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
