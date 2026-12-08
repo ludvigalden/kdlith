@@ -436,8 +436,9 @@ module-path form.
 1. A host-provided source: `ReadOptions::with_source("webprobe", tree)`
    or `--source webprobe=DIR`, the `$webprobe/` form. This is the only
    layer a WASI host needs, since the host supplies the bytes. When the
-   lock also pins the source's name, the host tree's digest is checked
-   against the pin, and a difference is `KDLITH-LOC007`: the lock's
+   lock also pins the source's name, the host tree's digest at the
+   entry's `path` is checked against the pin, on this spelling and on
+   `$name/` alike (one registered tree serves both), and a difference is `KDLITH-LOC007`: the lock's
    digest is the reproducibility contract, so an embedded or WASI host
    gets integrity without a store, and a development checkout is
    substituted through an override (`LOC009`) or a workspace directory

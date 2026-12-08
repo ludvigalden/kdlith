@@ -45,8 +45,9 @@ use `HOST/OWNER/REPO/PATH` takes the entry whose normalised `git` is
 `HOST/OWNER/REPO` and whose `path` is the longest segment-wise prefix of
 `PATH` (two equal matches are `KDLITH-USE001`), and its tree is read
 from the store (`sha256/<hex>` when pinned, else `origin/<key>`). A
-`--source` of the same name is checked against the pin
-(`KDLITH-LOC007`). A lock found beside the schema serves only its uses,
+`--source` of the same name stands for the repository and is
+checked against the pin at the entry's `path`, on the module-path and
+the `$name/` spelling alike (`KDLITH-LOC007`). A lock found beside the schema serves only its uses,
 never the data reading's imports; an explicit `--lock` joins every
 reading and the `sources` verbs. A name both the lock and `--sources`
 declare, or one declared twice in the lock, is `KDLITH-LOC005`. There is
