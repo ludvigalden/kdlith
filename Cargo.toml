@@ -26,7 +26,10 @@ kdlith-cli = { path = "pkg/rs/cli" }
 kdlith-codegen = { path = "pkg/rs/codegen" }
 kdlith-runtime = { path = "pkg/rs/runtime" }
 libtest-mimic = "=0.8.2"
-regex = "=1.13.1"
+regex = { version = "=1.13.1", default-features = false, features = [
+    "std",
+    "unicode",
+] }
 rustix = { version = "=1.1.5", features = ["fs", "pipe", "process"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = { version = "=1.0.151", features = ["preserve_order"] }
