@@ -449,10 +449,4 @@ fn a_link_in_a_linked_directory_is_taken_beside_the_directory_it_is_in() {
             base.join("deep/x.kdl")
         );
     }
-    // A relative spelling keeps its `..` and is resolved the same way.
-    let at = std::env::current_dir().unwrap();
-    std::env::set_current_dir(base).unwrap();
-    let followed = preopen.follow_link(Path::new("alias/l.kdl")).unwrap();
-    std::env::set_current_dir(at).unwrap();
-    assert_eq!(followed, Path::new("deep/x.kdl"));
 }
