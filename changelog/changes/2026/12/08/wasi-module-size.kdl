@@ -1,0 +1,15 @@
+change wasi-module-size {
+    summary "The WASI module is 8% smaller, and the lane prints its size"
+    category performance
+    touches "pkg/rs/engine" "tools/kdlith-wasi" "context.internal"
+    commit "be90fb83d4e402fccd9b39b60da4dd791172872d"
+    commit "1926880c29dbd37b534be64588bae1972f7ff2e0"
+    commit "1a4df90ffaf8ef93ebece5dd1fbbf58f7723964f"
+    commit "11c3af0e2feed3cf4b88e11a8c5908c46968bfb3"
+    detail """
+        The regex crate is built without its match-speed features and the WASI module \
+        aborts on panic, which takes the module from 3,443,481 to 3,181,789 bytes. \
+        Which patterns are accepted and what they match is unchanged. The WASI fixture \
+        lane prints the module's size, so it can be tracked.
+        """
+}
