@@ -576,7 +576,7 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
         ),
         StringFormat::Regex => named(
             None,
-            "Rust regex crate syntax, not ECMA-262: (?i), (?P<n>), \\z and [[:alpha:]] are valid (kdlith format regex).",
+            "A Rust regular expression (regex crate syntax), not ECMA-262, so it carries no JSON Schema regex format: (?i), (?P<n>), \\z and [[:alpha:]] are valid; lookaround and backreferences are not (kdlith format regex).",
         ),
         StringFormat::Glob => named(
             None,
@@ -584,7 +584,7 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
         ),
         StringFormat::Selector => named(
             None,
-            "A comma list of CSS selectors in kdlith's documented subset (kdlith format selector).",
+            "A comma list of CSS selectors in the Selectors Level 4 grammar; any pseudo-class and pseudo-element name is accepted, only syntax is checked (kdlith format selector).",
         ),
     }
 }

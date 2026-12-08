@@ -35,7 +35,12 @@ each returning the first rule a value breaks; the grammars are
 documented for authors in `reference/types.md` of the authoring
 package and the two move together. They depend on nothing the engine
 did not already have: `regex` compiles through `pattern::compile`,
-the crate every `pattern` uses.
+the crate every `pattern` uses. `selector` follows Selectors Level 4
+without a CSS dependency: a recursive-descent parser over the bytes with a
+nesting bound, checking syntax and the argument grammar of the functional
+pseudos the specifications define, and accepting any pseudo-class or
+pseudo-element name (forward-compatible, like a browser's parse of a
+forgiving list), so a new CSS feature never needs a kdlith release.
 
 A string is checked in `decode.rs` (`StringFormat::matches`) and a
 failure is classified in `mismatch`: a semantic format's broken rule

@@ -16,11 +16,11 @@ selector #"a:"#
 selector #"a:(x)"#
 selector #"a:not("#
 selector #"a:not()"#
-selector #"a::before"#
+selector #"a:::before"#
 selector #"a*"#
 selector #"a!b"#
 selector #"a[b='c]"#
-selector #"ns|a"#
-selector #"&"#
+selector #"ns|"#
+selector #"&a"#
 selector #"a[b=1]"#
 selector #"a:not((x)"#

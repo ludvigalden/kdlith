@@ -546,247 +546,775 @@ pub(crate) fn timestamp(text: &str) -> Check {
     Ok(())
 }
 
-fn css_ident(text: &[u8], from: usize) -> Option<usize> {
-    let mut index = from;
-    if text.get(index) == Some(&b'-') {
-        index += 1;
-    }
-    match text.get(index) {
-        Some(b) if b.is_ascii_alphabetic() || *b == b'_' => index += 1,
-        _ => return None,
-    }
-    while text
-        .get(index)
-        .is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
-    {
-        index += 1;
-    }
-    Some(index)
-}
-
+/// CSS whitespace: space, tab, line feed, carriage return, form feed.
 fn css_space(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c)
 }
 
-/// A comma list of complex selectors in the subset: type or `*`, `#id`,
-/// `.class`, `[attr]`, `[attr OP value]`, `:pseudo`, `:pseudo(...)`,
-/// joined by descendant (whitespace), `>`, `+`, and `~` combinators.
+/// How deep functional pseudos may nest. A stack-bound guard for
+/// untrusted text, far above anything written by hand.
+const SELECTOR_MAX_DEPTH: usize = 128;
+
+/// A selector list as CSS Selectors Level 4 writes it in a stylesheet
+/// rule's prelude or hands it to `querySelector`: complex selectors
+/// separated by `,`, and every simple selector, pseudo-class,
+/// pseudo-element, combinator, namespace, escape, string, comment, and
+/// the nesting selector `&` the grammar has.
+///
+/// What is decided, where the specification leaves a choice:
+///
+/// - The text starts and ends with a selector token: leading or
+///   trailing whitespace is rejected, though browsers trim it, so one
+///   value has one spelling, and so is a comment that starts or ends
+///   the text (simpler than trimming comments: the first and last
+///   bytes are checked). Whitespace inside follows CSS: only the
+///   descendant combinator needs it, and it is optional around `>`,
+///   `+`, `~`, `||`, and `,`, and inside `[]` and `()`. Comments
+///   (`/* … */`) count as nothing: they sit between the parts of a
+///   compound (`a/**/.b`) and neither join nor separate tokens, so
+///   `a/**/b` is two names with no combinator and is rejected. A
+///   backslash at the end of the text is rejected, though CSS Syntax
+///   recovers it as U+FFFD.
+/// - A pseudo-element (`::before`, and the one-colon `:before`,
+///   `:after`, `:first-line`, `:first-letter`) ends its complex
+///   selector: only a comma or the end follows it. It is not valid
+///   inside `:not()`, `:is()`, `:where()`, `:has()`, `:host()`,
+///   `:host-context()`, `::slotted()`, or an `of` list, and `:has()` is
+///   not valid inside `:has()`. These are the syntactic rules; what
+///   stays unchecked is the rest of the specifications' semantic
+///   restrictions (which pseudo-classes may follow which pseudo-element,
+///   what a given pseudo-element may be combined with) and every name.
+/// - A leading combinator (`> a`) is a relative selector, which only
+///   `:has()` takes; at the top level it is rejected.
+/// - Pseudo-class and pseudo-element NAMES are not checked against a
+///   list: any identifier is accepted, so a selector naming a feature a
+///   later specification adds still validates, and a vendor name
+///   (`::-webkit-scrollbar`) does too. The syntax is checked, not the
+///   vocabulary. The functional forms the specifications define have
+///   their argument grammar checked (`:not() :is() :where() :has()
+///   :nth-*() :lang() :dir() :state() :host() :host-context()
+///   ::slotted() ::part()`), and a name of that set written without its
+///   parentheses is rejected. Any other functional form holds a
+///   balanced, non-empty run of tokens.
+/// - `:is()` and `:where()` accept an empty list and empty entries
+///   (`:is(a,,b)`), as the forgiving list allows; a non-empty entry must
+///   still be a valid complex selector, where a browser would drop it.
+///   `:not()`, `:has()`, and the `of` list of `:nth-child()` are not
+///   forgiving.
+/// - A name holding an escape (`:n\6ft(a)`) is not matched against the
+///   functional set; it is an unknown name.
 pub(crate) fn selector(text: &str) -> Check {
     let bytes = text.as_bytes();
-    if bytes.is_empty() {
+    let (Some(&first), Some(&last)) = (bytes.first(), bytes.last()) else {
         return Err("a selector is not empty".to_owned());
-    }
-    if css_space(bytes[0]) || css_space(bytes[bytes.len() - 1]) {
+    };
+    if css_space(first) || css_space(last) {
         return Err("a selector has no leading or trailing whitespace".to_owned());
     }
-    let mut index = 0;
-    loop {
-        index = compound(text, index)?;
-        // After a compound: end, a comma, or a combinator.
-        let space_start = index;
-        while bytes.get(index).is_some_and(|b| css_space(*b)) {
-            index += 1;
+    if bytes.starts_with(b"/*") || bytes.ends_with(b"*/") {
+        return Err("a selector has no leading or trailing comment".to_owned());
+    }
+    let mut parser = SelectorParser {
+        text,
+        bytes,
+        index: 0,
+        depth: 0,
+        real: false,
+        in_has: false,
+    };
+    parser.list(Items::Complex)?;
+    if parser.index < bytes.len() {
+        return Err(format!(
+            "expected the end of the selector, found {}",
+            parser.found()
+        ));
+    }
+    Ok(())
+}
+
+/// What a comma list holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Items {
+    /// Complex selectors, none empty.
+    Complex,
+    /// Complex selectors, each with an optional leading combinator.
+    Relative,
+    /// Complex selectors, any of them empty.
+    Forgiving,
+}
+
+struct SelectorParser<'a> {
+    text: &'a str,
+    bytes: &'a [u8],
+    index: usize,
+    depth: usize,
+    /// Inside an argument that takes no pseudo-element.
+    real: bool,
+    /// Inside the argument of `:has()`.
+    in_has: bool,
+}
+
+fn is_name_start(b: u8) -> bool {
+    b.is_ascii_alphabetic() || b == b'_' || b >= 0x80
+}
+
+fn is_name(b: u8) -> bool {
+    is_name_start(b) || b.is_ascii_digit() || b == b'-'
+}
+
+impl SelectorParser<'_> {
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(self.index).copied()
+    }
+
+    fn peek_at(&self, ahead: usize) -> Option<u8> {
+        self.bytes.get(self.index + ahead).copied()
+    }
+
+    fn found(&self) -> String {
+        at(self.text, self.index)
+    }
+
+    fn eat(&mut self, byte: u8) -> bool {
+        let found = self.peek() == Some(byte);
+        if found {
+            self.index += 1;
         }
-        let spaced = index > space_start;
-        match bytes.get(index) {
-            None => return Ok(()),
-            Some(b',') => {
-                index += 1;
-                skip_space(bytes, &mut index);
+        found
+    }
+
+    /// Step over one character, however many bytes it takes.
+    fn skip_char(&mut self) {
+        if let Some(found) = self
+            .text
+            .get(self.index..)
+            .and_then(|rest| rest.chars().next())
+        {
+            self.index += found.len_utf8();
+        }
+    }
+
+    fn digits(&mut self) -> usize {
+        let count = digits(self.text, self.index);
+        self.index += count;
+        count
+    }
+
+    /// Skip whitespace and comments; whether any whitespace was seen.
+    /// A comment is transparent: it joins no tokens and separates none.
+    fn space(&mut self) -> Result<bool, String> {
+        let mut seen = false;
+        loop {
+            match self.peek() {
+                Some(b) if css_space(b) => {
+                    seen = true;
+                    self.index += 1;
+                }
+                Some(b'/') if self.peek_at(1) == Some(b'*') => self.comment()?,
+                _ => return Ok(seen),
             }
+        }
+    }
+
+    fn comment(&mut self) -> Result<(), String> {
+        let open = self.index;
+        match self.text[open + 2..].find("*/") {
+            Some(close) => {
+                self.index = open + 2 + close + 2;
+                Ok(())
+            }
+            None => Err(format!("the comment opened at byte {open} is never closed")),
+        }
+    }
+
+    /// A `\` that escapes something: not at the end, not before a line
+    /// break.
+    fn valid_escape(&self, at: usize) -> bool {
+        self.bytes.get(at) == Some(&b'\\')
+            && self
+                .bytes
+                .get(at + 1)
+                .is_some_and(|next| !matches!(next, b'\n' | b'\r' | 0x0c))
+    }
+
+    /// An escape at the cursor, which `valid_escape` accepted: one to
+    /// six hex digits and one whitespace after them, or one character.
+    fn escape(&mut self) {
+        self.index += 1;
+        if self.peek().is_some_and(|b| b.is_ascii_hexdigit()) {
+            let mut count = 0;
+            while count < 6 && self.peek().is_some_and(|b| b.is_ascii_hexdigit()) {
+                self.index += 1;
+                count += 1;
+            }
+            match self.peek() {
+                Some(b'\r') => {
+                    self.index += 1;
+                    self.eat(b'\n');
+                }
+                Some(b' ' | b'\t' | b'\n' | 0x0c) => self.index += 1,
+                _ => {}
+            }
+        } else {
+            self.skip_char();
+        }
+    }
+
+    fn ident_starts(&self, at: usize) -> bool {
+        match self.bytes.get(at) {
+            Some(b'-') => match self.bytes.get(at + 1) {
+                Some(b'-') => true,
+                Some(&next) if is_name_start(next) => true,
+                _ => self.valid_escape(at + 1),
+            },
+            Some(&b) if is_name_start(b) => true,
+            _ => self.valid_escape(at),
+        }
+    }
+
+    /// An identifier at the cursor, if there is one.
+    fn ident(&mut self) -> bool {
+        if !self.ident_starts(self.index) {
+            return false;
+        }
+        loop {
+            match self.peek() {
+                Some(b) if is_name(b) => self.index += 1,
+                Some(b'\\') if self.valid_escape(self.index) => self.escape(),
+                _ => return true,
+            }
+        }
+    }
+
+    /// A quoted string at the cursor, which holds its quote.
+    fn string(&mut self) -> Check {
+        let open = self.index;
+        let quote = self.bytes[open];
+        self.index += 1;
+        loop {
+            match self.peek() {
+                None => return Err(format!("the string opened at byte {open} is never closed")),
+                Some(b'\n' | b'\r' | 0x0c) => {
+                    return Err(format!(
+                        "a string holds no unescaped line break, found one at byte {}",
+                        self.index
+                    ));
+                }
+                Some(b'\\') => {
+                    let backslash = self.index;
+                    self.index += 1;
+                    match self.peek() {
+                        None => {
+                            return Err(format!("the \\ at byte {backslash} escapes nothing"));
+                        }
+                        Some(b'\r') => {
+                            self.index += 1;
+                            self.eat(b'\n');
+                        }
+                        Some(_) => self.skip_char(),
+                    }
+                }
+                Some(found) if found == quote => {
+                    self.index += 1;
+                    return Ok(());
+                }
+                Some(_) => self.index += 1,
+            }
+        }
+    }
+
+    /// Comma-separated complex selectors from the cursor; stops before
+    /// whatever follows the last one.
+    fn list(&mut self, items: Items) -> Check {
+        loop {
+            self.space()?;
+            let empty = matches!(self.peek(), None | Some(b')' | b','));
+            if !(items == Items::Forgiving && empty) {
+                self.complex(items == Items::Relative)?;
+            }
+            self.space()?;
+            if !self.eat(b',') {
+                return Ok(());
+            }
+        }
+    }
+
+    fn combinator(&mut self) -> bool {
+        match self.peek() {
             Some(b'>' | b'+' | b'~') => {
-                index += 1;
-                skip_space(bytes, &mut index);
+                self.index += 1;
+                true
             }
-            Some(_) if spaced => {}
-            Some(_) => return Err(format!("unexpected {}", at(text, index))),
+            Some(b'|') if self.peek_at(1) == Some(b'|') => {
+                self.index += 2;
+                true
+            }
+            _ => false,
         }
-        if index >= bytes.len() {
-            return Err("a combinator or comma is followed by a selector".to_owned());
+    }
+
+    fn complex(&mut self, relative: bool) -> Check {
+        if relative && self.combinator() {
+            self.space()?;
         }
-    }
-}
-
-fn skip_space(bytes: &[u8], index: &mut usize) {
-    while bytes.get(*index).is_some_and(|b| css_space(*b)) {
-        *index += 1;
-    }
-}
-
-/// One compound selector at `from`; returns the index after it.
-fn compound(text: &str, from: usize) -> Result<usize, String> {
-    let bytes = text.as_bytes();
-    let mut index = from;
-    let mut parts = 0;
-    if bytes.get(index) == Some(&b'*') {
-        index += 1;
-        parts += 1;
-    } else if let Some(end) = css_ident(bytes, index) {
-        index = end;
-        parts += 1;
-    }
-    loop {
-        match bytes.get(index) {
-            Some(b'#' | b'.') => {
-                let Some(end) = css_ident(bytes, index + 1) else {
-                    return Err(format!(
-                        "expected a name after {}, found {}",
-                        bytes[index] as char,
-                        at(text, index + 1)
-                    ));
-                };
-                index = end;
-            }
-            Some(b'[') => index = attribute(text, index)?,
-            Some(b':') => {
-                if bytes.get(index + 1) == Some(&b':') {
-                    return Err(format!(
-                        "pseudo-elements (::) are outside the subset, at byte {index}"
-                    ));
-                }
-                let Some(end) = css_ident(bytes, index + 1) else {
-                    return Err(format!(
-                        "expected a pseudo-class name after :, found {}",
-                        at(text, index + 1)
-                    ));
-                };
-                index = end;
-                if bytes.get(index) == Some(&b'(') {
-                    index = pseudo_arguments(text, index)?;
-                }
-            }
-            Some(b'*') if parts > 0 => {
+        let mut ended = self.compound()?;
+        loop {
+            let spaced = self.space()?;
+            if matches!(self.peek(), None | Some(b',' | b')')) {
+                return Ok(());
+            } else if ended {
                 return Err(format!(
-                    "* is only a compound's first part, at byte {index}"
+                    "a pseudo-element ends its selector, so only a comma or the end follows it, found {}",
+                    self.found()
+                ));
+            } else if self.combinator() {
+                self.space()?;
+                ended = self.compound()?;
+            } else if spaced {
+                ended = self.compound()?;
+            } else {
+                return Err(format!(
+                    "expected a combinator, a comma, or the end of the selector, found {}",
+                    self.found()
                 ));
             }
-            _ => break,
         }
-        parts += 1;
     }
-    if parts == 0 {
-        return Err(format!("expected a selector, found {}", at(text, index)));
-    }
-    Ok(index)
-}
 
-/// `[name]` or `[name OP value FLAG?]` at `from`.
-fn attribute(text: &str, from: usize) -> Result<usize, String> {
-    let bytes = text.as_bytes();
-    let mut index = from + 1;
-    skip_space(bytes, &mut index);
-    let Some(end) = css_ident(bytes, index) else {
-        return Err(format!(
-            "expected an attribute name, found {}",
-            at(text, index)
-        ));
-    };
-    index = end;
-    skip_space(bytes, &mut index);
-    match bytes.get(index) {
-        Some(b']') => return Ok(index + 1),
-        Some(b'=') => index += 1,
-        Some(b'~' | b'|' | b'^' | b'$' | b'*') if bytes.get(index + 1) == Some(&b'=') => {
-            index += 2;
+    /// One compound selector: an optional type selector, then simple
+    /// selectors, then any number of pseudo-elements each followed only
+    /// by pseudo-classes. Not empty. Comments between its parts are
+    /// skipped; whitespace ends it. Whether it holds a pseudo-element,
+    /// which ends the complex selector.
+    fn compound(&mut self) -> Result<bool, String> {
+        let start = self.index;
+        let mut element = false;
+        self.type_selector()?;
+        loop {
+            match self.peek() {
+                Some(b'/') if self.peek_at(1) == Some(b'*') => self.comment()?,
+                Some(b'#' | b'.' | b'[' | b'&') if element => {
+                    return Err(format!(
+                        "only pseudo-classes and pseudo-elements follow a pseudo-element, found {}",
+                        self.found()
+                    ));
+                }
+                Some(b'#') => {
+                    self.index += 1;
+                    if !self.ident() {
+                        return Err(format!(
+                            "expected an id name after #, found {}",
+                            self.found()
+                        ));
+                    }
+                }
+                Some(b'.') => {
+                    self.index += 1;
+                    if !self.ident() {
+                        return Err(format!(
+                            "expected a class name after ., found {}",
+                            self.found()
+                        ));
+                    }
+                }
+                Some(b'[') => self.attribute()?,
+                Some(b'&') => self.index += 1,
+                Some(b':') => element |= self.pseudo()?,
+                _ => break,
+            }
         }
-        _ => {
+        if self.index == start {
             return Err(format!(
-                "expected ] or one of = ~= |= ^= $= *=, found {}",
-                at(text, index)
+                "expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found {}",
+                self.found()
             ));
         }
+        Ok(element)
     }
-    skip_space(bytes, &mut index);
-    match bytes.get(index) {
-        Some(quote @ (b'"' | b'\'')) => {
-            index += 1;
-            loop {
-                match bytes.get(index) {
-                    None => return Err("a quoted attribute value is never closed".to_owned()),
-                    Some(b'\\') => {
-                        if index + 1 >= bytes.len() {
-                            return Err("a trailing \\ escapes nothing".to_owned());
-                        }
-                        index += 2;
-                    }
-                    Some(found) if found == quote => {
-                        index += 1;
+
+    /// `name`, `*`, `ns|name`, `*|name`, `|name`, `ns|*`, `*|*`, `|*`,
+    /// or nothing. A `||` is the column combinator, not a prefix.
+    fn type_selector(&mut self) -> Check {
+        let _ = self.eat(b'*') || self.ident();
+        if self.peek() == Some(b'|') && self.peek_at(1) != Some(b'|') {
+            self.index += 1;
+            if !(self.eat(b'*') || self.ident()) {
+                return Err(format!(
+                    "expected a name or * after the namespace separator |, found {}",
+                    self.found()
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// `[name]`, or `[name OP value FLAG?]`, the name optionally behind
+    /// a namespace prefix.
+    fn attribute(&mut self) -> Check {
+        self.index += 1;
+        self.space()?;
+        let star = self.eat(b'*');
+        let named = !star && self.ident();
+        if self.peek() == Some(b'|') && !matches!(self.peek_at(1), Some(b'=' | b'|')) {
+            self.index += 1;
+            if !self.ident() {
+                return Err(format!(
+                    "expected an attribute name after the namespace separator |, found {}",
+                    self.found()
+                ));
+            }
+        } else if !named {
+            return Err(format!(
+                "expected an attribute name (optionally ns|name), found {}",
+                self.found()
+            ));
+        }
+        self.space()?;
+        match self.peek() {
+            Some(b']') => {
+                self.index += 1;
+                return Ok(());
+            }
+            Some(b'=') => self.index += 1,
+            Some(b'~' | b'|' | b'^' | b'$' | b'*') if self.peek_at(1) == Some(b'=') => {
+                self.index += 2;
+            }
+            _ => {
+                return Err(format!(
+                    "expected ] or one of = ~= |= ^= $= *=, found {}",
+                    self.found()
+                ));
+            }
+        }
+        self.space()?;
+        if matches!(self.peek(), Some(b'"' | b'\'')) {
+            self.string()?;
+        } else if !self.ident() {
+            return Err(format!(
+                "expected a quoted string or a name as the attribute value, found {}",
+                self.found()
+            ));
+        }
+        self.space()?;
+        let flag_at = self.index;
+        if self.ident() {
+            let flag = &self.text[flag_at..self.index];
+            if !(flag.eq_ignore_ascii_case("i") || flag.eq_ignore_ascii_case("s")) {
+                return Err(format!(
+                    "expected the case flag i or s, or ], found {flag:?} at byte {flag_at}"
+                ));
+            }
+            self.space()?;
+        }
+        if self.eat(b']') {
+            Ok(())
+        } else {
+            Err(format!("expected ], found {}", self.found()))
+        }
+    }
+
+    /// `:name`, `:name(…)`, `::name`, `::name(…)` at the cursor;
+    /// whether it was a pseudo-element.
+    fn pseudo(&mut self) -> Result<bool, String> {
+        let colon = self.index;
+        self.index += 1;
+        let element = self.eat(b':');
+        let (kind, mark) = if element {
+            ("pseudo-element", "::")
+        } else {
+            ("pseudo-class", ":")
+        };
+        let name_at = self.index;
+        if !self.ident() {
+            return Err(format!(
+                "expected a {kind} name after {mark}, found {}",
+                self.found()
+            ));
+        }
+        let name = self.text[name_at..self.index].to_ascii_lowercase();
+        // The one-colon spellings of the first pseudo-elements.
+        let element = element
+            || matches!(
+                name.as_str(),
+                "before" | "after" | "first-line" | "first-letter"
+            );
+        if element && self.real {
+            return Err(format!(
+                "a pseudo-element is not valid inside :not(), :is(), :where(), :has(), :host(), ::slotted(), or the of list of :nth-child(), found {mark}{name} at byte {colon}"
+            ));
+        }
+        if self.eat(b'(') {
+            self.arguments(element, &name, self.index - 1)?;
+        } else if takes_argument(element, &name) {
+            return Err(format!(
+                "{mark}{name} takes an argument, written {mark}{name}(…), at byte {colon}"
+            ));
+        }
+        Ok(element)
+    }
+
+    /// The argument of a functional pseudo, after its `(` at `open`,
+    /// through its `)`.
+    fn arguments(&mut self, element: bool, name: &str, open: usize) -> Check {
+        self.depth += 1;
+        if self.depth > SELECTOR_MAX_DEPTH {
+            return Err(format!(
+                "functional pseudos nest more than {SELECTOR_MAX_DEPTH} deep, at byte {open}"
+            ));
+        }
+        let result = self.argument_grammar(element, name, open);
+        self.depth -= 1;
+        result
+    }
+
+    fn argument_grammar(&mut self, element: bool, name: &str, open: usize) -> Check {
+        let (real, in_has) = (self.real, self.in_has);
+        if matches!(
+            (element, name),
+            (
+                false,
+                "not" | "is" | "where" | "has" | "host" | "host-context"
+            ) | (true, "slotted")
+        ) {
+            self.real = true;
+        }
+        if (element, name) == (false, "has") {
+            if in_has {
+                return Err(format!(":has() is not valid inside :has(), at byte {open}"));
+            }
+            self.in_has = true;
+        }
+        let result = self.argument_grammar_inner(element, name, open);
+        (self.real, self.in_has) = (real, in_has);
+        result
+    }
+
+    fn argument_grammar_inner(&mut self, element: bool, name: &str, open: usize) -> Check {
+        match (element, name) {
+            (false, "not") => self.list(Items::Complex)?,
+            (false, "is" | "where") => self.list(Items::Forgiving)?,
+            (false, "has") => self.list(Items::Relative)?,
+            (false, "nth-child" | "nth-last-child") => {
+                self.an_plus_b()?;
+                self.of_clause()?;
+            }
+            (false, "nth-of-type" | "nth-last-of-type" | "nth-col" | "nth-last-col") => {
+                self.an_plus_b()?;
+            }
+            (false, "lang") => loop {
+                self.space()?;
+                if matches!(self.peek(), Some(b'"' | b'\'')) {
+                    self.string()?;
+                } else if !self.ident() {
+                    return Err(format!(
+                        "expected a language range (a name or a string), found {}",
+                        self.found()
+                    ));
+                }
+                self.space()?;
+                if !self.eat(b',') {
+                    break;
+                }
+            },
+            (false, "dir" | "state") => {
+                self.space()?;
+                if !self.ident() {
+                    return Err(format!("expected a name, found {}", self.found()));
+                }
+            }
+            (false, "host" | "host-context") | (true, "slotted") => {
+                self.space()?;
+                self.compound()?;
+            }
+            (true, "part") => {
+                self.space()?;
+                if !self.ident() {
+                    return Err(format!("expected a part name, found {}", self.found()));
+                }
+                loop {
+                    self.space()?;
+                    if !self.ident() {
                         break;
                     }
-                    Some(_) => index += 1,
+                }
+            }
+            _ => return self.any_value(open),
+        }
+        self.space()?;
+        if self.eat(b')') {
+            Ok(())
+        } else {
+            Err(format!(
+                "expected ) to close the ( at byte {open}, found {}",
+                self.found()
+            ))
+        }
+    }
+
+    /// The micro-syntax `An+B`: `odd`, `even`, an integer, or `An`,
+    /// `-n`, `+n`, `n` with an optional signed `B`, whitespace allowed
+    /// around the sign of `B` and nowhere else.
+    fn an_plus_b(&mut self) -> Check {
+        self.space()?;
+        for word in ["odd", "even"] {
+            let end = self.index + word.len();
+            if self
+                .text
+                .get(self.index..end)
+                .is_some_and(|found| found.eq_ignore_ascii_case(word))
+                && !self
+                    .bytes
+                    .get(end)
+                    .is_some_and(|b| is_name(*b) || *b == b'\\')
+            {
+                self.index = end;
+                return Ok(());
+            }
+        }
+        let expected = |parser: &Self| {
+            format!(
+                "expected an An+B value (odd, even, an integer, or a form such as 2n+1, -n+3, n), found {}",
+                parser.found()
+            )
+        };
+        if matches!(self.peek(), Some(b'+' | b'-')) {
+            self.index += 1;
+        }
+        let digits = self.digits();
+        if !matches!(self.peek(), Some(b'n' | b'N')) {
+            return if digits == 0 {
+                Err(expected(self))
+            } else {
+                Ok(())
+            };
+        }
+        self.index += 1;
+        let after_n = self.index;
+        self.space()?;
+        if matches!(self.peek(), Some(b'+' | b'-')) {
+            self.index += 1;
+            self.space()?;
+            if self.digits() == 0 {
+                return Err(format!(
+                    "expected the digits of B after the sign, found {}",
+                    self.found()
+                ));
+            }
+        } else {
+            self.index = after_n;
+        }
+        Ok(())
+    }
+
+    /// The optional `of S` after the `An+B` of `:nth-child()`.
+    fn of_clause(&mut self) -> Check {
+        let before = self.index;
+        self.space()?;
+        let spaced = self.index > before;
+        let word_at = self.index;
+        if spaced && self.ident() {
+            let word = &self.text[word_at..self.index];
+            if !word.eq_ignore_ascii_case("of") {
+                return Err(format!(
+                    "expected of or ), found {word:?} at byte {word_at}"
+                ));
+            }
+            let real = self.real;
+            self.real = true;
+            let result = self.list(Items::Complex);
+            self.real = real;
+            result?;
+        }
+        Ok(())
+    }
+
+    /// An unknown functional pseudo's argument, after its `(` at
+    /// `open`: one or more tokens, brackets balanced and nested, strings
+    /// closed, no `;` or `!` outside a bracket. Through the `)`.
+    fn any_value(&mut self, open: usize) -> Check {
+        let mut closers: Vec<u8> = Vec::new();
+        let mut content = false;
+        loop {
+            match self.peek() {
+                None => return Err(format!("the ( at byte {open} is never closed")),
+                Some(b'"' | b'\'') => {
+                    self.string()?;
+                    content = true;
+                }
+                Some(b'\\') => {
+                    if !self.valid_escape(self.index) {
+                        return Err(format!("a \\ at byte {} escapes nothing", self.index));
+                    }
+                    self.escape();
+                    content = true;
+                }
+                Some(b'/') if self.peek_at(1) == Some(b'*') => self.comment()?,
+                Some(opener @ (b'(' | b'[' | b'{')) => {
+                    closers.push(match opener {
+                        b'(' => b')',
+                        b'[' => b']',
+                        _ => b'}',
+                    });
+                    self.index += 1;
+                    content = true;
+                }
+                Some(closer @ (b')' | b']' | b'}')) => match closers.pop() {
+                    Some(expected) if expected == closer => self.index += 1,
+                    Some(expected) => {
+                        return Err(format!(
+                            "expected {} before {}",
+                            expected as char,
+                            self.found()
+                        ));
+                    }
+                    None if closer == b')' => {
+                        if !content {
+                            return Err(format!("the argument of the ( at byte {open} is empty"));
+                        }
+                        self.index += 1;
+                        return Ok(());
+                    }
+                    None => {
+                        return Err(format!("{} closes nothing", self.found()));
+                    }
+                },
+                Some(b';' | b'!') if closers.is_empty() => {
+                    return Err(format!(
+                        "{} is not allowed in a pseudo's argument",
+                        self.found()
+                    ));
+                }
+                Some(b) => {
+                    content |= !css_space(b);
+                    self.index += 1;
                 }
             }
         }
-        _ => match css_ident(bytes, index) {
-            Some(end) => index = end,
-            None => {
-                return Err(format!(
-                    "expected a quoted string or a name as the attribute value, found {}",
-                    at(text, index)
-                ));
-            }
-        },
-    }
-    skip_space(bytes, &mut index);
-    // An optional case flag, `i` or `s`, last before the bracket.
-    if matches!(bytes.get(index), Some(b'i' | b's' | b'I' | b'S')) {
-        let mut after = index + 1;
-        skip_space(bytes, &mut after);
-        if bytes.get(after) == Some(&b']') {
-            index = after;
-        }
-    }
-    if bytes.get(index) == Some(&b']') {
-        Ok(index + 1)
-    } else {
-        Err(format!("expected ], found {}", at(text, index)))
     }
 }
 
-/// The parenthesised argument of a pseudo-class, opened at `open`:
-/// balanced parentheses and terminated strings, not empty. What is
-/// inside is not interpreted. Returns the index after `)`.
-fn pseudo_arguments(text: &str, open: usize) -> Result<usize, String> {
-    let bytes = text.as_bytes();
-    let mut depth = 0;
-    let mut index = open;
-    let mut content = false;
-    while let Some(&b) = bytes.get(index) {
-        match b {
-            b'(' => depth += 1,
-            b')' => {
-                depth -= 1;
-                if depth == 0 {
-                    if !content {
-                        return Err(format!("the argument at byte {open} is empty"));
-                    }
-                    return Ok(index + 1);
-                }
-            }
-            b'"' | b'\'' => {
-                index += 1;
-                loop {
-                    match bytes.get(index) {
-                        None => return Err("a quoted string is never closed".to_owned()),
-                        Some(b'\\') => index += 1,
-                        Some(found) if *found == b => break,
-                        Some(_) => {}
-                    }
-                    index += 1;
-                }
-                content = true;
-            }
-            b'\\' => {
-                index += 1;
-                content = true;
-            }
-            other => {
-                if !css_space(other) {
-                    content = true;
-                }
-            }
-        }
-        index += 1;
+/// The pseudo-classes and pseudo-elements the specifications define
+/// only with an argument.
+fn takes_argument(element: bool, name: &str) -> bool {
+    if element {
+        matches!(name, "slotted" | "part")
+    } else {
+        matches!(
+            name,
+            "not"
+                | "is"
+                | "where"
+                | "has"
+                | "nth-child"
+                | "nth-last-child"
+                | "nth-of-type"
+                | "nth-last-of-type"
+                | "nth-col"
+                | "nth-last-col"
+                | "lang"
+                | "dir"
+                | "state"
+                | "host-context"
+        )
     }
-    Err(format!("the ( at byte {open} is never closed"))
 }

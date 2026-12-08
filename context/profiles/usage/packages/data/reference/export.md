@@ -84,7 +84,7 @@ it). A type of a used schema is keyed `ns.Type`.
 | `map<K, V>`, `ordered-map<K, V>`      | `type: object`, `additionalProperties: V`, `propertyNames` when K constrains the spelling |
 | enum                                  | `type: string`, `enum`                                                 |
 | string `pattern`, `min-length`        | `pattern` (anchored whole-string), `minLength`                         |
-| string `format`                       | `uuid` as `format`; the case, zero-padded, `duration`, `byte-size`, and `http-method` formats as the `pattern` that spells them (under `allOf` when the type has a pattern too); `url` and `timestamp` as `format` `uri` and `date-time` with a `description` of kdlith's stricter check; `regex` as a `description` alone (Rust regex crate syntax, which an ECMA-262 validator may read differently, so no `format`); `glob` and `selector` as a `description` naming the format |
+| string `format`                       | `uuid` as `format`; the case, zero-padded, `duration`, `byte-size`, and `http-method` formats as the `pattern` that spells them (under `allOf` when the type has a pattern too); `url` and `timestamp` as `format` `uri` and `date-time` with a `description` of kdlith's stricter check; `regex` as a `description` alone, never `format: regex` (see below); `glob` and `selector` as a `description` naming the format |
 | string `validator`                    | a `description`: a JSON Schema does not express it                     |
 | union                                 | `anyOf` of its variants, each titled by its discriminator. A scalar variant is bare: a prefixed one carries `pattern: ^prefix`, an un-prefixed one `not: {type: string, pattern: ^(?:prefixes)}`. A variant of an object or map is spelled by a child node and bound under its discriminator, so it is `{type: object, properties: {disc: …}, required: [disc], additionalProperties: false}`; a variant that is itself a union is an `anyOf` of the inner union bare (its scalars bind directly) and wrapped |
 | `ref<T>`, a reference type            | `type: string`, a `description` naming the target                      |
@@ -106,3 +106,19 @@ un-prefixed variant that accepts it. JSON Schema 2020-12 cannot tell
 engine's (Rust `regex`) syntax, which an ECMA-262 validator reads alike
 for the common forms; a validator may ignore `format`, so `uuid` also
 carries its hex pattern.
+
+**Why `regex` has no `format`.** JSON Schema's `format: regex` means an
+ECMA-262 pattern, and a `regex` value is Rust `regex` crate syntax, a
+different language in both directions: `(?i)abc`, `(?P<name>…)`, `\z`,
+and `[[:alpha:]]` are valid in kdlith, and an ECMA-262 engine (checked
+with Node's `RegExp`) throws on the first two with or without the `u`
+flag, reads `\z` as a literal `z` without it and throws with it, and
+accepts `[[:alpha:]]` without a flag as a different pattern (the set
+`[:alph` followed by `]`), throws under `u`, and accepts it under `v` as a
+nested class;
+lookaround and backreferences are the reverse, valid there and rejected
+by kdlith. A validator that enforces `format: regex` would therefore
+reject ordinary kdlith values (`(?i)` and `(?P<n>)` are the common ones),
+so the projection leaves `format` out and the `description` says
+"A Rust regular expression (regex crate syntax), not ECMA-262". An
+author who wants the portable subset can add a `pattern`.

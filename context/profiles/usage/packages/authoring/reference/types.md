@@ -47,7 +47,7 @@ string Url {
 | `glob`        | a non-empty glob; see below                                                                                                                                            |
 | `regex`       | text the engine's regular-expression support (the Rust `regex` crate's syntax) compiles as written, unanchored (a `pattern` is wrapped `^(?:…)$`, a `regex` value is not); the note carries the compile error. The empty expression compiles |
 | `timestamp`   | an RFC 3339 date-time: `YYYY-MM-DDTHH:MM:SS`, an optional `.` and one or more fraction digits, then the offset `Z` or `+hh:mm` / `-hh:mm`; see below                    |
-| `selector`    | a CSS selector in the subset below                                                                                                                                      |
+| `selector`    | a CSS selector list, Selectors Level 4; see below                                                                                                                                    |
 
 **url.** The host is a name of dot-separated labels (ASCII letters,
 digits, `-`, `_`; no empty label, none starting or ending with `-`,
@@ -86,25 +86,61 @@ The offset hour is `00`-`23` and its minute `00`-`59`; `-00:00` is
 accepted. There is no lowercase `t` or `z`, no space for `T`, no offset
 without a colon, and no value without an offset.
 
-**selector.** The subset is what is checked; a selector outside it is
-rejected even where CSS accepts it. A selector is one or more complex
-selectors separated by `,` (spaces around it allowed); the text has no
-leading or trailing whitespace. A complex selector is compound selectors
-joined by a combinator: a run of whitespace (descendant), or `>`, `+`,
-`~` with optional whitespace around it. A compound selector is, in
-order, an optional type name or `*`, then any number of `#id`,
-`.class`, attribute selectors, and pseudo-classes, and is not empty.
-Names (type, id, class, attribute, pseudo-class) are ASCII: an optional
-`-`, a letter or `_`, then letters, digits, `_`, `-`; no escapes, no
-non-ASCII, no namespaces (`ns|a`). An attribute selector is `[name]` or
-`[name OP value]` with `OP` one of `= ~= |= ^= $= *=`, the value a
-quoted string (`'…'` or `"…"`, a backslash escaping the next character)
-or a name, and an optional `i` or `s` flag (either case) after it. A pseudo-class is
-`:name` or `:name(…)`; the parentheses must balance, quoted strings in
-them must close, and they must hold something, but what they hold is
-not interpreted (`:nth-child(2n+1)`, `:not(.a, .b)` all pass). Pseudo-elements
-(`::before`), nesting (`&`), and relative selectors (a leading
-combinator) are outside the subset.
+**selector.** A comma-separated list of complex selectors as
+Selectors Level 4 writes them in a stylesheet rule or hands them to
+`querySelector`; only the syntax is checked. The text has no leading or
+trailing whitespace (browsers trim it; here one value has one spelling)
+and is not empty. A complex selector is compound selectors joined by a
+combinator: whitespace (descendant), `>`, `+`, `~`, or `||` (column),
+the last four with optional whitespace around them. A compound selector
+is, in order, an optional type selector (`a`, `*`, `ns|a`, `*|a`, `|a`,
+`ns|*`, `*|*`), then any number of `#id`, `.class`, `[attribute]`,
+nesting `&`, and `:pseudo-class`, then any number of `::pseudo-element`
+each followed only by pseudo-classes (`::part(x)::before:hover`); it is
+not empty. An attribute selector is `[name]` or `[name OP value FLAG]`,
+the name optionally `ns|name`, `*|name`, or `|name`, `OP` one of
+`= ~= |= ^= $= *=` (no space inside it), the value a quoted string or a
+name (not a number), and `FLAG` `i` or `s` in either case. A name is a
+CSS identifier: ASCII letters, digits, `_`, `-`, any non-ASCII
+character, and `\` escapes (one to six hex digits and an optional
+whitespace, or one character other than a line break); it cannot start
+with a digit or with `-` followed by a digit. A string is `'…'` or
+`"…"` with escapes, and holds no unescaped line break. Whitespace and
+`/* … */` comments are allowed where CSS allows them, and a comment
+neither joins nor separates tokens: `a/**/.b`, `a /**/ b`, and
+`:nth-child(2n+1/**/of a)` are valid, `a/**/b` is not (two names with no
+combinator), and a comment at the very start or end of the text is
+rejected like whitespace there. A backslash that ends the text is
+rejected, though CSS Syntax recovers it as U+FFFD. A pseudo-element
+(`::before`, and the one-colon `:before`, `:after`, `:first-line`,
+`:first-letter`) ends its complex selector: `a::before span` and
+`::before > a` are rejected, and a pseudo-element is not valid inside
+`:not()`, `:is()`, `:where()`, `:has()`, `:host()`, `:host-context()`,
+`::slotted()`, or the `of` list of `:nth-child()`; `:has()` is not valid
+inside `:has()`. Other restrictions the specifications put on pseudo-elements
+are not checked.
+
+Pseudo-class and pseudo-element names are not checked against a list: any
+identifier is accepted, so `:modal`, `::highlight(x)`, and a vendor name
+validate, and so does a name a later specification adds. Functional
+pseudos defined by the specifications have their argument checked:
+`:not()`, `:has()` (relative selectors, a leading combinator allowed),
+`:nth-child()` and `:nth-last-child()` (`An+B`, then optionally `of` and
+a selector list), `:nth-of-type()`, `:nth-last-of-type()`, `:nth-col()`,
+`:nth-last-col()` (`An+B`: `odd`, `even`, an integer, or `2n+1`, `-n+3`,
+`n`, with whitespace allowed only around the sign of `B`), `:lang()` (a
+comma list of names or strings), `:dir()` and `:state()` (one name),
+`:host()`, `:host-context()`, and `::slotted()` (one compound selector),
+and `::part()` (one or more names); `:is()` and `:where()` take a
+selector list that may be empty and have empty entries (`:is(a,,b)`),
+though a non-empty entry must itself be valid, where a browser would
+drop it. One of those names written without its parentheses (`:not`,
+`::part`) is rejected, and `:host` alone is fine. Any other functional
+form holds a balanced, non-empty run of tokens: closed strings,
+matching `()` `[]` `{}`, and no `;` or `!` outside a bracket. Nesting
+more than 128 functional pseudos deep is rejected. A leading combinator
+(`> a`) is a relative selector and is only valid in `:has()`; at the top
+level, and in `:not()` or `:is()`, it is rejected.
 
 The JSON Schema of a format is in the data package's `reference/export.md`.
 
