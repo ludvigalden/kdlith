@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Note",
+  "type": "object",
+  "properties": {
+    "body": {
+      "$ref": "#/$defs/Body"
+    }
+  },
+  "required": [
+    "body"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Body": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Prose: each run of whitespace within a paragraph reads as one space."
+    }
+  }
+}

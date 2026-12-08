@@ -1,8 +1,4 @@
-// An object whose members take each shape the projection maps: a
-// described required string, an enum, a nested object, an optional
-// integer, a nullable string, a list, a named map, an inline ordered
-// map, a nullable ref, a list of union variants, and a field with a
-// fallback, which is not required.
+// Any schema works: the type asked for is not declared in it.
 schema deploy version="1" {
     types {
         enum Mode {

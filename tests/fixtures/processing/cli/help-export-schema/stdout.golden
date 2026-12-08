@@ -1,0 +1,19 @@
+Print the JSON Schema of a declared type
+
+Usage: kdlith export schema [OPTIONS] --schema <FILE> --type <NAME>
+
+Options:
+      --meta-schema <FILE>   A meta-schema definition document replacing the bundled one; it is itself vetted with complete checking
+      --schema <FILE>        A schema definition document, read under the bundled meta-schema or the one `--meta-schema` names
+      --type <NAME>          The type to project: a declared type, a built-in, an instantiation as the schema renders it (`Page<String>`), or `NS.Type` of a used schema
+      --format <FORMAT>      The output format; only json-schema (draft 2020-12) exists [default: json-schema]
+      --root <DIR>           The project root (default: the current directory): every location without a $name/ prefix stays inside it, and profile match rules read entry paths relative to it
+      --source <NAME=DIR>    A named source, as NAME=DIR (repeatable): a location written $NAME/PATH resolves PATH from DIR, wherever the importing document lives, and never leaves DIR
+      --sources <FILE>       A sources manifest declaring sources by name: a directory, or an origin whose tree the store holds, optionally pinned by digest
+      --overrides <FILE>     An overrides file: override nodes only, above the manifest's own
+      --override <NAME=DIR>  Replace a declared source with a directory, as NAME=DIR (repeatable), above every file's overrides; each override warns
+      --store <DIR>          The store origin sources resolve from; kdlith never fetches
+      --lock <FILE>          A kdlith.lock to read beside the sources manifest; schema verbs otherwise read the one beside the schema's root document
+      --warnings-as-errors   Fail the run on any warning, an overridden source among them; notes, such as an unpinned source, never fail it
+  -h, --help                 Print help
+

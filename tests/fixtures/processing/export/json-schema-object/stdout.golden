@@ -62,7 +62,8 @@
     },
     "retries": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "maximum": 18446744073709551615
     },
     "dry_run": {
       "type": "boolean"
@@ -127,13 +128,31 @@
       "additionalProperties": false
     },
     "Source": {
-      "oneOf": [
+      "anyOf": [
         {
-          "$ref": "#/$defs/Repo",
+          "type": "object",
+          "properties": {
+            "git": {
+              "$ref": "#/$defs/Repo"
+            }
+          },
+          "required": [
+            "git"
+          ],
+          "additionalProperties": false,
           "title": "git"
         },
         {
-          "$ref": "#/$defs/Link",
+          "type": "object",
+          "properties": {
+            "url": {
+              "$ref": "#/$defs/Link"
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false,
           "title": "url"
         }
       ]
@@ -146,7 +165,8 @@
         },
         "port": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 18446744073709551615
         }
       },
       "required": [

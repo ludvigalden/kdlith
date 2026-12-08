@@ -1,0 +1,24 @@
+// What a map's key type says about its keys: an enum, a pattern, a
+// number (digits, signed for Integer), and plain strings, which say
+// nothing.
+schema keys version="1" {
+    types {
+        enum Mode {
+            member fast
+            member slow
+        }
+        string Slug {
+            pattern "[a-z]+"
+        }
+        object Tables {
+            field by_mode "map<Mode, String>"
+            field by_slug "map<Slug, String>"
+            field by_int "map<Integer, String>"
+            field by_count "map<U64, String>"
+            field by_name "map<String, String>"
+        }
+    }
+    node tables role=record type=Tables {
+        field by_mode property=mode
+    }
+}

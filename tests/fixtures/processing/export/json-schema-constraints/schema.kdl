@@ -1,0 +1,33 @@
+// Object constraints and number ranges: a bound on a number and on the
+// elements of a list, requires, all-or-none, at-most-one, and
+// exactly-one-field.
+schema limits version="1" {
+    types {
+        object Plan {
+            field count U64
+            field sizes "list<U64>"
+            field level "optional<Integer>"
+            field start "optional<String>"
+            field end "optional<String>"
+            field owner "optional<String>"
+            field contact "optional<String>"
+            field a "optional<String>"
+            field b "optional<String>"
+            field c "optional<String>"
+            field x "optional<String>"
+            field y "optional<String>"
+            constraints {
+                bound count min=1 max=5
+                bound sizes max=64
+                bound level min=0 max=3
+                all-or-none start end
+                requires contact owner
+                at-most-one a b c
+                exactly-one-field x y
+            }
+        }
+    }
+    node plan role=record type=Plan {
+        field count arg=0
+    }
+}

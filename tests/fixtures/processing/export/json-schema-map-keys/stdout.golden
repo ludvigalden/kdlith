@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tables",
+  "type": "object",
+  "properties": {
+    "by_mode": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Mode"
+      }
+    },
+    "by_slug": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Slug"
+      }
+    },
+    "by_int": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^-?[0-9]+$"
+      }
+    },
+    "by_count": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[0-9]+$"
+      }
+    },
+    "by_name": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "by_mode",
+    "by_slug",
+    "by_int",
+    "by_count",
+    "by_name"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Mode": {
+      "type": "string",
+      "enum": [
+        "fast",
+        "slow"
+      ]
+    },
+    "Slug": {
+      "type": "string",
+      "pattern": "^(?:[a-z]+)$"
+    }
+  }
+}

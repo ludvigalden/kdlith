@@ -1,6 +1,5 @@
-// A generic declaration and an instantiation of it: the instantiation,
-// named as the schema renders it, projects with its arguments
-// substituted; the $ref to it is percent-encoded.
+// A generic declaration, Pair, which no JSON Schema describes until an
+// instantiation fixes its parameters.
 schema pairs version="1" {
     types {
         enum Mode {

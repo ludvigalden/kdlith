@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "export schema constrains a map's keys: propertyNames refs an enum or pattern key type, digit patterns for Integer (signed) and U64 keys, nothing for String keys",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Tables"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
