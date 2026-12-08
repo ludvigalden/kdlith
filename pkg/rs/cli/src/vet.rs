@@ -225,9 +225,17 @@ fn use_line(namespace: &str, resolved: &ResolvedUse) -> String {
         resolved.entry.shown(),
         resolved.entry.via.name(),
     );
-    if let Some(digest) = &resolved.entry.digest {
-        line.push_str(" digest=");
-        line.push_str(digest);
+    // A tree with no digest (a link or a special file in it) says why.
+    match resolved.entry.digest() {
+        Ok(digest) => {
+            line.push_str(" digest=");
+            line.push_str(digest);
+        }
+        Err(reason) => {
+            line.push_str(" digest=none (");
+            line.push_str(reason);
+            line.push(')');
+        }
     }
     line
 }

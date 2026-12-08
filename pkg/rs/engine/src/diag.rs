@@ -187,13 +187,6 @@ impl<'d> Diagnostics<'d> {
         }
     }
 
-    /// The path of document `doc`, as the compilation shows it.
-    pub(crate) fn document_path(&self, doc: usize) -> &str {
-        self.documents
-            .get(doc)
-            .map_or("", |document| document.path())
-    }
-
     pub(crate) fn has_errors(&self) -> bool {
         !self.records.is_empty()
     }

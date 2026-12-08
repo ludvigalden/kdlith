@@ -16,7 +16,7 @@ use kdlith_engine::{
     QualifierInput, ReadOptions, ReferenceInput, ResolutionInput, SchemaUses, SequenceInput,
     SlotInput, SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, TypedItem,
     UseEntry, UseInput, UseMode, ValidatorInput, VariantInput, check_reserved_name_with,
-    compile_meta_schema, compile_meta_schema_input, compile_schema_input_with_uses,
+    compile_meta_schema, compile_meta_schema_input, compile_schema_input_with_uses, root_identity,
 };
 use kdlith_runtime::Repeated;
 
@@ -158,10 +158,10 @@ pub fn load_schema_with_uses(
     let gather_use = |entry: &UseEntry, options: &ReadOptions| {
         gather(meta_schema, Entries::Use(entry), scope, options.clone())
     };
+    let root = first.map(|first| (root_identity(&uses, first), first.display().to_string()));
     let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
-    if let Some(first) = first {
-        let shown = first.display().to_string();
-        resolver = resolver.with_root(shown.clone(), shown);
+    if let Some((identity, shown)) = root {
+        resolver = resolver.with_root(identity, shown);
     }
     compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
 }

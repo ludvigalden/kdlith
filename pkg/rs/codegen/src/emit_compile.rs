@@ -11,7 +11,7 @@ use crate::model::Emission;
 
 /// Engine names the compile skeleton uses regardless of which items the
 /// definition declares.
-const SKELETON_INPUTS: [&str; 18] = [
+const SKELETON_INPUTS: [&str; 19] = [
     "CheckScope",
     "Construct",
     "Definition",
@@ -30,6 +30,7 @@ const SKELETON_INPUTS: [&str; 18] = [
     "compile_meta_schema",
     "compile_meta_schema_input",
     "compile_schema_input_with_uses",
+    "root_identity",
 ];
 
 impl Emission<'_> {
@@ -404,10 +405,10 @@ pub fn load_schema_with_uses(
     let gather_use = |entry: &UseEntry, options: &ReadOptions| {
         gather(meta_schema, Entries::Use(entry), scope, options.clone())
     };
+    let root = first.map(|first| (root_identity(&uses, first), first.display().to_string()));
     let mut resolver = SchemaUses::new(meta_schema, extensions, uses, mode, gather_use);
-    if let Some(first) = first {
-        let shown = first.display().to_string();
-        resolver = resolver.with_root(shown.clone(), shown);
+    if let Some((identity, shown)) = root {
+        resolver = resolver.with_root(identity, shown);
     }
     compile_schema_input_with_uses(meta_schema, &input, extensions, scope, &mut resolver, mode)
 }

@@ -157,7 +157,7 @@ pub use types::{
 
 pub use uses::{
     SchemaUses, UseEntry, UseMode, UseRequest, UseResolver, UseVia, check_uses, locate_use,
-    resolved_uses,
+    resolved_uses, root_identity,
 };
 pub use value_resolver::{ResolutionCall, SharedResolver, Unresolvable, ValueResolver};
 

@@ -8,15 +8,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kdlith_diagnostic::DiagnosticRecord;
-use kdlith_runtime::{EntryKind, NormPath, SourceFs};
+use kdlith_runtime::{EntryKind, FsErrorKind, NormPath, SourceFs};
 use serde_json::json;
 
 use crate::compile::input::DefinitionInput;
 use crate::data::{ReadOptions, Source, SourceHome};
 use crate::definition::{CheckScope, Definition};
 use crate::diag::{
-    LOCATION_UNRESOLVED, SOURCE_INTEGRITY, SOURCE_UNKNOWN, USE_CYCLE, USE_DIGEST_DRIFT,
-    USE_UNRESOLVED, USE_VERSION_MISMATCH, record,
+    LOCATION_OUTSIDE_SOURCE, LOCATION_UNRESOLVED, SOURCE_INTEGRITY, SOURCE_UNKNOWN, USE_CYCLE,
+    USE_DIGEST_DRIFT, USE_UNRESOLVED, USE_VERSION_MISMATCH, record,
 };
 use crate::digest::digest_tree;
 use crate::documents::read_text;
@@ -57,18 +57,24 @@ impl UseVia {
 }
 
 /// Where a used schema's root document was found: the source it is read
-/// from, its path there, the layer, and the digest of the tree (the
-/// checked pin when the store gave it).
+/// from, its path there, and the layer. The digest of its tree is
+/// computed only when asked for ([`UseEntry::digest`]), unless a pin was
+/// compared on the way.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct UseEntry {
     pub source: String,
     pub relative: String,
     pub via: UseVia,
-    pub digest: Option<String>,
+    /// The tree the document was read from, the one its digest covers.
+    tree: TreeRef,
+    /// The tree's digest, once known: the checked pin when the store
+    /// gave a pinned tree, else computed on first ask.
+    digest: std::sync::OnceLock<Result<String, String>>,
     /// The document's text, read when it was located.
     text: String,
-    /// The document's identity in its tree, keyed with the source name.
+    /// The document's identity: its host path, or for a tree in memory
+    /// its key with the source name.
     identity: String,
     /// The tree the source is registered as for the reading, in place
     /// of its registration in the use source set; `None` to read it as
@@ -80,6 +86,16 @@ impl UseEntry {
     /// The root document as diagnostics show it: `$source/relative`.
     pub fn shown(&self) -> String {
         format!("${}/{}", self.source, self.relative)
+    }
+
+    /// The digest of the tree the use was read from (the checked pin
+    /// when the store gave it), or why the tree has none, such as a link
+    /// or a special file in it. Computed on first ask.
+    pub fn digest(&self) -> Result<&str, &str> {
+        self.digest
+            .get_or_init(|| digest_tree(self.tree.tree.as_ref(), &self.tree.root))
+            .as_deref()
+            .map_err(String::as_str)
     }
 
     /// The options the used schema's documents are read under: the use
@@ -106,6 +122,31 @@ impl UseEntry {
 }
 
 /// Which uses a compilation resolves.
+/// A located tree and the directory of it a digest covers. Two are equal
+/// when they are the same opened tree at the same directory.
+#[derive(Clone)]
+struct TreeRef {
+    tree: Arc<dyn SourceFs>,
+    root: NormPath,
+}
+
+impl std::fmt::Debug for TreeRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TreeRef")
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for TreeRef {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::addr_eq(Arc::as_ptr(&self.tree), Arc::as_ptr(&other.tree))
+            && self.root == other.root
+    }
+}
+
+impl Eq for TreeRef {}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum UseMode {
@@ -118,26 +159,21 @@ pub enum UseMode {
     All,
 }
 
-/// One use to resolve: as the using schema writes it, and the document
-/// that writes it.
+/// One use to resolve, as the using schema writes it.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct UseRequest<'a> {
     pub namespace: &'a str,
     pub path: &'a str,
     pub version: &'a str,
-    /// The path of the document holding the use, as the compilation
-    /// shows it.
-    pub document: &'a str,
 }
 
 impl<'a> UseRequest<'a> {
-    pub fn new(namespace: &'a str, path: &'a str, version: &'a str, document: &'a str) -> Self {
+    pub fn new(namespace: &'a str, path: &'a str, version: &'a str) -> Self {
         Self {
             namespace,
             path,
             version,
-            document,
         }
     }
 }
@@ -430,8 +466,10 @@ fn find(
             module.rest.to_owned(),
         )
     });
+    // A path leaving its tree is the location fault it is on every
+    // spelling, `$name/` or module path alike.
     let Some(rel_path) = normalize(&rel).and_then(|rel| NormPath::parse(&rel).ok()) else {
-        return Err(unresolved("nothing: its path leaves the repository"));
+        return Err(outside(path, &name));
     };
     let mut tried: Vec<String> = Vec::new();
     let named_ok = is_source_name(&name);
@@ -440,7 +478,8 @@ fn find(
     } else {
         None
     };
-    // 1. A source the host registers.
+    // 1. A source the host registers, checked against the lock's pin of
+    // its name when an entry matched.
     let registered = options
         .registered()
         .iter()
@@ -455,27 +494,28 @@ fn find(
             let tree = sources.view(&name);
             let sub_path = NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root());
             let full = join(&sub, rel_path.as_str());
+            if let Some(tree) = &tree
+                && let Err(failure) = tree.kind(&full)
+                && failure.kind == FsErrorKind::Outside
+            {
+                return Err(outside(path, &name));
+            }
             match tree.filter(|tree| is_file(tree.as_ref(), &full)) {
                 Some(tree) => {
-                    let digest = digest_tree(tree.as_ref(), &sub_path).ok();
-                    let pin = match &matched {
-                        Some(_) => lock_pin(options, &name)?,
-                        None => None,
-                    };
+                    let pin = matched.as_ref().and_then(|_| sources.host_pin(&name));
                     let target = format!("${name}");
-                    if honour_pin
-                        && let Some(pin) = &pin
-                        && digest.as_deref() != Some(pin.as_str())
-                    {
-                        let found = digest.unwrap_or_else(|| "no digest".to_owned());
-                        return Err(vec![record(
-                            SOURCE_INTEGRITY,
-                            &[&name, pin, &target, &found],
-                            ORIGIN,
-                        )]);
-                    }
                     let registration = (!sub.is_empty()).then(|| subtree(&registration, &sub));
-                    let entry = entry(&name, tree.as_ref(), &full, rel_path.as_str(), UseVia::Source, digest, registration)?;
+                    let entry = entry(
+                        &name,
+                        &tree,
+                        (&full, rel_path.as_str()),
+                        UseVia::Source,
+                        sub_path,
+                        registration,
+                    )?;
+                    if honour_pin && let Some(pin) = &pin {
+                        check_pin(&entry, &name, pin, &target)?;
+                    }
                     return Ok(Found { entry, pin, target });
                 }
                 None => tried.push(format!("host source {name}: {} absent", full.as_str())),
@@ -499,23 +539,26 @@ fn find(
             let Ok((_, tree)) = open_dir(host.as_ref(), &root) else {
                 continue;
             };
+            if let Err(failure) = tree.kind(&rel_path)
+                && failure.kind == FsErrorKind::Outside
+            {
+                return Err(outside(path, &name));
+            }
             if !is_file(tree.as_ref(), &rel_path) {
                 continue;
             }
-            let digest = digest_tree(tree.as_ref(), &NormPath::root()).ok();
-            let pin = match &matched {
-                Some(_) => lock_pin(options, &name)?,
-                None => None,
+            let pin = match (&matched, &sources) {
+                (Some(_), Some(sources)) => sources.pin_of(&name),
+                _ => None,
             };
             let target = root.display().to_string();
             let registration = Some(SourceTree::Dir(root));
             let entry = entry(
                 &name,
-                tree.as_ref(),
-                &rel_path,
-                rel_path.as_str(),
+                &tree,
+                (&rel_path, rel_path.as_str()),
                 UseVia::Workspace,
-                digest,
+                NormPath::root(),
                 registration,
             )?;
             return Ok(Found { entry, pin, target });
@@ -543,8 +586,38 @@ fn find(
     Err(unresolved(&tried.join("; ")))
 }
 
+/// `KDLITH-LOC002`: the use's path leaves the tree of source `name`.
+fn outside(path: &str, name: &str) -> Vec<DiagnosticRecord> {
+    vec![record(
+        LOCATION_OUTSIDE_SOURCE,
+        &[path, &format!("${name}")],
+        ORIGIN,
+    )]
+}
+
+/// `KDLITH-LOC007` unless the tree `entry` was read from digests to
+/// `pin`; the digest, once computed, stays with the entry.
+fn check_pin(
+    entry: &UseEntry,
+    name: &str,
+    pin: &str,
+    target: &str,
+) -> Result<(), Vec<DiagnosticRecord>> {
+    let found = match entry.digest() {
+        Ok(digest) if digest == pin => return Ok(()),
+        Ok(digest) => digest.to_owned(),
+        Err(reason) => format!("no digest ({reason})"),
+    };
+    Err(vec![record(
+        SOURCE_INTEGRITY,
+        &[name, pin, target, &found],
+        ORIGIN,
+    )])
+}
+
 /// A `$name/PATH` use: the named source of the use source set, with no
-/// layers.
+/// layers. A source the host registers is checked against the lock's
+/// pin of its name, as on the module-path spelling.
 fn named(
     options: &ReadOptions,
     path: &str,
@@ -563,11 +636,7 @@ fn named(
         return Err(vec![record(SOURCE_UNKNOWN, &[path, name, &reason], ORIGIN)]);
     }
     let Some(rel_path) = normalize(rel).and_then(|rel| NormPath::parse(&rel).ok()) else {
-        return Err(vec![record(
-            LOCATION_UNRESOLVED,
-            &[path, "its path leaves the source"],
-            ORIGIN,
-        )]);
+        return Err(outside(path, name));
     };
     if sources.is_origin(name) {
         return store(&sources, name, &rel_path, honour_pin);
@@ -582,21 +651,20 @@ fn named(
             ORIGIN,
         )]);
     };
-    let digest = sources.read_digest(name);
     let entry = entry(
         name,
-        tree.as_ref(),
-        &rel_path,
-        rel_path.as_str(),
+        &tree,
+        (&rel_path, rel_path.as_str()),
         UseVia::Source,
-        digest,
+        NormPath::root(),
         None,
     )?;
-    Ok(Found {
-        entry,
-        pin: None,
-        target: format!("${name}"),
-    })
+    let pin = sources.host_pin(name);
+    let target = format!("${name}");
+    if honour_pin && let Some(pin) = &pin {
+        check_pin(&entry, name, pin, &target)?;
+    }
+    Ok(Found { entry, pin, target })
 }
 
 /// An origin source's tree in the store: at its pin when one is
@@ -609,7 +677,7 @@ fn store(
     honour_pin: bool,
 ) -> Result<Found, Vec<DiagnosticRecord>> {
     let pin = sources.pin_of(name);
-    let (tree, digest, target) = if honour_pin || pin.is_none() {
+    let (tree, checked, target) = if honour_pin || pin.is_none() {
         sources
             .enter(name, ORIGIN)
             .map_err(|failure| vec![*failure])?;
@@ -624,7 +692,8 @@ fn store(
             .unpinned_tree(name)
             .map(|(target, _)| target)
             .unwrap_or_default();
-        (tree, sources.read_digest(name), target)
+        // Entering a pinned tree checked it against its pin.
+        (tree, pin.clone(), target)
     } else {
         let Some((target, opened)) = sources.unpinned_tree(name) else {
             return Err(vec![record(
@@ -640,55 +709,55 @@ fn store(
                 ORIGIN,
             )]
         })?;
-        let digest = digest_tree(tree.as_ref(), &NormPath::root()).ok();
-        (tree, digest, target)
+        (tree, None, target)
     };
     let entry = entry(
         name,
-        tree.as_ref(),
-        rel,
-        rel.as_str(),
+        &tree,
+        (rel, rel.as_str()),
         UseVia::Store,
-        digest,
+        NormPath::root(),
         None,
     )?;
+    if let Some(checked) = checked {
+        let _ = entry.digest.set(Ok(checked));
+    }
     Ok(Found { entry, pin, target })
 }
 
-/// The pin the lock declares for `name`.
-fn lock_pin(options: &ReadOptions, name: &str) -> Result<Option<String>, Vec<DiagnosticRecord>> {
-    let Some(lock) = options.lock() else {
-        return Ok(None);
-    };
-    let declared = read_lock(options.fs().as_ref(), lock, ORIGIN)?;
-    Ok(declared.into_iter().find_map(|decl| match decl.declared {
-        Declared::Origin { pinned, .. } if decl.name == name => pinned,
-        _ => None,
-    }))
-}
-
-/// The use entry for the document `at` of `tree`, read now; it is shown
-/// as `$source/relative`.
+/// The use entry for the document `at` of `tree` (shown as
+/// `$source/relative`), read now; its digest covers `tree` at
+/// `digest_root`. A document a link leads out of the tree is
+/// `KDLITH-LOC002`.
 fn entry(
     source: &str,
-    tree: &dyn SourceFs,
-    at: &NormPath,
-    relative: &str,
+    tree: &Arc<dyn SourceFs>,
+    (at, relative): (&NormPath, &str),
     via: UseVia,
-    digest: Option<String>,
+    digest_root: NormPath,
     registration: Option<SourceTree>,
 ) -> Result<UseEntry, Vec<DiagnosticRecord>> {
     let shown = format!("${source}/{relative}");
-    if !is_file(tree, at) {
-        return Err(vec![record(
-            LOCATION_UNRESOLVED,
-            &[&shown, "the source holds no such file"],
-            ORIGIN,
-        )]);
+    match tree.kind(at) {
+        Ok(EntryKind::File) => {}
+        Err(failure) if failure.kind == FsErrorKind::Outside => {
+            return Err(outside(&shown, source));
+        }
+        _ => {
+            return Err(vec![record(
+                LOCATION_UNRESOLVED,
+                &[&shown, "the source holds no such file"],
+                ORIGIN,
+            )]);
+        }
     }
-    let text =
-        read_text(tree, at, &shown, "document size", ORIGIN).map_err(|failure| vec![*failure])?;
+    let text = read_text(tree.as_ref(), at, &shown, "document size", ORIGIN)
+        .map_err(|failure| vec![*failure])?;
+    // A tree on the host names a document by its own path, so one file
+    // reached through two sources, or as the using schema's root, is one
+    // document; a tree in memory, by its source and key.
     let identity = match tree.identity(at) {
+        Ok(identity) if identity.is_absolute() => identity.display().to_string(),
         Ok(identity) => format!("{source}\0{}", identity.display()),
         Err(_) => format!("{source}\0{relative}"),
     };
@@ -696,11 +765,27 @@ fn entry(
         source: source.to_owned(),
         relative: relative.to_owned(),
         via,
-        digest,
+        tree: TreeRef {
+            tree: tree.clone(),
+            root: digest_root,
+        },
+        digest: std::sync::OnceLock::new(),
         text,
         identity,
         registration,
     })
+}
+
+/// The identity a resolver keys the using schema's root document `path`
+/// by, as it keys the documents it locates: the host's own path for it,
+/// else the path as given.
+pub fn root_identity(options: &ReadOptions, path: &std::path::Path) -> String {
+    options
+        .fs()
+        .locate(path)
+        .unwrap_or_else(|_| path.to_path_buf())
+        .display()
+        .to_string()
 }
 
 fn is_file(tree: &dyn SourceFs, at: &NormPath) -> bool {
@@ -762,13 +847,16 @@ fn check_into(
             seen.push(decl.path.clone());
             if let Ok(located) = find(options, &decl.path, namespace, false)
                 && let Some(pin) = &located.pin
-                && let Some(digest) = &located.entry.digest
-                && digest != pin
+                && located.entry.digest() != Ok(pin.as_str())
             {
+                let digest = match located.entry.digest() {
+                    Ok(digest) => digest.to_owned(),
+                    Err(reason) => format!("no digest ({reason})"),
+                };
                 let source = located.entry.source.clone();
                 let drift = record(
                     USE_DIGEST_DRIFT,
-                    &[namespace, &source, pin, &located.target, digest],
+                    &[namespace, &source, pin, &located.target, &digest],
                     ORIGIN,
                 )
                 .with_fact("source", json!(source))

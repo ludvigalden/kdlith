@@ -160,8 +160,7 @@ fn resolve(
     let decl = &cx.uses[at];
     let (site, path, version) = (decl.site, decl.path.clone(), decl.version.clone());
     let namespace = cx.names.resolve(decl.namespace).to_owned();
-    let document = cx.diags.document_path(site.document).to_owned();
-    let request = UseRequest::new(&namespace, &path, &version, &document);
+    let request = UseRequest::new(&namespace, &path, &version);
     match resolver.resolve(&request) {
         Ok((definition, entry)) => {
             for note in &definition.notes {

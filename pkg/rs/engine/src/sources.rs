@@ -56,6 +56,9 @@ pub(crate) struct Entry {
     identity: OnceCell<Result<String, String>>,
     /// Declared by a `kdlith.lock`, not the sources manifest.
     pub(crate) locked: bool,
+    /// The pin a `kdlith.lock` declares for the name of a source the
+    /// host registers: what a use reading that source checks it against.
+    host_pin: Option<String>,
 }
 
 /// An origin source's tree in the store.
@@ -264,11 +267,14 @@ impl Sources {
                         else {
                             continue;
                         };
-                        let reason = match named.get(&decl.name) {
+                        let reason = match named.get_mut(&decl.name) {
                             // A name the host registers is that source,
                             // checked against the lock's pin where a use
                             // reads it.
-                            Some(entry) if entry.spot.is_none() => continue,
+                            Some(entry) if entry.spot.is_none() => {
+                                entry.host_pin = pinned;
+                                continue;
+                            }
                             Some(entry) if entry.locked => "the source is declared more than once",
                             Some(_) => {
                                 "the source is declared in both kdlith.lock and the sources manifest"
@@ -435,16 +441,6 @@ impl Sources {
 }
 
 impl Sources {
-    /// The identity of the tree source `name` reads, once entered: an
-    /// origin's checked pin, else the tree's digest.
-    pub(crate) fn read_digest(&self, name: &str) -> Option<String> {
-        self.named
-            .get(name)?
-            .read_identity()
-            .ok()
-            .map(str::to_owned)
-    }
-
     /// Whether source `name` is an origin the store holds.
     pub(crate) fn is_origin(&self, name: &str) -> bool {
         matches!(
@@ -456,6 +452,11 @@ impl Sources {
     /// The pin origin source `name` is declared with.
     pub(crate) fn pin_of(&self, name: &str) -> Option<String> {
         self.named.get(name)?.origin.as_ref()?.pinned.clone()
+    }
+
+    /// The pin the lock declares for `name`, a source the host registers.
+    pub(crate) fn host_pin(&self, name: &str) -> Option<String> {
+        self.named.get(name)?.host_pin.clone()
     }
 
     /// Origin source `name`'s tree at its unpinned store path,
@@ -545,6 +546,7 @@ impl Entry {
             declared,
             identity: OnceCell::new(),
             locked: false,
+            host_pin: None,
         }
     }
 
