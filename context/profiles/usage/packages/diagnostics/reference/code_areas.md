@@ -40,6 +40,16 @@ other, or a use chain deeper than 32; `USE005` (warning, `vet schema
 pin; `USE006` a foreign type typed reuse cannot carry: one a foreign
 node binds, a generic one, or a `ref<>` to one.
 
+## RAW — raw subtrees
+
+`RAW001` a declaration that keeps its children as raw text but also
+binds or constrains them; `RAW002` a raw binding naming a namespace no
+use declares; `RAW003` a raw subtree `vet data` cannot validate because
+its used schema does not resolve (the resolution's message, its codes
+related); `RAW004` (note) the same under `--allow-unvalidated-raw`. A
+subtree that does not conform reports the used schema's own codes at
+host positions.
+
 ## LOC and IMP — locations and imports
 
 `LOC001` a location naming no document; `LOC002` a location leaving

@@ -117,6 +117,11 @@ schema shop version="1" {
   no escapes. A prose value reads the same before and after.
 - A string type's `layout verbatim` declares values that are never
   broken over lines they do not already hold, such as commands.
+- A node declaration with a `raw` member keeps its children as text:
+  `fmt` lays out the node's header like any other and copies each of
+  its children blocks from `{` to `}` byte for byte, never reindenting
+  it. A `//` comment after the node's last entry stays in the header,
+  through `\ //`, rather than moving onto the `{` line.
 
 By convention, and with no rule to write, a value a field of an enum
 type or of a `kebab-case`, `camel-case`, `lower-snake`, or
