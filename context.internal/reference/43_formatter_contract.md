@@ -26,10 +26,16 @@ guarantees, how it decides, and where each decision lives.
   event stream from both texts. A failure is `KDLITH-FMT002` and
   nothing is written. A file is replaced by writing beside it and
   renaming over it.
-- **Raw subtrees stay as written.** With a schema, a node bound as raw
-  (`44_hosts_sources_and_foreign_schemas.md`, item D) is emitted byte for
-  byte: its lines are not reindented, even when its parent's
-  indentation changes, and the read-back check compares them as text.
+- **Raw subtrees stay as written.** With a schema, a node whose
+  declaration has a `raw` member (`44_hosts_sources_and_foreign_schemas.md`,
+  item D) has its header laid out canonically, as any node's, and each
+  of its children blocks, real or slashdashed, copied from `{` to `}`
+  byte for byte from the source (`tree::Children::span`): the block's
+  lines are not reindented, even when the node's indentation changes. No
+  header comment moves onto the `{` line, which would put bytes inside
+  the block; a `//` after the last entry stays in the header through
+  `\ //`. `NodeRule::raw` marks the rule, and `Policy::apply` does not
+  descend into the block, so the read-back check compares it as written.
   Without a schema the formatter cannot know a node is raw, and lays it
   out like any other.
 

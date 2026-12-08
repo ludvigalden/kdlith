@@ -187,7 +187,13 @@ digest or why the tree has none. `UseMode::Referenced`, every load but
 `vet schema`, resolves
 lazily: only uses a type expression names, so a schema whose uses no
 type names needs no foreign text; `UseMode::All` resolves every use,
-transitively, eagerly. The lock a reading's uses see is
+transitively, eagerly. A use only raw bindings name stays unresolved at
+load; a reading that validates raw subtrees
+(`ReadOptions::with_raw_validation`) is handed the used definition by its
+host (`with_raw_schema`, or `with_raw_unavailable` with the resolver's
+records; `kdlith_schema_kdl::with_raw_uses` resolves them as a load
+does) and reads each raw value with it where items reach the sink, in
+document order (`raw_check.rs`). The lock a reading's uses see is
 `ReadOptions::for_uses(entry)`: an explicit `with_lock` wins, else the
 `kdlith.lock` beside the first entry joins the use source set only.
 `resolved_uses` lists the resolutions transitively, `check_uses`
