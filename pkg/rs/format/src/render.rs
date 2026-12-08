@@ -13,6 +13,8 @@ use crate::{Limits, Options};
 
 pub(crate) struct Renderer<'a> {
     pub(crate) out: String,
+    /// The document's text, which a raw block is copied from.
+    source: &'a str,
     options: &'a Options,
     policy: Option<&'a Policy>,
     marks: &'a Marks,
@@ -57,13 +59,15 @@ enum Atom {
 
 impl<'a> Renderer<'a> {
     pub(crate) fn new(
+        source: &'a str,
         options: &'a Options,
         policy: Option<&'a Policy>,
         marks: &'a Marks,
-        capacity: usize,
     ) -> Self {
+        let capacity = source.len();
         Self {
             out: String::with_capacity(capacity + capacity / 8),
+            source,
             options,
             policy,
             marks,
@@ -135,7 +139,8 @@ impl<'a> Renderer<'a> {
                     } else if item.blank_before && !first {
                         self.out.push('\n');
                     }
-                    self.node(node, depth, scope, !inline);
+                    let raw = self.raw(parent, node);
+                    self.node(node, depth, scope, !inline, raw);
                 }
             }
             first = false;
@@ -152,6 +157,17 @@ impl<'a> Renderer<'a> {
             .resolve(parent, name)
             .map_or(scope.limits, |rule| policy.limits(rule, scope.limits));
         Scope { limits }
+    }
+
+    /// Whether the rule `node` binds through keeps its children as text.
+    fn raw(&self, parent: Option<&str>, node: &Node<'_>) -> bool {
+        let Some(policy) = self.policy else {
+            return false;
+        };
+        let name = node.name.as_str().unwrap_or_default();
+        policy
+            .resolve(parent, name)
+            .is_some_and(|rule| policy.raw(rule))
     }
 
     /// Write a comment at the current column: a line comment without its
@@ -195,7 +211,14 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn node(&mut self, node: &Node<'_>, depth: usize, scope: Scope, at_line_start: bool) {
+    fn node(
+        &mut self,
+        node: &Node<'_>,
+        depth: usize,
+        scope: Scope,
+        at_line_start: bool,
+        raw: bool,
+    ) {
         let indent = depth * self.unit();
         let mut at_line_start = at_line_start;
         for comment in &node.leading {
@@ -272,10 +295,32 @@ impl<'a> Renderer<'a> {
             .collect();
         let opens = !tail.is_empty();
         self.header(atoms, indent, scope.limits, opens);
+        // A raw block's text is copied whole, so a comment that would
+        // move onto its `{` line stays in the header instead.
+        if raw {
+            let continuation = indent + 2 * self.unit();
+            for comment in &moved {
+                self.out.push_str(" \\ ");
+                self.comment(comment);
+                self.out.push('\n');
+                pad(&mut self.out, continuation);
+                // The block's ` {` supplies its own space.
+                self.out.pop();
+            }
+        }
 
         let mut first_block = true;
         for (index, part) in tail.iter().enumerate() {
             match part {
+                Part::Children(children) if raw => {
+                    self.out.push(' ');
+                    if children.slashdash {
+                        self.out.push_str("/-");
+                    }
+                    let span = children.span;
+                    self.out
+                        .push_str(&self.source[span.start as usize..span.end as usize]);
+                }
                 Part::Children(children) => {
                     self.out.push(' ');
                     if children.slashdash {
