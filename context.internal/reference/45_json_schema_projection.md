@@ -89,7 +89,8 @@ a property, a child) never show; only the type does.
   (`(?i)`, `(?P<n>…)`, `\z`, `[[:alpha:]]`), a different language rather
   than a stricter one, so only a `description` names it. `glob` and
   `selector` have no exact regular expression, so a `description` names
-  the kdlith format. A validator cannot be expressed and is named in a
+  the kdlith format; `selector` has no `format` of its own because JSON
+  Schema defines none for CSS. A validator cannot be expressed and is named in a
   description.
 - **Unsupported.** Object constraints, defaults, enum member
   descriptions, and text layout are not projected. A codec is its wire

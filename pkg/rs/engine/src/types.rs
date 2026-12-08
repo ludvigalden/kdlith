@@ -365,7 +365,7 @@ pub enum StringFormat {
     Regex,
     /// An RFC 3339 date-time with a mandatory offset.
     Timestamp,
-    /// A comma list of CSS selectors, in a documented subset.
+    /// A comma list of CSS selectors in the Selectors Level 4 grammar.
     Selector,
 }
 

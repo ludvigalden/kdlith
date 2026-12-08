@@ -82,7 +82,7 @@ schema schema version="0" {
         // integer that loses its leading zeros. The last eight are
         // semantic: a duration, a byte size, an http(s) URL, an HTTP method,
         // a glob, a regular expression, an RFC 3339 timestamp, and a CSS
-        // selector in a documented subset.
+        // selector list.
         enum StringFormat {
             member kebab-case
             member camel-case

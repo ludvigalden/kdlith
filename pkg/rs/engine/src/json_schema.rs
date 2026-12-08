@@ -584,7 +584,7 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
         ),
         StringFormat::Selector => named(
             None,
-            "A comma list of CSS selectors in kdlith's documented subset (kdlith format selector).",
+            "A comma list of CSS selectors in the Selectors Level 4 grammar; any pseudo-class and pseudo-element name is accepted, only syntax is checked (kdlith format selector).",
         ),
     }
 }

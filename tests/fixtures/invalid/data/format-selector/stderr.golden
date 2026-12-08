@@ -12,35 +12,35 @@ error[KDLITH-BND003]: selector.value expects Selector, found string "a "
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a >"
   --> data.kdl:4:10
-  note: a combinator or comma is followed by a selector (data.kdl:4:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found the end of the text (data.kdl:4:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "> a"
   --> data.kdl:5:10
-  note: expected a selector, found '>' at byte 0 (data.kdl:5:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found '>' at byte 0 (data.kdl:5:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a,,b"
   --> data.kdl:6:10
-  note: expected a selector, found ',' at byte 2 (data.kdl:6:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found ',' at byte 2 (data.kdl:6:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a,"
   --> data.kdl:7:10
-  note: a combinator or comma is followed by a selector (data.kdl:7:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found the end of the text (data.kdl:7:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a b,"
   --> data.kdl:8:10
-  note: a combinator or comma is followed by a selector (data.kdl:8:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found the end of the text (data.kdl:8:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "."
   --> data.kdl:9:10
-  note: expected a name after ., found the end of the text (data.kdl:9:10)
+  note: expected a class name after ., found the end of the text (data.kdl:9:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "#1a"
   --> data.kdl:10:10
-  note: expected a name after #, found '1' at byte 1 (data.kdl:10:10)
+  note: expected an id name after #, found '1' at byte 1 (data.kdl:10:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a["
   --> data.kdl:11:10
-  note: expected an attribute name, found the end of the text (data.kdl:11:10)
+  note: expected an attribute name (optionally ns|name), found the end of the text (data.kdl:11:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a[b=]"
   --> data.kdl:12:10
@@ -52,7 +52,7 @@ error[KDLITH-BND003]: selector.value expects Selector, found string "a[b==c]"
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a[b=c d]"
   --> data.kdl:14:10
-  note: expected ], found 'd' at byte 6 (data.kdl:14:10)
+  note: expected the case flag i or s, or ], found "d" at byte 6 (data.kdl:14:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a:"
   --> data.kdl:15:10
@@ -64,35 +64,35 @@ error[KDLITH-BND003]: selector.value expects Selector, found string "a:(x)"
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a:not("
   --> data.kdl:17:10
-  note: the ( at byte 5 is never closed (data.kdl:17:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found the end of the text (data.kdl:17:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a:not()"
   --> data.kdl:18:10
-  note: the argument at byte 5 is empty (data.kdl:18:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found ')' at byte 6 (data.kdl:18:10)
   help: Supply a value of the declared type
-error[KDLITH-BND003]: selector.value expects Selector, found string "a::before"
+error[KDLITH-BND003]: selector.value expects Selector, found string "a:::before"
   --> data.kdl:19:10
-  note: pseudo-elements (::) are outside the subset, at byte 1 (data.kdl:19:10)
+  note: expected a pseudo-element name after ::, found ':' at byte 3 (data.kdl:19:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a*"
   --> data.kdl:20:10
-  note: * is only a compound's first part, at byte 1 (data.kdl:20:10)
+  note: expected a combinator, a comma, or the end of the selector, found '*' at byte 1 (data.kdl:20:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a!b"
   --> data.kdl:21:10
-  note: unexpected '!' at byte 1 (data.kdl:21:10)
+  note: expected a combinator, a comma, or the end of the selector, found '!' at byte 1 (data.kdl:21:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a[b='c]"
   --> data.kdl:22:10
-  note: a quoted attribute value is never closed (data.kdl:22:10)
+  note: the string opened at byte 4 is never closed (data.kdl:22:10)
   help: Supply a value of the declared type
-error[KDLITH-BND003]: selector.value expects Selector, found string "ns|a"
+error[KDLITH-BND003]: selector.value expects Selector, found string "ns|"
   --> data.kdl:23:10
-  note: unexpected '|' at byte 2 (data.kdl:23:10)
+  note: expected a name or * after the namespace separator |, found the end of the text (data.kdl:23:10)
   help: Supply a value of the declared type
-error[KDLITH-BND003]: selector.value expects Selector, found string "&"
+error[KDLITH-BND003]: selector.value expects Selector, found string "&a"
   --> data.kdl:24:10
-  note: expected a selector, found '&' at byte 0 (data.kdl:24:10)
+  note: expected a combinator, a comma, or the end of the selector, found 'a' at byte 1 (data.kdl:24:10)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a[b=1]"
   --> data.kdl:25:10
@@ -100,5 +100,5 @@ error[KDLITH-BND003]: selector.value expects Selector, found string "a[b=1]"
   help: Supply a value of the declared type
 error[KDLITH-BND003]: selector.value expects Selector, found string "a:not((x)"
   --> data.kdl:26:10
-  note: the ( at byte 5 is never closed (data.kdl:26:10)
+  note: expected a selector (a type, *, #id, .class, [attribute], :pseudo-class, ::pseudo-element, or &), found '(' at byte 6 (data.kdl:26:10)
   help: Supply a value of the declared type

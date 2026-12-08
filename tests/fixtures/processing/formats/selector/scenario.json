@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "vet data on the selector format: selectors in the documented subset bind: type, *, #id, .class, attribute forms with every operator shape and the i and s flags, pseudo-classes with and without arguments, nested parentheses, and every combinator",
+  "description": "vet data on the selector format: selectors bind: type, *, #id, .class, attribute forms with every operator shape and the i and s flags, pseudo-classes with and without arguments, nested parentheses, and every combinator",
   "args": [
     "vet",
     "data",
