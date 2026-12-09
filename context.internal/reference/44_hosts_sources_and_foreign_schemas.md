@@ -612,8 +612,12 @@ parts are `use` resolving through the lock and `kdlith sources lock`.
 `sources lock` writes only the pin: the digest of the tree as read from
 `origin/<key>` in the store. It never writes into the store. After
 locking, `kdlith sources plan` names the pinned destination
-`sha256/<digest>`, and the host places the tree there. A host such as
-relmap reads the same file to provision the store.
+`sha256/<digest>`, and the host places the tree there. Placing trees
+is the host's part: a host provisions the store from the same lock by
+the contract in 5.1, which states the layout, the digest, and the
+placement protocol exactly enough to implement without kdlith's code.
+relmap is to gain such a provisioning step, written to that contract;
+until a host has one, whoever runs kdlith places the trees.
 
 **Versioning.** A `use` states the foreign schema version it was
 written against; `version=` is compared with the foreign root's
@@ -664,6 +668,223 @@ schema resolved by (a) a `$name` source, (b) a workspace directory, and
 cyclic negatives each fire their code, and a digest-drift check fires
 `USE005` as a warning. A type reference `webprobe.Document` compiles.
 The same vet runs under WASI through (a).
+
+### 5.1 Store layout
+
+This subsection is normative. It is the contract between kdlith, which
+reads the store, and a provisioner (a host such as relmap) that fills
+it from a `kdlith.lock`. A provisioner implements it from this text
+alone; a difference between this text and kdlith is a bug, fixed in
+kdlith and here together. The fixtures `schemas/vet/use-store-layout`,
+`schemas/vet/use-store-layout-unpinned` and
+`processing/sources/plan-store-layout` hold stores laid out by it.
+
+**The store root.** The store is one directory, named to kdlith by
+`--store DIR` on every verb that takes the source arguments
+(`--sources`, `--lock`, `--source`), the `sources` verbs among them,
+and by `ReadOptions::with_store` in the library. There is no environment
+variable and no default: without a store every origin source is
+`KDLITH-LOC006` ("no store is given") when a reading uses it. A
+relative `DIR` is read from the working directory. The WASI build takes
+the same flag; `DIR` must lie under a directory the launcher preopens,
+and a relative one is read from the launcher's `PWD`. kdlith only reads
+the store: it never creates, writes, renames, or deletes anything in
+it, so the store may be read-only to kdlith.
+
+**Two paths.** Each origin source of the lock (and of a `--sources`
+manifest) has one path under the store, its *target*, `/`-separated:
+
+- Pinned (`pinned "sha256:<hex>"`, `<hex>` 64 lowercase hex digits):
+  `sha256/<hex>`, the pin without its `sha256:` prefix.
+- Unpinned: `origin/<key>`, where `<key>` is the lowercase hex SHA-256
+  of the UTF-8 text made of these lines, in this order, each ending in
+  one `\n` (byte 0x0A), with no other bytes: `git=<git>`; then
+  `path=<path>` only when `<path>` is not empty; then `rev=<rev>` only
+  when the origin has `rev=`.
+
+  - `<git>` is the `git=` value exactly as the lock writes it (the KDL
+    string's decoded value): not normalised, so `https://host/o/r`,
+    `https://host/o/r.git` and `https://host/o/r/` are three keys.
+    Only module-path matching normalises `git` (scheme, `git@HOST:`,
+    trailing `/` and `.git` dropped, the host lowercased); the key
+    never does.
+  - `<path>` is the `path=` value normalised: `.` and empty segments
+    dropped, each `..` taking back the segment before it, segments
+    joined by `/`. So `schema/`, `./schema` and `schema//` all hash as
+    `schema`; an absent `path=`, `""` and `.` all name the repository
+    root, and the `path=` line is left out. A `path=` that is absolute,
+    holds a `\`, or climbs past the root is refused when the lock is
+    read (`KDLITH-LOC005`), so it has no key. `git=` must be non-empty.
+  - `<rev>` is the `rev=` value exactly as written: a branch or tag
+    name is hashed as that name, never resolved to a commit first. A
+    `rev=""` is present and writes `rev=\n`; an origin with no `rev=`
+    writes no `rev=` line.
+
+  A pinned entry's tree is read only at `sha256/<hex>` by a reading;
+  `origin/<key>` still matters for it in two places: `kdlith sources
+  lock` reads every entry at its `origin/<key>`, pinned ones included,
+  and `kdlith vet schema --check-use` reads a pinned use's
+  `origin/<key>` past the pin to report drift (`KDLITH-USE005`).
+
+Worked example, the webprobe schema at a commit of its `main`:
+
+```kdl
+source webprobe {
+    origin git="https://github.com/ludvigalden/webprobe" rev="cfb099c2c9da6f2a3c49dd619ef6f7fffd4aeef1" path="schema"
+    pinned "sha256:744360ae5db0cc7f446f0dd0cea072ee86d93b0055eac69f4b244d05ac6ef9c3"
+}
+```
+
+```sh
+printf 'git=https://github.com/ludvigalden/webprobe\npath=schema\nrev=cfb099c2c9da6f2a3c49dd619ef6f7fffd4aeef1\n' | sha256sum
+# a79d50211bcbc421070e380f042d14dd43b21e0eeb6b9017eb0c88d253d497c7
+```
+
+Unpinned, the tree goes at
+`origin/a79d50211bcbc421070e380f042d14dd43b21e0eeb6b9017eb0c88d253d497c7`;
+pinned as above, at
+`sha256/744360ae5db0cc7f446f0dd0cea072ee86d93b0055eac69f4b244d05ac6ef9c3`.
+Written `git="https://github.com/ludvigalden/webprobe.git"`, the same
+origin keys to another directory. `kdlith sources plan` and `kdlith
+sources lock` print these values for this entry, and the pin is the
+digest below of `git archive cfb099c2 schema`'s 15 files.
+
+**What a target holds.** The target is a directory holding the subtree
+at the origin's `path` in the repository at `rev`, not the repository
+root: the file `<path>/webprobe.kdl` of the repository is
+`<target>/webprobe.kdl`. A used schema's root-relative import
+(`import "/header.kdl"`) resolves from the target, so it reaches
+`<path>/header.kdl` of the repository. Its content is the git tree
+object at `<rev>:<path>`, written out:
+
+- Each blob is a regular file whose bytes are the blob's bytes exactly:
+  no end-of-line conversion, no smudge or LFS filter, no keyword
+  expansion (`git archive` or a checkout with `core.autocrlf=false`
+  and no filters gives these bytes).
+- Every blob is written, names beginning with `.` included (a
+  `.gitattributes` under `path` counts). Nothing else is written: no
+  `.git` directory, no marker, lock, or metadata file of the
+  provisioner's. Any extra file changes the digest.
+- File modes do not count: the executable bit is neither hashed nor
+  needed. Directories count only through the files under them, so an
+  empty directory is harmless and a submodule (a gitlink) contributes
+  nothing; a provisioner leaves gitlinks out.
+- A symbolic link or special file anywhere under the target leaves the
+  tree with no digest: a pinned tree holding one is `KDLITH-LOC007`
+  ("digests to no digest"), and `sources lock` refuses it
+  (`KDLITH-LOC006`, "its tree has no digest"). A provisioner does not
+  dereference a link blob into a file; it reports the origin as one
+  kdlith cannot read. Every path must be UTF-8 and hold neither a
+  newline nor a `\`.
+- The target itself is a real directory. (kdlith natively follows a
+  link at the target itself; a provisioner does not rely on that.)
+
+**The tree digest.** A pin is the canonical tree digest of the target:
+
+1. List every regular file under the target, recursively, each by its
+   path relative to the target, `/`-separated, with no leading `./`.
+2. For each, one line: the lowercase hex SHA-256 of the file's bytes,
+   two spaces, the path, `\n`.
+3. Sort the lines by the bytes of their paths, ascending.
+4. The digest is the SHA-256 of the concatenated lines, written
+   `sha256:` and 64 lowercase hex digits. A tree with no files digests
+   the empty input.
+
+With coreutils, run in the target:
+
+```sh
+find . -type f -printf '%P\n' | LC_ALL=C sort |
+  while IFS= read -r p; do printf '%s  %s\n' "$(sha256sum < "$p" | cut -d' ' -f1)" "$p"; done |
+  sha256sum
+```
+
+kdlith is authoritative where an implementation disagrees: `kdlith
+sources verify` re-hashes every target and prints the digest it finds,
+and `kdlith sources lock` prints the digest of each tree at
+`origin/<key>`.
+
+**Placement protocol.**
+
+1. A provisioner places a tree by writing it into a temporary sibling
+   in the same parent directory (`sha256/` or `origin/`, so the rename
+   stays on one filesystem), named so it can never be a target: a name
+   beginning with `.`, such as `sha256/.tmp-<random>`. kdlith reads
+   only the exact names `sha256/<hex>` and `origin/<key>` and never
+   lists `sha256/` or `origin/`, so it never sees the sibling.
+2. For a pinned entry it computes the digest of the temporary tree and
+   renames it into place only when the digest equals the pin;
+   otherwise it removes it and reports that the origin does not hold
+   what the lock pins (what kdlith would report as `KDLITH-LOC007`).
+3. It renames the temporary directory to the target in one `rename`.
+   When the target exists already, a `sha256/<hex>` target is left as
+   it is (its name is its content) and the temporary tree removed; an
+   `origin/<key>` target whose `rev` is a commit is left too. Only an
+   origin whose `rev` names something that moves (a branch, a tag,
+   no `rev`) can need replacing: the provisioner renames the old
+   target away to a temporary sibling, renames the new one in, then
+   removes the old; a reading between the two renames sees no tree
+   (`KDLITH-LOC006`) and is run again.
+4. A tree is never modified in place. A reading digests a pinned tree
+   on its first use of the source and then reads documents from it in
+   separate reads, and kdlith takes no lock on the store, so a tree
+   changing under a reading can pass the check and read other bytes.
+   Removing a tree no lock names is the provisioner's call, and is
+   done only when no kdlith run can be reading it.
+
+**What kdlith does with a target.** A reading checks an origin source
+the first time it uses it, once per run; sources it does not use are
+not checked.
+
+- No directory at the target, or no `--store`: `KDLITH-LOC006`, an
+  error, its help naming the git, rev, path, and target to fetch into.
+  `sources plan` shows `"materialised":false`; `sources verify` shows
+  `"status":"absent"` and exits 1.
+- A pinned target whose digest differs from the pin (or has none):
+  `KDLITH-LOC007`, an error naming the pin, the target, and the digest
+  found. kdlith neither repairs nor removes the tree; the remedy is to
+  place it again. `sources verify` shows `"status":"mismatch"` with
+  the digest found and exits 1.
+- An unpinned target is read unchecked, and each one a reading uses is
+  a `KDLITH-LOC010` note carrying its digest, the value to pin it by;
+  a note never fails a run.
+
+**The provisioning sequence.** What a provisioner such as relmap runs
+for a schema whose root has a `kdlith.lock` beside it (`--lock FILE`
+names another):
+
+1. Read the targets: `kdlith sources plan --lock <lock> --store <store>`
+   prints one JSON object per line on stdout, one per origin, in source
+   name order, with exactly these keys in this order:
+   `{"source": NAME, "origin": {"git": GIT, "path": PATH, "rev": REV},
+   "pinned": "sha256:<hex>" | false, "target": "sha256/<hex>" |
+   "origin/<key>", "materialised": BOOL}`. In `origin`, `git` and
+   `rev` are as written and `path` is normalised; `path` and `rev` are
+   absent when the origin has none (an empty `path` stays `""`). The
+   `target` is relative to the store. Diagnostics go to stderr; the
+   exit is 0 unless the lock does not read. A provisioner may compute
+   the targets by the rules above instead; the two must agree.
+2. For each line with `"materialised": false`: fetch `git` at `rev`,
+   take the subtree at `path`, and place it at `<store>/<target>` by
+   the placement protocol.
+3. To pin unpinned entries: place each entry's tree at its
+   `origin/<key>` (pinned entries included, since `sources lock` reads
+   all of them), run `kdlith sources lock --lock <lock> --store
+   <store>`, which rewrites only the lock's `pinned` lines and prints
+   one line per origin (`{"source", "target", "pinned", "previous",
+   "status": "pinned" | "repinned" | "unchanged"}`), then place each
+   newly pinned tree at its `sha256/<hex>` as well: `sources lock`
+   copies nothing into `sha256/`. Any entry missing at `origin/<key>`
+   fails the whole lock with `KDLITH-LOC006`, and nothing is written.
+4. Cross-check: `kdlith sources plan` again, every line
+   `"materialised": true`; then `kdlith sources verify --lock <lock>
+   --store <store>`, one line per origin (`{"source", "target",
+   "pinned", "status": "verified" | "unpinned" | "mismatch" |
+   "absent", "digest"}`), which exits 0 only when no target is absent
+   or mismatched. `materialised` says only that a directory is at the
+   target; `verify` is the digest check. An unpinned target kdlith
+   cannot digest (a link in it) shows `"status": "unpinned"` with
+   `"digest": null` and does not fail `verify`; a provisioner treats
+   a null digest as a failure.
 
 ## 6. Item D: raw subtrees
 
@@ -1073,9 +1294,9 @@ stays open to revision through review of this record.
    pin. Fetching needs a network and credentials, which a WASI reader
    must not assume.
 3. **The lock is `kdlith.lock`,** a `kdlith-sources` document beside the
-   schema's root document. relmap and other hosts read it to provision
-   the store. It is the one lock, not a second one in `map/`, so a
-   pin has one source of truth.
+   schema's root document. A host provisions the store from it by the
+   contract in 5.1 (relmap is to do so). It is the one lock, not a
+   second one in `map/`, so a pin has one source of truth.
 4. **Named sources (`$name/...`) are the contract.** The module-path
    spelling `github.com/<owner>/<repo>/<path>` is sugar resolving to
    the lock entry whose origin is that repository and whose `path`
@@ -1212,6 +1433,12 @@ neighbours.
 - `schemas/vet/use-lock-store`: a module-path `use` resolved through
   `kdlith.lock` and a store tree, by the lock entry whose origin and
   `path` prefix match.
+- `schemas/vet/use-store-layout`, `schemas/vet/use-store-layout-unpinned`,
+  `processing/sources/plan-store-layout`: a store laid out by 5.1, a
+  pinned `sha256/<hex>` tree and an unpinned `origin/<key>` one (its
+  key over a `git=` with `.git` and a `path=` with a trailing `/`),
+  each the origin's `path` subtree, its root importing `/header.kdl`;
+  and the plan a provisioner cross-checks against.
 - `schemas/vet/use-qualified-type`: a `webprobe.Document`-style
   qualified type, a foreign value type, compiles and binds.
 - `schemas/vet/use-raw-only`: a `use` referenced only by a raw node
