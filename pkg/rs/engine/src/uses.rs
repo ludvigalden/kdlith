@@ -516,9 +516,13 @@ fn find(
             let tree = sources.view(&name);
             let sub_path = NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root());
             let full = join(&sub, rel_path.as_str());
+            // The source path, like the file, may not leave the
+            // registered tree, whether or not its target holds the file.
             if let Some(tree) = &tree
-                && let Err(failure) = tree.kind(&full)
-                && failure.kind == FsErrorKind::Outside
+                && [&sub_path, &full].iter().any(|at| {
+                    tree.kind(at)
+                        .is_err_and(|failure| failure.kind == FsErrorKind::Outside)
+                })
             {
                 return Err(outside(path, &name));
             }
@@ -581,7 +585,10 @@ fn find(
             // checkout's own confined view holds at the source path;
             // a link swapped in between is a location fault.
             if !sub.is_empty()
-                && whole.identity(&sub_path).ok() != tree.identity(&NormPath::root()).ok()
+                && !matches!(
+                    (whole.identity(&sub_path), tree.identity(&NormPath::root())),
+                    (Ok(seen), Ok(opened)) if seen == opened
+                )
             {
                 return Err(outside(path, &name));
             }

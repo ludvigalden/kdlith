@@ -1521,7 +1521,8 @@ neighbours.
 - `invalid/schemas/use-subdir-missing` (negative): no `schema/` in the
   checkout is `KDLITH-USE001`, with no fallback to the checkout root;
   `use-subdir-import-escape`, `use-subdir-root-import-escape` and
-  `use-subdir-path-escape` are `KDLITH-LOC002`.
+  `use-subdir-path-escape` (also with a lock entry naming the source
+  `wp`, which the refusal names) are `KDLITH-LOC002`.
 - `schemas/vet/use-qualified-type`: a `webprobe.Document`-style
   qualified type, a foreign value type, compiles and binds.
 - `schemas/vet/use-raw-only`: a `use` referenced only by a raw node

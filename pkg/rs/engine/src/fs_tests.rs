@@ -408,3 +408,20 @@ fn a_used_tree_holding_a_link_has_no_digest_and_says_why() {
     // its failure is a reason, not an absent value.
     assert!(entry.digest().is_err(), "{:?}", entry.digest());
 }
+
+#[test]
+fn a_registered_source_path_that_is_a_link_out_of_the_tree_leaves_it() {
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    write(
+        &root.join("elsewhere/probe.kdl"),
+        "schema probe version=\"0\"\n",
+    );
+    std::fs::create_dir_all(root.join("probe")).unwrap();
+    symlink(root.join("elsewhere"), root.join("probe/schema")).unwrap();
+    // The link's target holds the file and lacks it alike.
+    for file in ["probe.kdl", "absent.kdl"] {
+        let path = format!("github.com/example/probe/schema/{file}");
+        assert_eq!(use_refusal(root, &path), ["KDLITH-LOC002"], "{path}");
+    }
+}
