@@ -1363,6 +1363,69 @@ reading keeps nothing it was not asked to keep) and bounds documents at
 that the bound holds for stdin too and that a 16 MiB fixture stays within
 typical WASI memory limits.
 
+**G1 measured** (2026-12-09, commit `62769222`, the `git rev-parse --short
+HEAD` of the tree measured). Peak memory and wall time of `vet data`
+(file and stdin) on the three large-input fixtures' inputs and on a
+realistic 16 MiB document: 729,443 `part`/`stamp` pairs (1,458,886
+records), padded to the limit with one comment line, under the
+`large-input` schema. Each cell is the median of 3 runs.
+
+| Case | Input | Native, dev build: wall / peak RSS | Native, release build: wall / peak RSS | WASI: wall / node peak RSS / wasm memory | Exit |
+| --- | --- | --- | --- | --- | --- |
+| at-limit, stdin | 16,777,216 B | 0.73 s / 66.7 MiB | 0.10 s / 58.8 MiB | 0.43 s / 147.0 MiB / 82.1 MiB | 0 |
+| at-limit, file | 16,777,216 B | 0.67 s / 34.8 MiB | 0.07 s / 26.8 MiB | 0.38 s / 109.7 MiB / 19.1 MiB | 0 |
+| realistic, stdin | 16,777,216 B | 41.0 s / 72.3 MiB | 3.12 s / 64.4 MiB | 7.09 s / 152.9 MiB / 82.1 MiB | 0 |
+| realistic, file | 16,777,216 B | 34.3 s / 40.4 MiB | 3.38 s / 32.5 MiB | 7.14 s / 114.2 MiB / 34.1 MiB | 0 |
+| over-limit, file (`KDLITH-SRC003`) | 16,777,217 B | 0.03 s / 18.9 MiB | 0.03 s / 12.3 MiB | 0.26 s / 86.5 MiB / 3.2 MiB | 1 |
+| over-limit, stdin (`KDLITH-SRC003`) | 16,777,217 B | 0.04 s / 34.7 MiB | 0.06 s / 26.8 MiB | 0.33 s / 141.8 MiB / 66.1 MiB | 1 |
+| 256 MiB, stdin (`KDLITH-SRC003`), 2 runs | 268,435,456 B | not run | 0.03 s / 26.7 MiB | 0.63 s / 131–143 MiB / 66.1 MiB | 1 |
+| `--version` (Node and process baseline) | - | 0.004 s / 12.3 MiB | 0.003 s / 12.3 MiB | 0.10 s / 63.6 MiB / 2.0 MiB | 0 |
+
+The three large-input cases match their committed goldens, natively
+and under WASI; exit codes and output were identical across the runs.
+The native dev build is cargo's default (`opt-level` 0, the workspace
+sets no profile). The WASI module is the `kdlith.wasi` build
+(`opt-level = "z"`, LTO, one codegen unit, `panic = "abort"`, stripped,
+3,221,551 bytes), a size build, so the WASI-to-release time ratio
+(about 2x on the realistic document) is indicative only.
+
+*Method.* Inputs follow the fixtures' generators: standard input or a
+file of `//` followed by 1021 `a` and a newline, repeated (1024 bytes
+a line), 16,777,216 bytes for at-limit and 16,777,217 for the
+over-limit cases; the realistic document is generated the same way for
+its padding. Native commands: `kdlith vet data --schema schema.kdl -`
+(stdin, redirected from the input) and `kdlith vet data --schema
+schema.kdl <file>`, run in a directory holding the schema and the
+input. WASI commands: the same arguments after `node --no-warnings
+kdlith-wasi.mjs kdlith-wasi.wasm`, Node being relmap's pinned 26.13.1.
+Each run is a fresh process started by a small Python 3 script that
+times the child with `time.perf_counter()` and reads its peak resident
+set with `resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss` (KiB
+on Linux), one child per process so the figure is that run's alone; it
+records the exit code and the output hashes too. WASI linear memory is
+the wasm memory's `byteLength` after the run, read from a copy of the
+launcher that writes it to a side file; memory only grows, so it is the
+high-water mark. The machine had 4 cores (`nproc`) on x86_64 Linux. The
+256 MiB row is the bound test: comment lines on standard input, refused
+at the same memory as the 16 MiB-plus-one case, so the reader stops at
+the bound rather than reading the whole input.
+
+*Verdict.* The promise holds, with no code change. The bound refuses a
+document on standard input as it does a file, and it stops reading there.
+A 16 MiB document peaks at 82.1 MiB of WASI linear memory on standard
+input (34.1 MiB as a file), about 2% of the 4 GiB wasm32 address space,
+which is the figure compared against; a WASI host with a lower memory
+cap must allow at least 82 MiB for a 16 MiB document on standard input,
+plus Node's own baseline when it runs under Node (about 64 MiB). The
+standard-input path holds more linear memory than the file path, since
+its read buffer grows to the bound before parsing; this is not profiled.
+
+*Gap.* No native fixture runs the byte-size refusal: the size arm is a
+declared elision in `tests/fixtures/COVERAGE.md`, and the WASI lane's
+`wasi/large-input` cases (`at-limit`, `file-over-limit`,
+`stdin-over-limit`) are the only fixtures that exercise it. The native
+binary matches their goldens when run by hand, as above.
+
 **G2. Semantic scalar types** (M). The string type has patterns,
 `format` (`kebab-case`, `camel-case`, `lower-snake`, `upper-snake`,
 `uuid`, `zero-padded`), and length bounds; numbers have bounds. A host
