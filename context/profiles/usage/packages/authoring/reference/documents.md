@@ -53,6 +53,10 @@ in a named source, or a module path `HOST/OWNER/REPO/PATH` (for example
 source the host registers under the repository's name (or the name a
 `kdlith.lock` entry gives it), a checkout under a `KDLITH_WORKSPACE_DIRS`
 directory, and the store through `kdlith.lock`; kdlith never fetches.
+The used schema's source is the repository's tree at the lock entry's
+`path=`, else at the directory `PATH` names before its file
+(`schema/probe.kdl` is rooted at `schema`), on all three layers; its `/`
+imports resolve there.
 `version=` is the used schema's root version this schema was written
 against (a difference is `KDLITH-USE002`); `as=` is a free alias, a
 kebab name unique among the schema's uses. Both are required. A path
