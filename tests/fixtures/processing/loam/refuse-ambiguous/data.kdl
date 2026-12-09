@@ -1,0 +1,21 @@
+run "nightly" {
+    uses "article"
+}
+namespace core
+op "html.to-doc" {
+    from "text/html"
+    to doc
+    impl "builtin:html.text"
+}
+pipeline "article" {
+    step convert op="html.to-doc"
+}
+namespace extra
+op "html.to-doc" {
+    from "text/html"
+    to doc
+    impl "builtin:html.text2"
+}
+pipeline "article" {
+    step convert op="html.to-doc"
+}

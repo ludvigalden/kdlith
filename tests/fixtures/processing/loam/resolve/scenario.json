@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "The references view shows explicit-or-context scoping over loam's domains: a bare name takes the namespace in force where it is written (the same op name resolves to extra's in extra and to core's in core), a namespace/name spelling pins its namespace against a different context, for ops, fetchers and a run's pipelines alike; a run written before any namespace is in force names a pipeline only one namespace declares, and the bare name resolves to it",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "references",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

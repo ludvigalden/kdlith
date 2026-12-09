@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A loam document binds end to end: ops, a fetcher whose probe subtree is read as the used probe schema and validates, a pipeline whose steps name the fetcher and op bare, and a run naming the pipeline explicitly qualified; every reference resolves under the complete scope and vet data exits 0",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

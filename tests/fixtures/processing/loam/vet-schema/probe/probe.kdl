@@ -1,0 +1,31 @@
+// The foreign schema the loam fixtures use: a small browsing-probe
+// language (the shape of webprobe's), whose documents are the raw
+// subtrees a loam fetcher's probe nodes carry.
+schema probe version="0" {
+    types {
+        string Selector {
+            pattern "^(css|text)=.+$"
+        }
+        string Path {
+            pattern "^/.*$"
+        }
+        enum Capture {
+            member body
+            member title
+        }
+        object Goto {
+            field path Path
+        }
+        object Html {
+            field selector Selector
+            field capture Capture
+        }
+    }
+    node goto role=record type=Goto {
+        field path arg=0
+    }
+    node html role=record type=Html {
+        field selector arg=0
+        field capture property=as
+    }
+}

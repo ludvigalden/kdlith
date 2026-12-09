@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A namespace qualifier that names a namespace not declaring the name is KDLITH-REF001 even where the bare name would resolve: the context is core, which declares spa.example, and the step spells extra/spa.example",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

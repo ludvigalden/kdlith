@@ -1,0 +1,2 @@
+ok: schema loam version 1 scope=complete documents=1 types=9 nodes=8 slots=1 profiles=0 digest=6ddd82c7a8d67d62
+use probe: schema probe version 0 at $probe/probe.kdl via=source digest=sha256:03a931b7749b3657e26c36531a17c268fe583601bcac9be5eb71471da8b813a1

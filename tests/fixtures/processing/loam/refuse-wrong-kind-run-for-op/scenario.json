@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A step's op naming a run is KDLITH-REF001: the ops lookup domain holds no run, so a reference of the wrong kind never resolves",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

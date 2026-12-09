@@ -1331,6 +1331,20 @@ policies, and link-time resolution exist. A host-shaped fixture, a
 pipeline referring to ops and fetchers, confirms that
 `explicit-or-context` suits the scoping.
 
+Finding. With every loam declaration under a namespace,
+`explicit-or-context` is deterministic: a bare name takes the namespace
+in force where it is written, a `namespace/name` spelling pins it, and
+nothing falls back across namespaces. `KDLITH-REF003` arises only from a
+holder written with no namespace in force. A context-bound field cannot
+be optional: a declaration written before any namespace is
+`KDLITH-CTX001`, and with the field typed `optional<String>` it is still
+`KDLITH-BND004`. The fixture therefore keeps `run` global, which makes
+`run` names one global domain: two namespaces cannot both declare
+`run "nightly"` (`KDLITH-REF002`). Kinds are separated by lookup
+domains, so a reference to a name of another kind (an op named where a
+run is expected) is a plain `KDLITH-REF001`. The fixtures are
+`processing/loam/`.
+
 **G4. JSON projection of a type** (M). Built as `kdlith export schema
 --schema FILE --type NAME [--format json-schema]`, backed by the engine's
 `Definition::json_schema(type_name)`; the mapping, the verb's grammar,
@@ -1609,8 +1623,10 @@ neighbours.
   `format-timestamp`, `format-selector`: one positive each, with a
   negative per format, raising the existing formats' code, beside it
   in the same directory.
-- `schemas/vet/reference-pipeline-scope`: a host-shaped fixture, a
-  pipeline referring to ops and fetchers under `explicit-or-context`.
+- `processing/loam/*`: a host-shaped fixture, a loam-shaped schema whose
+  pipelines refer to ops and fetchers and whose runs refer to pipelines
+  under `explicit-or-context`, with a used foreign schema and a raw
+  subtree; scenarios that bind, resolve and refuse.
 - `processing/export/json-schema-object`, `-string-constraints`,
   `-secret`, `-reference`, `-codec-asset`, `-recursive`, `-generic`,
   `-foreign`, `-foreign-root`, `-union-scalar`, `-constraints`,

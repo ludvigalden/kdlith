@@ -222,6 +222,31 @@ it moves `gen --check`. The digests they pin are kdlith's own (the compiled defi
 digits, and the used tree's, `sha256:`): they move only when the foreign
 schema's text does.
 
+`processing/loam/` holds the host-shaped scenarios: one loam-shaped
+`schema.kdl` (`op`, `fetcher`, `pipeline` and `run` declarations, a
+`namespace` context control, three `explicit-or-context` reference types
+over the ops, fetchers and pipelines lookup domains, a `use` of a foreign
+`probe` schema, and a `raw-kdl` field a fetcher's `probe` node carries)
+that every scenario there shares. The probe schema lives under
+`vet-schema/probe`, and the other scenarios read it from there through
+`--source probe={fx-suite}/processing/loam/vet-schema/probe`, so moving
+that directory breaks them. `vet-schema` vets the schema with its use
+resolved; `bind` binds a document whose references all resolve, bare and
+qualified, with the raw probe subtree validated by the used schema;
+`resolve` pins the references view: a bare name takes the namespace in
+force where it is written, a `namespace/name` spelling pins another, and
+a bare name written with no namespace in force resolves when one
+namespace declares it. The `refuse-*` scenarios pin the diagnostics:
+`refuse-unresolved-op` (a missing op), the `refuse-wrong-kind-*` three
+(a run, or an op, where another kind is named, each `KDLITH-REF001` since
+kinds are separate lookup domains), `refuse-qualifier-other-namespace` (a
+qualifier naming a namespace that does not declare the name, though the
+context's does), `refuse-bare-other-namespace` (no fallback from the
+context's namespace to another), `refuse-ambiguous` (`KDLITH-REF003`,
+from a run written before any namespace), and `refuse-raw-probe` (the
+probe schema's own codes at host line and column). `run` is a global
+declaration, since a context-bound field cannot be optional.
+
 `processing/fs/` holds the filesystem-backing scenarios:
 `identity-named` pins that a document's identity is its tree's, so a
 cycle and a repeat inside a named source are diagnosed through any

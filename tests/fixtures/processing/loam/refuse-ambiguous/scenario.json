@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A run written before any namespace is in force names a pipeline that two namespaces declare: with no context the bare name derives a candidate in each, and the reference is KDLITH-REF003 listing both; the declarations' own bare op references resolve through their namespaces",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

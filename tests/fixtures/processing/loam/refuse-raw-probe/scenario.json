@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A fetcher's raw probe subtree that breaks the used probe schema fails with the probe schema's own codes at host line and column (KDLITH-BND003 for the selector, KDLITH-BND001 for the unknown node), the used schema named in a note",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
