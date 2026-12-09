@@ -1,0 +1,16 @@
+change version-names-commit {
+    summary "Name the git commit a kdlith build was made from in --version"
+    category changed
+    impact public
+    touches "context" "pkg/rs/cli"
+    commit "87923a0ab8b2040282d6ca7be977243e06876f1f"
+    detail """
+        kdlith --version now ends in the commit the binary was built from, as SemVer \
+        build metadata: +g<12 hex>, or .g<12 hex> after metadata the version already \
+        has, so a relmap version reads 0.5.0+unknown.<hash>.g<commit>. The commit is \
+        HEAD of the source tree's own repository and does not reflect uncommitted \
+        changes; a build outside a git work tree presents the version unchanged, and a \
+        build without relmap now presents the Cargo version with the commit. The \
+        release smoke test checks the suffix against the checkout.
+        """
+}
