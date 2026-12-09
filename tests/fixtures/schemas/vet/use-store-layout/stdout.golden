@@ -1,0 +1,2 @@
+ok: schema host version 1 scope=complete documents=1 types=1 nodes=1 slots=0 profiles=0 digest=75723b9a07f93fbf
+use webprobe: schema webprobe version 2 at $webprobe/webprobe.kdl via=store digest=sha256:ad6416ccbc8d3f4731c2e90de281f2dd1a43a821bacf9c17e01273cda585e0be

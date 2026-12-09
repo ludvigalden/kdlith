@@ -1,0 +1,9 @@
+sources {
+    source webprobe {
+        origin git="https://github.com/example/webprobe" rev="0123456789abcdef0123456789abcdef01234567" path="schema"
+        pinned "sha256:ad6416ccbc8d3f4731c2e90de281f2dd1a43a821bacf9c17e01273cda585e0be"
+    }
+    source webprobe-next {
+        origin git="https://github.com/example/webprobe.git" rev="0123456789abcdef0123456789abcdef01234567" path="schema/"
+    }
+}

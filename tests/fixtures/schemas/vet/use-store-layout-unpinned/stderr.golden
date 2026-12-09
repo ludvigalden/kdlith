@@ -1,0 +1,3 @@
+note[KDLITH-LOC010]: source webprobe (origin) is unpinned; its tree digests to sha256:cf285008c0202f21c2b048c33df600d19d2265d0a215e00966b54256faec10c3
+  --> kdlith.lock:2:5
+  help: Pin the source with the digest given to have its tree checked on every reading
