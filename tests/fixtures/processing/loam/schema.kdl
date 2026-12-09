@@ -134,13 +134,13 @@ schema loam version="1" {
     }
     node run role=declaration type=RunDef {
         field name arg=0
-        children pipeline
+        children uses
         identity {
             domain runs
             compose qualified-name name
         }
     }
-    node pipeline role=record type=RunPipeline parent=run {
+    node uses role=record type=RunPipeline parent=run {
         field target arg=0
     }
     reference OpRef target=OpDef codec=LoamName lookup=ops \

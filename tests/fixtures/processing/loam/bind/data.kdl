@@ -23,5 +23,5 @@ pipeline "article" {
     step convert op="html.to-doc"
 }
 run "nightly" {
-    pipeline "core/article"
+    uses "core/article"
 }

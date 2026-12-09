@@ -1,5 +1,5 @@
 run "nightly" {
-    pipeline "article"
+    uses "article"
 }
 namespace core
 op "html.to-doc" {

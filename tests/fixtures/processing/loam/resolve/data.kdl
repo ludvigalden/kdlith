@@ -1,3 +1,6 @@
+run "first" {
+    uses "mixed"
+}
 namespace core
 op "html.to-doc" {
     from "text/html"
@@ -25,10 +28,10 @@ pipeline "mixed" {
 }
 namespace core
 run "nightly" {
-    pipeline "article"
+    uses "article"
 }
 namespace extra
 run "weekly" {
-    pipeline "mixed"
-    pipeline "core/article"
+    uses "mixed"
+    uses "core/article"
 }

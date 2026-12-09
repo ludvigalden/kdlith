@@ -13,5 +13,5 @@ pipeline "article" {
     step convert op="nightly"
 }
 run "nightly" {
-    pipeline "article"
+    uses "article"
 }

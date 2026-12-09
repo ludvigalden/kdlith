@@ -8,8 +8,6 @@ fetcher "spa.example" {
     match "https://app.example.com/**"
     output "text/html"
 }
-namespace jobs
 pipeline "article" {
-    step convert op="core/html.to-doc"
-    step fetch fetcher="jobs/spa.example"
+    step fetch fetcher="extra/spa.example"
 }

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A bare name resolves only in the namespace in force: jobs is the context and only core declares spa.example, so the bare reference is KDLITH-REF001 and nothing falls back across namespaces",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

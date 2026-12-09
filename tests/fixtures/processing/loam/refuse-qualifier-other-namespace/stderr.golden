@@ -1,3 +1,3 @@
-error[KDLITH-REF001]: reference jobs/spa.example in fetchers held by step.fetcher does not resolve
-  --> data.kdl:14:16
+error[KDLITH-REF001]: reference extra/spa.example in fetchers held by step.fetcher does not resolve
+  --> data.kdl:12:16
   help: Declare the target or import the document that declares it

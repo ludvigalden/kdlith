@@ -13,8 +13,8 @@ pipeline "article" {
     step convert op="html.to-doc"
 }
 run "nightly" {
-    pipeline "article"
+    uses "article"
 }
 run "weekly" {
-    pipeline "nightly"
+    uses "nightly"
 }
