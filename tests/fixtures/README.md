@@ -297,6 +297,15 @@ unread, and a used schema's strings and enums in string-only positions;
 using the next. `processing/sources/lock-*` drive `kdlith sources lock`
 (a lock written, left unchanged, repinned, a source on one line, CRLF
 line endings) and the plan form reading a lock instead of `--sources`.
+`schemas/vet/use-store-layout`, `schemas/vet/use-store-layout-unpinned`
+and `processing/sources/plan-store-layout` hold a store laid out exactly
+as the store layout of `context.internal/reference/44_hosts_sources_and_foreign_schemas.md`
+(section 5, "Store layout") specifies, the layout a provisioner such as
+relmap writes: a pinned tree at `store/sha256/<hex>` and an unpinned one
+at `store/origin/<key>`, each the origin's `path=` subtree, whose root
+imports a sibling root-relative (`/header.kdl`); the pin and the key are
+computed by the recipes that section gives, and the plan scenario is the
+cross-check a provisioner runs after placing.
 
 `schemas/vet/import-source-pattern/` holds a schema whose own import is a
 pattern in a named source (`$parts/*.kdl`) and the two documents it

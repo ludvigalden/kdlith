@@ -1,0 +1,10 @@
+// A part of the used schema, reached only through its root's
+// `import "/header.kdl"`.
+schema webprobe version="2" {
+    types {
+        enum BrowserClass {
+            member light
+            member full
+        }
+    }
+}

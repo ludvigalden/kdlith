@@ -1,0 +1,14 @@
+// The used schema's root: as webprobe's own schema does, it imports its
+// parts root-relative, and `/` is the root of the origin's `path=`
+// subtree, the directory the store holds.
+schema webprobe version="2" {
+    import "/header.kdl"
+    types {
+        object Step {
+            field url String
+        }
+    }
+    node step role=record type=Step {
+        field url arg=0
+    }
+}

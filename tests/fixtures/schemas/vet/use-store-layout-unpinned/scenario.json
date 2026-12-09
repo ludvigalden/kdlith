@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The store layout doc 44 specifies (section 5, Store layout), unpinned: the kdlith.lock entry with no pin is read from <store>/origin/<key>, the key the SHA-256 of git= as written (here with its .git), the normalised path= (schema/ written, schema hashed), and rev= as written, one NAME=VALUE line each; the module path still matches the normalised git, and the unpinned note carries the digest to pin it by",
+  "args": [
+    "vet",
+    "schema",
+    "--store",
+    "store",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
