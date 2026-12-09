@@ -1,0 +1,20 @@
+change module-path-use-source-path {
+    summary "A module-path use is rooted at the directory before its file"
+    category fixed
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/engine"
+    commit "1cafdd4ee4f8bb62866dd6971c4bbf2cdb7f58b6"
+    commit "a12f84f48c41dcaccf65b2d91a78ec5a69a81068"
+    detail """
+        A module-path use such as github.com/ludvigalden/webprobe/schema/webprobe.kdl \
+        with KDLITH_WORKSPACE_DIRS no longer fails with KDLITH-LOC001 when the \
+        schema's imports are rooted at its subdirectory. Without a kdlith.lock entry, \
+        the source path is the directory the path names before its file (schema here), \
+        on a workspace checkout and on a --source checkout alike, so the same tree and \
+        digest as a lock entry with that path= is read and imports resolve from it. \
+        The path is normalised first; one that climbs out of the repository is \
+        KDLITH-LOC002, and so is a workspace source path that leaves its checkout \
+        through a link. The digests and shown paths that lockless workspace and \
+        --source module-path uses report change to the source path's tree.
+        """
+}
