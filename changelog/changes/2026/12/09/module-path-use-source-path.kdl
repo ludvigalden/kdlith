@@ -3,9 +3,9 @@ change module-path-use-source-path {
     category breaking
     impact breaking
     touches "context" "context.internal" "input:fixtures" "pkg/rs/engine"
-    commit "1cafdd4ee4f8bb62866dd6971c4bbf2cdb7f58b6"
-    commit "a12f84f48c41dcaccf65b2d91a78ec5a69a81068"
-    commit "2ad362733fcd83194f7a7cfc1723ea7a444e3b79"
+    commit "617dacc6bca2cce282d8706b233c2a4e7a10fb1c"
+    commit "0908563bdaf4835f18475db8a987d2eec48025ec"
+    commit "71297044ce8bc70fc2040eb7d587c5c6174866cf"
     detail """
         A module-path use such as github.com/ludvigalden/webprobe/schema/webprobe.kdl \
         with KDLITH_WORKSPACE_DIRS no longer fails with KDLITH-LOC001 when the \
