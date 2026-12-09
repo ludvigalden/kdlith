@@ -429,9 +429,11 @@ fn find(
             "nothing: it is neither $name/PATH nor HOST/OWNER/REPO/PATH",
         ));
     };
-    let Some(rest) = normalize(module.rest) else {
-        return Err(outside(path, module.repo));
-    };
+    // A path climbing out of the repository is refused once the lock
+    // has named its source, so the refusal names the source the lock
+    // gives the repository; until then it matches as written.
+    let normalised = normalize(module.rest);
+    let rest = normalised.clone().unwrap_or_else(|| module.rest.to_owned());
     let host = options.fs();
     // The lock entry naming the module's repository with the longest
     // path prefixing the module's path.
@@ -451,10 +453,8 @@ fn find(
             if normalise_git(&origin.git) != module.repository {
                 continue;
             }
-            // A `path=` that does not normalise matches nothing.
-            let Some(prefix) = normalize(origin.path.as_deref().unwrap_or_default()) else {
-                continue;
-            };
+            // The manifest reader already normalised `path=`.
+            let prefix = origin.path.clone().unwrap_or_default();
             let Some(rel) = segment_prefix(&prefix, &rest) else {
                 continue;
             };
@@ -485,6 +485,9 @@ fn find(
         let (sub, file) = rest.rsplit_once('/').unwrap_or(("", rest.as_str()));
         (module.repo.to_owned(), sub.to_owned(), file.to_owned())
     });
+    if normalised.is_none() {
+        return Err(outside(path, &name));
+    }
     // A path leaving its tree is the location fault it is on every
     // spelling, `$name/` or module path alike.
     let Some(rel_path) = normalize(&rel).and_then(|rel| NormPath::parse(&rel).ok()) else {
@@ -559,8 +562,10 @@ fn find(
                 continue;
             };
             // The source path may not leave the checkout, as on the
-            // source layer: a symlinked directory out of it is LOC002.
-            if let Err(failure) = whole.kind(&join(&sub, rel_path.as_str()))
+            // source layer: a symlinked directory out of it is LOC002,
+            // whether or not its target holds the file.
+            let sub_path = NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root());
+            if let Err(failure) = whole.kind(&sub_path)
                 && failure.kind == FsErrorKind::Outside
             {
                 return Err(outside(path, &name));
@@ -572,6 +577,14 @@ fn find(
             let Ok((_, tree)) = open_dir(host.as_ref(), &root) else {
                 continue;
             };
+            // The directory reopened by its host path is the one the
+            // checkout's own confined view holds at the source path;
+            // a link swapped in between is a location fault.
+            if !sub.is_empty()
+                && whole.identity(&sub_path).ok() != tree.identity(&NormPath::root()).ok()
+            {
+                return Err(outside(path, &name));
+            }
             if let Err(failure) = tree.kind(&rel_path)
                 && failure.kind == FsErrorKind::Outside
             {

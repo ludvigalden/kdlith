@@ -367,6 +367,12 @@ fn a_workspace_source_path_that_is_a_link_out_of_the_checkout_leaves_it() {
         workspace_entry(root, "github.com/example/probe/schema/probe.kdl").unwrap_err(),
         ["KDLITH-LOC002"]
     );
+    // Also when the link's target lacks the file: refused, not skipped
+    // to the next workspace directory.
+    assert_eq!(
+        workspace_entry(root, "github.com/example/probe/schema/absent.kdl").unwrap_err(),
+        ["KDLITH-LOC002"]
+    );
 }
 
 #[test]

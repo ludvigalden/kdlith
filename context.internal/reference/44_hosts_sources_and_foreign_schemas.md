@@ -1516,7 +1516,8 @@ neighbours.
   `header.kdl` at the checkout root never read) resolves through a
   workspace checkout, a registered checkout, and the lock with the store
   to one digest; the pinned case checks it against the lock's pin
-  mechanically.
+  mechanically; `use-subdir-real` is a byte-for-byte copy of webprobe's
+  own `schema/`.
 - `invalid/schemas/use-subdir-missing` (negative): no `schema/` in the
   checkout is `KDLITH-USE001`, with no fallback to the checkout root;
   `use-subdir-import-escape`, `use-subdir-root-import-escape` and

@@ -33,8 +33,9 @@ the one beside the schema's root document. `KDLITH_WORKSPACE_DIRS` is a
 colon-separated list of directories (empty entries skipped, relative
 ones from the working directory) whose `REPO` checkouts a module-path
 schema `use` resolves through, at the use's source path (the directory
-its path names before the file, or the lock entry's `path=`), unpinned, after the host's own
-`--source`s and before the store; the WASI build never reads it.
+its path names before the file, or the lock entry's `path=`), unpinned,
+after the host's own `--source`s and before the store; the WASI build
+never reads it.
 
 ## kdlith.lock
 

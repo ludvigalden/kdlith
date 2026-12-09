@@ -285,7 +285,8 @@ type (`use-raw-only`, `use-alias-free`). `use-subdir-*` carry a reduced
 copy of webprobe's `schema/` layout through a workspace checkout, a
 registered checkout, the lock with the store, and the lock's pin over a
 registered checkout, all to one digest; a decoy `header.kdl` at each
-checkout root is never read. The probe tree's digest and the
+checkout root is never read; `use-subdir-real` holds webprobe's real
+`schema/` byte for byte. The probe tree's digest and the
 origin key in their locks are computed by the sources recipe above.
 `invalid/schemas/use-*` pin each refusal: `KDLITH-USE001` to
 `KDLITH-USE006`, the `KDLITH-SCH001` names a use cannot supply, and the
