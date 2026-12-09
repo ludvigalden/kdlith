@@ -230,11 +230,15 @@ data`, `inspect data`) compiles the governing meta-schema once, and
 passes it to the schema load and to the raw-use resolution; it was
 compiled twice before.
 
-Serialised definitions (`Definition` snapshots) are deferred. They would
-save at most about 25 ms per call, need `serde` on about a hundred
-engine types and a drift check against the schema text, and add a
-second source of truth. Reconsider when a host measures a startup budget
-that the current cost misses.
+Serialised definitions (`Definition` snapshots) are deferred; they are
+not built. The first WASI measurement gave at most about 25 ms saved per
+call; this record does not keep how that figure was derived. The `vet
+data` time it is set against is 122 ms before the size work of 2.7 and
+114 ms after it, each the median of 15 runs by the method 2.7 gives. A
+snapshot would need `serde` on about a hundred engine types and a drift
+check against the schema text, and would add a second source of truth.
+Reconsider when a host measures a startup budget that the current cost
+misses; decision 7 and G5 hold the entry.
 
 ### 2.7 Size of the WASI module
 
@@ -316,33 +320,73 @@ belongs to the backing.
 ```rust
 // kdlith-runtime
 pub trait SourceFs: Send + Sync {
-    /// Read a confined path; the caller bounds the size
-    /// (MAX_DOCUMENT_BYTES).
+    /// The bytes of a confined file; the caller bounds the size
+    /// (MAX_DOCUMENT_BYTES), asking `size` first.
     fn read(&self, relative: &NormPath) -> Result<Vec<u8>, FsError>;
     fn kind(&self, relative: &NormPath) -> Result<EntryKind, FsError>;
     fn list(&self, relative: &NormPath) -> Result<Vec<DirEntry>, FsError>;
-    /// The key under which two spellings of one file are one
-    /// invocation.
-    fn identity(&self, relative: &NormPath) -> Result<Identity, FsError>;
+    /// Two paths with one identity are one document (a repeat, a
+    /// cycle, a replay).
+    fn identity(&self, relative: &NormPath) -> Result<PathBuf, FsError>;
     /// The host path a diagnostic may show; None for memory.
     fn display(&self, relative: &NormPath) -> Option<PathBuf> { None }
+    /// The size in bytes, when known without reading.
+    fn size(&self, relative: &NormPath) -> Option<u64> { None }
 }
 
-pub struct StdFs;      // StdFs::new(root): std::fs, canonicalizes
-pub struct PreopenFs;  // PreopenFs::new(root): std::fs, checks links
-pub struct MemFs;      // MemFs from a map of path to Arc<str>
+pub trait HostFs: Send + Sync {
+    /// The real path of a host path, else it normalised lexically.
+    fn locate(&self, path: &Path) -> Result<PathBuf, FsError>;
+    /// The tree rooted at a directory `locate` gave.
+    fn tree(&self, located: &Path) -> Arc<dyn SourceFs>;
+    fn read_file(&self, path: &Path) -> Result<Vec<u8>, FsError>;
+    fn read_file_prefix(&self, path: &Path, max: u64)
+        -> Result<Vec<u8>, FsError>;
+    fn file_kind(&self, path: &Path) -> Result<EntryKind, FsError>;
+    fn file_size(&self, path: &Path) -> Option<u64>;
+    /// The file a link names, else the path (default: the path).
+    fn follow_link(&self, path: &Path) -> Result<PathBuf, FsError> { .. }
+    /// Where a relative host path is read from (default: None).
+    fn working_dir(&self) -> Option<PathBuf> { None }
+}
+
+pub struct StdFs;       // SourceFs: StdFs::new(root), canonicalizes
+pub struct PreopenFs;   // SourceFs: PreopenFs::new(root), checks links
+pub struct StdHost;     // HostFs of the native platform
+pub struct PreopenHost; // HostFs of WASI: new(), at(base)
+pub struct MemFs;       // both traits, over files held by key
 ```
 
-The trait is `Send + Sync` and the engine holds each backing as an
-`Arc<dyn SourceFs>`, because `--threads` binds on workers that read
-documents (`40_engine_contract.md`, item 19) and the seam is crossed
-there. The engine's own `Rc` design stays; only the filesystem seam
-changes, and `MemFs` holds `Arc<str>` for it.
+**As built, this differs from the original plan.** The plan had one
+trait, `SourceFs`, and `StdFs`, `PreopenFs` and `MemFs` as its three
+implementations. Two traits shipped. `SourceFs` is one tree, addressed
+by `NormPath` under its root, as planned, and `identity` returns a
+`PathBuf`, not a separate `Identity` type. `HostFs` is the host side:
+it locates the paths an invocation names (the project root, an entry,
+a manifest, a directory source) and opens a located directory as a
+tree, so a document that is not under any tree is read through it
+(`read_file`, `read_file_prefix`, `file_kind`, `file_size`), as are
+the link a write replaces (`follow_link`) and the working directory
+(`working_dir`). `StdHost` and `PreopenHost` are the hosts for the
+two platforms and hand out `StdFs` and `PreopenFs` trees; `MemFs`
+implements both traits, holding its files as `Arc<[u8]>` by key, with
+`at` for a tree over a held directory and `with_base` for the base a
+relative host path is read from.
+
+Both traits are `Send + Sync` and the engine holds each tree as an
+`Arc<dyn SourceFs>` and the reading's host as an `Arc<dyn HostFs>`,
+because `--threads` binds on workers that read documents
+(`40_engine_contract.md`, item 19) and the seam is crossed there. The
+engine's own `Rc` design stays; only the filesystem seam changes.
 
 `SourceTree::Dir` and `SourceTree::Embedded` stay as public
 constructors, since consumers use `SourceTree::embedded`; internally
 each tree gets one backing. `ReadOptions` gains `with_fs`. The default
-is `StdFs` on native and `PreopenFs` when the target OS is WASI.
+is `StdHost` on native and, when the target OS is WASI, a `PreopenHost`
+that reads relative paths from the declared root when that root is
+absolute (`ReadOptions::fs`, through `default_host_at`); a thread's
+default host (a test seam) replaces either. `with_fs` takes an
+`Arc<dyn HostFs>`.
 
 **Identity.** `identity` replaces the canonical path that names an
 invocation (B2). `StdFs` returns the canonical path, so two spellings
@@ -377,8 +421,10 @@ the guarantee covers:
   exactly as `std::fs` by that path does; a link that takes the place
   of any component between the check and the open (a time-of-check to
   time-of-use swap) is not followed, and the operation fails with
-  `FsErrorKind::Outside` (`KDLITH-LOC002`, "changed to a link while it
-  was opened"). The guarantee: no file reached through a link the
+  `FsErrorKind::Outside`: `KDLITH-LOC002` where the path is being
+  located (`kind`, `identity`), and the unreadable-source error
+  `KDLITH-SRC001` carrying that message where a document is being read
+  (`read_text`), "changed to a link while it was opened". The guarantee: no file reached through a link the
   check did not see is read, listed or stat'ed. Not guaranteed: that a
   directory renamed into the tree's path between the check and the
   open is the one checked; what is read is whatever is at the real
@@ -404,6 +450,16 @@ the guarantee covers:
 
 **Diagnostics.** None new: `KDLITH-LOC001`, `LOC002`, and the
 unreadable-source error stand.
+
+**As built, this differs from the original plan.** The plan proposed a
+note, `KDLITH-LOC011`, saying that confinement is lexical, to tell a
+host that a link swapped in after the check is followed. It was never
+registered, and no document promises it. On Linux and Android it was
+replaced by the no-follow open above (`O_NOFOLLOW`, in
+`pkg/rs/runtime/src/fs/std_fs.rs`), which closes the swap there and
+reports it as `KDLITH-LOC002` when a path is located and
+`KDLITH-SRC001` when a document is read. On every other target the race stays
+documented in the list above, with no diagnostic.
 
 **Acceptance.**
 
@@ -1354,10 +1410,16 @@ json` was left out of the item.
 **G5. Startup and size on WASI** (M). (i) Every process recompiles the
 schema. A serialised `Definition` (a verb proposed as `kdlith schema
 snapshot`, and `Definition::from_snapshot`) built by `gen`, with a digest guard so
-a stale snapshot is detected, removes that cost. The measurement (2.6)
-shows it saves at most about 25 ms per call, so it is deferred until a
-host measures a startup budget it misses (decision 7). The duplicate
-meta-schema compile within one invocation is already removed. (ii) Size:
+a stale snapshot is detected, would remove that cost. It is deferred
+and not built. The first WASI measurement (2.6, phases; 2.7, `vet data`
+at 114 ms, median of 15 runs) gives at most about 25 ms saved per call,
+a figure whose derivation this record does not keep. That is little
+beside the `serde` on about a hundred engine types, the drift check and
+the second source of truth beside the schema text that a snapshot costs
+(decision 7). It is reopened when a host measures a startup budget the
+current cost misses, with that measurement and its method recorded
+here. The duplicate meta-schema compile within one invocation is
+already removed. (ii) Size:
 build `regex` without default features where the pattern grammar
 allows, keep `clap` out of the WASI product, build with size
 optimisation and `wasm-opt` in the lane, and track the `.wasm` size as a
@@ -1411,10 +1473,11 @@ stays open to revision through review of this record.
    That keeps the text safe for hashing and pass-through, and
    reformatting it would need the used schema's layout loaded.
    Schema-less `fmt` cannot know a node is raw and is not covered.
-7. **Serialised definitions (G5) are built only when a host's measured
-   startup budget justifies them; the first WASI measurement (2.6) did
-   not.** They add a second source of
-   truth beside the schema text, which the digest guard only mitigates.
+7. **Serialised definitions (G5) are deferred, and built only when a
+   host's measured startup budget justifies them; the first WASI
+   measurement (2.6 for the phases; 2.7 for 114 ms, median of 15 runs:
+   at most about 25 ms saved per call) did not.** They add a second source of truth
+   beside the schema text, which the digest guard only mitigates.
 8. **Typed foreign reuse ships through `gen --extern` (E), but raw
    subtrees are the primary path.** Consumers that link several
    generated crates pin one kdlith revision, since the engine types must
