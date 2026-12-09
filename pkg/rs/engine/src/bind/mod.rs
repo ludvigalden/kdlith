@@ -504,6 +504,13 @@ impl<'d, 's> Binder<'d, 's> {
         Some(Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column))
     }
 
+    /// A note naming an enum's members, for a value near none of them.
+    fn members_label(&mut self, span: ByteSpan, members: &[&str]) -> Option<Label> {
+        let message = members_note(members)?;
+        let at = self.locator.locate(span).start;
+        Some(Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column))
+    }
+
     /// A note on an unbound property whose name the node admits as a
     /// child: the value belongs in the child form.
     fn child_form_label(
@@ -579,7 +586,8 @@ impl<'d, 's> Binder<'d, 's> {
                 let note = match (value, conceal) {
                     (Value::String(text), false) => {
                         let members = enum_members(def, ty);
-                        self.near_miss_label(span, text, members)
+                        self.near_miss_label(span, text, members.iter().copied())
+                            .or_else(|| self.members_label(span, &members))
                     }
                     _ => None,
                 };
@@ -4021,6 +4029,21 @@ fn reference_segment(reference: &Reference) -> String {
 
 /// The member names of the enum a type expression names, through any
 /// optional or nullable wrapping.
+/// The members an unknown-member refusal lists when no near miss is
+/// found: all of them up to a bound, then how many more there are.
+fn members_note(members: &[&str]) -> Option<String> {
+    const SHOWN: usize = 24;
+    match members.len() {
+        0 => None,
+        n if n <= SHOWN => Some(format!("the members are {}", members.join(", "))),
+        n => Some(format!(
+            "the members include {} and {} more",
+            members[..SHOWN].join(", "),
+            n - SHOWN
+        )),
+    }
+}
+
 fn enum_members<'d>(def: &'d Definition, ty: &TypeExpr) -> Vec<&'d str> {
     let mut ty = ty;
     while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {

@@ -1,0 +1,12 @@
+change enum-members-note {
+    summary "List an enum's members when an unknown value is near none of them"
+    category added
+    impact public
+    touches "input:fixtures" "pkg/rs/engine"
+    commit "4dcbd4509f2e3743a28468e0a089808d9829b6b3"
+    detail """
+        A KDLITH-BND008 refusal whose value lies within edit distance 2 of no member \
+        now carries a note listing the enum's members, the first 24 and a count of the \
+        rest when there are more. A near miss still names only the nearest members.
+        """
+}
