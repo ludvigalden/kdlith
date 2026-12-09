@@ -1,3 +1,4 @@
 error[KDLITH-BND008]: check.viewport expects a member of probe.Viewport, found string "tablet"
   --> data.kdl:1:12
+  note: the members are desktop, mobile (data.kdl:1:12)
   help: Use one of the enum's members
