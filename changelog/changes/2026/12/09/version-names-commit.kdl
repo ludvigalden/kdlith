@@ -3,7 +3,7 @@ change version-names-commit {
     category changed
     impact public
     touches "context" "pkg/rs/cli"
-    commit "87923a0ab8b2040282d6ca7be977243e06876f1f"
+    commit "5f2b13c58f50491cab8d51cd1a6ce86c15b6a72f"
     detail """
         kdlith --version now ends in the commit the binary was built from, as SemVer \
         build metadata: +g<12 hex>, or .g<12 hex> after metadata the version already \
