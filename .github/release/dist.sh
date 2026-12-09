@@ -55,8 +55,26 @@ for target in $targets; do
   mkdir "$work/smoke"
   tar -C "$work/smoke" -xzf "$work/$archive"
   said="$("$work/smoke/kdlith" --version)"
-  [ "$said" = "kdlith $version" ] ||
+  # The binary names its commit after the version (build.rs): .g<12 hex>
+  # after a version with build metadata, else +g<12 hex>. A checkout
+  # with git must name its own HEAD.
+  case "$version" in *+*) sep=.g ;; *) sep=+g ;; esac
+  rest="${said#"kdlith $version"}"
+  [ "$rest" != "$said" ] ||
     fail "$archive holds a kdlith that says: $said"
+  if [ -n "$rest" ]; then
+    built="${rest#"$sep"}"
+    [ "$built" != "$rest" ] ||
+      fail "$archive holds a kdlith that says: $said"
+    printf '%s\n' "$built" | grep -Eqx '[0-9a-f]{12}' ||
+      fail "$archive holds a kdlith that says: $said"
+  else
+    built=
+  fi
+  if head="$(git rev-parse HEAD 2>/dev/null)"; then
+    [ "$built" = "$(printf '%s' "$head" | cut -c1-12)" ] ||
+      fail "$archive holds a kdlith that says: $said, not commit $head"
+  fi
 done
 
 mkdir -p "$dir"

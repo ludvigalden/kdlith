@@ -265,10 +265,15 @@ of the repository's `changelog/` records — `markdown` (the default,
 the same text as the root `CHANGELOG.md`), `ndjson` (one JSON record
 per line), `index` (`changelog.index.json`), and `metadata`
 (`changelog.metadata.json`) — and the version is what
-`relmap version tools/kdlith` reports. Each target is written out
+`relmap version tools/kdlith` reports. `--version` appends the git
+commit the binary was built from as build metadata, `+g<12 hex>` (or
+`.g<12 hex>` after metadata the version already has), so
+`kdlith 0.5.0+unknown.aeddd873ee4a.g627692227f39` names its commit.
+The commit is the HEAD of the source tree's own repository and does not
+reflect uncommitted changes; a build outside a git work tree omits it. Each target is written out
 unchanged, byte for byte. An unknown target is an argument fault
 (exit 2). A build without relmap still succeeds: `--version` prints
-the Cargo version, and `changelog` fails with `KDLITH-CHG001`
+the Cargo version (with the commit), and `changelog` fails with `KDLITH-CHG001`
 (exit 1) on every target. A relmap that is found but fails fails the
 build.
 
