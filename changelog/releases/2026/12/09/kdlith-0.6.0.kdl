@@ -6,4 +6,5 @@ release kdlith version="0.6.0" channel=stable {
         --version names the build's commit. An enum refusal lists the members.
         """
     includes enum-members-note module-path-use-source-path version-names-commit
+    sealed at="fb0c5a925faf46b9487c3880bb110aa450b41bda"
 }
