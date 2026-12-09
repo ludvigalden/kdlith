@@ -231,17 +231,14 @@ passes it to the schema load and to the raw-use resolution; it was
 compiled twice before.
 
 Serialised definitions (`Definition` snapshots) are deferred; they are
-not built. They would save at most about 25 ms per call, out of the
-`vet data` time above (about 114 ms after the size work of 2.7, 122 ms
-before it). The figures are single `vet data` runs of a small schema
-and document under Node's WASI, release build, split by phase as in the
-table; 2.7 gives the lane's method for whole-run times (median of 15
-runs, one machine, a few milliseconds of spread). The saving is a
-bound read off the phases a snapshot would replace, not a measured
-build of one. A snapshot would need `serde` on about a hundred engine
-types and a drift check against the schema text, and would add a second
-source of truth. Reconsider when a host measures a startup budget that
-the current cost misses; decision 7 and G5 hold the entry.
+not built. The first WASI measurement gave at most about 25 ms saved per
+call; this record does not keep how that figure was derived. The `vet
+data` time it is set against is 122 ms before the size work of 2.7 and
+114 ms after it, each the median of 15 runs by the method 2.7 gives. A
+snapshot would need `serde` on about a hundred engine types and a drift
+check against the schema text, and would add a second source of truth.
+Reconsider when a host measures a startup budget that the current cost
+misses; decision 7 and G5 hold the entry.
 
 ### 2.7 Size of the WASI module
 
@@ -385,8 +382,11 @@ engine's own `Rc` design stays; only the filesystem seam changes.
 `SourceTree::Dir` and `SourceTree::Embedded` stay as public
 constructors, since consumers use `SourceTree::embedded`; internally
 each tree gets one backing. `ReadOptions` gains `with_fs`. The default
-is `StdHost` on native and `PreopenHost` when the target OS is WASI;
-`with_fs` takes an `Arc<dyn HostFs>`.
+is `StdHost` on native and, when the target OS is WASI, a `PreopenHost`
+that reads relative paths from the declared root when that root is
+absolute (`ReadOptions::fs`, through `default_host_at`); a thread's
+default host (a test seam) replaces either. `with_fs` takes an
+`Arc<dyn HostFs>`.
 
 **Identity.** `identity` replaces the canonical path that names an
 invocation (B2). `StdFs` returns the canonical path, so two spellings
@@ -421,8 +421,10 @@ the guarantee covers:
   exactly as `std::fs` by that path does; a link that takes the place
   of any component between the check and the open (a time-of-check to
   time-of-use swap) is not followed, and the operation fails with
-  `FsErrorKind::Outside` (`KDLITH-LOC002`, "changed to a link while it
-  was opened"). The guarantee: no file reached through a link the
+  `FsErrorKind::Outside`: `KDLITH-LOC002` where the path is being
+  located (`kind`, `identity`), and the unreadable-source error
+  `KDLITH-SRC001` carrying that message where a document is being read
+  (`read_text`), "changed to a link while it was opened". The guarantee: no file reached through a link the
   check did not see is read, listed or stat'ed. Not guaranteed: that a
   directory renamed into the tree's path between the check and the
   open is the one checked; what is read is whatever is at the real
@@ -455,7 +457,8 @@ host that a link swapped in after the check is followed. It was never
 registered, and no document promises it. On Linux and Android it was
 replaced by the no-follow open above (`O_NOFOLLOW`, in
 `pkg/rs/runtime/src/fs/std_fs.rs`), which closes the swap there and
-reports it as `KDLITH-LOC002`. On every other target the race stays
+reports it as `KDLITH-LOC002` when a path is located and
+`KDLITH-SRC001` when a document is read. On every other target the race stays
 documented in the list above, with no diagnostic.
 
 **Acceptance.**
@@ -1407,16 +1410,16 @@ json` was left out of the item.
 **G5. Startup and size on WASI** (M). (i) Every process recompiles the
 schema. A serialised `Definition` (a verb proposed as `kdlith schema
 snapshot`, and `Definition::from_snapshot`) built by `gen`, with a digest guard so
-a stale snapshot is detected, would remove that cost. **Deferred, not
-built.** Why: the cost it removes is small. The measurement (2.6: a
-`vet data` of a small document under Node's WASI, release build, about
-114 ms after the size work of 2.7; the method is the lane's median of
-15 runs) bounds the saving at about 25 ms per call, and it costs `serde`
-on about a hundred engine types, a drift check, and a second source of
-truth beside the schema text (decision 7). What would reopen it: a host
-that measures a startup budget the current cost misses, with the
-measurement and its method recorded here. The duplicate meta-schema
-compile within one invocation is already removed. (ii) Size:
+a stale snapshot is detected, would remove that cost. It is deferred
+and not built. The first WASI measurement (2.6, phases; 2.7, `vet data`
+at 114 ms, median of 15 runs) gives at most about 25 ms saved per call,
+a figure whose derivation this record does not keep. That is little
+beside the `serde` on about a hundred engine types, the drift check and
+the second source of truth beside the schema text that a snapshot costs
+(decision 7). It is reopened when a host measures a startup budget the
+current cost misses, with that measurement and its method recorded
+here. The duplicate meta-schema compile within one invocation is
+already removed. (ii) Size:
 build `regex` without default features where the pattern grammar
 allows, keep `clap` out of the WASI product, build with size
 optimisation and `wasm-opt` in the lane, and track the `.wasm` size as a
@@ -1472,8 +1475,8 @@ stays open to revision through review of this record.
    Schema-less `fmt` cannot know a node is raw and is not covered.
 7. **Serialised definitions (G5) are deferred, and built only when a
    host's measured startup budget justifies them; the first WASI
-   measurement (2.6: at most about 25 ms saved per call, of a `vet
-   data` of about 114 ms) did not.** They add a second source of truth
+   measurement (2.6 for the phases; 2.7 for 114 ms, median of 15 runs:
+   at most about 25 ms saved per call) did not.** They add a second source of truth
    beside the schema text, which the digest guard only mitigates.
 8. **Typed foreign reuse ships through `gen --extern` (E), but raw
    subtrees are the primary path.** Consumers that link several
