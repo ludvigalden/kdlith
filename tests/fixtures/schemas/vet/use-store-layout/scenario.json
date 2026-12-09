@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "The store layout doc 44 specifies (section 5, Store layout), as a provisioner such as relmap lays it out: the kdlith.lock entry pinned sha256:<hex> is read from <store>/sha256/<hex>, a directory holding the origin's path= subtree (not the repository root), whose pin is the canonical tree digest sha256sum reproduces; the used schema's root imports a sibling root-relative (/header.kdl), which resolves inside that subtree, and a foreign type it declares compiles",
+  "description": "The store layout doc 44 specifies (5.1 Store layout), as a provisioner lays it out (relmap is to be one): the kdlith.lock entry pinned sha256:<hex> is read from <store>/sha256/<hex>, a directory holding the origin's path= subtree (not the repository root), holding a .gitattributes, a-b and a/x beside the schema so that hidden files, recursion and path-byte order all count, whose pin is the canonical tree digest sha256sum reproduces; the used schema's root imports a sibling root-relative (/header.kdl), which resolves inside that subtree, and a foreign type it declares compiles",
   "args": [
     "vet",
     "schema",

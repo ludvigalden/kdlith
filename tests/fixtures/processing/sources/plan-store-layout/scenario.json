@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "sources plan over a store laid out as doc 44 specifies (section 5, Store layout): one JSON line per origin of the kdlith.lock, in name order, its target the path under the store a provisioner places the tree at (sha256/<hex> for the pinned entry, origin/<key> for the unpinned one, the key over git= as written and the normalised path=) and materialised true for both, the cross-check a provisioner runs after placing",
+  "description": "sources plan over a store laid out as doc 44 specifies (5.1 Store layout): one JSON line per origin of the kdlith.lock, in name order, its target the path under the store a provisioner places the tree at (sha256/<hex> for the pinned entry, origin/<key> for the unpinned one, the key over git= as written and the normalised path=) and materialised true for both, the cross-check a provisioner runs after placing",
   "args": [
     "sources",
     "plan",

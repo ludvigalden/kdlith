@@ -686,10 +686,13 @@ and by `ReadOptions::with_store` in the library. There is no environment
 variable and no default: without a store every origin source is
 `KDLITH-LOC006` ("no store is given") when a reading uses it. A
 relative `DIR` is read from the working directory. The WASI build takes
-the same flag; `DIR` must lie under a directory the launcher preopens,
-and a relative one is read from the launcher's `PWD`. kdlith only reads
-the store: it never creates, writes, renames, or deletes anything in
-it, so the store may be read-only to kdlith.
+the same flag; `DIR` must lie under a directory the launcher preopens.
+A relative one is read from the launcher's `PWD` where the guest can
+reach it (the launcher preopens `/` or a parent of `PWD`), else from
+`--root` when that is absolute, else from wasi-libc's emulated `/`; a
+provisioner driving the WASI build passes an absolute `DIR`. kdlith
+only reads the store: it never creates, writes, renames, or deletes
+anything in it, so the store may be read-only to kdlith.
 
 **Two paths.** Each origin source of the lock (and of a `--sources`
 manifest) has one path under the store, its *target*, `/`-separated:
@@ -705,9 +708,10 @@ manifest) has one path under the store, its *target*, `/`-separated:
   - `<git>` is the `git=` value exactly as the lock writes it (the KDL
     string's decoded value): not normalised, so `https://host/o/r`,
     `https://host/o/r.git` and `https://host/o/r/` are three keys.
-    Only module-path matching normalises `git` (scheme, `git@HOST:`,
-    trailing `/` and `.git` dropped, the host lowercased); the key
-    never does.
+    Only module-path matching normalises `git`: it strips one leading
+    `https://`, `http://` or `ssh://git@` (no other scheme), turns
+    `git@HOST:` into `HOST/`, drops trailing `/` and then one `.git`,
+    and lowercases the host; the key never does.
   - `<path>` is the `path=` value normalised: `.` and empty segments
     dropped, each `..` taking back the segment before it, segments
     joined by `/`. So `schema/`, `./schema` and `schema//` all hash as
@@ -747,7 +751,7 @@ pinned as above, at
 Written `git="https://github.com/ludvigalden/webprobe.git"`, the same
 origin keys to another directory. `kdlith sources plan` and `kdlith
 sources lock` print these values for this entry, and the pin is the
-digest below of `git archive cfb099c2 schema`'s 15 files.
+digest below of the 15 blobs at `cfb099c2:schema`, taken raw.
 
 **What a target holds.** The target is a directory holding the subtree
 at the origin's `path` in the repository at `rev`, not the repository
@@ -757,10 +761,31 @@ root: the file `<path>/webprobe.kdl` of the repository is
 `<path>/header.kdl` of the repository. Its content is the git tree
 object at `<rev>:<path>`, written out:
 
-- Each blob is a regular file whose bytes are the blob's bytes exactly:
-  no end-of-line conversion, no smudge or LFS filter, no keyword
-  expansion (`git archive` or a checkout with `core.autocrlf=false`
-  and no filters gives these bytes).
+- Each blob is a regular file whose bytes are the raw blob's bytes,
+  as `git cat-file blob <oid>` prints them: no end-of-line
+  conversion, no `ident` expansion, no smudge, LFS or other filter, no
+  `export-subst`, and no file left out by `export-ignore`. A checkout
+  and `git archive` both apply the tree's own `.gitattributes`
+  whatever `core.autocrlf` says, so their bytes differ from the raw
+  blobs whenever those attributes set `text`, `eol`, `ident`, `filter`
+  or an `export-*` attribute; a provisioner writes the raw blobs. One
+  way, for a non-empty `path` (paths with a tab, a newline or a `\`
+  have no digest anyway; the loop's exit status is the pipeline's, so
+  check it):
+
+  ```sh
+  git -c core.quotePath=false ls-tree -r "$rev" -- "$path/" |
+    while IFS="$(printf '\t')" read -r meta p; do
+      set -- $meta   # mode, type, oid
+      case "$1 $2" in
+        "160000 commit") continue ;;                  # a gitlink: left out
+        "120000 blob") echo "link $p: no digest" >&2; exit 1 ;;
+      esac
+      mkdir -p "$target/$(dirname "${p#"$path"/}")"
+      git cat-file blob "$3" >"$target/${p#"$path"/}"
+    done
+  ```
+
 - Every blob is written, names beginning with `.` included (a
   `.gitattributes` under `path` counts). Nothing else is written: no
   `.git` directory, no marker, lock, or metadata file of the
@@ -774,8 +799,9 @@ object at `<rev>:<path>`, written out:
   ("digests to no digest"), and `sources lock` refuses it
   (`KDLITH-LOC006`, "its tree has no digest"). A provisioner does not
   dereference a link blob into a file; it reports the origin as one
-  kdlith cannot read. Every path must be UTF-8 and hold neither a
-  newline nor a `\`.
+  kdlith cannot read. Likewise a path under the target that is not
+  valid UTF-8, or that holds a newline or a `\`, leaves the tree with
+  no digest, as a link does.
 - The target itself is a real directory. (kdlith natively follows a
   link at the target itself; a provisioner does not rely on that.)
 
@@ -790,9 +816,15 @@ object at `<rev>:<path>`, written out:
    `sha256:` and 64 lowercase hex digits. A tree with no files digests
    the empty input.
 
-With coreutils, run in the target:
+With coreutils, run in the target. The first command fails where
+kdlith gives no digest (a link or special file, a name with a `\` or a
+newline, a name that is not UTF-8); the pipeline after it skips such
+entries silently, so it must not run alone:
 
 ```sh
+bad=$(find . \( ! -type f ! -type d \) -o -name '*\\*' -o -name "$(printf '*\n*')" | head -n 1)
+[ -z "$bad" ] && find . -print0 | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 ||
+  { echo 'the tree has no digest' >&2; exit 1; }
 find . -type f -printf '%P\n' | LC_ALL=C sort |
   while IFS= read -r p; do printf '%s  %s\n' "$(sha256sum < "$p" | cut -d' ' -f1)" "$p"; done |
   sha256sum
@@ -843,14 +875,17 @@ not checked.
   `KDLITH-LOC007`, an error naming the pin, the target, and the digest
   found. kdlith neither repairs nor removes the tree; the remedy is to
   place it again. `sources verify` shows `"status":"mismatch"` with
-  the digest found and exits 1.
+  the digest found, or `"digest":null` when the tree has none, and
+  exits 1.
 - An unpinned target is read unchecked, and each one a reading uses is
   a `KDLITH-LOC010` note carrying its digest, the value to pin it by;
   a note never fails a run.
 
 **The provisioning sequence.** What a provisioner such as relmap runs
-for a schema whose root has a `kdlith.lock` beside it (`--lock FILE`
-names another):
+for a schema whose root has a `kdlith.lock` beside it. The schema verbs
+read the lock beside the schema's root document, but the `sources`
+verbs look for `kdlith.lock` in `--root` (default the working
+directory), so a provisioner always passes `--lock <lock>`:
 
 1. Read the targets: `kdlith sources plan --lock <lock> --store <store>`
    prints one JSON object per line on stdout, one per origin, in source
@@ -861,7 +896,10 @@ names another):
    `rev` are as written and `path` is normalised; `path` and `rev` are
    absent when the origin has none (an empty `path` stays `""`). The
    `target` is relative to the store. Diagnostics go to stderr; the
-   exit is 0 unless the lock does not read. A provisioner may compute
+   exit is 0, 1 when the lock or manifest does not read, and 2
+   (`KDLITH-CLI001`) with neither a lock nor `--sources`;
+   `--warnings-as-errors` also fails it on an override's `KDLITH-LOC009`
+   warning. A provisioner may compute
    the targets by the rules above instead; the two must agree.
 2. For each line with `"materialised": false`: fetch `git` at `rev`,
    take the subtree at `path`, and place it at `<store>/<target>` by
@@ -869,9 +907,12 @@ names another):
 3. To pin unpinned entries: place each entry's tree at its
    `origin/<key>` (pinned entries included, since `sources lock` reads
    all of them), run `kdlith sources lock --lock <lock> --store
-   <store>`, which rewrites only the lock's `pinned` lines and prints
-   one line per origin (`{"source", "target", "pinned", "previous",
-   "status": "pinned" | "repinned" | "unchanged"}`), then place each
+   <store>`, which replaces or inserts each entry's `pinned` (inserted
+   after `origin`, on the same line for a one-line source); nothing
+   else in the lock changes. It prints one line per origin
+   (`{"source", "target", "pinned", "previous", "status"}`: `pinned`
+   always the digest string, `previous` the old pin or `false`,
+   `status` `"pinned"`, `"repinned"` or `"unchanged"`), then place each
    newly pinned tree at its `sha256/<hex>` as well: `sources lock`
    copies nothing into `sha256/`. Any entry missing at `origin/<key>`
    fails the whole lock with `KDLITH-LOC006`, and nothing is written.
@@ -882,7 +923,8 @@ names another):
    "absent", "digest"}`), which exits 0 only when no target is absent
    or mismatched. `materialised` says only that a directory is at the
    target; `verify` is the digest check. An unpinned target kdlith
-   cannot digest (a link in it) shows `"status": "unpinned"` with
+   cannot digest (a link, a special file, or a path that is not UTF-8
+   or holds a `\` or a newline) shows `"status": "unpinned"` with
    `"digest": null` and does not fail `verify`; a provisioner treats
    a null digest as a failure.
 
