@@ -1,0 +1,9 @@
+schema host version="1" {
+    use "github.com/ludvigalden/webprobe/schema/webprobe.kdl" as=webprobe version="2"
+    types {
+        object Check {
+            field browser "webprobe.BrowserClass"
+        }
+    }
+    node check role=record type=Check
+}

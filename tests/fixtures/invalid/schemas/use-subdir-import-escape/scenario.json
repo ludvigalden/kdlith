@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A document of a used schema rooted at schema/ importing ../outside.kdl, a file that exists at the checkout root, leaves the schema's source: KDLITH-LOC002, not a read of the checkout root",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "env": {
+    "KDLITH_WORKSPACE_DIRS": "checkouts"
+  },
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

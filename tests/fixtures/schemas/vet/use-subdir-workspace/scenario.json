@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use whose schema sits in a subdirectory of its repository (webprobe's layout: documents under schema/, imports rooted at /) resolves through a KDLITH_WORKSPACE_DIRS checkout rooted at that directory: the decoy header.kdl at the checkout root is never read, and the digest covers schema/ alone",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "env": {
+    "KDLITH_WORKSPACE_DIRS": "checkouts"
+  },
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

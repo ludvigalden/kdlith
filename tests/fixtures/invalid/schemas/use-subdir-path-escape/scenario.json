@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use whose path climbs above its repository after normalising (schema/../../x.kdl) is KDLITH-LOC002 on every layer, before any is tried",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

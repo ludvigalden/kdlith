@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "A module-path use HOST/OWNER/REPO/PATH resolves through a checkout of REPO under a KDLITH_WORKSPACE_DIRS directory when no host source holds it: no lock, no store, and the use line names the workspace layer",
+  "description": "A module-path use HOST/OWNER/REPO/PATH resolves through a checkout of REPO under a KDLITH_WORKSPACE_DIRS directory when no host source holds it: no lock, no store, rooted at the directory the path names before its file (schema/), so its digest equals the lock-and-store case's; the use line names the workspace layer",
   "args": [
     "vet",
     "schema",

@@ -1,0 +1,6 @@
+sources {
+    source webprobe {
+        origin git="https://github.com/ludvigalden/webprobe" rev="0123456789abcdef0123456789abcdef01234567" path="schema"
+        pinned "sha256:21a0a5dea45cd90ec38529d9b3ddbe45e9998f06d3c69dfb456777cf3b2abb8e"
+    }
+}

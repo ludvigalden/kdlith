@@ -1,0 +1,2 @@
+ok: schema host version 1 scope=complete documents=1 types=1 nodes=1 slots=0 profiles=0 digest=f5344001d6430e04
+use webprobe: schema webprobe version 2 at $webprobe/webprobe.kdl via=workspace digest=sha256:21a0a5dea45cd90ec38529d9b3ddbe45e9998f06d3c69dfb456777cf3b2abb8e

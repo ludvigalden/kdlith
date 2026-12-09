@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A document of a used schema rooted at schema/ importing /../outside.kdl leaves the schema's source as a rooted import does: KDLITH-LOC002",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "env": {
+    "KDLITH_WORKSPACE_DIRS": "checkouts"
+  },
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,18 @@
+// webprobe document schema, entry document: the shared scalars, the one
+// comparison form, the profiles, and the fragment reference type.
+schema webprobe version="2" {
+    import "/header.kdl"
+    import "/values.kdl"
+
+    types {
+        string Ident {
+            pattern "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        }
+
+        // Captures, params, loop variables and matrix axes share one
+        // namespace and one spelling.
+        string VarName {
+            pattern "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+        }
+    }
+}

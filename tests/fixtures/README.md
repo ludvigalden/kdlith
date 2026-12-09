@@ -281,13 +281,18 @@ reached through a host source (`use-source`, an embedded-equivalence
 pair), a `KDLITH_WORKSPACE_DIRS` checkout (`use-workspace-dir`), and a
 `kdlith.lock` pin served from a committed `store/` (`use-lock-store`), a
 qualified `ns.Name` type (`use-qualified-type`), and uses that reuse no
-type (`use-raw-only`, `use-alias-free`). The probe tree's digest and the
+type (`use-raw-only`, `use-alias-free`). `use-subdir-*` carry a reduced
+copy of webprobe's `schema/` layout through a workspace checkout, a
+registered checkout, the lock with the store, and the lock's pin over a
+registered checkout, all to one digest; a decoy `header.kdl` at each
+checkout root is never read. The probe tree's digest and the
 origin key in their locks are computed by the sources recipe above.
 `invalid/schemas/use-*` pin each refusal: `KDLITH-USE001` to
 `KDLITH-USE006`, the `KDLITH-SCH001` names a use cannot supply, and the
 `KDLITH-LOC003`, `KDLITH-LOC005` and `KDLITH-LOC007` lock and pin
-refusals; `invalid/data/use-foreign-value-member` a foreign enum member
-in data, and `invalid/codegen/gen-typed-use` `KDLITH-GEN012`. Further
+refusals, and `use-subdir-*` a missing schema directory and the escapes
+from a subdirectory source; `invalid/data/use-foreign-value-member` a
+foreign enum member in data, and `invalid/codegen/gen-typed-use` `KDLITH-GEN012`. Further
 `schemas/vet/use-*` pin an explicit `--lock`, transitive uses through
 the lock and through workspace checkouts (a lock inside a used tree
 ignored), `--scope local` resolving nothing, an unpinned lock entry's

@@ -306,6 +306,69 @@ fn use_refusal(root: &Path, path: &str) -> Vec<String> {
     }
 }
 
+/// The entry a module-path `path` locates through the workspace
+/// directory `dir`.
+fn workspace_entry(dir: &Path, path: &str) -> Result<crate::uses::UseEntry, Vec<String>> {
+    let options = crate::ReadOptions::new()
+        .with_root(dir)
+        .with_workspace_dirs(vec![dir.to_owned()]);
+    let request = crate::uses::UseRequest::new("probe", path, "0");
+    crate::uses::locate_use(&options, &request)
+        .map_err(|records| records.into_iter().map(|record| record.code).collect())
+}
+
+#[test]
+fn a_workspace_use_roots_at_the_directory_its_path_names() {
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    let doc = "schema probe version=\"0\"\n";
+    write(&root.join("probe/schema/probe.kdl"), doc);
+    write(&root.join("probe/probe.kdl"), "not a schema {\n");
+    write(&root.join("probe/a/b/c.kdl"), doc);
+    write(&root.join("probe/x.kdl"), doc);
+    let probe = workspace_entry(root, "github.com/example/probe/schema/probe.kdl").unwrap();
+    assert_eq!(probe.relative, "probe.kdl");
+    // The same tree and digest as a source registered at the schema
+    // directory.
+    let options = crate::ReadOptions::new()
+        .with_root(root)
+        .with_source("probe", crate::SourceTree::dir(root.join("probe/schema")));
+    let request = crate::uses::UseRequest::new("probe", "$probe/probe.kdl", "0");
+    let source = crate::uses::locate_use(&options, &request).unwrap();
+    assert_eq!(probe.digest(), source.digest());
+    assert!(probe.digest().is_ok());
+    let deep = workspace_entry(root, "github.com/example/probe/a/b/c.kdl").unwrap();
+    assert_eq!(deep.relative, "c.kdl");
+    let top = workspace_entry(root, "github.com/example/probe/x.kdl").unwrap();
+    assert_eq!(top.relative, "x.kdl");
+    // A path is normalised first: the detour reads the same entry.
+    let detour =
+        workspace_entry(root, "github.com/example/probe/tools/../schema/probe.kdl").unwrap();
+    assert_eq!(detour.shown(), probe.shown());
+    assert_eq!(detour.digest(), probe.digest());
+    // Climbing above the repository is a location fault.
+    assert_eq!(
+        workspace_entry(root, "github.com/example/probe/schema/../../x.kdl").unwrap_err(),
+        ["KDLITH-LOC002"]
+    );
+}
+
+#[test]
+fn a_workspace_source_path_that_is_a_link_out_of_the_checkout_leaves_it() {
+    let scratch = Scratch::new();
+    let root = &scratch.0;
+    write(
+        &root.join("elsewhere/probe.kdl"),
+        "schema probe version=\"0\"\n",
+    );
+    std::fs::create_dir_all(root.join("probe")).unwrap();
+    symlink(root.join("elsewhere"), root.join("probe/schema")).unwrap();
+    assert_eq!(
+        workspace_entry(root, "github.com/example/probe/schema/probe.kdl").unwrap_err(),
+        ["KDLITH-LOC002"]
+    );
+}
+
 #[test]
 fn a_use_through_a_link_out_of_its_source_leaves_it() {
     let scratch = Scratch::new();
