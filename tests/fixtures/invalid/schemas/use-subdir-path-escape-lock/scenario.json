@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use climbing out of its repository after normalising is KDLITH-LOC002 naming the source the kdlith.lock entry gives the repository ($wp, path=schema), not the repository's name",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

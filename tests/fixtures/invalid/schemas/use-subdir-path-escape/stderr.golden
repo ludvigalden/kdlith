@@ -1,0 +1,3 @@
+error[KDLITH-LOC002]: location github.com/ludvigalden/webprobe/schema/../../x.kdl resolves outside $webprobe
+  --> host.kdl:2:5
+  help: Keep every location inside its source; reach another tree through a named source ($name/PATH)

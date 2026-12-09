@@ -1,3 +1,3 @@
 ok: schema host version 1 scope=complete documents=1 types=1 nodes=1 slots=0 profiles=0 digest=f61e242b96d4d139
-use alpha: schema alpha version 0 at $alpha/schema/alpha.kdl via=workspace digest=sha256:98f3b64f8d971cc0f0aebec39f06c1502763b06e440af55d4053287d776831a0
-use alpha.probe: schema probe version 0 at $probe/schema/probe.kdl via=workspace digest=sha256:66c23d659d52e11efe97c23fd448a4649d5004d1e2816fab67c5c0bb106ee93b
+use alpha: schema alpha version 0 at $alpha/alpha.kdl via=workspace digest=sha256:a76b4d6ac269286eaf1ce6f65e81139fbdb01be62a1ddeb8ebcb0c1a450080a6
+use alpha.probe: schema probe version 0 at $probe/probe.kdl via=workspace digest=sha256:5b88a5a0387bba747b6fe274862306ce5d894718d906bd24d1cf67e6b65363a6

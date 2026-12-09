@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use whose schema sits in a subdirectory of its repository (webprobe's layout: documents under schema/, imports rooted at /) read through a registered checkout is checked against the lock's pin at path=schema with no store: the pin holds only if the checkout's schema/ tree digests to it",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "webprobe=webprobe",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

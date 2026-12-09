@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A byte-for-byte copy of webprobe's real schema/ directory (fifteen documents, root-relative imports) resolves through a KDLITH_WORKSPACE_DIRS checkout rooted at that directory, with a decoy header.kdl at the checkout root never read, to the digest the recipe computes over that directory",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "env": {
+    "KDLITH_WORKSPACE_DIRS": "checkouts"
+  },
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

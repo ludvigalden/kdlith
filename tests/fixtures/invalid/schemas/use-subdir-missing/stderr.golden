@@ -1,0 +1,3 @@
+error[KDLITH-USE001]: use github.com/ludvigalden/webprobe/schema/webprobe.kdl as webprobe does not resolve; tried host source webprobe: schema/webprobe.kdl absent; workspace dirs: webprobe/schema/webprobe.kdl absent in checkouts; kdlith.lock: none beside host.kdl
+  --> host.kdl:2:5
+  help: Register the source (--source NAME=DIR, or one the host provides), add a checkout under a KDLITH_WORKSPACE_DIRS directory, or declare the origin in kdlith.lock and place its tree in the store; kdlith sources plan names the store path

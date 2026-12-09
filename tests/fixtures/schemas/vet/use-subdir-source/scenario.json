@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use whose schema sits in a subdirectory of its repository (webprobe's layout: documents under schema/, imports rooted at /) resolves through a registered checkout rooted at that directory, the same document and digest as through the workspace and the lock (embedded-equivalence pair)",
+  "args": [
+    "vet",
+    "schema",
+    "host.kdl"
+  ],
+  "source-embedded": [
+    "webprobe=webprobe"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

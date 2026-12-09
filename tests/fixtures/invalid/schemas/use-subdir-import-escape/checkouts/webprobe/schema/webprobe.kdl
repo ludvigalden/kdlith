@@ -1,0 +1,3 @@
+schema webprobe version="2" {
+    import "../outside.kdl"
+}

@@ -553,6 +553,27 @@ foreign type that carries node bindings is not usable by typed reuse;
 the host uses a raw node. A type expression naming such a type is
 `KDLITH-USE006`.
 
+**Source path.** A module path `HOST/OWNER/REPO/PATH` is first
+normalised lexically; a `PATH` whose `..` climbs above the repository
+is `KDLITH-LOC002`. Its source is the repository's tree at a *source
+path*: the `path=` of the `kdlith.lock` entry that matches it, when one
+does; otherwise the directory `PATH` names before its final file
+(`schema/webprobe.kdl` is `schema`, `a/b/c.kdl` is `a/b`, `x.kdl` is
+the repository root). The root document is the rest of `PATH` under the
+source path. On every layer the source path is the root of the used
+schema's source, under the use's source name: `/` imports resolve
+there, `..` and links may not leave it, and the digest covers exactly
+that tree. That tree is `DIR/<source path>` for `--source REPO=DIR`
+(DIR is the repository's checkout), `<dir>/REPO/<source path>` for a
+`KDLITH_WORKSPACE_DIRS` directory, and the store tree for the lock,
+which holds the origin at `path=`. A lock's `path=` must prefix `PATH`
+by whole segments and cannot reach the file itself, so the lockless
+default is the longest `path=` that could match; a lock entry with a
+shorter `path=` (an ancestor directory) declares a wider source on all
+three layers: its pin covers that wider tree and `/` imports resolve
+from it. A used schema's own module-path uses follow the same rule
+against the root's sources, workspace directories and lock.
+
 **Resolution order.** The first hit wins; when none hits, the
 diagnostic names every layer tried. An explicit `$name/...` use names a
 source and has no layers: an unregistered source is `KDLITH-LOC003`, and
@@ -560,7 +581,10 @@ a store missing the tree is `LOC006`, as today. The layers apply to the
 module-path form.
 
 1. A host-provided source: `ReadOptions::with_source("webprobe", tree)`
-   or `--source webprobe=DIR`, the `$webprobe/` form. This is the only
+   or `--source webprobe=DIR`, the `$webprobe/` form. On the
+   module-path spelling DIR is the repository's checkout and the use's
+   source path is joined under it; on `$name/` DIR is the source as
+   written. This is the only
    layer a WASI host needs, since the host supplies the bytes. When the
    lock also pins the source's name, the host tree's digest at the
    entry's `path` is checked against the pin, on this spelling and on
@@ -570,8 +594,8 @@ module-path form.
    substituted through an override (`LOC009`) or a workspace directory
    instead.
 2. A list of workspace checkouts, `KDLITH_WORKSPACE_DIRS`
-   (colon-separated), searched as `<dir>/<repo>/<path>` for a module
-   path `github.com/<owner>/<repo>/<path>`. Native only.
+   (colon-separated), searched as `<dir>/<repo>/<source path>/<file>`
+   for a module path `github.com/<owner>/<repo>/<path>`. Native only.
 3. The store, through the lock file. kdlith never fetches; `kdlith
    sources plan` prints what to fetch and where.
 
@@ -595,8 +619,13 @@ requires. The module-path spelling
 origin `git` is that repository and whose `path` prefixes `<path>`; the
 remainder is the path inside the source. In the example above,
 `github.com/ludvigalden/webprobe/schema/webprobe.kdl` resolves to
-`webprobe` and the file `webprobe.kdl`. A path that leaves its tree, by
-`..` or through a link, is `KDLITH-LOC002` on this spelling as on
+`webprobe` and the file `webprobe.kdl`. Without a lock entry the same
+use resolves to the same source, its source path defaulting to
+`schema`, so the pin is the digest the workspace and `--source` layers
+compute; a shorter `path=` declares a wider source on every layer. A
+path that is normalised first (`..` staying inside the repository is
+lexical) and still leaves its tree, by climbing out of the repository
+or through a link, is `KDLITH-LOC002` on this spelling as on
 `$name/`, never `USE001`: one code for one rejected construct. Any
 `HOST/OWNER/REPO/PATH`
 module path is accepted, not only GitHub's.
@@ -1481,6 +1510,19 @@ neighbours.
   key over a `git=` with `.git` and a `path=` with a trailing `/`),
   each the origin's `path` subtree, its root importing `/header.kdl`;
   and the plan a provisioner cross-checks against.
+- `schemas/vet/use-subdir-workspace`, `use-subdir-source`,
+  `use-subdir-lock-store`, `use-subdir-source-pinned`: a reduced copy of
+  webprobe's `schema/` layout (root-relative imports, a decoy
+  `header.kdl` at the checkout root never read) resolves through a
+  workspace checkout, a registered checkout, and the lock with the store
+  to one digest; the pinned case checks it against the lock's pin
+  mechanically; `use-subdir-real` is a byte-for-byte copy of webprobe's
+  own `schema/`.
+- `invalid/schemas/use-subdir-missing` (negative): no `schema/` in the
+  checkout is `KDLITH-USE001`, with no fallback to the checkout root;
+  `use-subdir-import-escape`, `use-subdir-root-import-escape` and
+  `use-subdir-path-escape` (also with a lock entry naming the source
+  `wp`, which the refusal names) are `KDLITH-LOC002`.
 - `schemas/vet/use-qualified-type`: a `webprobe.Document`-style
   qualified type, a foreign value type, compiles and binds.
 - `schemas/vet/use-raw-only`: a `use` referenced only by a raw node

@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "A module-path use whose schema/ directory the checkout lacks is KDLITH-USE001 listing every layer tried, the workspace checkout and the registered one alike: the lookup never falls back to the checkout root, where a webprobe.kdl sits",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "webprobe=checkouts/webprobe",
+    "host.kdl"
+  ],
+  "env": {
+    "KDLITH_WORKSPACE_DIRS": "checkouts"
+  },
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

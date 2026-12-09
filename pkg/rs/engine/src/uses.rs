@@ -327,7 +327,9 @@ where
 /// `KDLITH-LOC007` for an origin as ever); a module path
 /// `HOST/OWNER/REPO/PATH` through the host's sources, the workspace
 /// directories, and the lock with the store, the first hit winning
-/// (`KDLITH-USE001` naming each layer when none yields it).
+/// (`KDLITH-USE001` naming each layer when none yields it). The
+/// module path's *source path* is the same on every layer; see
+/// [`find`].
 pub fn locate_use(
     options: &ReadOptions,
     request: &UseRequest<'_>,
@@ -400,6 +402,17 @@ fn segment_prefix(prefix: &str, path: &str) -> Option<String> {
     rest.strip_prefix('/').map(str::to_owned)
 }
 
+/// Find the use `path`. A module path `HOST/OWNER/REPO/PATH` is first
+/// normalised lexically; a `PATH` climbing above the repository is
+/// `KDLITH-LOC002`. Its source is the repository's tree at the *source
+/// path*: the `path=` of the lock entry matching it, else the
+/// directory `PATH` names before its final file (`schema/a.kdl` is
+/// `schema`, `x.kdl` the repository root). The root document is the
+/// rest of `PATH` under the source path, and on every layer that tree
+/// is the root of the source: `/` imports resolve there, `..` and
+/// links may not leave it, and the digest covers it alone. The tree is
+/// `DIR/<source path>` for a registered checkout, `<dir>/REPO/<source
+/// path>` for a workspace directory, and the store tree for the lock.
 fn find(
     options: &ReadOptions,
     path: &str,
@@ -416,6 +429,11 @@ fn find(
             "nothing: it is neither $name/PATH nor HOST/OWNER/REPO/PATH",
         ));
     };
+    // A path climbing out of the repository is refused once the lock
+    // has named its source, so the refusal names the source the lock
+    // gives the repository; until then it matches as written.
+    let normalised = normalize(module.rest);
+    let rest = normalised.clone().unwrap_or_else(|| module.rest.to_owned());
     let host = options.fs();
     // The lock entry naming the module's repository with the longest
     // path prefixing the module's path.
@@ -435,8 +453,9 @@ fn find(
             if normalise_git(&origin.git) != module.repository {
                 continue;
             }
+            // The manifest reader already normalised `path=`.
             let prefix = origin.path.clone().unwrap_or_default();
-            let Some(rel) = segment_prefix(&prefix, module.rest) else {
+            let Some(rel) = segment_prefix(&prefix, &rest) else {
                 continue;
             };
             best.push((prefix.len(), decl.name, prefix, rel));
@@ -446,7 +465,7 @@ fn find(
             [] => {
                 lock_tried = Some(format!(
                     "kdlith.lock: no entry whose origin is {} with a path prefixing {}",
-                    module.repository, module.rest
+                    module.repository, rest
                 ));
             }
             [first, second, ..] if first.0 == second.0 => {
@@ -459,13 +478,16 @@ fn find(
             [first, ..] => matched = Some((first.1.clone(), first.2.clone(), first.3.clone())),
         }
     }
+    // Without a lock entry the source path is the directory the path
+    // names before its file, the longest `path=` that could match, so
+    // a lock with that `path=` reads the same tree to the same digest.
     let (name, sub, rel) = matched.clone().unwrap_or_else(|| {
-        (
-            module.repo.to_owned(),
-            String::new(),
-            module.rest.to_owned(),
-        )
+        let (sub, file) = rest.rsplit_once('/').unwrap_or(("", rest.as_str()));
+        (module.repo.to_owned(), sub.to_owned(), file.to_owned())
     });
+    if normalised.is_none() {
+        return Err(outside(path, &name));
+    }
     // A path leaving its tree is the location fault it is on every
     // spelling, `$name/` or module path alike.
     let Some(rel_path) = normalize(&rel).and_then(|rel| NormPath::parse(&rel).ok()) else {
@@ -494,9 +516,13 @@ fn find(
             let tree = sources.view(&name);
             let sub_path = NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root());
             let full = join(&sub, rel_path.as_str());
+            // The source path, like the file, may not leave the
+            // registered tree, whether or not its target holds the file.
             if let Some(tree) = &tree
-                && let Err(failure) = tree.kind(&full)
-                && failure.kind == FsErrorKind::Outside
+                && [&sub_path, &full].iter().any(|at| {
+                    tree.kind(at)
+                        .is_err_and(|failure| failure.kind == FsErrorKind::Outside)
+                })
             {
                 return Err(outside(path, &name));
             }
@@ -535,13 +561,37 @@ fn find(
         tried.push("workspace dirs: KDLITH_WORKSPACE_DIRS not set".to_owned());
     } else {
         for dir in options.workspace_dirs() {
-            let mut root = dir.join(module.repo);
+            let checkout = dir.join(module.repo);
+            let Ok((_, whole)) = open_dir(host.as_ref(), &checkout) else {
+                continue;
+            };
+            // The source path may not leave the checkout, as on the
+            // source layer: a symlinked directory out of it is LOC002,
+            // whether or not its target holds the file.
+            let sub_path = NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root());
+            if let Err(failure) = whole.kind(&sub_path)
+                && failure.kind == FsErrorKind::Outside
+            {
+                return Err(outside(path, &name));
+            }
+            let mut root = checkout;
             if !sub.is_empty() {
                 root = root.join(&sub);
             }
             let Ok((_, tree)) = open_dir(host.as_ref(), &root) else {
                 continue;
             };
+            // The directory reopened by its host path is the one the
+            // checkout's own confined view holds at the source path;
+            // a link swapped in between is a location fault.
+            if !sub.is_empty()
+                && !matches!(
+                    (whole.identity(&sub_path), tree.identity(&NormPath::root())),
+                    (Ok(seen), Ok(opened)) if seen == opened
+                )
+            {
+                return Err(outside(path, &name));
+            }
             if let Err(failure) = tree.kind(&rel_path)
                 && failure.kind == FsErrorKind::Outside
             {
