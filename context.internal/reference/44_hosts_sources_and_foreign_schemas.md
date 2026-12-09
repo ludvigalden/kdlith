@@ -1417,8 +1417,8 @@ input (34.1 MiB as a file), about 2% of the 4 GiB wasm32 address space,
 which is the figure compared against; a WASI host with a lower memory
 cap must allow at least 82 MiB for a 16 MiB document on standard input,
 plus Node's own baseline when it runs under Node (about 64 MiB). The
-standard-input path holds more linear memory than the file path, since
-its read buffer grows to the bound before parsing; this is not profiled.
+standard-input path holds more linear memory than the file path; why
+is not profiled.
 
 *Gap.* No native fixture runs the byte-size refusal: the size arm is a
 declared elision in `tests/fixtures/COVERAGE.md`, and the WASI lane's

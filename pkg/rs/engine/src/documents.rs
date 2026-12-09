@@ -14,6 +14,10 @@ use crate::diag::{
 use crate::locations::Opened;
 
 /// A document larger than this is refused before it is read.
+///
+/// The peak memory and time of a document at this bound, natively and
+/// under WASI, and the method behind them, are recorded under G1 in
+/// context.internal/reference/44_hosts_sources_and_foreign_schemas.md.
 pub const MAX_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The text of a document whose size is `size`, when the backing knows
