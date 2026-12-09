@@ -1,0 +1,9 @@
+release kdlith version="0.6.0" channel=stable {
+    summary "Uses rooted at their directory, commit in version"
+    paragraph """
+        A module-path use is rooted at the directory before its file, so a checkout, a \
+        host source and the store read one tree; root-rooted imports must move. \
+        --version names the build's commit. An enum refusal lists the members.
+        """
+    includes enum-members-note module-path-use-source-path version-names-commit
+}

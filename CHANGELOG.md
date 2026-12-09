@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.6.0 (2026-12-09)
+
+Uses rooted at their directory, commit in version
+
+A module-path use is rooted at the directory before its file, so a checkout, a
+host source and the store read one tree; root-rooted imports must move.
+--version names the build's commit. An enum refusal lists the members.
+
+### Breaking
+
+- A module-path use is rooted at the directory before its file
+
+### Added
+
+- List an enum's members when an unknown value is near none of them
+
+### Changed
+
+- Name the git commit a kdlith build was made from in --version
+
+### Migration
+
+- Rewrite a rooted (/) or ../ import of a lockless module-path use relative to
+  its source path, the directory its path names before the file, or declare a
+  kdlith.lock entry for the repository without path= to keep the repository root
+  as the source.
+
 ## 0.5.0 (2026-12-08)
 
 Schema uses, raw subtrees, extern crates
@@ -91,20 +118,8 @@ canonical layout. HostFs is a new trait.
 
 Schemas can no longer take the meta-schema's name
 
-A schema definition named schema is refused with KDLITH-SCH024 instead of being
-read as the meta-schema; the bundled meta-schema and self-describing
-meta-schemas read as before.
-
-### Fixed
-
 - Refuse a schema definition named `schema` with `KDLITH-SCH024`, naming the
   file and the reserved word, instead of reading it as the meta-schema
-
-### Migration
-
-- Rename a schema definition named schema; nothing else changes. The bundled
-  meta-schema and meta-schema definitions that describe their own root read as
-  before.
 
 ## 0.3.1 (2026-11-12)
 
