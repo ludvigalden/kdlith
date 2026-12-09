@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The loam-shaped schema (op, fetcher, pipeline and run declarations, three explicit-or-context reference types, a use of a foreign probe schema, and a raw-kdl probe field) vets complete: the use resolves through the probe source and prints its line",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "{fx-suite}/processing/loam/schema.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

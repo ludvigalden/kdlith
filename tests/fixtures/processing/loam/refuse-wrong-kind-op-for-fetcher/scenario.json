@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A step's fetcher naming an op is KDLITH-REF001: the fetchers lookup domain holds no op",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

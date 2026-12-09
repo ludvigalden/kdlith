@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A pipeline step naming an op no namespace declares is KDLITH-REF001, reported at the written name",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

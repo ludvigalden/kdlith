@@ -1,0 +1,15 @@
+namespace core
+op "html.to-doc" {
+    from "text/html"
+    to doc
+    impl "builtin:html.text"
+}
+fetcher "spa.example" {
+    match "https://app.example.com/**"
+    output "text/html"
+}
+namespace jobs
+pipeline "article" {
+    step convert op="core/html.to-doc"
+    step fetch fetcher="jobs/spa.example"
+}

@@ -1,0 +1,3 @@
+error[KDLITH-REF001]: reference nightly in pipelines held by pipeline.target does not resolve
+  --> data.kdl:19:14
+  help: Declare the target or import the document that declares it

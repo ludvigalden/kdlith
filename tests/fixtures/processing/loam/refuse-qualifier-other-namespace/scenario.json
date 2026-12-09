@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A namespace qualifier that spells a namespace not declaring the name is KDLITH-REF001 though the same name resolves from its own namespace; the correctly qualified sibling reference in the same step resolves",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

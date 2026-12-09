@@ -1,0 +1,34 @@
+namespace core
+op "html.to-doc" {
+    from "text/html"
+    to doc
+    impl "builtin:html.text"
+}
+fetcher "spa.example" {
+    match "https://app.example.com/**"
+    output "text/html"
+}
+pipeline "article" {
+    step fetch fetcher="spa.example"
+    step convert op="html.to-doc"
+}
+namespace extra
+op "html.to-doc" {
+    from "text/html"
+    to doc
+    impl "builtin:html.text2"
+}
+pipeline "mixed" {
+    step convert op="html.to-doc"
+    step fallback op="core/html.to-doc"
+    step fetch fetcher="core/spa.example"
+}
+namespace core
+run "nightly" {
+    pipeline "article"
+}
+namespace extra
+run "weekly" {
+    pipeline "mixed"
+    pipeline "core/article"
+}

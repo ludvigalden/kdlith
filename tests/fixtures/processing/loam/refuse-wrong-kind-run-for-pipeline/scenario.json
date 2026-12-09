@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A run naming another run as its pipeline is KDLITH-REF001: the pipelines lookup domain holds no run",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/loam/schema.kdl",
+    "--source",
+    "probe={fx-suite}/processing/loam/vet-schema/probe",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

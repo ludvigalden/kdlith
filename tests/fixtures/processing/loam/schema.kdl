@@ -1,0 +1,158 @@
+// The loam-shaped schema the loam scenarios share: ops that convert one
+// media type to another, fetchers that retrieve one and carry a probe
+// written in a foreign (probe) syntax as a raw subtree, pipelines whose
+// steps name ops and fetchers, and runs that name a pipeline. Every
+// op, fetcher and pipeline declaration lives under a namespace context
+// (a run is global, named alone), and every reference resolves under
+// explicit-or-context: a bare name takes the namespace in force where it
+// is written, a `namespace/name` spelling pins it, and with no namespace
+// in force a bare name that several namespaces declare is ambiguous.
+schema loam version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    types {
+        enum Quality {
+            member exact
+            member fair
+            member poor
+        }
+        object OpDef {
+            field namespace String
+            field local-name String
+            field description "optional<String>"
+            field from "optional<String>"
+            field to String
+            field engine String
+            field quality "optional<Quality>"
+        }
+        object FetcherDef {
+            field namespace String
+            field local-name String
+            field pattern String
+            field media "optional<String>"
+        }
+        object Probe {
+            field name String
+            field flow raw-kdl
+        }
+        object PipelineDef {
+            field namespace String
+            field local-name String
+        }
+        object Step {
+            field name String
+            field fetcher "optional<FetcherRef>"
+            field op "optional<OpRef>"
+        }
+        object RunDef {
+            field name String
+        }
+        object RunPipeline {
+            field target PipelineRef
+        }
+        codec LoamName output=String {
+            match #"(?:(?<namespace>[a-z]+)/)?(?<local>[a-z][a-z0-9.-]*)"#
+            capture namespace String
+            capture local String
+        }
+    }
+    context {
+        slot namespace String duplicates=last-wins
+    }
+    node namespace role=context-control {
+        field value String arg=0
+        effects target=following {
+            set namespace field=value
+        }
+    }
+    node op role=declaration type=OpDef {
+        field local-name arg=0
+        field namespace context=namespace
+        field description {
+            from {
+                child description
+            }
+        }
+        field from {
+            from {
+                child from
+            }
+        }
+        field to {
+            from {
+                child to
+            }
+        }
+        field engine {
+            from {
+                child impl
+            }
+        }
+        field quality property=quality
+        identity {
+            domain ops
+            compose qualified-name namespace local-name
+        }
+    }
+    node fetcher role=declaration type=FetcherDef {
+        field local-name arg=0
+        field namespace context=namespace
+        children probe
+        field pattern {
+            from {
+                child match
+            }
+        }
+        field media {
+            from {
+                child output
+            }
+        }
+        identity {
+            domain fetchers
+            compose qualified-name namespace local-name
+        }
+    }
+    node probe role=record type=Probe parent=fetcher {
+        field name arg=0
+        raw flow {
+            schema probe
+        }
+    }
+    node pipeline role=declaration type=PipelineDef {
+        field local-name arg=0
+        field namespace context=namespace
+        children step
+        identity {
+            domain pipelines
+            compose qualified-name namespace local-name
+        }
+    }
+    node step role=record type=Step parent=pipeline {
+        field name arg=0
+        field fetcher property=fetcher
+        field op property=op
+    }
+    node run role=declaration type=RunDef {
+        field name arg=0
+        children pipeline
+        identity {
+            domain runs
+            compose qualified-name name
+        }
+    }
+    node pipeline role=record type=RunPipeline parent=run {
+        field target arg=0
+    }
+    reference OpRef target=OpDef codec=LoamName lookup=ops \
+            qualification=explicit-or-context {
+        qualifier namespace String required=#false
+    }
+    reference FetcherRef target=FetcherDef codec=LoamName lookup=fetchers \
+            qualification=explicit-or-context {
+        qualifier namespace String required=#false
+    }
+    reference PipelineRef target=PipelineDef codec=LoamName lookup=pipelines \
+            qualification=explicit-or-context {
+        qualifier namespace String required=#false
+    }
+}

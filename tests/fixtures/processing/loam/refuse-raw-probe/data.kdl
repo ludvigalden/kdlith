@@ -1,0 +1,10 @@
+namespace core
+fetcher "spa.example" {
+    match "https://app.example.com/**"
+    output "text/html"
+    probe "render" {
+        goto "/"
+        html "head" as=body
+        scroll 3
+    }
+}

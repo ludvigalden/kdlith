@@ -1,0 +1,27 @@
+namespace core
+op "pdf.to-doc" quality=fair {
+    description "Extract the text of a PDF"
+    from "application/pdf"
+    to doc
+    impl "builtin:pdf.text"
+}
+op "html.to-doc" quality=exact {
+    from "text/html"
+    to doc
+    impl "builtin:html.text"
+}
+fetcher "spa.example" {
+    match "https://app.example.com/**"
+    output "text/html"
+    probe "render" {
+        goto "/"
+        html "css=main" as=body
+    }
+}
+pipeline "article" {
+    step fetch fetcher="spa.example"
+    step convert op="html.to-doc"
+}
+run "nightly" {
+    pipeline "core/article"
+}
