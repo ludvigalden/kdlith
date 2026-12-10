@@ -1,0 +1,12 @@
+change serde-unyanked-pin {
+    summary "Pin serde 1.0.230, as 1.0.229 is yanked"
+    category fixed
+    impact public
+    touches "pkg/rs/engine" "input:fixtures"
+    commit "83198ea60a526d2e090066ceb4d9bb7d58180699"
+    detail """
+        serde and serde_derive 1.0.229 were yanked on crates.io, so a workspace that \
+        resolves kdlith's crates at 0.6.0 afresh cannot select them. kdlith now pins \
+        serde 1.0.230, the newest of the line not yanked.
+        """
+}
