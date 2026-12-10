@@ -1,0 +1,53 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "patch",
+  "changes": [
+    {
+      "commits": [
+        "83198ea60a526d2e090066ceb4d9bb7d58180699"
+      ],
+      "id": "serde-unyanked-pin",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:544410ca1a8941176de037645c036deede54ba997ab3448188d859c31f83e44e",
+  "heads": [
+    "83198ea60a526d2e090066ceb4d9bb7d58180699"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:d887f1e7d81dd4b45d608233a02f8c7b3d918e6eafae60ef7d17a2a7c4fd8ba2",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "83198ea60a526d2e090066ceb4d9bb7d58180699",
+  "release": "changelog/releases/2026/12/10/kdlith-0.6.1.kdl",
+  "schema": 2,
+  "version": "0.6.1"
+}
