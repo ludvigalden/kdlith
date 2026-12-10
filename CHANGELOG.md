@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1 (2026-12-10)
+
+serde pinned to 1.0.230, not the yanked 1.0.229
+
+serde and serde_derive 1.0.229 were yanked on crates.io, so a fresh resolve of
+kdlith 0.6.0's crates could not select them. kdlith now pins serde 1.0.230.
+
+### Fixed
+
+- Pin serde 1.0.230, as 1.0.229 is yanked
+
 ## 0.6.0 (2026-12-09)
 
 Uses rooted at their directory, commit in version
@@ -73,46 +84,16 @@ JSON Schema; eight string formats validate; confined opens follow no link.
 
 Sources through host filesystems, stdin and WASI
 
-Every source is read through a filesystem a host can replace, so kdlith reads in
-memory and on wasm32-wasip1. A data document can come from stdin. fmt writes one
-canonical layout. HostFs is a new trait.
-
-### Added
-
 - Build kdlith-cli without code generation for wasm32-wasip1
 - Read every source through a filesystem backing a host can replace
 - Read a data document from stdin, anchored at a directory of a source
+- Run kdlith on wasm32-wasip1 with native results across the fixture suite
 - Format documents of many schemas in one run with kdlith fmt auto
 - Format documents in one canonical layout with kdlith fmt
-- Order fields as declared, steer layout by schema, read prose folded
-
-### Changed
-
-- Write the local kdlith patch to an opt-in cargo config
-
-### Fixed
-
-- Run kdlith on wasm32-wasip1 with native results across the fixture suite
 - Keep a symbolic link a link when kdlith fmt formats through it
+- Order fields as declared, steer layout by schema, read prose folded
 - Note only unpinned origin sources as unpinned, never a dir source
-
-### Migration
-
-- HostFs is a new trait with required methods; an embedding host that implements
-  it implements them all. The generated reserved-name check now takes the
-  reading's host: regenerate a generated crate to pick it up.
-- HostFs::working_dir is a new required method: an embedding host that
-  implements HostFs returns its working directory, or None where it has none.
-- A string type that declares layout prose reads its values folded: a value
-  whose line breaks or whitespace runs within a paragraph carried meaning reads
-  differently, so declare prose only on text where they do not. Formatting a
-  document under its schema now reorders properties and field-bound children to
-  the declaration's field order; reorder a declaration's field bindings to
-  change it, or declare layout order=authored on a node to keep it as written.
-- Pass --config .cargo/kdlith-local.toml to cargo when building against a local
-  kdlith checkout, and restore Cargo.lock before committing after such a build.
-  Delete a .cargo/config.toml an earlier kdlith wrote once nothing else in it is
-  needed, and ignore .cargo/kdlith-local.toml.
+- Write the local kdlith patch to an opt-in cargo config
 
 ## 0.3.2 (2026-11-13)
 
