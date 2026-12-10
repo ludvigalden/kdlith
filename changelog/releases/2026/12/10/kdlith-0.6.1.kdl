@@ -5,4 +5,5 @@ release kdlith version="0.6.1" channel=stable {
         kdlith 0.6.0's crates could not select them. kdlith now pins serde 1.0.230.
         """
     includes serde-unyanked-pin
+    sealed at="64dbf6a248f59c1775adb80859f2f9868fd7588c"
 }
