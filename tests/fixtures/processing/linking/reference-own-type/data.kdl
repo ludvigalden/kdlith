@@ -1,0 +1,3 @@
+op "build"
+run "nightly"
+step "build"

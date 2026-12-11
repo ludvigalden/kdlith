@@ -698,6 +698,7 @@ fn agrees(slots: &[Option<&str>], declared: &[String]) -> bool {
 struct Found {
     candidates: Vec<u32>,
     gated: Vec<String>,
+    mistyped: Vec<String>,
 }
 
 /// A reference the catalog declares a reference type for.
@@ -885,6 +886,10 @@ pub struct Link {
     /// shared with the index.
     pub candidates: Vec<Arc<IndexedDeclaration>>,
     pub gated: Vec<String>,
+    /// The types of the declarations that matched the reference's name
+    /// in its lookup domain but are not its target type, in name order:
+    /// they are not candidates.
+    pub mistyped: Vec<String>,
     pub outcome: LinkOutcome,
 }
 
@@ -1273,6 +1278,7 @@ impl<'a, 'd> Linking<'a, 'd> {
                         .map(|at| index.declarations[*at as usize].clone())
                         .collect(),
                     gated: found.gated.clone(),
+                    mistyped: found.mistyped.clone(),
                     attempt: sibling.and_then(|fill| fill.attempt.clone()),
                     outcome,
                 };
@@ -1306,10 +1312,31 @@ impl<'a, 'd> Linking<'a, 'd> {
         }
         let reference = &self.inputs.references[at].reference;
         let policy = self.declared(at).qualification;
-        let found = self.inputs.index.lookup(reference, policy, fill.as_ref());
+        let mut found = self.inputs.index.lookup(reference, policy, fill.as_ref());
+        self.retain_target(at, &mut found);
         self.fills[at] = fill;
         self.found[at] = Some(found);
         self.active[at] = false;
+    }
+
+    /// Drops the candidates whose declared type is not the reference
+    /// type's target: a lookup domain may hold declarations of several
+    /// types, and a reference resolves only to its own. The dropped
+    /// types are kept for the refusal to name.
+    fn retain_target(&self, at: usize, found: &mut Found) {
+        let target = self.declared(at).target;
+        let declarations = &self.inputs.index.declarations;
+        let mut mistyped = BTreeSet::new();
+        found
+            .candidates
+            .retain(|entry| match declarations[*entry as usize].ty {
+                Some(ty) if ty != target => {
+                    mistyped.insert(self.definition.names.resolve(ty).to_owned());
+                    false
+                }
+                _ => true,
+            });
+        found.mistyped = mistyped.into_iter().collect();
     }
 
     /// The bound reference held last in one field of a holder.
@@ -1934,6 +1961,13 @@ fn link_records(link: &Link, documents: &BTreeMap<SourceId, String>) -> Vec<Diag
                 gated => format!(
                     "{name} (declared only under the namespace {})",
                     gated.join(", ")
+                ),
+            };
+            let name = match link.mistyped.as_slice() {
+                [] => name,
+                mistyped => format!(
+                    "{name} (declared only as {}, not the reference's target type)",
+                    mistyped.join(", ")
                 ),
             };
             vec![located(record(UNRESOLVED, &[&name], ORIGIN), at, documents)]

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A reference resolves only to a declaration of its target type: when its lookup domain holds the name only as a declaration of another type, it is KDLITH-REF001 and the refusal names the type it was declared as (kdlith#34)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "error[KDLITH-REF001]: reference nightly in things held by step.op (declared only as RunDef, not the reference's target type) does not resolve"
+    ]
+  }
+}

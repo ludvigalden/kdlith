@@ -1,0 +1,23 @@
+schema demo version="1" {
+    types {
+        object OpDef { field name String }
+        object RunDef { field name String }
+        object Step { field op OpRef }
+        codec Plain output=String {
+            match "(?<local>[a-z]+)"
+            capture local String
+        }
+    }
+    node op role=declaration type=OpDef {
+        field name arg=0
+        identity { domain things; compose qualified-name name }
+    }
+    node run role=declaration type=RunDef {
+        field name arg=0
+        identity { domain things; compose qualified-name name }
+    }
+    node step role=record type=Step {
+        field op arg=0
+    }
+    reference OpRef target=OpDef codec=Plain lookup=things qualification=explicit
+}
