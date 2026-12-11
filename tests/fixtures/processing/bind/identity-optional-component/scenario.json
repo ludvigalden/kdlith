@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "An identity composing an optional field leaves the field out of the qualified name when it is absent: a declaration outside a namespace block is named x, inside one ns.x, and neither is refused as missing the optional field (kdlith#33)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"identity\":{\"domain\":\"things\",\"name\":[\"x\"]}",
+      "\"identity\":{\"domain\":\"things\",\"name\":[\"ns\",\"x\"]}"
+    ],
+    "stdout-not-contains": [
+      "KDLITH-BND004"
+    ]
+  }
+}
