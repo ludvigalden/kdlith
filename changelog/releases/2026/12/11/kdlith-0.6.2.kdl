@@ -1,0 +1,11 @@
+release kdlith version="0.6.2" channel=stable {
+    summary "Optional identity parts, typed reference targets"
+    paragraph """
+        An absent optional field an identity composes is left out of the name instead \
+        of refused as missing. A reference resolves only to a declaration of its \
+        target= type; a name held only as another type is KDLITH-REF001, which names \
+        that type.
+        """
+    includes optional-identity-component reference-target-type
+    sealed at="c8374feb64abf279cec063e8bf768c59ec8c5b18"
+}

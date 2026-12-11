@@ -1,0 +1,66 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "patch",
+  "changes": [
+    {
+      "commits": [
+        "4103b3fc49cf05334c51b98a4cbd550d1e30291d"
+      ],
+      "id": "optional-identity-component",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "457f9c5a73845dcadb9b8e6782b9118c256ac4c8"
+      ],
+      "id": "reference-target-type",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:9e348dd0af622e8b356441a9eb1ad1ae3cb0d76a2de2e2fccb231c4c55407bb1",
+  "heads": [
+    "457f9c5a73845dcadb9b8e6782b9118c256ac4c8"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:8f656e7fb332032cb385ea740d726d4d29050f1218cafd905b0fdffebf04fcd0",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "457f9c5a73845dcadb9b8e6782b9118c256ac4c8",
+  "release": "changelog/releases/2026/12/11/kdlith-0.6.2.kdl",
+  "schema": 2,
+  "version": "0.6.2"
+}
