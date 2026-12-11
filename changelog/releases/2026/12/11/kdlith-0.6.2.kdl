@@ -7,4 +7,5 @@ release kdlith version="0.6.2" channel=stable {
         that type.
         """
     includes optional-identity-component reference-target-type
+    sealed at="c8374feb64abf279cec063e8bf768c59ec8c5b18"
 }
