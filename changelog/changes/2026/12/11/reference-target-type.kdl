@@ -1,0 +1,14 @@
+change reference-target-type {
+    summary "A reference resolves only to a declaration of its target type"
+    category fixed
+    impact public
+    touches "context.internal" "input:fixtures" "pkg/rs/engine"
+    commit "457f9c5a73845dcadb9b8e6782b9118c256ac4c8"
+    detail """
+        A reference type's target= was not enforced: when its lookup domain held \
+        declarations of several types, a reference linked to a declaration of another \
+        type by name. Candidates of another type are now dropped, so such a reference \
+        is KDLITH-REF001, whose message names the type the name was declared as. Link \
+        carries those types as mistyped.
+        """
+}

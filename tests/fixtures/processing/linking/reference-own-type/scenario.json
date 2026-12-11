@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A reference whose lookup domain holds declarations of several types links to the one of its target type",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-not-contains": [
+      "KDLITH-REF001"
+    ]
+  }
+}
