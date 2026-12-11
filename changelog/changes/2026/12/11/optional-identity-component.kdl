@@ -1,0 +1,15 @@
+change optional-identity-component {
+    summary "An absent optional identity component is left out of the name"
+    category fixed
+    impact public
+    touches "context.internal" "input:fixtures" "pkg/rs/engine"
+    commit "4103b3fc49cf05334c51b98a4cbd550d1e30291d"
+    detail """
+        A declaration whose identity composes an optional field, such as a \
+        context-bound optional<String> namespace, was refused as KDLITH-BND004 \
+        "missing required" when the field was absent. The absent component is now left \
+        out of the composed name, so compose qualified-name namespace name names a \
+        declaration x outside a namespace block and ns.x inside one. An absent \
+        required component is still KDLITH-BND004.
+        """
+}

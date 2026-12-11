@@ -1,0 +1,15 @@
+schema demo version="1" {
+    types {
+        object Def { field namespace "optional<String>"; field name String }
+    }
+    context { slot namespace String }
+    node namespace role=context-control {
+        field value String arg=0
+        effects target=following { set namespace field=value }
+    }
+    node thing role=declaration type=Def {
+        field name arg=0
+        field namespace context=namespace
+        identity { domain things; compose qualified-name namespace name }
+    }
+}

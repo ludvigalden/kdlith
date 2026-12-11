@@ -3099,6 +3099,15 @@ impl<'d, 's> Binder<'d, 's> {
                             let found = decode::found(other);
                             self.diagnose(cx, VALUE_TYPE, frame.span, &[&what, "String", &found]);
                         }
+                        // An absent optional component is left out of
+                        // the composed name: `x` outside a namespace
+                        // block, `ns.x` inside one.
+                        None if at.is_some_and(|at| {
+                            self.tables.decls[owner.index()]
+                                .fields
+                                .get(at)
+                                .is_some_and(|info| !info.required)
+                        }) => {}
                         None => {
                             complete = false;
                             let node = self.name(frame.name).to_owned();
