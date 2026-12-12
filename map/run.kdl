@@ -23,9 +23,9 @@ repo kdlith {
     disable rust.test
     // TOML formats as taplo.toml says.
     enable core.taplo-format
-    // The release workflow and the script its release-build runs are
-    // linted by actionlint, shellcheck and act's plan, none needing a
-    // container runtime.
+    // The release workflow and the shell scripts are linted by
+    // actionlint, shellcheck and act's plan, none needing a container
+    // runtime.
     enable core.shell-lint core.workflow-lint github.act-list
 
     // The corpus is data the suite compares byte for byte: generated

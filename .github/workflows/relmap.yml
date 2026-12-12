@@ -50,11 +50,13 @@ jobs:
       checks: false
       tests: false
       install: false
-      # The archives of each kdlith release: .github/release/dist.sh,
-      # on one runner per Linux architecture (the oldest Ubuntu image,
-      # so the binary asks for no newer glibc) and the arm64 macOS
-      # runner, which builds both macOS archives.
-      release-build: kdlith.dist
+      # The archives of each kdlith release: relmap's own release build,
+      # which builds kdlith-bin with the map's build action, packs the
+      # kdlith binary at each archive's top level and checks its
+      # --version. One runner per Linux architecture (the oldest Ubuntu
+      # image, so the binary asks for no newer glibc) and the arm64
+      # macOS runner, which builds both macOS archives.
+      release-build: core.release-build
       release-build-runs-on: '["ubuntu-22.04", "ubuntu-22.04-arm", "macos-15"]'
       # A release whose files cannot be built fails the run instead of
       # being skipped.
