@@ -39,8 +39,11 @@ test "$status" -eq 0 || { echo "exit $status, expected 0:"; cat err; exit 1; }
 test ! -s err || { echo "stderr is not empty:"; cat err; exit 1; }
 printf '# Changelog\n\n## ' > want
 head -c 16 out | cmp -s want - || { echo "notes do not open with the title and a release heading"; exit 1; }
-printf '## 0.1.0 (2026-11-07)\n\nBaseline of the first kdlith development line\n\n' > want
-sed -n '/^## 0\.1\.0 (2026-11-07)$/,+3p' out | cmp -s want - || { echo "the 0.1.0 notes do not open with its heading and summary"; exit 1; }
+# The page is relmap's rendering of the same records the repository's
+# CHANGELOG.md is rendered from, so the two are byte for byte the same.
+# Pinning the page itself would age with every release record.
+test -n "${KDLITH_FX_REPO:-}" || { echo "KDLITH_FX_REPO is not set"; exit 1; }
+cmp -s out "$KDLITH_FX_REPO/CHANGELOG.md" || { echo "the notes differ from the repository's CHANGELOG.md:"; diff out "$KDLITH_FX_REPO/CHANGELOG.md" | head -20; exit 1; }
 
 # --target markdown names the same page as the default.
 "$K" changelog --target markdown > out2 2> err
