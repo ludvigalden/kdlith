@@ -13,7 +13,7 @@ repo kdlith {
     }
 
     track ".cargo/config.toml"
-    // The release workflow and the script its release-build runs.
+    // The release workflow.
     track ".github/"
 
     enable core.build-output

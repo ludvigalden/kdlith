@@ -7,7 +7,8 @@
 // platforms are the Linux and macOS ones kdlith targets,
 // each built by a hosted runner: the Linux archives natively on the
 // oldest Ubuntu image of their architecture, the macOS ones on the
-// arm64 macOS runner.
+// arm64 macOS runner. relmap's own release build
+// (`release-build: core.release-build`) builds and packs them.
 repo kdlith {
     target github kind=github-release repo="ludvigalden/kdlith"
     artifact kdlith-archive component="tools/kdlith" kind=tarball {
@@ -16,17 +17,5 @@ repo kdlith {
         platforms "x86_64-unknown-linux-gnu" "aarch64-unknown-linux-gnu" \
                 "x86_64-apple-darwin" "aarch64-apple-darwin"
         to github
-    }
-
-    // The workflow's release-build: on each runner, the archives of the
-    // runner's own platform, from the release's commit, presenting the
-    // version the relmap running the task computes.
-    action dist kind=build tool=core.sh {
-        about "Writes this runner's release archives into RELEASE_DIR"
-        on repo
-        env RELMAP_BIN "{relmap}"
-        timeout "1h"
-        exclusive "cargo-build-dir"
-        run "sh" ".github/release/dist.sh"
     }
 }
