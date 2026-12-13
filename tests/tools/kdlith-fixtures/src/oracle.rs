@@ -9,7 +9,9 @@ use std::process::{Command, Output, Stdio};
 
 use kdlith_codegen::RUST_MARKER;
 
-use crate::fxbin::{ENV_KDLITH, ENV_REPO, ENV_SCENARIO, ENV_SCRATCH, ENV_SUITE};
+use crate::fxbin::{
+    ENV_KDLITH, ENV_REPO, ENV_SCENARIO, ENV_SCRATCH, ENV_SUITE, ENV_VERSION, VERSION,
+};
 use crate::outcome::RunEnv;
 use crate::scenario::{CodegenOracle, OracleStep, REPO_PLACEHOLDER, RepoCopy, SUITE_PLACEHOLDER};
 use crate::scratch;
@@ -395,6 +397,7 @@ fn spawn(
         .env(ENV_KDLITH, env.kdlith)
         .env(ENV_SCRATCH, env.scratch)
         .env(ENV_SCENARIO, cwd)
+        .env(ENV_VERSION, VERSION)
         .env(ENV_REPO, expansion.repo)
         .env("CARGO_TARGET_DIR", scratch::cargo_target(env.scratch))
         .stdin(Stdio::null())

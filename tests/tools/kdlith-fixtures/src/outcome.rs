@@ -10,7 +10,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rustix::fd::OwnedFd;
 
-use crate::fxbin::{EMBEDDED_HELPER, ENV_KDLITH, ENV_SCENARIO, ENV_SCRATCH, ENV_SUITE, MEM_FLAG};
+use crate::fxbin::{
+    EMBEDDED_HELPER, ENV_KDLITH, ENV_SCENARIO, ENV_SCRATCH, ENV_SUITE, ENV_VERSION, MEM_FLAG,
+    VERSION,
+};
 use crate::scenario::{
     Expectation, GoldenFile, Goldens, Invocation, PlantKind, ScratchCheck, expand_args,
 };
@@ -174,6 +177,7 @@ fn spawn(
         .env(ENV_KDLITH, env.kdlith)
         .env(ENV_SCRATCH, env.scratch)
         .env(ENV_SCENARIO, cwd)
+        .env(ENV_VERSION, VERSION)
         .stdin(if stdin.is_some() {
             Stdio::piped()
         } else {
@@ -381,20 +385,38 @@ fn judge_goldens(goldens: &Goldens, output: &Output, cwd: &Path) -> Vec<String> 
 
 /// `None` when the bytes equal the golden, else where they first differ.
 fn golden_diff(actual: &[u8], golden: &GoldenFile) -> Option<String> {
-    if actual == golden.bytes.as_slice() {
+    let expected = expand_version(&golden.bytes);
+    if actual == expected.as_slice() {
         return None;
     }
     let at = actual
         .iter()
-        .zip(&golden.bytes)
+        .zip(&expected)
         .position(|(a, b)| a != b)
-        .unwrap_or_else(|| actual.len().min(golden.bytes.len()));
+        .unwrap_or_else(|| actual.len().min(expected.len()));
     Some(format!(
         "differs from golden {:?} at byte {at} ({} vs {} bytes)",
         golden.path,
         actual.len(),
-        golden.bytes.len()
+        expected.len()
     ))
+}
+
+/// The golden's bytes with every `{fx-version}` token replaced by the
+/// version the binary under test is built at, so a release that bumps the
+/// workspace version leaves the goldens alone while a binary writing any
+/// other version still differs.
+fn expand_version(bytes: &[u8]) -> Vec<u8> {
+    const TOKEN: &[u8] = b"{fx-version}";
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut rest = bytes;
+    while let Some(at) = rest.windows(TOKEN.len()).position(|w| w == TOKEN) {
+        out.extend_from_slice(&rest[..at]);
+        out.extend_from_slice(VERSION.as_bytes());
+        rest = &rest[at + TOKEN.len()..];
+    }
+    out.extend_from_slice(rest);
+    out
 }
 
 fn describe(code: Option<i32>) -> String {

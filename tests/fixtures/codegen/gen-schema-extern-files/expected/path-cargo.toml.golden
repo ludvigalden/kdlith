@@ -2,7 +2,7 @@
 
 [package]
 name = "host-kdl"
-version = "0.6.2"
+version = "{fx-version}"
 description = "Generated kdlith processor for the host schema."
 edition = "2024"
 rust-version = "1.85"

@@ -27,7 +27,7 @@
     },
     {
       "exercise": {
-        "command": ["sh", "-c", "set -e; diff expected/workspace-cargo.toml.golden crates/host-kdl/Cargo.toml; diff expected/workspace-types-mod.rs.golden crates/host-kdl/src/types/mod.rs; diff expected/workspace-kdlith-manifest.golden crates/host-kdl/kdlith-manifest; diff expected/path-cargo.toml.golden crates/host-path/Cargo.toml; diff expected/path-kdlith-manifest.golden crates/host-path/kdlith-manifest; echo pinned"],
+        "command": ["sh", "-c", "set -e; pin() { sed \"s/[{]fx-version}/$KDLITH_FX_VERSION/g\" \"$1\" | diff - \"$2\"; }; pin expected/workspace-cargo.toml.golden crates/host-kdl/Cargo.toml; pin expected/workspace-types-mod.rs.golden crates/host-kdl/src/types/mod.rs; pin expected/workspace-kdlith-manifest.golden crates/host-kdl/kdlith-manifest; pin expected/path-cargo.toml.golden crates/host-path/Cargo.toml; pin expected/path-kdlith-manifest.golden crates/host-path/kdlith-manifest; echo pinned"],
         "stdout-contains": ["pinned\n"]
       }
     }
