@@ -1,0 +1,17 @@
+change reference-also-target {
+    summary "A reference type can resolve to several declaration types"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/codegen" "pkg/rs/engine" "pkg/rs/schema-kdl"
+    commit "2b10b96df8cc2f50ab68ed038456ef02a2d22c19"
+    detail """
+        A reference type may list further declaration types its lookup domain holds \
+        with also-target="TYPE ...", whitespace-separated: reference ActionRef \
+        target=Action also-target=File lookup=actions. It then resolves to a \
+        declaration of the target or of a listed type, and the target alone still \
+        composes its qualifiers. A name held only as a type in neither list stays \
+        KDLITH-REF001 and names the types found; a reference without also-target \
+        refuses as before.
+        """
+}
