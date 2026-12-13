@@ -797,6 +797,10 @@ pub struct ReferenceDecl {
     /// The type of declaration the reference targets; its identity
     /// domain.
     pub target: Sym,
+    /// Further declaration types the reference resolves to in its
+    /// lookup domain, in the order written; the target stays the type
+    /// whose identity composition qualifies the reference.
+    pub also_targets: Vec<Sym>,
     /// The registered syntax codec that parses the reference's spelling,
     /// and the reference namespace a decoded identity belongs to when
     /// the codec declares one.

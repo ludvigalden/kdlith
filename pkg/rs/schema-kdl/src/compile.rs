@@ -734,6 +734,7 @@ fn declaration(value: Item) -> Option<Construct> {
         Item::ReferenceDef(ReferenceDef {
             name,
             target,
+            also_target,
             codec,
             lookup,
             qualification,
@@ -743,6 +744,7 @@ fn declaration(value: Item) -> Option<Construct> {
         }) => Construct::Reference(ReferenceInput {
             name: name.as_str().to_owned(),
             target: target.as_str().to_owned(),
+            also_target: also_target.clone(),
             codec: codec.as_ref().map(|codec| codec.as_str().to_owned()),
             lookup: lookup.as_ref().map(|domain| domain.as_str().to_owned()),
             qualification: qualification.member().to_owned(),

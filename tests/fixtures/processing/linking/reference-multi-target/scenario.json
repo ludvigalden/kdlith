@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A reference type that lists further types in also-target resolves to a declaration of the target or of any listed type (kdlith#48)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-not-contains": [
+      "KDLITH-REF001"
+    ]
+  }
+}

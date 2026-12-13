@@ -1993,6 +1993,21 @@ fn reference(cx: &mut Cx<'_>, site: Site, input: &ReferenceInput) {
         return;
     }
     let target = cx.names.intern(&input.target);
+    let mut also_targets = Vec::new();
+    for also in input
+        .also_target
+        .as_deref()
+        .unwrap_or_default()
+        .split_whitespace()
+    {
+        if !cx.type_name(site, &label, also) {
+            return;
+        }
+        let also = cx.names.intern(also);
+        if also != target && !also_targets.contains(&also) {
+            also_targets.push(also);
+        }
+    }
     let codec = input.codec.as_deref().and_then(|codec| {
         cx.type_name(site, &label, codec)
             .then(|| cx.names.intern(codec))
@@ -2105,6 +2120,7 @@ fn reference(cx: &mut Cx<'_>, site: Site, input: &ReferenceInput) {
     cx.references.push(ReferenceDecl {
         name,
         target,
+        also_targets,
         codec,
         namespace,
         lookup,

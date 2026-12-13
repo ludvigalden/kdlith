@@ -545,6 +545,9 @@ pub struct LocationsInput {
 pub struct ReferenceInput {
     pub name: String,
     pub target: String,
+    /// Further declaration types the reference resolves to in its
+    /// lookup domain, one string as written: whitespace-separated.
+    pub also_target: Option<String>,
     pub codec: Option<String>,
     pub lookup: Option<String>,
     pub qualification: String,

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A reference type listing several targets still refuses a name its lookup domain holds only as a type in neither list, and names that type (kdlith#48)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "error[KDLITH-REF001]: reference lint in things held by step.op (declared only as ToolDef, not the reference's target type) does not resolve"
+    ]
+  }
+}
