@@ -1446,7 +1446,7 @@ impl<'d> DataReader<'d> {
 
     /// The fingerprint of the definition every invocation binds under.
     fn schema_fingerprint(&self) -> u64 {
-        stable_hash(self.def.digest().as_bytes())
+        stable_hash(self.def.runtime.digest(self.def).as_bytes())
     }
 }
 

@@ -6,7 +6,6 @@ use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_model::{Location, OriginId, Position, SourceId, Span, Value};
 use kdlith_runtime::{Context, ContextEffect, SlotValue};
 
-use crate::decode::Decoder;
 use crate::definition::{Definition, SourceContextMode};
 use crate::extensions::PATH_STEM_SOURCE;
 use crate::names::Names;
@@ -51,7 +50,7 @@ pub fn apply(
     let Some(decl) = &definition.source_context else {
         return (applied, records);
     };
-    let (decoder, bad) = Decoder::new(&definition.types);
+    let (decoder, bad) = definition.runtime.patterns(definition);
     if !bad.is_empty() {
         // A pattern that does not compile is a definition fault the
         // complete checks report; here it only means no value can be
