@@ -29,7 +29,7 @@ use kdlith_runtime::{
 use crate::bindings::{
     BindingCodec, ChildPlan, ContextPolicy, DependentBinding, NodeDeclId, Role, ScopeId, SetFrom,
 };
-use crate::decode::{self, At, Decoded, Decoder, Mismatch};
+use crate::decode::{self, At, BadPattern, Decoded, Decoder, Mismatch};
 use crate::definition::{
     AccumulateOp, Definition, DefinitionKind, META_SCHEMA_NAME, MergeDuplicates, ProfileSelection,
     ProviderDecl, SlotDuplicates,
@@ -200,18 +200,38 @@ pub(crate) struct Runtime {
 /// A definition's lazily built [`Runtime`]. It is derived state: it
 /// never takes part in comparing two definitions, and a clone shares it.
 #[derive(Clone, Default)]
-pub(crate) struct RuntimeCell(std::sync::Arc<std::sync::OnceLock<Runtime>>);
+pub(crate) struct RuntimeCell(std::sync::Arc<Lazy>);
+
+/// The lazily built parts of a definition's [`RuntimeCell`].
+#[derive(Default)]
+pub(crate) struct Lazy {
+    runtime: std::sync::OnceLock<Runtime>,
+    patterns: std::sync::OnceLock<(Decoder, Vec<BadPattern>)>,
+    digest: std::sync::OnceLock<String>,
+}
 
 impl RuntimeCell {
     /// The runtime of `def`, the definition holding this cell.
     pub(crate) fn get(&self, def: &Definition) -> &Runtime {
-        self.0.get_or_init(|| Runtime {
+        self.0.runtime.get_or_init(|| Runtime {
             tables: tables::build(def),
             decoder: Decoder::new(&def.types)
                 .0
                 .with_references(&def.types, &def.names, def.symbols.references())
                 .with_foreign(def),
         })
+    }
+
+    /// The decoder of `def`'s own patterns, with no reference or
+    /// foreign type installed, and the patterns that did not compile:
+    /// [`Decoder::new`] over its types, compiled once per definition.
+    pub(crate) fn patterns(&self, def: &Definition) -> &(Decoder, Vec<BadPattern>) {
+        self.0.patterns.get_or_init(|| Decoder::new(&def.types))
+    }
+
+    /// [`Definition::digest`] of `def`, computed once per definition.
+    pub(crate) fn digest(&self, def: &Definition) -> &str {
+        self.0.digest.get_or_init(|| def.digest())
     }
 }
 
