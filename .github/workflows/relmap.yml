@@ -13,12 +13,19 @@
 name: relmap
 
 # A push to main runs the plan, which says whether a release is due; a
-# push that releases nothing ends at once. Only a push to main plans
-# releases: a run by hand checks a branch and never releases.
+# push that releases nothing ends at once. A run by hand only checks its
+# branch; with the release input on main
+# (`gh workflow run relmap --ref main -f release=true`) it also plans
+# and publishes what is due at main's head.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Plan and publish what is due at this commit (main only)
+        type: boolean
+        default: false
 
 # One run per ref, and a run on main waits for the one before it, so a
 # release is never cut off.
@@ -47,6 +54,8 @@ jobs:
       id-token: write # npm provenance and the clouds' OIDC logins
     secrets: inherit
     with:
+      # A push plans without it; a run by hand plans with it on.
+      release: ${{ inputs.release == true }}
       # No checks, tests or installs: they run in the session.
       checks: false
       tests: false
