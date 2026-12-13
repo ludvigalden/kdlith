@@ -7,4 +7,5 @@ release kdlith version="0.7.0" channel=stable {
         still KDLITH-REF001.
         """
     includes reference-also-target
+    sealed at="64c94fcb211e74126ef432bc95427e9e68aa43ea"
 }
