@@ -26,6 +26,14 @@ on:
         description: Plan and publish what is due at this commit (main only)
         type: boolean
         default: false
+      # The commit the run vouches for with release, this run's own by
+      # default: a sealed release's build commit older than main's head.
+      # You vouch that its checks passed in the session
+      # (`gh workflow run relmap --ref main -f release=true -f sha=<commit>`).
+      sha:
+        description: Commit to vouch for with release, this run's own by default
+        type: string
+        default: ""
 
 # One run per ref, and a run on main waits for the one before it, so a
 # release is never cut off.
@@ -56,6 +64,7 @@ jobs:
     with:
       # A push plans without it; a run by hand plans with it on.
       release: ${{ inputs.release == true }}
+      sha: ${{ inputs.sha }}
       # No checks, tests or installs: they run in the session.
       checks: false
       tests: false
