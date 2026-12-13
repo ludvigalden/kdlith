@@ -1,0 +1,13 @@
+change decoder-once {
+    summary "A definition builds its decoder and digest once"
+    category performance
+    impact internal
+    touches "pkg/rs/engine"
+    commit "1de2121fdf364d087b658740ba5d4bf61c0211b1"
+    detail """
+        A definition's pattern decoder and schema digest are built the first time a \
+        read needs them and kept with its runtime, instead of once for every document \
+        read and every fingerprint. A tool that reads many documents against one \
+        definition, such as relmap's pre-commit hook, spends about a tenth less time.
+        """
+}
