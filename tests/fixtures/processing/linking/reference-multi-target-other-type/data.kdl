@@ -1,0 +1,3 @@
+tool "lint"
+run "nightly"
+step "lint"

@@ -125,6 +125,16 @@ qualified-name FIELD FIELD }` block composing its qualified symbol
 from bound fields, and `reference NAME target=TYPE codec=…
 qualification=explicit|explicit-or-context|imported-or-context|explicit-or-sibling
 qualify-from=SLOT` declares how reference values spell and resolve.
+A reference resolves only to a declaration of its `target=` type: a name
+its lookup domain holds only as a declaration of another type is
+`KDLITH-REF001`, and the message names that type. A reference type whose
+lookup domain mixes declaration types opts in with `also-target="TYPE
+..."`, a whitespace-separated list of further types it also resolves to
+(`reference ActionRef target=Action also-target=File codec=…
+lookup=actions`); the target remains the type whose identity composes the
+reference's qualifiers, and a name held only as a type in neither list is
+still `KDLITH-REF001` naming the types found.
+
 The optional `qualify-from` names the context slot an unqualified
 reference of that type takes its qualifier from; absent is the
 `namespace` slot, and the named slot must be declared and hold only

@@ -1320,17 +1320,18 @@ impl<'a, 'd> Linking<'a, 'd> {
     }
 
     /// Drops the candidates whose declared type is not the reference
-    /// type's target: a lookup domain may hold declarations of several
-    /// types, and a reference resolves only to its own. The dropped
-    /// types are kept for the refusal to name.
+    /// type's target or one of its also-targets: a lookup domain may hold
+    /// declarations of several types, and a reference resolves only to
+    /// its own. The dropped types are kept for the refusal to name.
     fn retain_target(&self, at: usize, found: &mut Found) {
-        let target = self.declared(at).target;
+        let declared = self.declared(at);
+        let (target, also) = (declared.target, &declared.also_targets);
         let declarations = &self.inputs.index.declarations;
         let mut mistyped = BTreeSet::new();
         found
             .candidates
             .retain(|entry| match declarations[*entry as usize].ty {
-                Some(ty) if ty != target => {
+                Some(ty) if ty != target && !also.contains(&ty) => {
                     mistyped.insert(self.definition.names.resolve(ty).to_owned());
                     false
                 }

@@ -214,6 +214,10 @@ pub(crate) fn field_comment(ty: &str, field: &str) -> Option<&'static [&'static 
             "context, or explicitly or from a sibling field of the same",
             "record.",
         ],
+        ("ReferenceDef", "also-target") => &[
+            "Further declaration types the reference also resolves to in its",
+            "lookup domain, whitespace-separated in one string.",
+        ],
         ("ReferenceDef", "qualify-from") => &[
             "The context slot an unqualified reference's qualifier comes from;",
             "absent is the `namespace` slot.",
@@ -715,6 +719,7 @@ const PROFILE_DEF_ARM: &str = r##"        Item::ProfileDef(ProfileDef {
 const REFERENCE_DEF_ARM: &str = r##"        Item::ReferenceDef(ReferenceDef {
             name,
             target,
+            also_target,
             codec,
             lookup,
             qualification,
@@ -724,6 +729,7 @@ const REFERENCE_DEF_ARM: &str = r##"        Item::ReferenceDef(ReferenceDef {
         }) => Construct::Reference(ReferenceInput {
             name: name.as_str().to_owned(),
             target: target.as_str().to_owned(),
+            also_target: also_target.clone(),
             codec: codec.as_ref().map(|codec| codec.as_str().to_owned()),
             lookup: lookup.as_ref().map(|domain| domain.as_str().to_owned()),
             qualification: qualification.member().to_owned(),

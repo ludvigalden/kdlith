@@ -252,6 +252,9 @@ object_type! {
     pub struct ReferenceDef {
         "name" => name: TypeName,
         "target" => target: TypeName,
+        // Further declaration types the reference also resolves to in
+        // its lookup domain, whitespace-separated in one string.
+        "also-target" => also_target: Option<String>,
         "codec" => codec: Option<TypeName>,
         "lookup" => lookup: Option<DomainName>,
         // How the reference qualifies its target: explicitly in its

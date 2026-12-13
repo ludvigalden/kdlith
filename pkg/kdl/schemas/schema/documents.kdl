@@ -273,6 +273,7 @@ schema schema version="0" {
         object ReferenceDef {
             field name TypeName
             field target TypeName
+            field also-target "optional<String>"
             field codec "optional<TypeName>"
             field lookup "optional<DomainName>"
             field qualification Qualification
@@ -624,6 +625,7 @@ schema schema version="0" {
     node reference role=declaration type=ReferenceDef parent=schema {
         field name arg=0
         field target property=target
+        field also-target property=also-target
         field codec property=codec
         field lookup property=lookup
         field qualification property=qualification
