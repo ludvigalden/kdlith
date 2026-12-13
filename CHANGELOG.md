@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 (2026-12-13)
+
+Multi-type references with also-target
+
+A reference type can name further declaration types with also-target=, so one
+lookup domain that holds several types resolves a name to any of them. A
+single-target reference is unchanged: a name held only as another type is still
+KDLITH-REF001.
+
+### Added
+
+- A reference type can resolve to several declaration types
+
 ## 0.6.2 (2026-12-11)
 
 Optional identity parts, typed reference targets
@@ -28,28 +41,9 @@ kdlith 0.6.0's crates could not select them. kdlith now pins serde 1.0.230.
 
 Uses rooted at their directory, commit in version
 
-A module-path use is rooted at the directory before its file, so a checkout, a
-host source and the store read one tree; root-rooted imports must move.
---version names the build's commit. An enum refusal lists the members.
-
-### Breaking
-
-- A module-path use is rooted at the directory before its file
-
-### Added
-
 - List an enum's members when an unknown value is near none of them
-
-### Changed
-
+- A module-path use is rooted at the directory before its file
 - Name the git commit a kdlith build was made from in --version
-
-### Migration
-
-- Rewrite a rooted (/) or ../ import of a lockless module-path use relative to
-  its source path, the directory its path names before the file, or declare a
-  kdlith.lock entry for the repository without path= to keep the repository root
-  as the source.
 
 ## 0.5.0 (2026-12-08)
 
@@ -139,12 +133,7 @@ Readings that scale with the tree
 - Scan runs of plain bytes at once
 - Find a typed reading's links by site
 
-## 0.1.1 (2026-11-10)
-
-Generator provenance moves into the manifest
-
-- Record the generator provenance in the manifest, not in every file
-
 ## Older releases
 
+- 0.1.1 (2026-11-10): Generator provenance moves into the manifest
 - 0.1.0 (2026-11-07): Baseline of the first kdlith development line

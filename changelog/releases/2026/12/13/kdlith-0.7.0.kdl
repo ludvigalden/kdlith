@@ -1,0 +1,11 @@
+release kdlith version="0.7.0" channel=stable {
+    summary "Multi-type references with also-target"
+    paragraph """
+        A reference type can name further declaration types with also-target=, so one \
+        lookup domain that holds several types resolves a name to any of them. A \
+        single-target reference is unchanged: a name held only as another type is \
+        still KDLITH-REF001.
+        """
+    includes reference-also-target
+    sealed at="64c94fcb211e74126ef432bc95427e9e68aa43ea"
+}
