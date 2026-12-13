@@ -12,6 +12,12 @@ pub(crate) const ENV_SUITE: &str = "KDLITH_FX_SUITE";
 pub(crate) const ENV_KDLITH: &str = "KDLITH_FX_KDLITH";
 pub(crate) const ENV_SCRATCH: &str = "KDLITH_FX_SCRATCH";
 pub(crate) const ENV_SCENARIO: &str = "KDLITH_FX_SCENARIO";
+/// The kdlith version the goldens' `{fx-version}` stands for, exported to
+/// every command a scenario runs so a declared `diff` can expand it too.
+pub(crate) const ENV_VERSION: &str = "KDLITH_FX_VERSION";
+/// The version a golden's `{fx-version}` token expands to: this harness's
+/// own, the workspace version every crate shares.
+pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The repository root, exported to the subprocesses of a codegen-oracle
 /// run so a scenario's declared commands can resolve repository content.
 pub(crate) const ENV_REPO: &str = "KDLITH_FX_REPO";

@@ -664,6 +664,21 @@ fails the scenario instead of reaching the binary as a literal path. The
 expansion is plain text substitution: the harness interprets nothing
 else in `args`.
 
+### Golden placeholder: `{fx-version}`
+
+A golden may contain `{fx-version}`. The harness replaces every occurrence
+with the version it was built at (the workspace version every crate shares)
+before comparing the golden with the captured stream or file, so a release
+that bumps `workspace.package.version` leaves the goldens alone; a binary
+that writes any other version still differs byte for byte. The same version
+is exported as `KDLITH_FX_VERSION` to every command a scenario runs, for a
+declared `diff` that compares against such a golden: ``sed
+"s/[{]fx-version}/$KDLITH_FX_VERSION/g" FILE | diff - ACTUAL``, as
+`gen-schema-extern-files` does (a command may not spell the token itself,
+so the pattern brackets its brace). Use it only for the generator's own
+version line; a version a scenario fixes itself (`--crate-version`,
+`--kdlith-version`) stays literal.
+
 ### Standard input: `stdin`
 
 `"stdin": "FILE"` names a committed file inside the scenario directory,
