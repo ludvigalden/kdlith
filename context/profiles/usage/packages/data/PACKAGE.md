@@ -5,6 +5,7 @@ description: >-
   confinement; reference linking and scopes; export; and the cache
   and snapshot state.
 binds_to_depth: main...
+binds_to_paths: ["**/*.kdl"]
 ---
 
 # Data documents

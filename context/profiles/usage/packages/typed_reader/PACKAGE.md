@@ -5,6 +5,7 @@ description: >-
   linking and reference resolution, value resolution, and loading
   schemas held in memory.
 binds_to_depth: main...
+binds_to_paths: ["**/*.kdl"]
 ---
 
 # The typed reader

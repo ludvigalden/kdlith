@@ -4,6 +4,7 @@ description: >-
   standard error, the notes and help lines, and the JSON item-stream
   form.
 binds_to_depth: main...
+binds_to_paths: ["**/*.kdl"]
 ---
 
 # Diagnostics
