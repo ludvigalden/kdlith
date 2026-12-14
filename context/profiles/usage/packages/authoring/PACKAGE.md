@@ -4,6 +4,7 @@ description: >-
   and meta-schema documents, logical types, node bindings, context slots
   and effects, document rules, imports, and profiles.
 binds_to_depth: main...
+binds_to_paths: ["**/*.kdl"]
 ---
 
 # Authoring definitions

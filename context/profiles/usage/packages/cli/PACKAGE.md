@@ -46,5 +46,8 @@ Read on demand:
 - the key tables for decoding each view's JSON lines —
   `reference/inspect_view_formats.md`
 
-Minimal authored documents are in the `authoring` and `data`
+Authoring definitions and data documents, the typed reader and the
+diagnostic codes are the `authoring`, `data`, `typed_reader` and
+`diagnostics` packages, which activate once the session reads a `.kdl`
+file; their minimal documents are in the `authoring` and `data`
 packages' `examples/` directories.
