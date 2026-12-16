@@ -1,0 +1,10 @@
+{
+  "description": "No core path given and KDLITH_CORE_WASM unset: the load is refused, saying both ways to name the core and where a release publishes it",
+  "case": "core",
+  "module": "bind",
+  "core": "missing",
+  "expect": {
+    "status": -1,
+    "message-contains": "pass its path, or set KDLITH_CORE_WASM to it"
+  }
+}

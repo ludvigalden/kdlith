@@ -1,0 +1,10 @@
+{
+  "description": "A module of another kdlith-abi version (a stub exporting kdlith_abi_version, which answers 2) is refused before anything else of it is used, naming both versions",
+  "case": "core",
+  "module": "bind",
+  "core": "abi",
+  "expect": {
+    "status": 1,
+    "message-contains": "speaks kdlith-abi/2, this package kdlith-abi/1"
+  }
+}

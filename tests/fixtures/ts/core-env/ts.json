@@ -1,0 +1,6 @@
+{
+  "description": "The core named by KDLITH_CORE_WASM, loaded by @kdlith/core/node with no path given: it speaks kdlith-abi/1 and opens a generated module's schema",
+  "case": "core",
+  "module": "bind",
+  "core": "env"
+}

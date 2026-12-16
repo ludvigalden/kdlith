@@ -1,0 +1,7 @@
+{
+	"name": "kdlith-ts-lane",
+	"version": "0.0.0",
+	"description": "The TypeScript lane: generated TypeScript modules read through @kdlith/core and the core built as WebAssembly",
+	"private": true,
+	"type": "module"
+}

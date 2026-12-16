@@ -365,6 +365,24 @@ the calls into the core; every reading must equal the scenario's golden
 documents through each schema's static Rust crate and requires the same
 `typed.golden`, so the Go and Rust readings agree.
 
+The scenarios under `ts/` (each holds a `ts.json`) are run by
+`tests/tools/kdlith-ts`, a TypeScript program Node runs as it is, against
+the runtime package `@kdlith/core` (`pkg/es/core`), the modules `kdlith
+gen schema --lang ts` wrote under `tests/tools/kdlith-ts/gen`
+(`codegen/gen-ts-lane-current` requires each to be current) and the
+`kdlith-core.wasm` the `core-wasm` build makes. The cases are the Go
+lane's, with its goldens: a `typed` case reads in each form it names
+(`node`: the operating system's files through `node:fs`; `memory`: the
+scenario's directory held in memory; `documents`: the entries held in
+memory; `promise-jspi` and `promise-replay`: the directory held in
+memory, every answer of the host a promise, read in the asynchronous form
+named), and `stop` stops a reading after its first record. The core
+cases load it from `KDLITH_CORE_WASM` (`env`), from a streamed
+`application/wasm` response (`streaming`), and refuse none (`missing`),
+an absent file (`absent`) and a module of another ABI version (`abi`, a
+stub the lane holds as bytes). `KDLITH_TS_BLESS=1` rewrites the goldens.
+The lane is `relmap run kdlith.ts --with wasi`.
+
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports
 `$acme/part.kdl`, and its `sources.kdl` (with `overrides.kdl` and a

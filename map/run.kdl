@@ -327,6 +327,38 @@ repo kdlith {
         needs kdlith.core-wasm
     }
 
+    // The TypeScript lane: the scenarios under tests/fixtures/ts read
+    // through the TypeScript modules kdlith generated
+    // (tests/tools/kdlith-ts/gen, kept current by
+    // codegen/gen-ts-lane-current), the runtime package @kdlith/core
+    // (pkg/es/core) and kdlith-core.wasm, as a JavaScript host reads:
+    // every form (the operating system's files, files and entries held in
+    // memory, and every host answer a promise under JSPI and under
+    // replay), records equal to the goldens the Go lane shares with the
+    // Rust static reader, sites and links the CLI's decoding of the same
+    // batches, and the refusals theirs. Node runs the TypeScript as it
+    // is (type stripping). On request, with the core's build: `relmap run
+    // kdlith.ts --with wasi`.
+    action ts kind=test tool=node.node {
+        about """
+            Reads the TypeScript lane's scenarios through generated TypeScript modules and \
+            kdlith-core.wasm
+            """
+        on repo
+        timeout "10m"
+        attach "pkg/es" "tests/tools/kdlith-ts"
+        inputs "tests/fixtures/**" "pkg/kdl/**" "pkg/es/**" "tests/tools/kdlith-ts/**"
+        label "wasi"
+        run "node" "--no-warnings" "tests/tools/kdlith-ts/main.ts" "--ts-suite" \
+                "tests/fixtures" "--ts-kdlith" "{capture.bins.kdlith}" "--ts-core" \
+                "{capture.core-wasm.core}" "-Z" "unstable-options" "--format" "json" {
+            ok 0
+            findings 1
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.bins kdlith.core-wasm
+    }
+
     // The heavy tier, on request (`--with heavy`): every scenario, the
     // heavy ones included.
     action fixtures-heavy kind=test {

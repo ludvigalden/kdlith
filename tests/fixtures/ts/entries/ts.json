@@ -1,0 +1,10 @@
+{
+  "description": "A schema of two entry documents, a file one imports and a named source's document, embedded in the generated TypeScript module and opened from its texts: it reads the scenario's data in every form to the Go lane's golden",
+  "case": "typed",
+  "module": "entries",
+  "dir": "abi/schema-entries",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/entries/typed.golden"
+}

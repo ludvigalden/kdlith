@@ -1,0 +1,10 @@
+{
+  "description": "A reading stopped by its item callback after its first record, in every form: it ends without an error and gives nothing more, and the same schema reads to the end afterwards, equal to the Go lane's golden",
+  "case": "stop",
+  "module": "bind",
+  "dir": "processing/bind/context",
+  "entries": [
+    "input.kdl"
+  ],
+  "golden": "go/bind-context/typed.golden"
+}

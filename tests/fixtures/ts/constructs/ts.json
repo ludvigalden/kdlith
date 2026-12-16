@@ -1,0 +1,12 @@
+{
+  "description": "The constructs schema read through its generated TypeScript module in every form, records equal to the Go lane's golden and sites to the CLI's",
+  "case": "typed",
+  "module": "constructs",
+  "dir": "codegen/gen-schema-constructs/inputs",
+  "entries": [
+    "data.kdl"
+  ],
+  "schema": "schemas/inspect/constructs/schema.kdl",
+  "sites": true,
+  "golden": "go/constructs/typed.golden"
+}

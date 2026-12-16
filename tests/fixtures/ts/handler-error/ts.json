@@ -1,0 +1,16 @@
+{
+  "description": "A handler answering an error, at once and as a rejected promise: the reading ends with the host's status and reason",
+  "case": "handler-error",
+  "module": "handler",
+  "dir": "processing/wire/handler",
+  "entries": [
+    "data.kdl"
+  ],
+  "handlers": [
+    "copy-fields"
+  ],
+  "expect": {
+    "status": 6,
+    "message-contains": "the host refuses to handle copy-fields"
+  }
+}
