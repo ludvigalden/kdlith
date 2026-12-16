@@ -1,0 +1,10 @@
+release kdlith version="0.8.0" channel=stable {
+    summary "A shared core with Go and TypeScript readers"
+    paragraph """
+        libkdlith, a C ABI over the reading core, ships beside kdlith, and \
+        kdlith-core.wasm beside it for JavaScript. kdlith gen schema writes Rust \
+        crates, Go packages and TypeScript modules that read through it.
+        """
+    includes core-library go-packages schema-cache shared-backend ts-modules \
+            wire-stream
+}
