@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes booleans: the bool value tag as kdlith-wire/1 batches, byte for byte; the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/bind/casegrouprule.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

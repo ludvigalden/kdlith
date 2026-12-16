@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "inspect wire reads processing/wire/asset's batches back (batches.wire, its golden) under the same schema and prints each item as one JSON line, names restored from the schema's indices: the lines are vet data's own for the same documents, byte for byte",
+  "args": [
+    "inspect",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/assets/schema.kdl",
+    "-"
+  ],
+  "stdin": "batches.wire",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

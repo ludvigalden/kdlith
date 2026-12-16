@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes a raw subtree: the raw value tag, its verbatim text, source, positions and document path as kdlith-wire/1 batches, byte for byte; the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--schema",
+    "host.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

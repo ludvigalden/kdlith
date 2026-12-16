@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes the shared binding stream: a document, a declaration whose map field holds objects by key, records whose fields are an enum member, objects, a list, a reference and union variants in node form, scope completions, a contribution, an import followed by the imported document's items, and the sources item as kdlith-wire/1 batches, byte for byte; the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

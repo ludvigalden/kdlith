@@ -1,0 +1,9 @@
+[package]
+name = "wire-exercise"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[dependencies]
+wire-proc = { path = "../wire-proc" }
+kdlith-engine = { path = "../engine", features = ["typed-wire"] }

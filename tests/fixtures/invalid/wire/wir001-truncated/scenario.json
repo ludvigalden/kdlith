@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect wire refuses bytes that are not whole kdlith-wire/1 batches: input.wire is processing/wire/stream's golden without its last seven bytes, so the batch's length runs past the end; KDLITH-WIR001, exit 1, and no item of the batch is printed",
+  "args": [
+    "inspect",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "-"
+  ],
+  "stdin": "input.wire",
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

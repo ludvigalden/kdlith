@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes a reading's links: after its items, one link item per reference a declared reference type looks up, each its reference type's index, the reference, the field, the outcome (resolved, or external through an open-world arm) and the candidates as kdlith-wire/1 batches, byte for byte; the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--include",
+    "links",
+    "--schema",
+    "{fx-suite}/processing/linking/openworld.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes the shared binding stream with its sites and origins: each field's value wrapped in its site, each element of a gathered list or map in its own, and each field's origin and trace after its block as kdlith-wire/1 batches, byte for byte; the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--include",
+    "sites",
+    "--include",
+    "origins",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
