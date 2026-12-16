@@ -15,6 +15,7 @@ mod list;
 mod read;
 mod report;
 mod resolve;
+mod schema_cache;
 mod schema_hint;
 mod sources;
 mod stdin;
