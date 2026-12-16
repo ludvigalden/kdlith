@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.0 (2026-12-16)
+
+A shared core with Go and TypeScript readers
+
+libkdlith, a C ABI over the reading core, ships beside kdlith, and
+kdlith-core.wasm beside it for JavaScript. kdlith gen schema writes Rust crates,
+Go packages and TypeScript modules that read through it.
+
+### Added
+
+- libkdlith reads documents through a C ABI, natively and as WebAssembly
+- gen schema --lang go writes Go packages that read through libkdlith
+- Compiled schemas can be cached in memory and on disk
+- gen schema --backend shared makes crates that load libkdlith at run time
+- gen schema --lang ts writes TypeScript modules that read through WASM
+- Readings can be written and read as kdlith-wire/1 batches
+
 ## 0.7.0 (2026-12-13)
 
 Multi-type references with also-target
@@ -29,11 +46,6 @@ type; a name held only as another type is KDLITH-REF001, which names that type.
 ## 0.6.1 (2026-12-10)
 
 serde pinned to 1.0.230, not the yanked 1.0.229
-
-serde and serde_derive 1.0.229 were yanked on crates.io, so a fresh resolve of
-kdlith 0.6.0's crates could not select them. kdlith now pins serde 1.0.230.
-
-### Fixed
 
 - Pin serde 1.0.230, as 1.0.229 is yanked
 
@@ -106,34 +118,8 @@ The meta-schema is a schema named schema
   or path dependency
 - Name a generated crate `<schema>-kdl` when `--crate` is not given
 
-## 0.2.0 (2026-11-12)
-
-Readings that scale with the tree
-
-- Link a reading through a hashed identity index: `LinkInputs::new` takes the
-  definition, `link_reading` and `check_reading` take the inputs alone, and a
-  link's candidates are shared index entries
-- Keep nothing of a reading beyond its stream: `read_entry_contexts` returns
-  each entry's context without its records
-- Read on demand with `ReadOptions::with_demand`, the typed reader's
-  `demanding`, and `export --lazy`: bind only the nodes the wanted record types
-  can come from
-- Bind the documents an import fans out to on several threads with
-  `ReadOptions::with_threads` and `--threads N`, with the same stream
-- Print the changelog and version from relmap at build time
-- Present every relmap export target from `kdlith changelog`
-- Lay out generated use lists exactly as rustfmt does
-- Replay a repeated invocation exactly as binding gives it: its own
-  source-context values, provenance, and container nodes
-- Locate spans through a line-start index
-- Build binding tables and patterns once per definition
-- Find a repeated invocation by its path
-- Write item streams and exports in blocks
-- Check bound values without copying them
-- Scan runs of plain bytes at once
-- Find a typed reading's links by site
-
 ## Older releases
 
+- 0.2.0 (2026-11-12): Readings that scale with the tree
 - 0.1.1 (2026-11-10): Generator provenance moves into the manifest
 - 0.1.0 (2026-11-07): Baseline of the first kdlith development line
