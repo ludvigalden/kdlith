@@ -16,7 +16,7 @@ use crate::render::{
     Spelling, engine_names, enum_variant, field_name, inline_union_name, named_references, pascal,
     rust_type, spells_btree_map,
 };
-use crate::{Backend, Error, Packaging};
+use crate::{Backend, Error, Language, Packaging};
 
 const BUILTINS: [&str; 7] = [
     "String",
@@ -49,6 +49,8 @@ pub struct GeneratedTree {
     /// What the crate reads through: it decides the kdlith crates the
     /// manifest names.
     pub(crate) backend: Backend,
+    /// The language the tree is written in.
+    pub(crate) language: Language,
 }
 
 impl GeneratedTree {
@@ -80,6 +82,19 @@ impl GeneratedTree {
     /// The package name the generated crate publishes as.
     pub fn crate_name(&self) -> &str {
         &self.crate_name
+    }
+
+    /// The language the tree is written in.
+    pub fn language(&self) -> Language {
+        self.language
+    }
+
+    /// What the tree is called in that language: a crate, a package.
+    pub fn unit(&self) -> &'static str {
+        match self.language {
+            Language::Rust => "crate",
+            Language::Go => "package",
+        }
     }
 
     pub fn file_count(&self) -> usize {
@@ -234,6 +249,7 @@ impl Emission<'_> {
                 .record_digest
                 .then_some(self.plan.definition_digest.as_str()),
             uses: &uses,
+            language: Language::Rust,
         };
         files.push((
             MANIFEST_NAME.to_owned(),
@@ -248,6 +264,7 @@ impl Emission<'_> {
             packaging: self.packaging,
             crate_name: self.crate_name.clone(),
             backend: self.plan.backend,
+            language: Language::Rust,
         })
     }
 

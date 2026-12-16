@@ -6,6 +6,7 @@ mod catalog;
 mod emit;
 mod emit_compile;
 mod foreign;
+mod golang;
 mod layout;
 mod manifest;
 mod model;
@@ -14,6 +15,7 @@ mod workspace;
 
 pub use emit::GeneratedTree;
 pub use foreign::{Backend, CrateVersion, Extern, Settings};
+pub use golang::{GO_MARKER, GO_RUNTIME, default_go_package, go_name, valid_go_package};
 pub use manifest::{MANIFEST_NAME, WriteError, check, write};
 pub use workspace::{
     CARGO_CONFIG, CargoSource, PATCH_FILE, cargo_patch, cargo_source, check_patch, check_workspace,
@@ -50,6 +52,8 @@ use kdlith_engine::{CheckScope, Definition, DefinitionKind, Extensions, ReadOpti
 pub enum Error {
     /// The crate name is not a valid package name.
     InvalidCrateName { name: String },
+    /// The Go package name is not a valid Go identifier, or is reserved.
+    InvalidPackageName { name: String },
     /// The definition declares no record, declaration, or contribution
     /// nodes, so a generated processor would have no items.
     NoItems,
@@ -120,6 +124,13 @@ impl std::fmt::Display for Error {
         match self {
             Self::InvalidCrateName { name } => {
                 write!(f, "`{name}` is not a valid crate name")
+            }
+            Self::InvalidPackageName { name } => {
+                write!(
+                    f,
+                    "`{name}` is not a valid Go package name: lowercase letters and digits, \
+                     starting with a letter, and not a Go keyword"
+                )
             }
             Self::NoItems => {
                 write!(
@@ -194,9 +205,10 @@ impl std::fmt::Display for Error {
                 )
             }
             Self::UnsupportedBackend { backend, reason } => {
+                let unit = if *backend == "go" { "package" } else { "crate" };
                 write!(
                     f,
-                    "the {backend} backend cannot generate this crate: {reason}"
+                    "the {backend} backend cannot generate this {unit}: {reason}"
                 )
             }
             Self::DefinitionRejected { records } => {
@@ -224,6 +236,27 @@ const RECURSIVE_TYPE: &str = "KDLITH-GEN005";
 fn recursive_type(types: &str, edge: &str) -> String {
     let template = registry::lookup(RECURSIVE_TYPE).map_or("", |code| code.message_template);
     registry::render(template, &[types, edge])
+}
+
+/// The language a generated tree is written in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Language {
+    /// A Rust crate: the static or the shared backend.
+    #[default]
+    Rust,
+    /// A Go package reading through the shared core, by the Go runtime
+    /// package.
+    Go,
+}
+
+impl Language {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Rust => "rust",
+            Self::Go => "go",
+        }
+    }
 }
 
 /// How the generated manifest names the kdlith crates it depends on.
@@ -340,4 +373,27 @@ pub fn generate_schema(
     let mut settings = settings.clone();
     settings.entries = entries.iter().map(|entry| entry.to_path_buf()).collect();
     generate(&definition, crate_name, packaging, &settings)
+}
+
+/// Compile the schema named by `entries`, under the canonical meta-schema,
+/// and generate its Go package, named `package` or the definition's
+/// [`default_go_package`]: the schema's texts embedded, its types, and a
+/// typed reader through the Go runtime package. The documents' own import
+/// locations resolve under `options`.
+pub fn generate_schema_go(
+    entries: &[&Path],
+    extensions: &Extensions,
+    package: Option<&str>,
+    options: ReadOptions,
+    settings: &Settings,
+) -> Result<GeneratedTree, Error> {
+    let meta_schema = kdlith_schema_kdl::seed(extensions)
+        .map_err(|records| Error::DefinitionRejected { records })?;
+    let scope = CheckScope::Complete;
+    let definition =
+        kdlith_schema_kdl::load_schema_with(&meta_schema, entries, extensions, scope, options)
+            .map_err(|records| Error::DefinitionRejected { records })?;
+    let mut settings = settings.clone();
+    settings.entries = entries.iter().map(|entry| entry.to_path_buf()).collect();
+    golang::generate_go(&definition, package, &settings)
 }

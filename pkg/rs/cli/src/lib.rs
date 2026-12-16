@@ -218,8 +218,25 @@ struct GenSchemaArgs {
     extern_paths: Vec<(String, String)>,
     /// What the generated crate reads through: `static` links the engine;
     /// `shared` embeds the schema and loads libkdlith at run time
-    #[arg(long, value_enum, value_name = "BACKEND", default_value = "static")]
-    backend: BackendArg,
+    /// (default: static)
+    #[arg(long, value_enum, value_name = "BACKEND")]
+    backend: Option<BackendArg>,
+    /// The language generated: `rust` writes a crate; `go` writes a Go
+    /// package that embeds the schema and reads through libkdlith, loaded
+    /// at run time by the Go runtime package
+    #[arg(long, value_enum, value_name = "LANG", default_value = "rust")]
+    lang: LangArg,
+    /// The Go package's name, under --lang go (default: the schema's name,
+    /// its letters and digits lowercased)
+    #[arg(long = "go-package", value_name = "NAME")]
+    go_package: Option<String>,
+}
+
+/// The `--lang` value of `gen schema`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum LangArg {
+    Rust,
+    Go,
 }
 
 /// The `--backend` value of `gen schema`.

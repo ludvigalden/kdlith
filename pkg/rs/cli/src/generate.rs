@@ -26,8 +26,16 @@ pub(crate) fn run(command: GenCommand) -> ExitStatus {
             let entries = paths(&args.form.files);
             let target = match crate::vet::definition_target(&entries, None) {
                 Ok(crate::vet::VetTarget::MetaSchema) => GenTarget::MetaSchema,
+                Ok(_) if args.lang == crate::LangArg::Go => GenTarget::GoSchema,
                 Ok(_) => GenTarget::Schema,
                 Err(status) => return status,
+            };
+            if let Err(message) = lang_flags(&args, target) {
+                return usage::report_invalid_argument(&message);
+            }
+            let unit_name = match target {
+                GenTarget::GoSchema => args.go_package.as_deref(),
+                _ => args.form.crate_name.as_deref(),
             };
             let settings = match settings_of(&args, target) {
                 Ok(settings) => settings,
@@ -36,7 +44,7 @@ pub(crate) fn run(command: GenCommand) -> ExitStatus {
             generate(
                 target,
                 &entries,
-                (args.form.crate_name.as_deref(), &args.form.out),
+                (unit_name, &args.form.out),
                 mode_of(args.form.dry_run, args.form.check),
                 args.locations.read_options(),
                 &definition_extensions().with_installed_handlers(&registry(&args.handlers)),
@@ -65,6 +73,41 @@ fn packaging_of(path: Option<String>, version: Option<String>, workspace: bool) 
         (None, Some(version)) => Packaging::Registry(version),
         (None, None) if workspace => Packaging::Workspace,
         (None, None) => Packaging::Sibling,
+    }
+}
+
+/// Refuse the flags the language does not take: the Rust packaging and
+/// crate flags under --lang go, --go-package under Rust, and the
+/// meta-schema in Go.
+fn lang_flags(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<(), String> {
+    if args.lang == crate::LangArg::Rust {
+        if args.go_package.is_some() {
+            return Err("--go-package applies only with --lang go".to_owned());
+        }
+        return Ok(());
+    }
+    if target == GenTarget::MetaSchema {
+        return Err(
+            "--lang go generates a schema's reader; the meta-schema generates only Rust".to_owned(),
+        );
+    }
+    let form = &args.form;
+    let rust_only = [
+        ("--crate", form.crate_name.is_some()),
+        ("--kdlith-path", form.kdlith_path.is_some()),
+        ("--kdlith-version", form.kdlith_version.is_some()),
+        ("--kdlith-workspace", form.kdlith_workspace),
+        ("--crate-version", form.crate_version.is_some()),
+        ("--record-digest", form.record_digest),
+        ("--extern", !args.externs.is_empty()),
+        ("--extern-path", !args.extern_paths.is_empty()),
+        ("--backend", args.backend.is_some()),
+    ];
+    match rust_only.iter().find(|(_, given)| *given) {
+        Some((flag, _)) => Err(format!(
+            "{flag} applies to a Rust crate; --lang go takes --go-package and --out"
+        )),
+        None => Ok(()),
     }
 }
 
@@ -128,8 +171,8 @@ fn settings_of(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<Setting
     settings.record_digest = args.form.record_digest;
     settings.externs = externs;
     settings.backend = match args.backend {
-        crate::BackendArg::Static => Backend::Static,
-        crate::BackendArg::Shared => Backend::Shared,
+        Some(crate::BackendArg::Shared) => Backend::Shared,
+        _ => Backend::Static,
     };
     settings.handlers = args.handlers.clone();
     Ok(settings)
@@ -268,6 +311,9 @@ pub enum GenTarget {
     /// A schema definition: the generated crate is a data reader that
     /// loads the schema through the reference processor.
     Schema,
+    /// A schema definition read from Go: the generated package embeds the
+    /// schema and reads through the core with the Go runtime package.
+    GoSchema,
 }
 
 /// What a generation run does with the generated tree.
@@ -313,6 +359,9 @@ pub fn generate(
         GenTarget::Schema => codegen::generate_schema(
             entries, extensions, crate_name, options, packaging, settings,
         ),
+        GenTarget::GoSchema => {
+            codegen::generate_schema_go(entries, extensions, crate_name, options, settings)
+        }
     };
     let tree = match tree {
         Ok(tree) => tree,
@@ -320,6 +369,7 @@ pub fn generate(
         Err(error) => return failed(form, &error),
     };
     let crate_name = tree.crate_name();
+    let unit = tree.unit();
     for warning in tree.warnings() {
         eprintln!("warning: {warning}");
     }
@@ -330,7 +380,7 @@ pub fn generate(
     match mode {
         GenMode::DryRun => {
             println!(
-                "plan: {form} crate {crate_name} -> {} ({} owned files, dry run)",
+                "plan: {form} {unit} {crate_name} -> {} ({} owned files, dry run)",
                 out.display(),
                 tree.file_count()
             );
@@ -342,7 +392,7 @@ pub fn generate(
         GenMode::Check => match codegen::check(&tree, out) {
             Ok(findings) if findings.is_empty() => {
                 println!(
-                    "ok: {form} crate {crate_name} at {} is current ({} owned files)",
+                    "ok: {form} {unit} {crate_name} at {} is current ({} owned files)",
                     out.display(),
                     tree.file_count()
                 );
@@ -354,7 +404,7 @@ pub fn generate(
         GenMode::Write => match codegen::write(&tree, out) {
             Ok(()) => {
                 println!(
-                    "ok: generated {form} crate {crate_name} at {} ({} owned files)",
+                    "ok: generated {form} {unit} {crate_name} at {} ({} owned files)",
                     out.display(),
                     tree.file_count()
                 );
