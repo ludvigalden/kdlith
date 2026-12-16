@@ -1752,7 +1752,6 @@ fn node_shape(entry: &NodeEntry, constant: Option<&str>) -> Expr {
             Role::ContextControl => "context_control",
             Role::SourceImport => "source_import",
             Role::Container => "container",
-            _ => unreachable!("every role is spelled"),
         };
         shape = shape.method(role, Vec::new());
     }

@@ -284,6 +284,7 @@ dependencies = [
  "kdlith-model",
  "kdlith-parse",
  "kdlith-runtime",
+ "kdlith-typed",
  "regex",
  "serde",
  "serde_json",
@@ -343,6 +344,16 @@ dependencies = [
  "kdlith-diagnostic",
  "kdlith-engine",
  "kdlith-runtime",
+]
+
+[[package]]
+name = "kdlith-typed"
+version = "0.7.0"
+dependencies = [
+ "kdlith-diagnostic",
+ "kdlith-model",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

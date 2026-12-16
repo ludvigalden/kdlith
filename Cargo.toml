@@ -11,6 +11,7 @@ members = [
     "pkg/rs/parse",
     "pkg/rs/runtime",
     "pkg/rs/schema-kdl",
+    "pkg/rs/typed",
     "tests/tools/kdlith-fixtures",
     "tools/kdlith",
     "tools/kdlith-wasi",

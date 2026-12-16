@@ -245,7 +245,6 @@ pub(crate) fn dependency_dirs(kind: DefinitionKind) -> Vec<&'static str> {
     match kind {
         DefinitionKind::MetaSchema => dirs.push("runtime"),
         DefinitionKind::Schema => dirs.extend(["model", "schema-kdl"]),
-        _ => {}
     }
     dirs
 }

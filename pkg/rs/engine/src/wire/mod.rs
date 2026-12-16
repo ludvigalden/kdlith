@@ -6,9 +6,7 @@
 //! reads the same bytes. The contract is
 //! `context.internal/reference/47_wire_contract.md`.
 
-mod decode;
 mod encode;
-pub(crate) mod format;
 mod plan;
 
 use std::path::Path;
@@ -16,20 +14,14 @@ use std::path::Path;
 use crate::typed::ReadError;
 use kdlith_model::Item;
 
-pub use decode::{Batch, Decoded};
 pub use encode::WireOptions;
-pub use format::{
-    CONTRACT, Cursor, FLAG_CONTEXT, FLAG_ORIGINS, FLAG_SITES, HEADER_LEN, MAGIC, RawValue, VERSION,
-    WireError, kind, tag,
+pub use kdlith_typed::wire::{
+    Batch, CONTRACT, Cursor, Decoded, FLAG_CONTEXT, FLAG_ORIGINS, FLAG_SITES, HEADER_LEN, MAGIC,
+    RawValue, StreamError, VERSION, WireError, WireSchema, decode_stream, kind, tag,
 };
-pub use plan::WireSchema;
 
-pub(crate) use decode::Decoder;
-#[cfg(feature = "typed-wire")]
-pub(crate) use decode::RecordHead;
 pub(crate) use encode::Encoder;
-#[cfg(feature = "typed-wire")]
-pub(crate) use plan::Layout;
+pub(crate) use kdlith_typed::wire::format;
 
 use crate::data::{DataReader, ReadOptions};
 use crate::link::LinkReport;
@@ -155,53 +147,28 @@ pub fn read_batches(
     Ok(failed)
 }
 
-/// Why a wire stream does not decode under a schema.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum StreamError {
-    /// The bytes are not `kdlith-wire/1`.
-    Malformed(WireError),
-    /// A batch was written under another definition.
-    Digest { batch: u64, schema: u64 },
-}
+/// Values written outside a batch, each by its own kind alone (no
+/// declared shape names it): what the requests and answers of the core
+/// library's host protocol (`kdlith-callbacks/1`) carry. Read them back
+/// with [`kdlith_typed::wire::decode`]'s readers.
+pub mod values {
+    use kdlith_model::{Location, Reference, Value};
 
-impl std::fmt::Display for StreamError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            StreamError::Malformed(error) => error.fmt(f),
-            StreamError::Digest { batch, schema } => write!(
-                f,
-                "the batch was written for schema digest {batch:016x}, not {schema:016x}"
-            ),
-        }
+    use super::{Encoder, WireOptions, WireSchema};
+
+    /// `value` as a tag, its length and its body, by its own kind.
+    pub fn put_value(buf: &mut Vec<u8>, value: &Value) {
+        let schema = WireSchema::from_parts(0, Vec::new(), Vec::new());
+        Encoder::new(&schema, WireOptions::new()).generic(buf, value);
     }
-}
 
-impl std::error::Error for StreamError {}
-
-/// Decode every batch of `bytes` under `schema`, giving each item to
-/// `out` in order; an item kind this version does not know is given as
-/// [`Decoded::Skipped`]. A batch whose digest is not the schema's fails
-/// before any of its items is given.
-pub fn decode_stream(
-    schema: &WireSchema,
-    mut bytes: &[u8],
-    out: &mut dyn FnMut(Decoded),
-) -> Result<(), StreamError> {
-    while !bytes.is_empty() {
-        let (batch, rest) = Batch::split(bytes).map_err(StreamError::Malformed)?;
-        if batch.digest != schema.digest() {
-            return Err(StreamError::Digest {
-                batch: batch.digest,
-                schema: schema.digest(),
-            });
-        }
-        let decoder = Decoder::new(schema, batch.flags);
-        for item in batch.items() {
-            let (kind, body) = item.map_err(StreamError::Malformed)?;
-            out(decoder.item(kind, body).map_err(StreamError::Malformed)?);
-        }
-        bytes = rest;
+    /// A reference body, as a `REFERENCE` value's body is written.
+    pub fn put_reference(buf: &mut Vec<u8>, reference: &Reference) {
+        super::encode::reference_body(buf, reference);
     }
-    Ok(())
+
+    /// A location: its source id and both positions.
+    pub fn put_location(buf: &mut Vec<u8>, location: &Location) {
+        super::encode::location(buf, location);
+    }
 }

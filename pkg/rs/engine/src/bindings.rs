@@ -24,43 +24,7 @@ impl NodeDeclId {
     }
 }
 
-/// What a session does with a node's bound result.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Role {
-    Record,
-    Declaration,
-    Contribution,
-    ContextControl,
-    SourceImport,
-    Container,
-}
-
-impl Role {
-    /// The role as a definition spells it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Role::Record => "record",
-            Role::Declaration => "declaration",
-            Role::Contribution => "contribution",
-            Role::ContextControl => "context-control",
-            Role::SourceImport => "source-import",
-            Role::Container => "container",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "record" => Role::Record,
-            "declaration" => Role::Declaration,
-            "contribution" => Role::Contribution,
-            "context-control" => Role::ContextControl,
-            "source-import" => Role::SourceImport,
-            "container" => Role::Container,
-            _ => return None,
-        })
-    }
-}
+pub use kdlith_typed::Role;
 
 /// Where a node may appear.
 #[derive(Clone, Debug, PartialEq, Eq)]

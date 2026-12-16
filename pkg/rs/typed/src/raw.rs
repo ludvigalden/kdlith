@@ -10,8 +10,9 @@ use serde::Serialize;
 
 use super::origin::Origin;
 use super::value::{FromValue, LogicalType, Mismatch};
-use crate::data::{Source, SourceHome};
-use crate::types::RAW_KDL;
+
+/// The name of the raw-KDL built-in type.
+pub const RAW_KDL: &str = "raw-kdl";
 
 /// The verbatim KDL of a raw-bound node's children block, between its
 /// braces; the host's own definition does not bind it.
@@ -46,18 +47,8 @@ pub struct RawSchema {
 }
 
 impl RawKdl {
-    /// The text as an in-memory document for a foreign reader: shown as
-    /// the host document, anchored at `home` when the host has a place,
-    /// so its imports resolve from the host's directory.
-    pub fn source(&self, home: Option<SourceHome>) -> Source {
-        let source = Source::new(self.origin.path.clone(), &*self.text);
-        match home {
-            Some(home) => source.at(home),
-            None => source,
-        }
-    }
-
-    /// A record a reader of [`RawKdl::source`] produced, moved to host
+    /// A record a reader of the text as an in-memory document (the
+    /// engine's `raw_source`) produced, moved to host
     /// coordinates: the record and each of its labels that name the host
     /// document shift by the text's start. Records of other documents
     /// stay as they are.

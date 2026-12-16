@@ -30,7 +30,7 @@
       "compile": {
         "workspace": "ws",
         "copy": {
-          "crates": ["diagnostic", "engine", "model", "parse", "runtime"]
+          "crates": ["diagnostic", "engine", "model", "parse", "runtime", "typed"]
         },
         "command": [
           "sh",

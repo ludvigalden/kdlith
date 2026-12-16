@@ -14,41 +14,7 @@ use crate::plan::ProcessingPlan;
 use crate::symbols::SymbolCatalog;
 use crate::types::{TypeCatalog, TypeExpr, TypeId};
 
-/// The name reserved for the meta-schema: the schema every schema
-/// definition, its own included, is written in.
-pub const META_SCHEMA_NAME: &str = "schema";
-
-/// Which authoring level a definition belongs to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum DefinitionKind {
-    MetaSchema,
-    Schema,
-}
-
-impl DefinitionKind {
-    /// The root node every definition document opens with: the
-    /// meta-schema is the schema named [`META_SCHEMA_NAME`].
-    pub fn root_name(self) -> &'static str {
-        "schema"
-    }
-
-    /// The kind a definition root named `name` declares.
-    pub fn of_name(name: &str) -> Self {
-        if name == META_SCHEMA_NAME {
-            DefinitionKind::MetaSchema
-        } else {
-            DefinitionKind::Schema
-        }
-    }
-
-    pub(crate) fn origin(self) -> &'static str {
-        match self {
-            DefinitionKind::MetaSchema => "meta-schema-definition",
-            DefinitionKind::Schema => "schema-definition",
-        }
-    }
-}
+pub use kdlith_typed::{DefinitionKind, META_SCHEMA_NAME};
 
 /// How much of a definition's checking runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

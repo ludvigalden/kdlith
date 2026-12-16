@@ -200,7 +200,7 @@ impl<'o> RawCheck<'o> {
             Err(_) => return Vec::new(),
         };
         typed.origin.path = host.clone();
-        let source = typed.source(place.as_ref().and_then(home));
+        let source = crate::typed::raw_source(&typed, place.as_ref().and_then(home));
         let mut options = self.options.for_raw(raw.profile.as_deref());
         options = options.with_threads(1);
         let reader = DataReader::new(&definition);

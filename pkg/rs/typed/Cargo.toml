@@ -1,0 +1,23 @@
+[package]
+name = "kdlith-typed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The typed layer of kdlith: the traits and declaration macros generated types implement, and the kdlith-wire/1 format and decoders"
+license = "MIT"
+autotests = false
+
+[lints]
+workspace = true
+
+[features]
+# Typed decoding from kdlith-wire/1: generated types read a record's
+# field block by position. Off by default, so a consumer reading
+# documents carries no wire decoder.
+typed-wire = []
+
+[dependencies]
+kdlith-diagnostic = { path = "../diagnostic" }
+kdlith-model = { path = "../model" }
+serde = { workspace = true }
+serde_json = { workspace = true }

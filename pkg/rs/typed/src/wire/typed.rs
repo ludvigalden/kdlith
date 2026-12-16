@@ -8,11 +8,13 @@ use std::borrow::Cow;
 
 use kdlith_model::Value;
 
-use crate::typed::value::{
+use crate::value::{
     Fields, FromFields, FromValue, Mismatch, member_value, object_value, read_fields, text_value,
 };
+use crate::wire::WireError;
+use crate::wire::decode::Decoder;
 use crate::wire::format::{Cursor, RawValue, tag};
-use crate::wire::{Decoder, WireError, WireSchema};
+use crate::wire::schema::WireSchema;
 
 /// A field block: the declared fields by index, absent ones marked,
 /// then the fields no declaration names, by name.

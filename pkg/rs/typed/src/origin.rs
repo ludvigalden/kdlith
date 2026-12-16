@@ -12,3 +12,14 @@ pub struct Origin {
     /// document; `None` for an entry document or an import without one.
     pub namespace: Option<String>,
 }
+
+impl Origin {
+    /// The origin of a document shown as `path`, loaded under
+    /// `namespace`.
+    pub fn new(path: impl Into<String>, namespace: Option<String>) -> Self {
+        Self {
+            path: path.into(),
+            namespace,
+        }
+    }
+}

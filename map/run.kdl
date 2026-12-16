@@ -259,7 +259,7 @@ repo kdlith {
         on repo
         inputs "pkg/rs/*/src/**"
         check "sh" "-c" """
-            found=$(grep -rnE --include='*.rs' 'thread::[^;]*(spawn|scope|Builder)|process::[^;]*Command|Command::new|use [^;]*(thread|process)(::[*]| as )' pkg/rs/engine/src pkg/rs/runtime/src pkg/rs/cli/src pkg/rs/schema-kdl/src pkg/rs/model/src pkg/rs/parse/src pkg/rs/format/src pkg/rs/diagnostic/src)
+            found=$(grep -rnE --include='*.rs' 'thread::[^;]*(spawn|scope|Builder)|process::[^;]*Command|Command::new|use [^;]*(thread|process)(::[*]| as )' pkg/rs/engine/src pkg/rs/runtime/src pkg/rs/cli/src pkg/rs/schema-kdl/src pkg/rs/model/src pkg/rs/parse/src pkg/rs/format/src pkg/rs/diagnostic/src pkg/rs/typed/src)
             status=$?
             if [ "$status" -gt 1 ]; then
                 echo "wasi-closure: grep failed with exit $status" >&2

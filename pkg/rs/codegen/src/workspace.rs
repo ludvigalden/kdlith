@@ -31,13 +31,14 @@ const LEGACY_PATCH: &str = "KDLITH-GEN009";
 /// The kdlith crates a schema reader resolves transitively, by
 /// directory under `pkg/rs`. A patch covers exactly these: a missing
 /// one resolves twice, an extra one is an unused patch.
-const SCHEMA_CLOSURE: [&str; 6] = [
+const SCHEMA_CLOSURE: [&str; 7] = [
     "diagnostic",
     "engine",
     "model",
     "parse",
     "runtime",
     "schema-kdl",
+    "typed",
 ];
 
 /// The cargo source of the kdlith crates: the git repository and the

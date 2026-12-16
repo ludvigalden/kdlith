@@ -12,10 +12,10 @@ use kdlith_model::{
 };
 
 use super::format::{close, kind, open, put_opt_str, put_scalar, put_str, put_u, tag};
-use super::plan::{EntryKind, Layout, Scalar, Shape, VariantEntry, WireSchema};
 use crate::decode::{Class, class};
 use crate::link::{Link, LinkOutcome};
 use crate::syntax::{parse_i64, parse_u64};
+use kdlith_typed::wire::schema::{EntryKind, Layout, Scalar, Shape, VariantEntry, WireSchema};
 
 /// What a writer adds beyond the values: each value's site, and each
 /// field's origins. Both are off unless asked for.
