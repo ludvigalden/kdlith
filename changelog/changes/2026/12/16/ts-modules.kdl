@@ -1,0 +1,31 @@
+change ts-modules {
+    summary "gen schema --lang ts writes TypeScript modules that read through WASM"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/es/core" "pkg/rs/cli" \
+            "pkg/rs/codegen"
+    commit "a0a9ad44da1991004d52f7c6c0e63935311c2bf2"
+    commit "a1748412daae2b8ab81667a7a42601d3c558a155"
+    commit "9057966c7ead8c001869da52e197bcf54725d28a"
+    detail """
+        kdlith gen schema --lang ts writes a TypeScript module of a schema's types \
+        (interfaces, string-literal enums, discriminated unions and an Item union of \
+        every item's type), its positional decoders and typed reader, and the embedded \
+        schema with its digest. It reads through the new runtime package @kdlith/core \
+        (pkg/es/core, ESM, no runtime dependencies), which loads kdlith-core.wasm from \
+        a path, KDLITH_CORE_WASM, bytes, or a URL compiled while it streams, refuses a \
+        core of another ABI version and a schema of another digest, and answers the \
+        core's file, handler and value requests from JavaScript. A host answers at \
+        once and reads synchronously, or answers with promises and reads \
+        asynchronously, the core suspended with JavaScript Promise Integration where \
+        the engine has it and the reading replayed elsewhere; the three forms cost the \
+        same. Records type to the same JSON the Rust crates' serde form writes, with \
+        the sites of their values, links and resolved references. --ts-runtime names \
+        the runtime's module specifier and --ts-integers bigint reads 64-bit integers \
+        exactly; --dry-run, --check and the ownership manifest work as for a crate, \
+        and the crate flags are usage errors with --lang ts. Reading 100,000 records \
+        under Node takes 217 to 226 ms where the static Rust crate takes 177 to 188 \
+        ms. Contribution resolvers answered by the host and schemas that use another \
+        are not supported from TypeScript yet. Rust and Go generation are unchanged.
+        """
+}
