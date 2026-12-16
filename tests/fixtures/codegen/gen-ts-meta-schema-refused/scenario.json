@@ -1,0 +1,22 @@
+{
+  "binary": "kdlith",
+  "description": "The meta-schema generates only Rust: gen schema --lang ts over the meta-schema entrypoint is refused as a usage error, and nothing is written",
+  "args": [
+    "gen",
+    "schema",
+    "{fx-suite}/../../pkg/kdl/schemas/schema/schema.kdl",
+    "--lang",
+    "ts",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]: --lang ts generates a schema's reader; the meta-schema generates only Rust\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

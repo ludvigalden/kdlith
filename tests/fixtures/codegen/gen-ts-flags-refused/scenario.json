@@ -1,0 +1,24 @@
+{
+  "binary": "kdlith",
+  "description": "A flag that shapes a Rust crate (--backend here; --crate, --kdlith-path, --kdlith-version, --kdlith-workspace, --crate-version, --record-digest, --extern and --extern-path alike) is refused under --lang ts as a usage error, naming the flags the language takes, before anything is read or written",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "ts",
+    "--backend",
+    "shared",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]: --backend applies to a Rust crate; --lang ts takes --ts-runtime, --ts-integers and --out\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

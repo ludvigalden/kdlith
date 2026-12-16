@@ -223,13 +223,24 @@ struct GenSchemaArgs {
     backend: Option<BackendArg>,
     /// The language generated: `rust` writes a crate; `go` writes a Go
     /// package that embeds the schema and reads through libkdlith, loaded
-    /// at run time by the Go runtime package
+    /// at run time by the Go runtime package; `ts` writes a TypeScript
+    /// module that embeds the schema and reads through the core built as
+    /// WebAssembly, by the @kdlith/core runtime package
     #[arg(long, value_enum, value_name = "LANG", default_value = "rust")]
     lang: LangArg,
     /// The Go package's name, under --lang go (default: the schema's name,
     /// its letters and digits lowercased)
     #[arg(long = "go-package", value_name = "NAME")]
     go_package: Option<String>,
+    /// The module specifier the TypeScript module imports its runtime
+    /// from, under --lang ts, written verbatim (default: @kdlith/core)
+    #[arg(long = "ts-runtime", value_name = "SPEC")]
+    ts_runtime: Option<String>,
+    /// How the TypeScript module holds Integer and U64 values, under
+    /// --lang ts: `number` (exact to 2^53, a value beyond it a mismatch)
+    /// or `bigint` (exact over the whole 64-bit range) (default: number)
+    #[arg(long = "ts-integers", value_enum, value_name = "FORM")]
+    ts_integers: Option<TsIntegersArg>,
 }
 
 /// The `--lang` value of `gen schema`.
@@ -237,6 +248,14 @@ struct GenSchemaArgs {
 enum LangArg {
     Rust,
     Go,
+    Ts,
+}
+
+/// The `--ts-integers` value of `gen schema`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum TsIntegersArg {
+    Number,
+    Bigint,
 }
 
 /// The `--backend` value of `gen schema`.

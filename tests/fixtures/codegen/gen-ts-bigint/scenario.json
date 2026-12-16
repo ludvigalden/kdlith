@@ -1,0 +1,25 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang ts --ts-integers bigint --ts-runtime SPEC: U64 and Integer fields are typed and decoded as bigint (exact over the whole 64-bit range), and every file imports the runtime from the specifier given, verbatim; the other files are those of the default run",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "ts",
+    "--ts-integers",
+    "bigint",
+    "--ts-runtime",
+    "./runtime/index.ts",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "files": {
+      "out/reader.ts": "golden/reader.ts.golden",
+      "out/types.ts": "golden/types.ts.golden",
+      "out/schema.ts": "golden/schema.ts.golden"
+    }
+  }
+}

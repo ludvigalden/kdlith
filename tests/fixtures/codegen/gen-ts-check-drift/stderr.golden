@@ -1,0 +1,10 @@
+error[KDLITH-GEN002]: index.ts is missing
+  help: Re-run generation without --check
+error[KDLITH-GEN002]: kdlith-manifest is changed
+  help: Re-run generation without --check
+error[KDLITH-GEN002]: reader.ts is changed
+  help: Re-run generation without --check
+error[KDLITH-GEN002]: types.ts is missing
+  help: Re-run generation without --check
+error[KDLITH-GEN002]: old.ts is stale
+  help: Re-run generation without --check

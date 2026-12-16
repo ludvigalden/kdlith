@@ -1,0 +1,22 @@
+{
+  "binary": "kdlith",
+  "description": "--ts-runtime without --lang ts is a usage error: the default language, Rust, imports no runtime module",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--ts-runtime",
+    "@kdlith/core",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]: --ts-runtime applies only with --lang ts\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

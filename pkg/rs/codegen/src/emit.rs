@@ -94,6 +94,7 @@ impl GeneratedTree {
         match self.language {
             Language::Rust => "crate",
             Language::Go => "package",
+            Language::Ts => "module",
         }
     }
 

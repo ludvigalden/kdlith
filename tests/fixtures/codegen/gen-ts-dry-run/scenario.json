@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang ts --dry-run prints the TypeScript module's generator-owned plan, its manifest and four TypeScript files, and writes nothing",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "ts",
+    "--dry-run",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "absent": [
+      "out"
+    ]
+  }
+}
