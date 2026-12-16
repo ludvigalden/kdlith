@@ -255,6 +255,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kdlith-core"
+version = "0.7.0"
+dependencies = [
+ "kdlith-diagnostic",
+ "kdlith-engine",
+ "kdlith-model",
+ "kdlith-parse",
+ "kdlith-runtime",
+ "kdlith-schema-kdl",
+ "sha2",
+]
+
+[[package]]
 name = "kdlith-diagnostic"
 version = "0.7.0"
 dependencies = [
