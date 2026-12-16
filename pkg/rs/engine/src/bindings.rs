@@ -12,7 +12,7 @@ use crate::types::TypeExpr;
 
 /// A node declaration in its catalog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct NodeDeclId(u32);
+pub struct NodeDeclId(pub(crate) u32);
 
 impl NodeDeclId {
     pub fn index(self) -> usize {
@@ -573,7 +573,7 @@ pub enum SetFrom {
 /// A compiled scope: the children of one declared node, of a child a
 /// field consumes with nested sources, or of a document's root.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ScopeId(u32);
+pub struct ScopeId(pub(crate) u32);
 
 impl ScopeId {
     pub fn index(self) -> usize {

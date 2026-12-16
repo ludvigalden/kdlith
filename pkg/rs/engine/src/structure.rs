@@ -34,20 +34,20 @@ pub struct OrderRule {
 /// over the owning node's whole subtree.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScopeRules {
-    counters: Vec<Occurs>,
-    by_name: BTreeMap<Sym, usize>,
-    groups: Vec<Vec<usize>>,
-    order: Option<OrderRule>,
+    pub(crate) counters: Vec<Occurs>,
+    pub(crate) by_name: BTreeMap<Sym, usize>,
+    pub(crate) groups: Vec<Vec<usize>>,
+    pub(crate) order: Option<OrderRule>,
     /// The ordered sequence; `None` when the scope declares none.
-    sequence: Option<Vec<SequenceStep>>,
+    pub(crate) sequence: Option<Vec<SequenceStep>>,
     /// Occurrence bounds over the owning node's subtree, checked when
     /// this scope completes against the subtree totals its closing
     /// children bubbled up.
-    descendants: Vec<Occurs>,
+    pub(crate) descendants: Vec<Occurs>,
     /// The when branches of conditional counters, by counter position.
     /// Their bounds depend on the owning node's bound values, so they are
     /// checked only once those are known.
-    conditional: BTreeMap<usize, Vec<WhenBranch>>,
+    pub(crate) conditional: BTreeMap<usize, Vec<WhenBranch>>,
 }
 
 /// The mutable state of one open scope: one count per counter, the

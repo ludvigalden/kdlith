@@ -20,6 +20,7 @@ mod extensions;
 mod formats;
 #[cfg(all(test, unix))]
 mod fs_tests;
+mod image;
 mod json_schema;
 mod link;
 mod list;
@@ -87,6 +88,11 @@ pub use export::{Emit, ExportOutcome, export, export_read, export_under};
 pub use extensions::{
     Extensions, PATH_STEM_SOURCE, TYPE_EXPRESSION_VALIDATOR, TYPE_EXPRESSION_VERSION,
 };
+/// The stored image of a compiled definition
+/// ([`Definition::to_image`]): internal, read only by the build that
+/// wrote it. Not part of the API.
+#[doc(hidden)]
+pub use image::{IMAGE_FORMAT, image_layout};
 pub use json_schema::JSON_SCHEMA_DIALECT;
 pub use kdlith_model::ResolvedContribution;
 /// Deliberate root surface: tools name `Value` through the engine and

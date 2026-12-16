@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 /// An interned name, numbered by the [`Names`] table of its definition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Sym(u32);
+pub struct Sym(pub(crate) u32);
 
 impl Sym {
     pub fn index(self) -> usize {
@@ -16,8 +16,8 @@ impl Sym {
 /// The names of one compiled definition, in first-use order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Names {
-    spelled: Vec<Box<str>>,
-    index: HashMap<Box<str>, Sym>,
+    pub(crate) spelled: Vec<Box<str>>,
+    pub(crate) index: HashMap<Box<str>, Sym>,
 }
 
 impl Names {

@@ -45,9 +45,9 @@ pub struct ContributionDescriptor {
 /// definition.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SymbolCatalog {
-    declarations: Vec<DeclarationDescriptor>,
-    contributions: Vec<ContributionDescriptor>,
-    references: Vec<ReferenceDecl>,
+    pub(crate) declarations: Vec<DeclarationDescriptor>,
+    pub(crate) contributions: Vec<ContributionDescriptor>,
+    pub(crate) references: Vec<ReferenceDecl>,
 }
 
 impl SymbolCatalog {
