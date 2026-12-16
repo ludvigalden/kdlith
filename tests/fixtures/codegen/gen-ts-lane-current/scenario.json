@@ -1,0 +1,127 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "The TypeScript lane's committed modules are current: for each module under tests/tools/kdlith-ts/gen (the shared binding schema; the catalog, which imports a second document and holds ref<T> fields; the constructs schema; a schema of two entry documents and a named source; the type-expression schema; the handler-effect schema, its copy-fields admitted by --handler; the scalar-union, asset and computed-default schemas), gen schema --lang ts --check against the committed tree, with the runtime imported by its path in the repository (--ts-runtime), finds every generator-owned file as the generator writes it, so the modules the TypeScript lane type-checks and reads with are the generator's output, byte for byte. A multi-step run because the trees lie outside the suite, in the repository (KDLITH_FX_REPO)",
+  "form": "schema",
+  "entrypoint": "{fx-suite}/processing/bind/schema.kdl",
+  "crate": "bind",
+  "steps": [
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/processing/bind/schema.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/bind\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module shelf-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/schemas/vet/catalog/schema.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/catalog\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module catalog-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/schemas/inspect/constructs/schema.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/constructs\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module constructs-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/abi/schema-entries/schema/a.kdl\" \"$KDLITH_FX_SUITE/abi/schema-entries/schema/sub/b.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --source \"parts=$KDLITH_FX_SUITE/abi/schema-entries/schema/parts\" --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/entries\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module entries-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/codegen/gen-schema-type-expressions/inputs/schema.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/expressions\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module expressions-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/processing/bind/handler-effect/schema.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --handler copy-fields --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/handler\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module handlers-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/codegen/gen-schema-union-scalar/inputs/probes.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/probes\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module probes-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/codegen/gen-schema-asset/inputs/shelf.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/shelfasset\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module shelf-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/codegen/gen-schema-resolver/inputs/vault.kdl\" --lang ts --ts-runtime ../../../../../pkg/es/core/src/index.ts --out \"$KDLITH_FX_REPO/tests/tools/kdlith-ts/gen/vault\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema module vault-kdl at ",
+          " is current (5 owned files)\n"
+        ]
+      }
+    }
+  ]
+}

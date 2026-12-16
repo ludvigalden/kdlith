@@ -1,0 +1,24 @@
+{
+  "binary": "kdlith",
+  "description": "--ts-integers under --lang go is a usage error: only a TypeScript module chooses how it holds integers",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "go",
+    "--ts-integers",
+    "bigint",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]: --ts-integers applies only with --lang ts\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

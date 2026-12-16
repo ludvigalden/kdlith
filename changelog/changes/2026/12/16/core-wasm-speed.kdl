@@ -1,0 +1,13 @@
+change core-wasm-speed {
+    summary "kdlith-core.wasm is built for speed and reads about 60% faster"
+    category changed
+    impact public
+    touches "context.internal" "@repo"
+    commit "f578b831206aedc0cabd64f62d8c304b64618a13"
+    detail """
+        kdlith-core.wasm is built at opt-level 3 instead of opt-level "z": a typed \
+        reading of 100,000 records takes 226 ms instead of 356 ms under Node, and the \
+        module grows from 856 KB to 1.20 MB gzipped (2.43 MB to 3.63 MB raw). The ABI \
+        and the module's imports and exports are unchanged.
+        """
+}

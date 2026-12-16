@@ -1,0 +1,13 @@
+{
+  "description": "Values no variant of a scalar union accepts reach TypeScript as the binding's diagnostics, in every form, and the reading reports failed, as the Go lane's golden has it",
+  "case": "typed",
+  "module": "probes",
+  "dir": "codegen/gen-schema-union-scalar/inputs",
+  "entries": [
+    "bad-data.kdl"
+  ],
+  "golden": "go/probes-rejected/typed.golden",
+  "expect": {
+    "failed": true
+  }
+}

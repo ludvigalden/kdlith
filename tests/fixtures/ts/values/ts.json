@@ -1,0 +1,11 @@
+{
+  "description": "Absent computed defaults answered by a TypeScript value function under hostValues, at once and as promises in both asynchronous forms: every call (its site, field, type, secrecy, stage, dependencies and providers) and the records, the secret redacted and no provider command run, as the Go lane's golden has them",
+  "case": "values",
+  "module": "vault",
+  "dir": "codegen/gen-schema-resolver",
+  "entries": [
+    "inputs/data.kdl"
+  ],
+  "values": "inputs/values.txt",
+  "golden": "go/values/calls.golden"
+}

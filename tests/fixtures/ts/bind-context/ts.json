@@ -1,0 +1,12 @@
+{
+  "description": "The shared binding schema's context scenario read through its generated TypeScript module in every form, records equal to the Go lane's golden and sites to what kdlith inspect wire decodes",
+  "case": "typed",
+  "module": "bind",
+  "dir": "processing/bind/context",
+  "entries": [
+    "input.kdl"
+  ],
+  "schema": "processing/bind/schema.kdl",
+  "sites": true,
+  "golden": "go/bind-context/typed.golden"
+}

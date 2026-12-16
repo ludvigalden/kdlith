@@ -1,0 +1,23 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang ts generates a committed schema definition's TypeScript module into a scratch output directory: types.ts (an interface per object, a string-literal union and a const object per enum, a discriminated union per union and the Item union of every item's typeName and value), reader.ts (an array of field names and a direct decoder per type, the processor and newReader), schema.ts (the embedded texts, SCHEMA_DIGEST as a bigint, schemaSource and openSchema), index.ts re-exporting them, each importing @kdlith/core, and the generator's manifest naming the module and the language, each byte for byte its golden",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "ts",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "files": {
+      "out/kdlith-manifest": "golden/kdlith-manifest.golden",
+      "out/index.ts": "golden/index.ts.golden",
+      "out/reader.ts": "golden/reader.ts.golden",
+      "out/schema.ts": "golden/schema.ts.golden",
+      "out/types.ts": "golden/types.ts.golden"
+    }
+  }
+}

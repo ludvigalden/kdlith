@@ -1,0 +1,11 @@
+{
+  "description": "A computed default whose dependency the host has no value for: the value function's error reaches the reading as its diagnostic, in every form, as the Go lane's golden has it",
+  "case": "values",
+  "module": "vault",
+  "dir": "codegen/gen-schema-resolver",
+  "entries": [
+    "inputs/bad-data.kdl"
+  ],
+  "values": "inputs/values.txt",
+  "golden": "go/values-unresolvable/calls.golden"
+}

@@ -11,12 +11,14 @@ mod layout;
 mod manifest;
 mod model;
 mod render;
+mod typescript;
 mod workspace;
 
 pub use emit::GeneratedTree;
 pub use foreign::{Backend, CrateVersion, Extern, Settings};
 pub use golang::{GO_MARKER, GO_RUNTIME, default_go_package, go_name, valid_go_package};
 pub use manifest::{MANIFEST_NAME, WriteError, check, write};
+pub use typescript::{TS_MARKER, TS_RUNTIME, TsOptions};
 pub use workspace::{
     CARGO_CONFIG, CargoSource, PATCH_FILE, cargo_patch, cargo_source, check_patch, check_workspace,
     legacy_patch, patch_crates, seed_recipe, workspace_dependencies, write_patch,
@@ -205,7 +207,11 @@ impl std::fmt::Display for Error {
                 )
             }
             Self::UnsupportedBackend { backend, reason } => {
-                let unit = if *backend == "go" { "package" } else { "crate" };
+                let unit = match *backend {
+                    "go" => "package",
+                    "ts" => "module",
+                    _ => "crate",
+                };
                 write!(
                     f,
                     "the {backend} backend cannot generate this {unit}: {reason}"
@@ -248,6 +254,9 @@ pub enum Language {
     /// A Go package reading through the shared core, by the Go runtime
     /// package.
     Go,
+    /// A TypeScript module reading through the shared core built as
+    /// WebAssembly, by the `@kdlith/core` runtime package.
+    Ts,
 }
 
 impl Language {
@@ -255,6 +264,7 @@ impl Language {
         match self {
             Self::Rust => "rust",
             Self::Go => "go",
+            Self::Ts => "ts",
         }
     }
 }
@@ -396,4 +406,27 @@ pub fn generate_schema_go(
     let mut settings = settings.clone();
     settings.entries = entries.iter().map(|entry| entry.to_path_buf()).collect();
     golang::generate_go(&definition, package, &settings)
+}
+
+/// Compile the schema named by `entries`, under the canonical meta-schema,
+/// and generate its TypeScript module: the schema's texts embedded, its
+/// types, and a typed reader through the `@kdlith/core` runtime package
+/// (`options` names it and how integers beyond 2^53 are held). The
+/// documents' own import locations resolve under `read`.
+pub fn generate_schema_ts(
+    entries: &[&Path],
+    extensions: &Extensions,
+    read: ReadOptions,
+    settings: &Settings,
+    options: &TsOptions,
+) -> Result<GeneratedTree, Error> {
+    let meta_schema = kdlith_schema_kdl::seed(extensions)
+        .map_err(|records| Error::DefinitionRejected { records })?;
+    let scope = CheckScope::Complete;
+    let definition =
+        kdlith_schema_kdl::load_schema_with(&meta_schema, entries, extensions, scope, read)
+            .map_err(|records| Error::DefinitionRejected { records })?;
+    let mut settings = settings.clone();
+    settings.entries = entries.iter().map(|entry| entry.to_path_buf()).collect();
+    typescript::generate_ts(&definition, &settings, options)
 }

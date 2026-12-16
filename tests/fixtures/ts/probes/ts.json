@@ -1,0 +1,12 @@
+{
+  "description": "The scalar-union schema read through its generated TypeScript module in every form: each union resolved to the variant whose scalar accepts the value, as the Go lane's golden has it, sites as the CLI decodes them",
+  "case": "typed",
+  "module": "probes",
+  "dir": "codegen/gen-schema-union-scalar/inputs",
+  "entries": [
+    "data.kdl"
+  ],
+  "schema": "codegen/gen-schema-union-scalar/inputs/probes.kdl",
+  "sites": true,
+  "golden": "go/probes/typed.golden"
+}

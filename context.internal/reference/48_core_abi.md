@@ -210,8 +210,10 @@ lane), so the core reads files through the same preopens and
 `PWD`-relative working directory; `wasm32-unknown-unknown` would need a
 filesystem of the host's for every read, and the component model
 (`wasip2`) is not yet what the JavaScript hosts load. The module is
-built for size (`opt-level = "z"`, LTO, one codegen unit, symbols
-stripped, `panic = "abort"`).
+built for speed (`opt-level = 3`, LTO, one codegen unit, symbols
+stripped, `panic = "abort"`): built for size (`opt-level = "z"`) it is
+a third smaller and reads about 60% slower (`52_ts_package_contract.md`,
+"Measurements").
 
 The host's functions are imports, since a WebAssembly host cannot
 hand the module function pointers: with a null callback table and a
@@ -220,8 +222,10 @@ payload, len, answer)` for each request and gives each batch to
 `kdlith_host.batch(user, ptr, len)` (a nonzero return stops the
 reading). The pause/resume form needs a thread the reactor does not
 have: `kdlith_step` returns `KDLITH_STEP_ERROR` with
-`KDLITH_ERR_UNSUPPORTED`. A JavaScript host that must not block reads
-in a worker instead. `tests/tools/kdlith-abi/wasm.mjs` reads the ABI
+`KDLITH_ERR_UNSUPPORTED`. A JavaScript host whose answers come as
+promises reads through `@kdlith/core`, which suspends the module on
+them with JavaScript Promise Integration, or replays the reading where
+the engine has none (`52_ts_package_contract.md`). `tests/tools/kdlith-abi/wasm.mjs` reads the ABI
 scenarios through the module under Node and holds its batches to the
 same goldens (`relmap run kdlith.core-wasm-abi --with wasi`).
 
@@ -234,7 +238,8 @@ release builds:
 | ------------------------------------------------------ | --------------------------------------------------- |
 | `libkdlith.so`, release, stripped                      | 6.39 MB (2.48 MB gzipped); 8.60 MB unstripped       |
 | `libkdlith.so`, size-optimised (`z`, LTO, abort)       | 3.25 MB (1.33 MB gzipped)                           |
-| `kdlith-core.wasm` (the `core-wasm` action)            | 2.42 MB (854 KB gzipped)                            |
+| `kdlith-core.wasm` (the `core-wasm` action, `3`)       | 3.63 MB (1.20 MB gzipped)                           |
+| `kdlith-core.wasm` built for size (`z`)                | 2.43 MB (856 KB gzipped)                            |
 | Loading the library (`dlopen`, symbols resolved)       | 0.25 to 0.3 ms                                      |
 | Opening a schema, first in a process                   | 5 to 6 ms (the static crate's first `load`: 5 ms)   |
 | Opening it again in the process                        | 0.03 ms (the in-memory cache)                       |

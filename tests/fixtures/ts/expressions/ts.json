@@ -1,0 +1,12 @@
+{
+  "description": "The type-expression schema read through its generated TypeScript module in every form: every type expression's TypeScript value written as the Rust crate's serde form writes it (the Go lane's golden), sites as the CLI decodes them",
+  "case": "typed",
+  "module": "expressions",
+  "dir": "codegen/gen-schema-type-expressions/inputs",
+  "entries": [
+    "data.kdl"
+  ],
+  "schema": "codegen/gen-schema-type-expressions/inputs/schema.kdl",
+  "sites": true,
+  "golden": "go/expressions/typed.golden"
+}

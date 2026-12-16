@@ -79,9 +79,11 @@ synchronous form, its callbacks the module's imports
 (`kdlith_host.request`, `kdlith_host.batch`; `48_core_abi.md`). A
 pause/resume form there would need the reading's frames kept across
 calls without a thread: asyncify-style stack switching, or a
-resumable binder. It is deferred until a JavaScript host needs to
-answer a request asynchronously; until then such a host reads in a
-worker, where blocking on its own I/O is allowed.
+resumable binder. A JavaScript host that answers asynchronously needs
+neither: `@kdlith/core` suspends the module on a promised answer with
+JavaScript Promise Integration, or replays the reading until every
+answer is at hand where the engine has none, each at the synchronous
+form's speed (`52_ts_package_contract.md`, "The host forms").
 
 ## Requests
 
@@ -132,7 +134,10 @@ five):
 The Go row was measured in a later run, in which the static crate read
 in 188 ms; typing the batches in Go costs 34 ms on its own
 (`51_go_package_contract.md`), overlapped with the binding as the
-shared crate's is.
+shared crate's is. Read through `kdlith-core.wasm` under Node, a
+TypeScript module reads the same document in 217 to 226 ms in each of
+its forms, synchronous, suspended with JSPI or replayed
+(`52_ts_package_contract.md`, "Measurements").
 
 Binding dominates every row; writing the batches costs what encoding
 costs (`47_wire_contract.md`), and typing them by position about 25 ms

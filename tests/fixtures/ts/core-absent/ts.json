@@ -1,0 +1,10 @@
+{
+  "description": "A core path naming no file: the load is refused, naming the path and the variable",
+  "case": "core",
+  "module": "bind",
+  "core": "absent",
+  "expect": {
+    "status": -1,
+    "message-contains": "KDLITH_CORE_WASM names the module"
+  }
+}

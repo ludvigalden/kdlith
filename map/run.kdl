@@ -131,7 +131,10 @@ repo kdlith {
 
     // The reading core as a WebAssembly reactor (wasm32-wasip1): libkdlith,
     // exporting kdlith-abi/1 with the host's callbacks as imports, built
-    // for size as the CLI's WASI build is. tools/libkdlith/wasm.sh copies
+    // for speed (opt-level 3): it reads the reading benchmark's 100 000
+    // records typed in 226 ms where opt-level "z" takes 356 ms, for 1.20 MB
+    // gzipped instead of 0.86 MB (52_ts_package_contract.md,
+    // "Measurements"). tools/libkdlith/wasm.sh copies
     // the module beside cargo's as kdlith-core.wasm and names the copy in
     // one JSON line of its own, captured as {capture.core-wasm.core}: the
     // file a release publishes as kdlith-core-{version}.wasm (the
@@ -143,7 +146,7 @@ repo kdlith {
             Builds libkdlith as a WebAssembly reactor (wasm32-wasip1): kdlith-core.wasm
             """
         on repo
-        env CARGO_PROFILE_RELEASE_OPT_LEVEL "z"
+        env CARGO_PROFILE_RELEASE_OPT_LEVEL "3"
         env CARGO_PROFILE_RELEASE_LTO "true"
         env CARGO_PROFILE_RELEASE_STRIP "symbols"
         env CARGO_PROFILE_RELEASE_CODEGEN_UNITS "1"
@@ -325,6 +328,38 @@ repo kdlith {
             parse rust.libtest-json path="tests/fixtures/{name}"
         }
         needs kdlith.core-wasm
+    }
+
+    // The TypeScript lane: the scenarios under tests/fixtures/ts read
+    // through the TypeScript modules kdlith generated
+    // (tests/tools/kdlith-ts/gen, kept current by
+    // codegen/gen-ts-lane-current), the runtime package @kdlith/core
+    // (pkg/es/core) and kdlith-core.wasm, as a JavaScript host reads:
+    // every form (the operating system's files, files and entries held in
+    // memory, and every host answer a promise under JSPI and under
+    // replay), records equal to the goldens the Go lane shares with the
+    // Rust static reader, sites and links the CLI's decoding of the same
+    // batches, and the refusals theirs. Node runs the TypeScript as it
+    // is (type stripping). On request, with the core's build: `relmap run
+    // kdlith.ts --with wasi`.
+    action ts kind=test tool=node.node {
+        about """
+            Reads the TypeScript lane's scenarios through generated TypeScript modules and \
+            kdlith-core.wasm
+            """
+        on repo
+        timeout "10m"
+        attach "pkg/es" "tests/tools/kdlith-ts"
+        inputs "tests/fixtures/**" "pkg/kdl/**" "pkg/es/**" "tests/tools/kdlith-ts/**"
+        label "wasi"
+        run "node" "--no-warnings" "tests/tools/kdlith-ts/main.ts" "--ts-suite" \
+                "tests/fixtures" "--ts-kdlith" "{capture.bins.kdlith}" "--ts-core" \
+                "{capture.core-wasm.core}" "-Z" "unstable-options" "--format" "json" {
+            ok 0
+            findings 1
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.bins kdlith.core-wasm
     }
 
     // The heavy tier, on request (`--with heavy`): every scenario, the

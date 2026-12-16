@@ -1,0 +1,13 @@
+{
+  "description": "Asset fields under a named source read through the generated TypeScript module in every form: each asset's location, source and digest as the Rust static reader reads them (the Go lane's golden)",
+  "case": "typed",
+  "module": "shelfasset",
+  "dir": "codegen/gen-schema-asset/inputs",
+  "entries": [
+    "docs/entry.kdl"
+  ],
+  "sources": [
+    "lib=codegen/gen-schema-asset/inputs/lib"
+  ],
+  "golden": "go/asset/typed.golden"
+}

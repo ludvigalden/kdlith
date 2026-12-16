@@ -1,0 +1,9 @@
+{
+  "description": "A schema compiled to another digest than the host expects is refused when it opens, naming both digests, and a generated module's reader refuses a schema of another digest than its types were generated against",
+  "case": "digest",
+  "module": "bind",
+  "expect": {
+    "status": 4,
+    "message-contains": "generated against"
+  }
+}

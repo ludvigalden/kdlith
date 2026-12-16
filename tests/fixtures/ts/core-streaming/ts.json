@@ -1,0 +1,11 @@
+{
+  "description": "The core compiled while it streams, from a response served as application/wasm (Core.load, as a browser fetches it), reads the shared binding schema's context scenario asynchronously to the Go lane's golden",
+  "case": "core",
+  "module": "bind",
+  "dir": "processing/bind/context",
+  "entries": [
+    "input.kdl"
+  ],
+  "core": "streaming",
+  "golden": "go/bind-context/typed.golden"
+}

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang ts --check against a module with drift reports each kind without writing, each KDLITH-GEN002, exit 1: types.ts and index.ts missing, reader.ts changed, old.ts stale (owned by the manifest, no longer generated), and the manifest itself changed, since it owns old.ts",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "ts",
+    "--out",
+    "out",
+    "--check"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

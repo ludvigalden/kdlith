@@ -54,6 +54,14 @@ of its own beside it: the runner of the Go scenarios
 (`gen/`), built by the map's `go` action with `CGO_ENABLED=0`. Neither
 is a workspace member; Cargo never sees them.
 
+The TypeScript runtime is no crate either: `pkg/es/core` is the package
+`@kdlith/core`, which loads `kdlith-core.wasm`, drives it through the
+`kdlith_host` imports and types its batches for a module `kdlith gen
+schema --lang ts` writes (`52_ts_package_contract.md`).
+`tests/tools/kdlith-ts` beside it runs the TypeScript scenarios
+(`tests/fixtures/ts`) under Node through the modules under its `gen/`,
+in the map's `ts` action.
+
 A tool that reads a schema depends on that schema's generated crate,
 which re-exports the reading, linking, and diagnostic surface it needs;
 the generated crate does not depend on `kdlith-core`, so its contract

@@ -100,6 +100,9 @@ Under `context.internal/reference/`:
   `45_json_schema_projection.md`
 - the Go runtime, how it loads the core, and what `gen schema --lang
   go` writes — `51_go_package_contract.md`
+- the TypeScript runtime `@kdlith/core`, its host forms (synchronous,
+  JSPI, replay), and what `gen schema --lang ts` writes —
+  `52_ts_package_contract.md`
 - one code per rejected construct, rendering, and the registry
   history — `50_diagnostic_registry.md`
 - contribution scope, merge, and payload resolution —

@@ -27,6 +27,7 @@ pub(crate) fn run(command: GenCommand) -> ExitStatus {
             let target = match crate::vet::definition_target(&entries, None) {
                 Ok(crate::vet::VetTarget::MetaSchema) => GenTarget::MetaSchema,
                 Ok(_) if args.lang == crate::LangArg::Go => GenTarget::GoSchema,
+                Ok(_) if args.lang == crate::LangArg::Ts => GenTarget::TsSchema,
                 Ok(_) => GenTarget::Schema,
                 Err(status) => return status,
             };
@@ -40,6 +41,13 @@ pub(crate) fn run(command: GenCommand) -> ExitStatus {
             let settings = match settings_of(&args, target) {
                 Ok(settings) => settings,
                 Err(message) => return usage::report_invalid_argument(&message),
+            };
+            let ts = codegen::TsOptions {
+                runtime: args
+                    .ts_runtime
+                    .clone()
+                    .unwrap_or_else(|| codegen::TS_RUNTIME.to_owned()),
+                bigint: args.ts_integers == Some(crate::TsIntegersArg::Bigint),
             };
             generate(
                 target,
@@ -55,6 +63,7 @@ pub(crate) fn run(command: GenCommand) -> ExitStatus {
                         args.form.kdlith_workspace,
                     ),
                     &settings,
+                    &ts,
                 ),
             )
         }
@@ -77,19 +86,36 @@ fn packaging_of(path: Option<String>, version: Option<String>, workspace: bool) 
 }
 
 /// Refuse the flags the language does not take: the Rust packaging and
-/// crate flags under --lang go, --go-package under Rust, and the
-/// meta-schema in Go.
+/// crate flags under --lang go and --lang ts, each language's own flags
+/// under the others, and the meta-schema in Go or TypeScript.
 fn lang_flags(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<(), String> {
-    if args.lang == crate::LangArg::Rust {
-        if args.go_package.is_some() {
-            return Err("--go-package applies only with --lang go".to_owned());
-        }
-        return Ok(());
+    let lang = args.lang;
+    if args.go_package.is_some() && lang != crate::LangArg::Go {
+        return Err("--go-package applies only with --lang go".to_owned());
     }
+    let ts_only = [
+        ("--ts-runtime", args.ts_runtime.is_some()),
+        ("--ts-integers", args.ts_integers.is_some()),
+    ];
+    if lang != crate::LangArg::Ts
+        && let Some((flag, _)) = ts_only.iter().find(|(_, given)| *given)
+    {
+        return Err(format!("{flag} applies only with --lang ts"));
+    }
+    let (name, takes) = match lang {
+        crate::LangArg::Rust => return Ok(()),
+        crate::LangArg::Go => ("go", "--go-package and --out"),
+        crate::LangArg::Ts => ("ts", "--ts-runtime, --ts-integers and --out"),
+    };
     if target == GenTarget::MetaSchema {
-        return Err(
-            "--lang go generates a schema's reader; the meta-schema generates only Rust".to_owned(),
-        );
+        return Err(format!(
+            "--lang {name} generates a schema's reader; the meta-schema generates only Rust"
+        ));
+    }
+    if let Some(runtime) = &args.ts_runtime
+        && runtime.trim().is_empty()
+    {
+        return Err("--ts-runtime names no module specifier".to_owned());
     }
     let form = &args.form;
     let rust_only = [
@@ -105,7 +131,7 @@ fn lang_flags(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<(), Stri
     ];
     match rust_only.iter().find(|(_, given)| *given) {
         Some((flag, _)) => Err(format!(
-            "{flag} applies to a Rust crate; --lang go takes --go-package and --out"
+            "{flag} applies to a Rust crate; --lang {name} takes {takes}"
         )),
         None => Ok(()),
     }
@@ -314,6 +340,10 @@ pub enum GenTarget {
     /// A schema definition read from Go: the generated package embeds the
     /// schema and reads through the core with the Go runtime package.
     GoSchema,
+    /// A schema definition read from TypeScript: the generated module
+    /// embeds the schema and reads through the core built as WebAssembly
+    /// with the `@kdlith/core` runtime package.
+    TsSchema,
 }
 
 /// What a generation run does with the generated tree.
@@ -340,7 +370,7 @@ pub enum GenMode {
 /// schema's own import locations resolve under `options`; a meta-schema's
 /// imports are literal locations, so it takes none. The definition
 /// loads under `extensions`, and the manifest names the kdlith crates by
-/// `packaging`.
+/// `packaging`; a TypeScript module is generated with `ts`.
 pub fn generate(
     target: GenTarget,
     entries: &[&Path],
@@ -348,7 +378,7 @@ pub fn generate(
     mode: GenMode,
     options: ReadOptions,
     extensions: &Extensions,
-    (packaging, settings): (Packaging, &Settings),
+    (packaging, settings, ts): (Packaging, &Settings, &codegen::TsOptions),
 ) -> ExitStatus {
     // One verb generates both forms.
     let form = "schema";
@@ -361,6 +391,9 @@ pub fn generate(
         ),
         GenTarget::GoSchema => {
             codegen::generate_schema_go(entries, extensions, crate_name, options, settings)
+        }
+        GenTarget::TsSchema => {
+            codegen::generate_schema_ts(entries, extensions, options, settings, ts)
         }
     };
     let tree = match tree {

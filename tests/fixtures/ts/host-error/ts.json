@@ -1,0 +1,13 @@
+{
+  "description": "A host whose files all fail, at once and as promises: the entry cannot be read, and the reading reports it as an error diagnostic naming the host's reason",
+  "case": "host-error",
+  "module": "bind",
+  "dir": "processing/bind/stream",
+  "entries": [
+    "input.kdl"
+  ],
+  "expect": {
+    "failed": true,
+    "diagnostic-contains": "the host refuses to read"
+  }
+}

@@ -123,6 +123,7 @@ pub(crate) fn manifest_text<'a>(
     let unit = match provenance.language {
         Language::Rust => "crate",
         Language::Go => "package",
+        Language::Ts => "module",
     };
     let mut lines = vec![
         format!("{GENERATOR_LINE}{}", quoted(crate::GENERATOR_VERSION)),
@@ -140,6 +141,7 @@ pub(crate) fn manifest_text<'a>(
     match provenance.language {
         Language::Rust => lines.push(format!("{PROVENANCE}packaging {packaging}")),
         Language::Go => lines.push(format!("{PROVENANCE}language go")),
+        Language::Ts => lines.push(format!("{PROVENANCE}language ts")),
     }
     for (namespace, version, digest, definition) in provenance.uses {
         lines.push(format!(

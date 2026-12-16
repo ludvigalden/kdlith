@@ -1,0 +1,6 @@
+plan: schema module parts-kdl -> out (5 owned files, dry run)
+  index.ts
+  kdlith-manifest
+  reader.ts
+  schema.ts
+  types.ts
