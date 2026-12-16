@@ -1,0 +1,10 @@
+{
+  "description": "The entries scenario under the gc case's moving stack and running collector: a schema of several entry documents and imports, its arrays of names and texts handed to the core through the open's options, opened and read in every form, each reading equal to the entries scenario's golden",
+  "case": "gc",
+  "package": "entries",
+  "dir": "abi/schema-entries",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/entries/typed.golden"
+}

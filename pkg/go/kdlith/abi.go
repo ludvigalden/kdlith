@@ -18,8 +18,10 @@ const CallbacksVersion = 1
 // (LP64: Linux and macOS on amd64 and arm64): every member is a uint32,
 // a uint64, a pointer or a size_t, so Go's layout rules give the same
 // offsets and sizes as C's, which the sizes below pin. Pointers are
-// unsafe.Pointer so the Go collector keeps what they point at alive
-// while the structure is.
+// unsafe.Pointer, and every structure handed to the core is pinned for
+// the call with a runtime.Pinner, with the Go memory it points at: a
+// goroutine's stack moves when it grows or shrinks, so memory the core
+// reaches through a structure must be on the heap, where nothing moves.
 //
 // No structure is ever passed by value: every function of kdlith.h takes
 // pointers, so purego's rules on struct arguments do not apply.
@@ -100,36 +102,43 @@ var (
 	_ [unsafe.Offsetof(cReadOptions{}.root) - 40]byte
 )
 
-// strOf is s as a kdlith_str; the string's bytes stay the caller's.
-func strOf(s string) cStr {
+// strOf is s as a kdlith_str, its bytes pinned by pin; the string's
+// bytes stay the caller's.
+func strOf(pin *runtime.Pinner, s string) cStr {
 	if len(s) == 0 {
 		return cStr{}
 	}
-	return cStr{ptr: unsafe.Pointer(unsafe.StringData(s)), len: uintptr(len(s))}
+	data := unsafe.StringData(s)
+	pin.Pin(data)
+	return cStr{ptr: unsafe.Pointer(data), len: uintptr(len(s))}
 }
 
-// strsOf is a kdlith_str array, nil when empty.
-func strsOf(list []string) ([]cStr, unsafe.Pointer) {
+// strsOf is a kdlith_str array, pinned by pin with every string's bytes;
+// nil when empty.
+func strsOf(pin *runtime.Pinner, list []string) (unsafe.Pointer, uintptr) {
 	if len(list) == 0 {
-		return nil, nil
+		return nil, 0
 	}
 	out := make([]cStr, len(list))
 	for i, s := range list {
-		out[i] = strOf(s)
+		out[i] = strOf(pin, s)
 	}
-	return out, unsafe.Pointer(&out[0])
+	pin.Pin(&out[0])
+	return unsafe.Pointer(&out[0]), uintptr(len(out))
 }
 
-// pairsOf is a kdlith_pair array, nil when empty.
-func pairsOf(names, values []string) ([]cPair, unsafe.Pointer) {
+// pairsOf is a kdlith_pair array, pinned by pin with every string's
+// bytes; nil when empty.
+func pairsOf(pin *runtime.Pinner, names, values []string) (unsafe.Pointer, uintptr) {
 	if len(names) == 0 {
-		return nil, nil
+		return nil, 0
 	}
 	out := make([]cPair, len(names))
 	for i := range names {
-		out[i] = cPair{name: strOf(names[i]), value: strOf(values[i])}
+		out[i] = cPair{name: strOf(pin, names[i]), value: strOf(pin, values[i])}
 	}
-	return out, unsafe.Pointer(&out[0])
+	pin.Pin(&out[0])
+	return unsafe.Pointer(&out[0]), uintptr(len(out))
 }
 
 // api is every function of kdlith.h this package calls, by address.
@@ -183,10 +192,18 @@ func resolve(handle uintptr) (api, error) {
 	return a, nil
 }
 
-// call runs one function of the core. Every pointer argument is an
-// unsafe.Pointer converted to uintptr in the call expression itself, so
-// SyscallN's go:uintptrescapes keeps what it points at alive and in
-// place for the call.
+// call runs one function of the core. Every pointer argument must be an
+// unsafe.Pointer converted to uintptr in the argument list of the call
+// to call itself, never in a helper: the uintptrescapes directive below
+// then moves what it points at to the heap and keeps it alive for the
+// call. The same directive on SyscallN covers only the conversions in
+// its own argument list, none of which are pointers here; without this
+// one, a pointer into the caller's stack went stale when the stack moved
+// before the core wrote through it. Memory the core reaches through a
+// structure is pinned instead, with a runtime.Pinner held across the
+// call.
+//
+//go:uintptrescapes
 func call(fn uintptr, args ...uintptr) uintptr {
 	r, _, _ := purego.SyscallN(fn, args...)
 	return r

@@ -75,51 +75,42 @@ func (h *schemaHandle) free() {
 // OpenSchema compiles a schema under the canonical meta-schema, or takes
 // it from the core's cache, and reads its layout.
 func (c *Core) OpenSchema(source SchemaSource) (*Schema, error) {
+	// The options, and the Go memory they point at, are pinned for the
+	// call: the core reads them through pointers.
+	var pin runtime.Pinner
+	defer pin.Unpin()
 	importNames := make([]string, len(source.Imports))
 	importTexts := make([]string, len(source.Imports))
 	for i, doc := range source.Imports {
 		importNames[i], importTexts[i] = doc.Name, doc.Text
 	}
-	imports, importsPtr := pairsOf(importNames, importTexts)
-	handlers, handlersPtr := strsOf(source.Handlers)
-	entries, entriesPtr := strsOf(source.Entries)
 	sourceNames := make([]string, len(source.Sources))
 	sourceDirs := make([]string, len(source.Sources))
 	for i, named := range source.Sources {
 		sourceNames[i], sourceDirs[i] = named.Name, named.Dir
 	}
-	sources, sourcesPtr := pairsOf(sourceNames, sourceDirs)
 	options := &cSchemaOptions{
-		abi:        ABIVersion,
-		size:       sizeSchemaOptions,
-		name:       strOf(source.Name),
-		text:       strOf(source.Text),
-		imports:    importsPtr,
-		importsLen: uintptr(len(imports)),
-		path:       strOf(source.Path),
-		digest:     source.Digest,
-		handlers:   handlersPtr,
-		handlerLen: uintptr(len(handlers)),
-		resolver:   strOf(source.Resolver),
-		cacheDir:   strOf(source.CacheDir),
-		entries:    entriesPtr,
-		entriesLen: uintptr(len(entries)),
-		sources:    sourcesPtr,
-		sourcesLen: uintptr(len(sources)),
+		abi:      ABIVersion,
+		size:     sizeSchemaOptions,
+		name:     strOf(&pin, source.Name),
+		text:     strOf(&pin, source.Text),
+		path:     strOf(&pin, source.Path),
+		digest:   source.Digest,
+		resolver: strOf(&pin, source.Resolver),
+		cacheDir: strOf(&pin, source.CacheDir),
 	}
+	options.imports, options.importsLen = pairsOf(&pin, importNames, importTexts)
+	options.handlers, options.handlerLen = strsOf(&pin, source.Handlers)
+	options.entries, options.entriesLen = strsOf(&pin, source.Entries)
+	options.sources, options.sourcesLen = pairsOf(&pin, sourceNames, sourceDirs)
 	if source.CheckDigest {
 		options.flags = 1
 	}
+	pin.Pin(options)
 	var handle uintptr
 	err := c.checked(func() int32 {
 		return int32(call(c.api.schemaOpen, uintptr(unsafe.Pointer(options)), uintptr(unsafe.Pointer(&handle))))
 	})
-	runtime.KeepAlive(options)
-	runtime.KeepAlive(source)
-	runtime.KeepAlive(imports)
-	runtime.KeepAlive(handlers)
-	runtime.KeepAlive(entries)
-	runtime.KeepAlive(sources)
 	if err != nil {
 		return nil, err
 	}

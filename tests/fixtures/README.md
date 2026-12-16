@@ -354,6 +354,12 @@ the other cases pin the refusals: another digest (`digest`), the core's
 lookup (`core-path`, `core-missing`, `core-absent`) and another ABI
 version (`core-abi`, a stub library the lane compiles with `zig cc`), a
 host's file error (`host-error`) and a handler's (`handler-error`).
+A `gc` case reads a typed scenario's entries a few hundred times, each
+round from a fresh goroutine driven deeper into its stack, while the
+collector runs without pause and each host request is served after a
+collection and from deeper still, so the stack moves around and between
+the calls into the core; every reading must equal the scenario's golden
+(`gc-handler`, `gc-entries`, `gc-asset`).
 `KDLITH_GO_BLESS=1` rewrites the goldens from the first form. The lane is
 `relmap run kdlith.go`; `codegen/gen-go-oracle` (heavy) reads the same
 documents through each schema's static Rust crate and requires the same

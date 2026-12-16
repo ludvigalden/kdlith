@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,9 +18,11 @@ import (
 type scenario struct {
 	Description string `json:"description"`
 	// Case is typed (records compared with a golden in every form),
-	// collect (references resolved across the reading), values (absent
-	// computed defaults answered by the host), digest, core, host-error
-	// or handler-error.
+	// gc (the typed case read again and again while the collector runs
+	// and the stack moves around every call into the core), collect
+	// (references resolved across the reading), values (absent computed
+	// defaults answered by the host), digest, core, host-error or
+	// handler-error.
 	Case    string `json:"case"`
 	Package string `json:"package"`
 	// Dir is the directory, under the suite, the entries are named from
@@ -69,6 +72,8 @@ type run struct {
 	options kdlith.ReadOptions
 	host    *kdlith.Host
 	form    string
+	// wrapFS wraps the host-fs form's fs.FS, when set.
+	wrapFS func(fs.FS) fs.FS
 	// blessed is set once the golden is written, so the forms after the
 	// first are judged against it.
 	blessed bool
@@ -161,6 +166,8 @@ func (r *run) dispatch() error {
 	switch r.Case {
 	case "typed":
 		return r.typedCase()
+	case "gc":
+		return r.gcCase()
 	case "collect":
 		return r.collectCase()
 	case "values":

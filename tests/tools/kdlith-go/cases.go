@@ -50,6 +50,9 @@ func readTyped[T any](typed *kdlith.TypedReader[T], r *run) (*outcome, error) {
 		// is named by its path in the FS.
 		options.HostFS = true
 		host.FS = os.DirFS(".")
+		if r.wrapFS != nil {
+			host.FS = r.wrapFS(host.FS)
+		}
 		cwd, err := os.Getwd()
 		if err != nil {
 			return nil, err
