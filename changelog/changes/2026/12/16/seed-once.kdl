@@ -1,0 +1,12 @@
+change seed-once {
+    summary "The canonical meta-schema compiles once per process"
+    category performance
+    impact internal
+    touches "pkg/rs/engine"
+    commit "4394d764eafbc0dbba0e7e68264b961911e76616"
+    detail """
+        A process that loads several schemas, through a generated crate's load or the \
+        CLI, compiles the canonical meta-schema the first time and then reuses it, so \
+        each later load spends about half what it did on its meta-schema.
+        """
+}

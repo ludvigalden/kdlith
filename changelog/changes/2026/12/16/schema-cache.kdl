@@ -1,0 +1,22 @@
+change schema-cache {
+    summary "Compiled schemas can be cached in memory and on disk"
+    category added
+    impact public
+    touches "pkg/rs/cli" "pkg/rs/core" "pkg/rs/engine" "pkg/rs/runtime"
+    commit "f3b069f188f8102f4f20922e6951e05c36b64eba"
+    commit "56dcd1a9f8b1a1263e4b2ddedc6d5e618b10e32f"
+    commit "46b360dd2ac29fe0d936c8a0d600b51143458470"
+    detail """
+        The new kdlith-core crate is the one dependency a reading host needs: it \
+        re-exports the parser, model, runtime, engine and definition loaders, and adds \
+        SchemaCache, which keeps compiled definitions in process memory and, with \
+        with_dir, on disk under a directory per build. Every file a load read is \
+        checked again before an entry is used, so a changed schema, a damaged entry or \
+        one another build wrote is recompiled and replaced, never read; a failed load \
+        is not cached. The CLI uses it when KDLITH_SCHEMA_CACHE names a directory, \
+        with the same output, and KDLITH_SCHEMA_CACHE_TRACE prints where each \
+        definition came from. Read from disk, the canonical meta-schema loads in under \
+        a third of the time it takes to compile, and a nineteen-document schema in a \
+        fourteenth.
+        """
+}
