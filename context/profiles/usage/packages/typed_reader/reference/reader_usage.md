@@ -137,6 +137,20 @@ source and a directory serve it alike and it stays inside its source;
 a directory asset, and an asset another reading resolved, are refused
 with an `OpenError`.
 
+## Reading a wire
+
+A reading's items can cross a process boundary as `kdlith-wire/1`
+batches (`kdlith vet data --format wire` writes them). With the
+engine's `typed-wire` feature on (`kdlith-engine = { features =
+["typed-wire"] }` beside the generated crate), `reader.decode_wire(bytes,
+&mut |record| …)` decodes one batch into the crate's typed values by
+position: each record carries its node, type name, identity, span,
+site and parent, and `value` is the typed record or the diagnostic
+that decoding it gave. A batch written under another schema digest is
+refused before any item is decoded. Items of kinds the reader does
+not decode are passed over. Without the feature none of the wire
+decoders are compiled, and the in-process reading is unchanged.
+
 ## Re-exports
 
 The generated crate re-exports everything a tool needs

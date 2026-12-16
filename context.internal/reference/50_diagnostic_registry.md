@@ -128,6 +128,11 @@ print as rejected-definition records, like the other extern refusals.
 `EXP004` joins with `export schema`: a generic declaration named as the
 type to project, which has no JSON Schema until an instantiation fixes
 its parameters. An unknown `--type` reuses `SCH001`, whose trigger now covers it (its printed correction is unchanged).
+The `WIR` area joins with `kdlith-wire/1` (`47_wire_contract.md`):
+`WIR001` bytes that are not whole batches (a wrong magic or version, a
+length past the end, an item that does not decode) and `WIR002` a
+batch written under another definition's digest, refused before any of
+its items. `--include` without `--format wire` reuses `CLI001`.
 The `RAW` area joins with raw subtrees:
 `RAW001` (a raw-bound declaration that also binds or constrains its
 children), `RAW002` (a raw binding naming no use), `RAW003` (a used

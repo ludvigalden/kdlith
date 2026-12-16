@@ -61,6 +61,33 @@ scope-less partition under `local`, and only the partitions of scope
 `KDLITH-CLI001`); a record is found under each, and the scope never
 gates the exit.
 
+## The wire: vet data --format wire, inspect wire
+
+`vet data --format wire` writes the item stream as `kdlith-wire/1`
+batches instead of JSON lines: binary, each batch a 24-byte header
+(the magic `KDLW`, the version, flags, the item count, the body
+length, and the schema's digest) and its items, with nodes, types,
+fields, enum members and union variants by index. It is what the Go
+and TypeScript readers decode, and their golden tests read it.
+`--include sites|origins|links` (repeatable) adds each value's site,
+each field's origins, or the reading's links after its items;
+`--include` without `--format wire` is `KDLITH-CLI001`. Diagnostics
+and the exit are `vet data`'s.
+
+`inspect wire --schema SCHEMA [FILE]` reads batches (from `FILE`, or
+standard input when it is absent or `-`) under the schema they were
+written for and prints each item as the JSON line `vet data` prints,
+names restored, a record's `sites` and the `link` items when the
+batches carry them. An item of a kind it does not know is skipped and
+counted on stderr. Bytes that are not whole batches are
+`KDLITH-WIR001`; a batch written under another schema's digest is
+`KDLITH-WIR002`, refused before any of its items.
+
+```sh
+kdlith vet data --schema shop.kdl --format wire orders.kdl > orders.wire
+kdlith inspect wire --schema shop.kdl orders.wire
+```
+
 ## export schema
 
 `kdlith export schema --schema SCHEMA --type NAME [--format json-schema]`

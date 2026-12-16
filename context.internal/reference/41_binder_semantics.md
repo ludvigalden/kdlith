@@ -104,6 +104,11 @@ root of an imported document. The parent is always in the same
 source, has a lower index, and is emitted later in the stream;
 readers may rely on this order and linkage. `parent` is not part of
 an item's serialized form; the typed reader carries it unchanged.
+Each also carries, as `decl`, the position of the node declaration
+that bound it among the definition's node bindings: the node index
+`kdlith-wire/1` writes (`47_wire_contract.md`), so the writer looks
+no node up by name. An item restored from a snapshot or cache carries
+none.
 
 Literals a definition writes (fallbacks, documented defaults, and
 `set` values) are decoded against their types when the definition
