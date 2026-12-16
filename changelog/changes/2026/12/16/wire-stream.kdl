@@ -1,0 +1,22 @@
+change wire-stream {
+    summary "Readings can be written and read as kdlith-wire/1 batches"
+    category added
+    impact public
+    touches "pkg/rs/cli" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/model"
+    commit "a8428bb188b7cc0df28ad8d7f248889a2607d2ce"
+    commit "50f9c6b0eb0be234144b2286961f8742c2066243"
+    detail """
+        kdlith vet data --format wire writes a reading's items as kdlith-wire/1: \
+        batches of about 64 KiB, each pinned by the schema's digest, in which nodes, \
+        types, fields, enum members and union variants travel as indices the compiled \
+        definition fixes. --include sites, origins and links add what a reader asks \
+        for. kdlith inspect wire decodes batches back into the JSON lines vet data \
+        prints, passing over item kinds it does not know; KDLITH-WIR001 refuses bytes \
+        that are not whole batches and KDLITH-WIR002 a batch of another schema. The \
+        engine's kdlith_engine::wire module is the writer and reader, and with its \
+        typed-wire feature a generated crate's TypedReader::decode_wire decodes a \
+        batch into the crate's types by position; without the feature a generated \
+        crate is unchanged. For 100,000 records the wire is 1.5 times the source and \
+        encodes in about 26 ms, where the JSON stream is 10.9 times the source.
+        """
+}

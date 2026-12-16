@@ -1,0 +1,12 @@
+change schema-kdl-comment {
+    summary "The schema-kdl crate equals the generator's output again"
+    category fixed
+    impact internal
+    touches "pkg/rs/schema-kdl"
+    commit "bd99c0153cae6d31b1a3f08fef0ec470a1bebb93"
+    detail """
+        The committed documents_kdl.rs wrapped the also-target field's comment \
+        differently from what kdlith gen schema writes, so regenerating the crate \
+        showed a diff. The comment is now wrapped as the generator wraps it.
+        """
+}
