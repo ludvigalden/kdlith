@@ -1,0 +1,21 @@
+change shared-backend {
+    summary """
+        gen schema --backend shared makes crates that load libkdlith at run time
+        """
+    category added
+    impact public
+    touches "input:fixtures" "pkg/rs/cli" "pkg/rs/codegen"
+    commit "744760c4ee5a7ac1fe156d5b1eb520f3ba073437"
+    detail """
+        A crate generated with --backend shared links no engine: it depends on \
+        kdlith-shared alone, embeds the schema's texts and digest, and reads through \
+        libkdlith, found through KDLITH_CORE, beside the executable, or by the \
+        platform loader, typing the core's batches by position with the same generated \
+        types the static backend reads. A minimal consumer is 0.72 MB stripped instead \
+        of 5.4 MB and builds from clean in 6 s instead of 34 s; reading 100,000 \
+        records takes 215 ms where the static crate takes 185 ms. The static backend \
+        stays the default, and existing crates are unchanged. The meta-schema, a \
+        schema that uses another, a document from a named source and more than one \
+        entry document are refused for the shared backend.
+        """
+}
