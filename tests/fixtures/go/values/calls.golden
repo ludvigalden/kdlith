@@ -1,0 +1,5 @@
+call source=inputs/data.kdl site=2:1 node=service field=region type=String secret=false stage=prod dependencies=["env.region"] providers=[]
+call source=inputs/data.kdl site=2:1 node=service field=token type=String secret=true stage=prod dependencies=["vault"] providers=["vault ttl=300 argc=3 argv=[\"sh\", \"-c\", \"touch provider-executed\"]"]
+call source=inputs/data.kdl site=3:1 node=service field=token type=String secret=true stage=prod dependencies=["vault"] providers=["vault ttl=300 argc=3 argv=[\"sh\", \"-c\", \"touch provider-executed\"]"]
+record service Service {"name":"api","region":"us-east","token":"[redacted]"}
+record service Service {"name":"web","region":"eu-north","token":"[redacted]"}

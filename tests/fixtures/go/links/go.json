@@ -1,0 +1,11 @@
+{
+  "description": "The catalog read whole through its generated Go package with links: every reference a record holds resolved against the reading's links (a declaration, one declared later, one declared twice, one not declared), the links themselves as kdlith inspect wire decodes them, and the reading's diagnostics",
+  "case": "collect",
+  "package": "catalog",
+  "dir": "codegen/gen-schema-ref-import/inputs",
+  "entries": [
+    "data.kdl"
+  ],
+  "schema": "schemas/vet/catalog/schema.kdl",
+  "golden": "go/links/resolved.golden"
+}

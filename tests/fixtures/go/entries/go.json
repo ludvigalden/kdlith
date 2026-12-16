@@ -1,0 +1,10 @@
+{
+  "description": "A schema of two entry documents, a file one imports and a named source's document, embedded in the generated Go package and opened from its texts: it compiles to the digest vet schema prints for the same entries and reads the scenario's data in every form",
+  "case": "typed",
+  "package": "entries",
+  "dir": "abi/schema-entries",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/entries/typed.golden"
+}

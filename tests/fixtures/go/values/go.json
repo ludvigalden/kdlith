@@ -1,0 +1,11 @@
+{
+  "description": "Absent computed defaults answered by a Go value function on the host from a key=value file, keyed by the incoming stage slot and the default's one dependency: each call logged in the form the Rust resolver exercise pins (source, site, node, field, type, sensitivity, stage, dependencies, the provider's command as unexecuted data), then the records",
+  "case": "values",
+  "package": "vault",
+  "dir": "codegen/gen-schema-resolver",
+  "entries": [
+    "inputs/data.kdl"
+  ],
+  "values": "inputs/values.txt",
+  "golden": "go/values/calls.golden"
+}

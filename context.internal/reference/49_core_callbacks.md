@@ -127,6 +127,12 @@ five):
 | libkdlith, batches only, pause/resume                     | 185 ms    |
 | Shared crate, typed, pause/resume (`TypedReader::read`)   | 179 ms    |
 | Shared crate, typed, synchronous (`Form::Synchronous`)    | 204 ms    |
+| Go package, typed, pause/resume (`TypedReader.Read`)      | 183 ms    |
+
+The Go row was measured in a later run, in which the static crate read
+in 188 ms; typing the batches in Go costs 34 ms on its own
+(`51_go_package_contract.md`), overlapped with the binding as the
+shared crate's is.
 
 Binding dominates every row; writing the batches costs what encoding
 costs (`47_wire_contract.md`), and typing them by position about 25 ms

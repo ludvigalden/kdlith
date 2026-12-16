@@ -1,0 +1,2 @@
+record doc Doc {"spec":{"location":"$lib/specs/api.yaml","source":"lib"}}
+record tree Tree {"folder":{"location":"$lib/specs","source":"lib","digest":"sha256:9fd4038772602a20caf5a4c3005ed038e31d696f9e4cc4e907561b4eae0d0bb6"}}

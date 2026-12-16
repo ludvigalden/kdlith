@@ -1,0 +1,5 @@
+plan: schema package parts -> out (4 owned files, dry run)
+  kdlith-manifest
+  reader.go
+  schema.go
+  types.go

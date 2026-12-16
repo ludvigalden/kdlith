@@ -1,0 +1,12 @@
+{
+  "description": "Type expressions beyond plain names (an Integer, a Decimal, nullable and optional nullable fields, inline unions, a declared map, a map keyed by a declared reference type, a string-keyed map, a codec) read through the generated Go package in every form, records as the Rust static reader reads them and sites as the CLI decodes them",
+  "case": "typed",
+  "package": "expressions",
+  "dir": "codegen/gen-schema-type-expressions/inputs",
+  "entries": [
+    "data.kdl"
+  ],
+  "schema": "codegen/gen-schema-type-expressions/inputs/schema.kdl",
+  "sites": true,
+  "golden": "go/expressions/typed.golden"
+}

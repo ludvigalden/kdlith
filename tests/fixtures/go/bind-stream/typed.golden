@@ -1,0 +1,3 @@
+declaration group Group {"name":"shelf","labels":{"a":{"text":"First"},"b":{"text":"Second"}}}
+record item Item {"id":"one","kind":"book","locale":"en-gb","title":"Dune","tags":["x","y"],"group":"shelf","code":"AB12","copies":2,"media":[{"image":{"src":"cover.png"}},{"video":{"src":"trailer.mp4","seconds":90}}]}
+declaration group Group {"name":"imported","labels":{"i":{"text":"Imported"}}}

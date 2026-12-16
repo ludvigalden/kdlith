@@ -1,0 +1,22 @@
+{
+  "binary": "kdlith",
+  "description": "--go-package without --lang go is a usage error: the default language, Rust, names a crate",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--go-package",
+    "parts",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]: --go-package applies only with --lang go\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

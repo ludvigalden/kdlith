@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang go --check against a package with drift reports each kind without writing, each KDLITH-GEN002, exit 1: types.go missing, reader.go changed, old.go stale (owned by the manifest, no longer generated), and the manifest itself changed, since it owns old.go",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "go",
+    "--out",
+    "out",
+    "--check"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

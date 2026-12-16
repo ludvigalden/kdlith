@@ -1,0 +1,8 @@
+error[KDLITH-GEN002]: kdlith-manifest is changed
+  help: Re-run generation without --check
+error[KDLITH-GEN002]: reader.go is changed
+  help: Re-run generation without --check
+error[KDLITH-GEN002]: types.go is missing
+  help: Re-run generation without --check
+error[KDLITH-GEN002]: old.go is stale
+  help: Re-run generation without --check

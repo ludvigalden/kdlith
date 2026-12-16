@@ -168,6 +168,13 @@ must speak `kdlith-abi/1`. `codegen/gen-schema-shared` builds a shared
 and a static crate of one schema side by side and requires the same
 records, declarations and diagnostic codes from both.
 
+`gen schema --lang go` writes the same reading in Go: a package of the
+schema's types, typed by position from the same batches through the Go
+runtime `github.com/ludvigalden/kdlith/pkg/go`, with the schema
+embedded and its digest checked as here. Its names, types, reader and
+refusals are in `51_go_package_contract.md`; every flag that shapes a
+crate is a usage error under it.
+
 ## Manifest, packaging, and the embedded seed
 
 A writing run records every owned path in `DIR/kdlith-manifest` and

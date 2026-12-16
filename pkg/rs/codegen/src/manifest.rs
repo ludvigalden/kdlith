@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_diagnostic::registry::{lookup, render};
 
-use crate::Packaging;
 use crate::emit::GeneratedTree;
+use crate::{Language, Packaging};
 
 /// The output manifest's file name, directly under the output root.
 pub const MANIFEST_NAME: &str = "kdlith-manifest";
@@ -94,6 +94,9 @@ pub(crate) struct Provenance<'a> {
     /// written, the digest of its tree, and the digest of the definition
     /// it resolves to.
     pub(crate) uses: &'a [(String, String, String, String)],
+    /// The language the tree is written in: a Go package records its
+    /// package and language, and names no packaging.
+    pub(crate) language: Language,
 }
 
 /// The manifest text: the marker, the header comments, the provenance
@@ -117,10 +120,14 @@ pub(crate) fn manifest_text<'a>(
         Packaging::Registry(_) => "registry",
         Packaging::Workspace => "workspace",
     };
+    let unit = match provenance.language {
+        Language::Rust => "crate",
+        Language::Go => "package",
+    };
     let mut lines = vec![
         format!("{GENERATOR_LINE}{}", quoted(crate::GENERATOR_VERSION)),
         format!("{PROVENANCE}form {}", provenance.form),
-        format!("{PROVENANCE}crate {}", provenance.crate_name),
+        format!("{PROVENANCE}{unit} {}", provenance.crate_name),
         format!(
             "{PROVENANCE}definition {} version={}",
             quoted(provenance.definition),
@@ -130,7 +137,10 @@ pub(crate) fn manifest_text<'a>(
     if let Some(digest) = provenance.digest {
         lines.push(format!("{DIGEST_LINE}{}", quoted(digest)));
     }
-    lines.push(format!("{PROVENANCE}packaging {packaging}"));
+    match provenance.language {
+        Language::Rust => lines.push(format!("{PROVENANCE}packaging {packaging}")),
+        Language::Go => lines.push(format!("{PROVENANCE}language go")),
+    }
     for (namespace, version, digest, definition) in provenance.uses {
         lines.push(format!(
             "{PROVENANCE}{}",
@@ -283,7 +293,7 @@ pub fn write(tree: &GeneratedTree, out: &Path) -> Result<(), WriteError> {
     if !refusals.is_empty() {
         return Err(WriteError::Refused(refusals));
     }
-    if tree.packaging == Packaging::Sibling {
+    if tree.packaging == Packaging::Sibling && tree.language == Language::Rust {
         // The manifest writes `../<dir>` path dependencies, resolved
         // lexically against the output crate's parent so an `out` that
         // does not exist yet still checks the layout it will land in.

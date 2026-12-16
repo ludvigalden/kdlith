@@ -1,0 +1,24 @@
+{
+  "binary": "kdlith",
+  "description": "A --go-package that is no valid Go package name (an upper-case letter here; a Go keyword alike) is refused, naming the rule, and nothing is written",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "go",
+    "--go-package",
+    "Parts",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "kdlith: gen schema: `Parts` is not a valid Go package name: lowercase letters and digits, starting with a letter, and not a Go keyword\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

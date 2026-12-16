@@ -1,0 +1,5 @@
+record item Item {"id":"one","kind":"book","locale":"en-gb","region":"se","tags":[],"copies":1,"media":[]}
+record item Item {"id":"two","kind":"book","locale":"fr-fr","region":"se","tags":[],"copies":1,"media":[]}
+record item Item {"id":"three","kind":"book","locale":"de","region":"se","tags":[],"copies":1,"media":[]}
+record stamp stamp {"at":"en-gb"}
+record item Item {"id":"four","kind":"film","locale":"en","tags":[],"copies":1,"media":[]}

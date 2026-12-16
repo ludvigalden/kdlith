@@ -1,0 +1,148 @@
+# Go packages
+
+`kdlith gen schema --lang go` writes a Go package that reads documents
+under one schema. It links no engine: it embeds the schema, loads
+libkdlith (the reading core kdlith ships beside its binary) at run
+time, and types the core's batches into the schema's Go types by
+position. It builds with `CGO_ENABLED=0`.
+
+## Generating
+
+```sh
+kdlith gen schema --lang go --go-package shelf --out internal/shelf schema/shelf.kdl
+```
+
+The package is named by `--go-package` (lowercase letters and digits, a
+letter first, no Go keyword), else by the schema's name lowercased.
+`--out` receives `types.go`, `reader.go`, `schema.go` and
+`kdlith-manifest`; `--dry-run`, `--check` (drift is `KDLITH-GEN002`,
+exit 1) and the refusal to overwrite a file the manifest does not own
+(`KDLITH-GEN001`) work as for a Rust crate, and so do `--root`,
+`--source NAME=DIR` (a document read from a named source is embedded
+as `$NAME/PATH`) and `--handler`. The crate flags (`--crate`,
+`--backend`, `--kdlith-*`, `--crate-version`, `--record-digest`,
+`--extern`, `--extern-path`) are usage errors with `--lang go`. The
+meta-schema and a schema with a `use` are refused.
+
+The package imports the runtime module
+`github.com/ludvigalden/kdlith/pkg/go` (package `kdlith`), which
+depends on `github.com/ebitengine/purego` alone:
+
+```text
+require github.com/ludvigalden/kdlith/pkg/go v0.0.0-…
+replace github.com/ludvigalden/kdlith/pkg/go => ../kdlith/pkg/go
+```
+
+A module beside a kdlith checkout replaces it with the checkout; one
+that is not requires a pseudo-version of the repository's commit (or
+a `pkg/go/vX.Y.Z` tag). Run `go mod tidy` after the first generation.
+Generate with the kdlith whose libkdlith the program will load: the
+package opens its schema only in a core that compiles it to the digest
+it was generated against.
+
+## The core
+
+`kdlith.Load()` finds the core once per process:
+
+1. the file `KDLITH_CORE` names, and nothing else when it is set;
+2. the path `kdlith core path` prints, for the `kdlith` on `PATH`
+   (a release archive carries `libkdlith.so` or `libkdlith.dylib`
+   beside the binary);
+3. otherwise it fails (`kdlith.StatusLoad`) and says both ways to get
+   one. In a relmap repository, pinning kdlith (`configure kdl.kdlith
+   { pin "X.Y.Z" }`) has relmap install the binary and the library
+   together.
+
+A library that does not speak `kdlith-abi/1` is refused
+(`kdlith.StatusABI`) before anything else is called. Linux and macOS
+load it; other platforms build and fail at the load. `kdlith.Open(path)`
+loads a given file.
+
+## Reading
+
+```go
+schema, err := shelf.OpenSchema()
+if err != nil {
+	return err
+}
+reader, err := shelf.NewReader(schema)
+if err != nil {
+	return err
+}
+failed, err := reader.Read([]string{"library.kdl"}, func(item kdlith.Item[shelf.Item]) error {
+	switch {
+	case item.Record != nil:
+		if item.Record.Err != nil {
+			return nil // a *kdlith.MismatchError: the value did not fit
+		}
+		if book, ok := item.Record.Value.(shelf.Book); ok {
+			fmt.Println(book.Title)
+		}
+	case item.Diagnostic != nil:
+		fmt.Fprintln(os.Stderr, item.Diagnostic.Code, item.Diagnostic.Text())
+	}
+	return nil
+})
+```
+
+`Read` returns whether the reading failed (an error diagnostic) and an
+error for what ended it: a `*kdlith.Error` with a `Status` and, where
+the core wrote them, its `Diagnostics`; `kdlith.StatusOf(err)` reads
+the status. Returning an error from the callback stops the reading and
+returns it (`kdlith.ErrStop` to stop quietly).
+
+- **Items.** Each `kdlith.Item[shelf.Item]` is one of: a document
+  starting (`Path`), a `Record` (role, node and type names, identity
+  of a declaration, span, `Site`, `Parent`, `Document`, the `Value` as
+  the package's type or `Err`), a `Diagnostic` (code, severity,
+  message, source, span, line and column, labels, notes), a `Link`, or
+  another kind with its `Payload`. Every item node's type implements
+  the package's `Item` interface (`ItemKind` when the schema has a type
+  named `Item`).
+- **Options.** `reader.WithOptions(kdlith.ReadOptions{…})`: `Sites`
+  (each record's `Sites`, the site of every field value and of each
+  list element and map entry, by path: `tags`, `tags.0`, `labels.a`;
+  `record.SiteOf("tags", "0")`), `Links`, `Complete`, `Profiles`,
+  `Root`, `Sources` (named sources a `$NAME/` location addresses),
+  `HostFS`, `HostValues`.
+- **In memory.** `reader.ReadSources([]kdlith.Document{{Name, Text}},
+  each)` reads entry documents held in memory.
+- **The host.** `reader.WithHost(&kdlith.Host{…})` answers the core's
+  requests: `FS` (an `fs.FS`; a leading slash is its root) serves every
+  file under `ReadOptions.HostFS` (nil: the operating system's files
+  through Go); `Handlers` serve the context handlers the schema names
+  (open the schema from `SchemaSource()` with `Handlers` set);
+  `Value` answers absent computed defaults under `HostValues`. A
+  host's error ends the reading with `StatusHost` and the reason.
+  Contribution resolvers are not served from Go yet.
+- **Linking.** `reader.Collect(paths)` (or `CollectSources`) reads
+  whole with links; `reading.Resolve(ref)` gives the record a
+  `kdlith.Ref` resolves to, and `kdlith.ResolveAs[shelf.Author]` its
+  value as a type, or a `*kdlith.LinkError` naming the outcome
+  (unresolved, ambiguous, external, unmet qualifier).
+- **Batches written elsewhere.** `reader.Decode(batches, each)` types
+  batches `kdlith vet data --format wire` wrote under the same schema.
+
+## Types
+
+A schema's types become Go types: objects are structs with one
+exported field per schema field and the KDL key as its `json` tag;
+enums are `type T string` with a constant per member; unions are
+structs of one pointer per variant with `Discriminator()`; `optional<T>`
+is a pointer (or the slice or map itself); `nullable<T>` is
+`kdlith.Nullable[T]`; maps keyed by strings are Go maps, maps keyed by
+references and every `ordered-map` are `kdlith.OrderedMap`; references
+are `kdlith.Ref` (a reference type is a struct embedding one); assets
+are a struct embedding `kdlith.Asset`; `Decimal` is `kdlith.Decimal`,
+its spelling. Each marshals to the same JSON as the Rust crate's serde
+form.
+
+## Schemas from a named source or a cache
+
+`SchemaSource()` is what `OpenSchema` passes; set its `CacheDir` to
+keep the compiled schema across processes (a new process then opens it
+in under a millisecond), and open it with `core.OpenSchema(source)`.
+Documents the schema reads from a named source are embedded; the named
+sources a document under the schema reads are passed in
+`ReadOptions.Sources` (relmap's map, for one, reads its schemas'
+`$relmap/…` documents).

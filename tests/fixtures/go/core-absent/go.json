@@ -1,0 +1,10 @@
+{
+  "description": "KDLITH_CORE naming no file fails the load, naming the path and the variable",
+  "case": "core",
+  "core": "absent",
+  "package": "bind",
+  "expect": {
+    "status": -1,
+    "message-contains": "KDLITH_CORE names the library"
+  }
+}

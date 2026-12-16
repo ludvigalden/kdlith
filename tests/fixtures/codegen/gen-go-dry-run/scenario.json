@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang go --dry-run prints the Go package's generator-owned plan, its manifest and three Go files, and writes nothing",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "go",
+    "--dry-run",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "absent": [
+      "out"
+    ]
+  }
+}

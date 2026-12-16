@@ -1,0 +1,17 @@
+{
+  "description": "The shared binding schema's stream read through its generated Go package from the core's own files and through the host's (from the operating system and from an fs.FS): each record and declaration as the Rust static reader reads it (typed.golden, which the codegen go-oracle scenario requires the static reader to print), and every value's site, list elements and map entries included, as kdlith inspect wire decodes the same batches. The entry imports a document beside it, which an entry held in memory cannot, belonging to no source; the other typed scenarios read theirs held in memory too",
+  "case": "typed",
+  "package": "bind",
+  "dir": "processing/bind/stream",
+  "entries": [
+    "input.kdl"
+  ],
+  "schema": "processing/bind/schema.kdl",
+  "sites": true,
+  "golden": "go/bind-stream/typed.golden",
+  "forms": [
+    "disk",
+    "host-os",
+    "host-fs"
+  ]
+}
