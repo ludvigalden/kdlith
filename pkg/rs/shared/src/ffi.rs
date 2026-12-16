@@ -72,6 +72,10 @@ pub(crate) struct KSchemaOptions {
     pub(crate) resolver: KStr,
     pub(crate) cache_dir: KStr,
     pub(crate) callbacks: *const KCallbacks,
+    pub(crate) entries: *const KStr,
+    pub(crate) entries_len: usize,
+    pub(crate) sources: *const KPair,
+    pub(crate) sources_len: usize,
 }
 
 #[repr(C)]

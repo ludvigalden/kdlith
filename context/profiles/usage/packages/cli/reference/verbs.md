@@ -272,10 +272,10 @@ there.
 that links no engine: it depends on `kdlith-shared` alone, embeds the
 schema's texts and digest, and reads through libkdlith loaded at run
 time (`KDLITH_CORE`, else beside the executable, else the platform
-loader; see the typed reader's generated-crates reference). The
-meta-schema, a schema with a `use`, a document read from a named
-source, and more than one entry document are refused for it (exit 1,
-nothing written).
+loader; see the typed reader's generated-crates reference). Several
+entry documents and documents read from a named source (`--source`)
+are embedded as they are read. The meta-schema and a schema with a
+`use` are refused for it (exit 1, nothing written).
 
 `gen workspace --sources FILE [--root DIR] [--kdlith-source NAME]`
 checks a consuming cargo workspace against the kdlith source the

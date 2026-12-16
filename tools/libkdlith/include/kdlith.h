@@ -177,7 +177,8 @@ typedef struct kdlith_callbacks {
 
 /* How a schema is opened: from its texts (.text and .imports), or
  * from its entry document's path (.path), read through .callbacks when
- * given, else through the core's filesystem. */
+ * given, else through the core's filesystem. A schema of several entry
+ * documents names the others in .entries. */
 typedef struct kdlith_schema_options {
     uint32_t abi;  /* KDLITH_ABI_VERSION */
     uint32_t size; /* sizeof(kdlith_schema_options) */
@@ -187,8 +188,10 @@ typedef struct kdlith_schema_options {
      * when empty), and its text. */
     kdlith_str name;
     kdlith_str text;
-    /* The documents the main one imports, each by the path its import
-     * names relative to the main document. */
+    /* The other documents of the schema, each by the path an import
+     * names relative to the main document; a name "$NAME/PATH" is the
+     * document PATH of the named source NAME, which a "$NAME/" import
+     * location addresses. */
     const kdlith_pair *imports;
     size_t imports_len;
     /* Instead of .text: the entry document's path. */
@@ -209,6 +212,15 @@ typedef struct kdlith_schema_options {
     kdlith_str cache_dir;
     /* Reads .path and its imports through the host; may be null. */
     const kdlith_callbacks *callbacks;
+    /* The entry documents after the main one, compiled beside it in
+     * this order: with .text, each by its name among .imports; with
+     * .path, each a path. */
+    const kdlith_str *entries;
+    size_t entries_len;
+    /* With .path: the named sources "$NAME/" import locations address,
+     * each a name and its directory. */
+    const kdlith_pair *sources;
+    size_t sources_len;
 } kdlith_schema_options;
 
 /* How a reader reads. */

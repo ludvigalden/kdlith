@@ -237,6 +237,21 @@ impl Core {
             })
             .collect();
         let handlers: Vec<KStr> = source.handlers.iter().map(|name| KStr::of(name)).collect();
+        let entries: Vec<KStr> = source.entries.iter().map(|name| KStr::of(name)).collect();
+        let dirs: Vec<String> = source
+            .sources
+            .iter()
+            .map(|(_, dir)| path_text(dir))
+            .collect::<Result<_, _>>()?;
+        let sources: Vec<KPair> = source
+            .sources
+            .iter()
+            .zip(&dirs)
+            .map(|((name, _), dir)| KPair {
+                name: KStr::of(name),
+                value: KStr::of(dir),
+            })
+            .collect();
         let path = source.path.map(path_text).transpose()?;
         let cache = source.cache_dir.map(path_text).transpose()?;
         let options = KSchemaOptions {
@@ -255,6 +270,10 @@ impl Core {
             resolver: source.resolver.map_or(KStr::EMPTY, KStr::of),
             cache_dir: cache.as_deref().map_or(KStr::EMPTY, KStr::of),
             callbacks: std::ptr::null(),
+            entries: entries.as_ptr(),
+            entries_len: entries.len(),
+            sources: sources.as_ptr(),
+            sources_len: sources.len(),
         };
         let mut handle: *mut KSchema = std::ptr::null_mut();
         // SAFETY: the options and everything they point at live for the
@@ -309,15 +328,22 @@ unsafe fn slice<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
     }
 }
 
-/// What a schema is opened from: its texts (the main one and the ones
-/// it imports, by the relative names its imports spell) or an entry
-/// path, and the digest the host was generated against.
+/// What a schema is opened from: its texts (the main one and the others,
+/// by the relative names its imports spell, `$NAME/PATH` for a document
+/// of the named source NAME) or an entry path, the entry documents after
+/// the main one, and the digest the host was generated against.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SchemaSource<'a> {
     pub name: &'a str,
     pub text: &'a str,
     pub imports: &'a [(&'a str, &'a str)],
     pub path: Option<&'a Path>,
+    /// The entry documents after the main one, in order: with texts,
+    /// each by its name among `imports`; with a path, each a path.
+    pub entries: &'a [&'a str],
+    /// With a path: the named sources `$NAME/` import locations
+    /// address, each a name and its directory.
+    pub sources: &'a [(&'a str, &'a Path)],
     pub digest: Option<u64>,
     pub handlers: &'a [&'a str],
     pub resolver: Option<&'a str>,

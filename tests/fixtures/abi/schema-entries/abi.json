@@ -1,0 +1,26 @@
+{
+  "description": "A schema of two entry documents whose first imports a file beside it and, by a pattern, the documents of the named source parts, opened from its texts (the other entry named in entries, the named source's document as $parts/p.kdl) compiles to the digest vet schema prints for the same entries and --source parts=DIR, and reads the same batches as the schema opened by its paths, its second entry in entries and the named source in sources",
+  "case": "schema-texts",
+  "schema": "abi/schema-entries/schema/a.kdl",
+  "schema-entries": [
+    "abi/schema-entries/schema/sub/b.kdl"
+  ],
+  "schema-sources": [
+    "parts=abi/schema-entries/schema/parts"
+  ],
+  "texts": "abi/schema-entries/schema",
+  "main": "a.kdl",
+  "imports": [
+    "c.kdl",
+    "$parts/p.kdl",
+    "sub/b.kdl"
+  ],
+  "text-entries": [
+    "sub/b.kdl"
+  ],
+  "digest": "4002f91c7be6c45a",
+  "dir": "abi/schema-entries",
+  "entries": [
+    "data.kdl"
+  ]
+}

@@ -213,6 +213,17 @@ unsafe fn schema_request<'a>(
                 text(pair.value, "an import's text")?,
             ));
         }
+        let mut entries = Vec::new();
+        for name in list(options.entries, options.entries_len, "entries")? {
+            entries.push(text(*name, "an entry's name")?);
+        }
+        let mut sources = Vec::new();
+        for pair in list(options.sources, options.sources_len, "sources")? {
+            sources.push((
+                text(pair.name, "a source's name")?,
+                text(pair.value, "a source's directory")?,
+            ));
+        }
         let mut handlers = Vec::new();
         for name in list(options.handlers, options.handlers_len, "handlers")? {
             handlers.push(text(*name, "a handler's name")?.to_owned());
@@ -225,6 +236,8 @@ unsafe fn schema_request<'a>(
             text: text(options.text, "the schema's text")?,
             imports,
             path: text(options.path, "the schema's path")?,
+            entries,
+            sources,
             digest: (options.flags & SCHEMA_CHECK_DIGEST != 0).then_some(options.digest),
             handlers,
             resolver: (!resolver.is_empty()).then(|| resolver.to_owned()),

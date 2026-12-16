@@ -67,6 +67,10 @@ pub struct KSchemaOptions {
     pub resolver: KStr,
     pub cache_dir: KStr,
     pub callbacks: *const KCallbacks,
+    pub entries: *const KStr,
+    pub entries_len: usize,
+    pub sources: *const KPair,
+    pub sources_len: usize,
 }
 
 #[repr(C)]

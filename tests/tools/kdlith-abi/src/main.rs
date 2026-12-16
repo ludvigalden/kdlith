@@ -187,17 +187,45 @@ impl Run {
             .ok_or_else(|| format!("abi.json has no {key}"))
     }
 
+    /// The scenario's schema, opened by its path: its other entry
+    /// documents (`schema-entries`) and the named sources its `$NAME/`
+    /// imports address (`schema-sources`, each `NAME=DIR`), by suite path.
     fn schema(&self) -> Result<Schema, String> {
         let path = self.suite_path("schema")?;
         let handlers = self.list("handlers");
         let handlers: Vec<&str> = handlers.iter().map(String::as_str).collect();
+        let entries: Vec<String> = self
+            .list("schema-entries")
+            .iter()
+            .map(|entry| self.suite.join(entry).to_string_lossy().into_owned())
+            .collect();
+        let entries: Vec<&str> = entries.iter().map(String::as_str).collect();
+        let named = self.named_sources()?;
+        let sources: Vec<(&str, &Path)> = named
+            .iter()
+            .map(|(name, dir)| (name.as_str(), dir.as_path()))
+            .collect();
         self.core
             .schema(&SchemaSource {
                 path: Some(&path),
+                entries: &entries,
+                sources: &sources,
                 handlers: &handlers,
                 ..SchemaSource::default()
             })
             .map_err(|error| format!("opening the schema: {error} ({:?})", error.records()))
+    }
+
+    /// `schema-sources`: each `NAME=DIR`, the directory by suite path.
+    fn named_sources(&self) -> Result<Vec<(String, PathBuf)>, String> {
+        self.list("schema-sources")
+            .iter()
+            .map(|pair| {
+                pair.split_once('=')
+                    .map(|(name, dir)| (name.to_owned(), self.suite.join(dir)))
+                    .ok_or_else(|| format!("schema-sources entry {pair:?} is not NAME=DIR"))
+            })
+            .collect()
     }
 
     fn options(&self, host_fs: bool) -> ReadOptions {
@@ -484,6 +512,10 @@ impl Run {
             resolver: Str,
             cache_dir: Str,
             callbacks: *const u8,
+            entries: *const u8,
+            entries_len: usize,
+            sources: *const u8,
+            sources_len: usize,
         }
         let none = || Str {
             ptr: std::ptr::null(),
@@ -508,6 +540,10 @@ impl Run {
             resolver: none(),
             cache_dir: none(),
             callbacks: std::ptr::null(),
+            entries: std::ptr::null(),
+            entries_len: 0,
+            sources: std::ptr::null(),
+            sources_len: 0,
         };
         let mut out: *mut u8 = std::ptr::null_mut();
         // SAFETY: the export's signature; the options live for the call.
@@ -645,14 +681,23 @@ impl Run {
         Ok(())
     }
 
-    /// A schema opened from its texts (the main one and its imports by
-    /// the names its imports spell) compiles to the digest the same
-    /// schema opened by path does, and reads the same.
+    /// A schema opened from its texts (the main one and the others by
+    /// the names its imports spell, `$NAME/PATH` read from the named
+    /// source's directory; the other entries by those names) compiles to
+    /// the digest the same schema opened by path does, and reads the same.
     fn schema_texts(&self) -> Result<(), String> {
         let by_path = self.schema()?;
         let main = self.text("main").ok_or("abi.json has no main")?;
+        let named = self.named_sources()?;
         let read = |name: &str| {
-            let path = self.suite_path("texts")?.join(name);
+            let path = match name.strip_prefix('$').and_then(|rest| rest.split_once('/')) {
+                Some((source, rest)) => named
+                    .iter()
+                    .find(|(one, _)| one == source)
+                    .map(|(_, dir)| dir.join(rest))
+                    .ok_or_else(|| format!("no schema-sources entry names {source}"))?,
+                None => self.suite_path("texts")?.join(name),
+            };
             std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))
         };
         let main_text = read(main)?;
@@ -666,12 +711,15 @@ impl Run {
             .map(String::as_str)
             .zip(texts.iter().map(String::as_str))
             .collect();
+        let entries = self.list("text-entries");
+        let entries: Vec<&str> = entries.iter().map(String::as_str).collect();
         let by_text = self
             .core
             .schema(&SchemaSource {
                 name: main,
                 text: &main_text,
                 imports: &imports,
+                entries: &entries,
                 digest: Some(by_path.digest()),
                 ..SchemaSource::default()
             })

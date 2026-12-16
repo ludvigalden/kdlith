@@ -1,0 +1,8 @@
+// Imported by a.kdl, by the path relative to it.
+schema entries version="1" {
+    types {
+        object Note {
+            field text String
+        }
+    }
+}

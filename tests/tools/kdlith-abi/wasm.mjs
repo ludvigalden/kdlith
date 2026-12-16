@@ -28,7 +28,7 @@ const ABI_VERSION = 1;
 const STEP_ERROR = 4;
 const ERR_UNSUPPORTED = 11;
 const WIRE = { sites: 1, origins: 1 << 1, links: 1 << 8 };
-const SCHEMA_OPTIONS_SIZE = 88; // sizeof(kdlith_schema_options) on wasm32
+const SCHEMA_OPTIONS_SIZE = 104; // sizeof(kdlith_schema_options) on wasm32
 const READ_OPTIONS_SIZE = 48; // sizeof(kdlith_read_options) on wasm32
 
 const encoder = new TextEncoder();

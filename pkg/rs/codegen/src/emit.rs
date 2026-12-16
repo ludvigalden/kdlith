@@ -1974,11 +1974,11 @@ fn shared_compile_rs(embedded: &crate::foreign::Embedded) -> String {
         embedded.digest
     ));
     out.blank();
-    out.line("/// The entry document's name, relative to the directory every");
+    out.line("/// The first entry document's name, relative to the directory every");
     out.line("/// document of the schema lies under.");
     out.line(&format!("pub const NAME: &str = {:?};", embedded.main.0));
     out.blank();
-    out.line("/// The entry document's text.");
+    out.line("/// The first entry document's text.");
     out.line(&format!(
         "pub const TEXT: &str = {};",
         raw_string(&embedded.main.1)
@@ -1992,8 +1992,17 @@ fn shared_compile_rs(embedded: &crate::foreign::Embedded) -> String {
         out.blank();
         pairs.push(format!("({name:?}, {constant})"));
     }
-    out.line("/// The documents the entry imports, by the names its imports spell.");
+    out.line("/// The schema's other documents, by the names its imports spell");
+    out.line("/// (`$NAME/PATH` for a document of the named source NAME).");
     out.line(&list_const("pub const IMPORTS: &[(&str, &str)]", &pairs));
+    out.blank();
+    out.line("/// The entry documents after the first, by their names among [`IMPORTS`].");
+    let entries: Vec<String> = embedded
+        .entries
+        .iter()
+        .map(|name| format!("{name:?}"))
+        .collect();
+    out.line(&list_const("pub const ENTRIES: &[&str]", &entries));
     out.blank();
     out.line("/// The context handlers the schema names, which the host answers.");
     let handlers: Vec<String> = embedded
@@ -2011,6 +2020,7 @@ pub fn source() -> SchemaSource<'static> {
         name: NAME,
         text: TEXT,
         imports: IMPORTS,
+        entries: ENTRIES,
         digest: Some(DIGEST),
         handlers: HANDLERS,
         ..SchemaSource::default()

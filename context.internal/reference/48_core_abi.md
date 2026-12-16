@@ -75,15 +75,32 @@ under tables it was not built for.
 `kdlith_schema_open` takes its texts or its path:
 
 - **Texts.** `.name` and `.text` are the main document, `.imports` the
-  documents it imports, each by the path its import spells relative to
-  the main one. The texts are held as an in-memory named source
+  schema's other documents, each by the path its import spells relative
+  to the main one. The texts are held as an in-memory named source
   (`kdlith-schema`) with the main document anchored at its name's
   directory, so a relative import resolves among them and nothing is
-  read from disk. A crate generated with `--backend shared` opens its
-  schema this way, from the texts it embeds.
+  read from disk. A name `$NAME/PATH` is the document PATH of the named
+  source NAME instead, held in an in-memory source of that name, so a
+  `$NAME/` import location (a pattern included) resolves to it as it
+  would to the directory a reading names. `.entries` names the entry
+  documents after the main one, each among `.imports`, compiled beside
+  it in that order (the order changes the digest, as the order of
+  `vet schema`'s arguments does). A crate generated with
+  `--backend shared` opens its schema this way, from the texts it
+  embeds.
 - **A path.** `.path` is the entry document, read with its imports
   through the core's filesystem, or through the host's when
-  `.callbacks` is given (requests LOCATE, READ, STAT, LIST).
+  `.callbacks` is given (requests LOCATE, READ, STAT, LIST); `.entries`
+  are the paths of the entry documents after it, and `.sources` the
+  named sources (each a name and its directory) its `$NAME/` locations
+  address.
+
+A schema with a `use` opens either way too: the used schema's
+documents are named `$NAME/PATH` among the texts, or found through
+`.sources`, as the use's location spells them (`abi/schema-entries`
+opens one of two entries and a named source; a used schema is read the
+same way, and the shared backend does not yet embed one,
+`42_generated_crate_contract.md`).
 
 The compiled schema's digest does not depend on where its documents
 were read from (the digest covers the compiled summary, whose only

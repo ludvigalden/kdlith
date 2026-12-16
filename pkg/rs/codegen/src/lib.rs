@@ -331,22 +331,13 @@ pub fn generate_schema(
     packaging: Packaging,
     settings: &Settings,
 ) -> Result<GeneratedTree, Error> {
-    // A shared crate embeds one entry document and what it imports: the
-    // core opens a schema from one main text.
-    if settings.backend == Backend::Shared && entries.len() != 1 {
-        return Err(Error::UnsupportedBackend {
-            backend: Backend::Shared.name(),
-            reason: format!(
-                "it embeds one entry document and what that imports, not {}",
-                entries.len()
-            ),
-        });
-    }
     let meta_schema = kdlith_schema_kdl::seed(extensions)
         .map_err(|records| Error::DefinitionRejected { records })?;
     let scope = CheckScope::Complete;
     let definition =
         kdlith_schema_kdl::load_schema_with(&meta_schema, entries, extensions, scope, options)
             .map_err(|records| Error::DefinitionRejected { records })?;
-    generate(&definition, crate_name, packaging, settings)
+    let mut settings = settings.clone();
+    settings.entries = entries.iter().map(|entry| entry.to_path_buf()).collect();
+    generate(&definition, crate_name, packaging, &settings)
 }

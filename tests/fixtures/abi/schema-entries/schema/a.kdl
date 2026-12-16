@@ -1,0 +1,17 @@
+// The first entry document: it imports a file beside it and, by a
+// pattern, every document of the named source parts.
+schema entries version="1" {
+    types {
+        object Item {
+            field name String
+        }
+    }
+    locations {
+        patterns star=#true
+    }
+    import "c.kdl"
+    import "$parts/*.kdl"
+    node item role=record type=Item {
+        field name arg=0
+    }
+}

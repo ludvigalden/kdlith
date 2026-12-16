@@ -1,0 +1,9 @@
+// The second entry document, in a directory of its own.
+schema entries version="1" {
+    node tag role=record type=Item {
+        field name arg=0
+    }
+    document {
+        following item note tag
+    }
+}

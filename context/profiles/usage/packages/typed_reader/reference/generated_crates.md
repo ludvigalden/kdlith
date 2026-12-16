@@ -412,9 +412,11 @@ beside `kdlith`. A core that speaks another `kdlith-abi` version, or
 that compiles the embedded texts to another digest, is refused when the
 schema is opened, before anything is read.
 
-The shared backend refuses the meta-schema, a schema that uses
-another (`use`, so there is nothing for `--extern` to reuse), a
-document read from a named source, and more than one entry document.
+The shared backend embeds every document the schema compiled from:
+several entry documents (`compile::ENTRIES` names those after the
+first) and documents read from a named source (named `$NAME/PATH`). It
+refuses the meta-schema and a schema that uses another (`use`, so
+there is nothing for `--extern` to reuse).
 Measured on one 100 000-record
 document, a minimal consumer is 0.72 MB stripped against the static
 one's 5.4 MB, builds from clean in 6 s against 34 s, and reads in

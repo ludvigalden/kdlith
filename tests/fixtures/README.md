@@ -319,7 +319,9 @@ goldens of a reading with a context handler and of an unanchored entry
 for it. The other cases pin the refusals and the edges: another ABI or
 callbacks version (`abi-version`), another digest (`digest`), a host
 answering an error (`host-error`, `handler-error`), a reading freed or
-stopped midway (`free`), and a schema opened from its texts (`schema-texts`).
+stopped midway (`free`), a schema opened from its texts (`schema-texts`),
+and one of two entry documents and a named source, opened from its texts
+and by its paths (`schema-entries`).
 Each scenario runs in its own process, in the directory its entries are
 named from. The lane is `relmap run kdlith.abi`; `tests/tools/kdlith-abi/abi.sh`
 finds the library with `kdlith core path`. The same scenarios drive the

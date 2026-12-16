@@ -138,6 +138,10 @@ pub struct Settings {
     /// The output directory: the workspace members are its siblings, and
     /// a relative `--extern-path` is read from it.
     pub out: PathBuf,
+    /// The entry documents the definition was loaded from, in order: a
+    /// shared crate opens the schema from the same entries.
+    /// [`crate::generate_schema`] sets them.
+    pub entries: Vec<PathBuf>,
 }
 
 impl Settings {
@@ -230,23 +234,26 @@ pub(crate) struct Plan {
 }
 
 /// The schema a shared crate embeds: its documents' texts, named
-/// relative to the directory they share, and the digest the core must
-/// compile them to.
+/// relative to the directory they share (`$NAME/PATH` for a document of
+/// the named source NAME), and the digest the core must compile them to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Embedded {
-    /// The entry document's name and text.
+    /// The first entry document's name and text.
     pub main: (String, String),
     /// Every other document, by the name a relative import from the
     /// entry spells, in contribution order.
     pub imports: Vec<(String, String)>,
+    /// The entry documents after the first, by their names among
+    /// `imports`, in the order they were given.
+    pub entries: Vec<String>,
     /// The digest of the compiled schema's wire tables.
     pub digest: u64,
     pub handlers: Vec<String>,
 }
 
 /// What a shared crate embeds of `definition`, or why it cannot: the
-/// meta-schema, a used schema, and a document read from a named source
-/// have no embedding this version defines.
+/// meta-schema and a used schema have no embedding this version defines,
+/// and an entry document must be found among the definition's documents.
 fn embedded(definition: &Definition, settings: &Settings) -> Result<Embedded, Error> {
     let refuse = |reason: String| {
         Err(Error::UnsupportedBackend {
@@ -268,20 +275,22 @@ fn embedded(definition: &Definition, settings: &Settings) -> Result<Embedded, Er
         .iter()
         .map(|path| crate::render::normalize_path(path))
         .collect();
-    if let Some(named) = paths.iter().find(|path| path.starts_with('$')) {
-        return refuse(format!(
-            "the document {named} is read from a named source, and a shared crate embeds \
-             documents read from files"
-        ));
+    if paths.is_empty() {
+        return refuse("the schema has no documents".to_owned());
     }
-    let segments: Vec<Vec<&str>> = paths.iter().map(|path| path.split('/').collect()).collect();
-    // The directory every document lies under: the common prefix of
-    // their parents.
-    let mut common: Vec<&str> = match segments.first() {
-        Some(first) => first[..first.len().saturating_sub(1)].to_vec(),
-        None => return refuse("the schema has no documents".to_owned()),
-    };
-    for parts in &segments[1..] {
+    // A document of a named source keeps its `$NAME/PATH`, which the
+    // core holds in that source; the others are named relative to the
+    // directory they all lie under: the common prefix of their parents.
+    let files: Vec<Vec<&str>> = paths
+        .iter()
+        .filter(|path| !path.starts_with('$'))
+        .map(|path| path.split('/').collect())
+        .collect();
+    let mut common: Vec<&str> = files
+        .first()
+        .map(|first| first[..first.len().saturating_sub(1)].to_vec())
+        .unwrap_or_default();
+    for parts in files.iter().skip(1) {
         let parent = &parts[..parts.len().saturating_sub(1)];
         let shared = common
             .iter()
@@ -290,16 +299,44 @@ fn embedded(definition: &Definition, settings: &Settings) -> Result<Embedded, Er
             .count();
         common.truncate(shared);
     }
-    let mut named = segments
+    let names: Vec<String> = paths
         .iter()
-        .zip(&definition.texts)
-        .map(|(parts, text)| (parts[common.len()..].join("/"), text.clone()));
+        .map(|path| {
+            if path.starts_with('$') {
+                path.clone()
+            } else {
+                path.split('/')
+                    .skip(common.len())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            }
+        })
+        .collect();
+    // The first document is the first entry's; every other entry is
+    // found by the path it was given (or its tail, where the documents
+    // show root-relative paths).
+    let mut entries = Vec::new();
+    for entry in settings.entries.iter().skip(1) {
+        let given = crate::render::normalize_path(&entry.to_string_lossy());
+        let found = paths.iter().enumerate().skip(1).position(|(at, path)| {
+            (given == *path || given.ends_with(&format!("/{path}")))
+                && !entries.contains(&names[at])
+        });
+        let Some(found) = found else {
+            return refuse(format!(
+                "the entry {given} is not among the schema's documents as they are shown"
+            ));
+        };
+        entries.push(names[found + 1].clone());
+    }
+    let mut named = names.into_iter().zip(definition.texts.iter().cloned());
     let Some(main) = named.next() else {
         return refuse("the schema has no documents".to_owned());
     };
     Ok(Embedded {
         main,
         imports: named.collect(),
+        entries,
         digest: kdlith_engine::wire::WireSchema::new(definition).digest(),
         handlers: settings.handlers.clone(),
     })

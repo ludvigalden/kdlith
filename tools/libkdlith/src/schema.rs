@@ -2,6 +2,7 @@
 //! the core's compiled-schema cache, from texts the host holds or from
 //! an entry path, its digest checked against the one the host expects.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -40,6 +41,8 @@ pub(crate) struct Open<'a> {
     pub(crate) text: &'a str,
     pub(crate) imports: Vec<(&'a str, &'a str)>,
     pub(crate) path: &'a str,
+    pub(crate) entries: Vec<&'a str>,
+    pub(crate) sources: Vec<(&'a str, &'a str)>,
     pub(crate) digest: Option<u64>,
     pub(crate) handlers: Vec<String>,
     pub(crate) resolver: Option<String>,
@@ -67,42 +70,46 @@ pub(crate) fn open(request: Open<'_>) -> Result<Schema, Refused> {
         options = options.with_fs(Arc::new(backing));
     }
     let loaded = if request.text.is_empty() && !request.path.is_empty() {
-        cache.load(
-            &[Path::new(request.path)],
-            &extensions,
-            CheckScope::Complete,
-            options,
-        )
+        for (name, dir) in &request.sources {
+            options = options.with_source(*name, SourceTree::dir(*dir));
+        }
+        let mut paths = vec![Path::new(request.path)];
+        paths.extend(request.entries.iter().map(Path::new));
+        cache.load(&paths, &extensions, CheckScope::Complete, options)
     } else {
         let name = if request.name.is_empty() {
             "schema.kdl"
         } else {
             request.name
         };
-        let mut source = Source::new(name, request.text);
-        if !request.imports.is_empty() {
-            let mut files: Vec<(String, String)> = request
-                .imports
-                .iter()
-                .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
-                .collect();
-            files.push((name.to_owned(), request.text.to_owned()));
-            options = options.with_source(TEXTS, SourceTree::embedded(files));
-            let dir = NormPath::parse(name)
-                .map(|path| path.parent())
-                .map_err(|error| {
-                    (
-                        crate::error::ERR_ARGUMENT,
-                        format!("the schema's name {name:?} is not a relative path: {error}"),
-                        Vec::new(),
-                    )
-                })?;
-            source = source.at(SourceHome::Named {
-                source: TEXTS.to_owned(),
-                dir,
-            });
+        let anchored = !request.imports.is_empty();
+        if anchored {
+            // Each document in the tree its name places it in: the named
+            // source of a `$NAME/` name, else the texts' own.
+            let mut trees: BTreeMap<&str, Vec<(String, String)>> = BTreeMap::new();
+            for (path, text) in request.imports.iter().chain([&(name, request.text)]) {
+                let (tree, key) = placed(path);
+                trees
+                    .entry(tree)
+                    .or_default()
+                    .push((key.to_owned(), (*text).to_owned()));
+            }
+            for (tree, files) in trees {
+                options = options.with_source(tree, SourceTree::embedded(files));
+            }
         }
-        cache.load_sources(&[source], &extensions, CheckScope::Complete, options)
+        let mut sources = vec![source(name, request.text, anchored)?];
+        for entry in &request.entries {
+            let Some((_, text)) = request.imports.iter().find(|(path, _)| path == entry) else {
+                return Err((
+                    crate::error::ERR_ARGUMENT,
+                    format!("the entry {entry:?} is not among the schema's imports"),
+                    Vec::new(),
+                ));
+            };
+            sources.push(source(entry, text, anchored)?);
+        }
+        cache.load_sources(&sources, &extensions, CheckScope::Complete, options)
     };
     let compiled = loaded.map_err(|records| {
         (
@@ -133,4 +140,36 @@ pub(crate) fn open(request: Open<'_>) -> Result<Schema, Refused> {
         handlers: request.handlers,
         resolver: request.resolver,
     })
+}
+
+/// The source a document named `name` is held in, and its path there:
+/// `$NAME/PATH` is PATH of the named source NAME, any other name is
+/// itself in the texts' own source.
+fn placed(name: &str) -> (&str, &str) {
+    name.strip_prefix('$')
+        .and_then(|rest| rest.split_once('/'))
+        .unwrap_or((TEXTS, name))
+}
+
+/// An entry document held in memory: anchored, when the schema has other
+/// documents, at its directory in the source its name places it in, so
+/// its relative imports resolve there.
+fn source(name: &str, text: &str, anchored: bool) -> Result<Source, Refused> {
+    if !anchored {
+        return Ok(Source::new(name, text));
+    }
+    let (tree, key) = placed(name);
+    let dir = NormPath::parse(key)
+        .map(|path| path.parent())
+        .map_err(|error| {
+            (
+                crate::error::ERR_ARGUMENT,
+                format!("the document name {name:?} is not a relative path: {error}"),
+                Vec::new(),
+            )
+        })?;
+    Ok(Source::new(key, text).at(SourceHome::Named {
+        source: tree.to_owned(),
+        dir,
+    }))
 }

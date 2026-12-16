@@ -121,11 +121,14 @@ already read by position, so the same types serve both backends.
   `::kdlith_shared::` instead of `::kdlith_engine::`; the two names are
   as long, so the layout is the same, and `kdlith-shared` re-exports
   every name they spell from `kdlith-typed`.
-- **The schema is embedded.** `src/compile.rs` holds the entry
+- **The schema is embedded.** `src/compile.rs` holds the first entry
   document's name and text (`NAME`, `TEXT`), every other document of
   the definition by the name a relative import from the entry spells
-  (`IMPORTS`; names are relative to the directory every document lies
-  under), the context handlers `--handler` admitted (`HANDLERS`), and
+  (`IMPORTS`; names are relative to the directory every file lies
+  under, and a document read from a named source keeps its
+  `$NAME/PATH`), the entry documents after the first by those names
+  (`ENTRIES`, in the order `gen schema` was given them), the context
+  handlers `--handler` admitted (`HANDLERS`), and
   the digest of the compiled schema's wire tables (`DIGEST`). `open()`
   opens them in the core `kdlith_shared::Core::load` finds, `open_in`
   in a given core, and `source()` is what both pass: the core compiles
@@ -144,11 +147,16 @@ already read by position, so the same types serve both backends.
   there is none, so the typing of one batch overlaps the binding of the
   next; `with_form(Form::Synchronous)` reads through `kdlith_read`
   instead, and a core without pause/resume falls back to it.
-- **What it refuses.** The meta-schema, a schema with a `use` (the
-  used schema is not among the texts), a document read from a named
-  source, and more than one entry document are refused before anything
-  is written (exit 1); with no `use` there is nothing for `--extern` to
-  reuse. The value and contribution resolvers of the static
+- **What it refuses.** The meta-schema and a schema with a `use` (the
+  used schema is not among the texts) are refused before anything is
+  written (exit 1); with no `use` there is nothing for `--extern` to
+  reuse. The core would open a schema with a `use` from texts already
+  (the used schema's documents named `$NAME/PATH`, `48_core_abi.md`);
+  what is missing is on this side: embedding the used schemas'
+  documents, transitively, and resolving each `--extern` to a crate
+  generated with `--backend shared` (a static one links the engine
+  back in), with a scenario that types a used schema's values by
+  position. The value and contribution resolvers of the static
   `reader_with_*` functions have no shared form yet: a host answers
   VALUE and CONTRIBUTIONS requests through `read_with`.
 

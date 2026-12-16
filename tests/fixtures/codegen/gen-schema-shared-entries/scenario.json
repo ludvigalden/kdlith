@@ -1,0 +1,29 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --backend shared embeds a schema of two entry documents and a named source: the schema of abi/schema-entries, whose first entry a.kdl imports c.kdl beside it and, by a pattern, the documents of --source parts=DIR, and whose second entry is sub/b.kdl. compile.rs names the first entry (NAME, TEXT), holds every other document by the name its import spells relative to the directory the files share, the named source's document as $parts/p.kdl (IMPORTS), names the second entry among them (ENTRIES), and records the digest vet schema prints for the same entries and source, the digest the abi/schema-entries scenario opens the same texts to in the core",
+  "args": [
+    "gen",
+    "schema",
+    "{fx-suite}/abi/schema-entries/schema/a.kdl",
+    "{fx-suite}/abi/schema-entries/schema/sub/b.kdl",
+    "--source",
+    "parts={fx-suite}/abi/schema-entries/schema/parts",
+    "--backend",
+    "shared",
+    "--crate",
+    "entries-shared",
+    "--kdlith-version",
+    "0.7.0",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "ok: generated schema crate entries-shared at out (16 owned files)\n"
+    ],
+    "files": {
+      "out/src/compile.rs": "compile.rs.golden"
+    }
+  }
+}
