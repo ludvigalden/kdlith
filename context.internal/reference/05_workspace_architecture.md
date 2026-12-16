@@ -44,6 +44,16 @@ shared
 | `kdlith-abi`        | `tests/tools/kdlith-abi`      | The runner of the ABI scenarios (`tests/fixtures/abi`): it loads libkdlith through `kdlith-shared` and drives both callback forms against the `vet data --format wire` goldens; `wasm.mjs` beside it drives `kdlith-core.wasm` under Node, and `header.c` is the header's compile check. |
 | `kdlith-fixtures`   | `tests/tools/kdlith-fixtures` | The fixture harness. It depends on `kdlith-cli` only for its embedded-sources helper (`run_with_sources`) and on `kdlith-codegen` only for the generated-marker constant its oracle comparison excludes; it never interprets its own expectations through the processor under test. |
 
+The Go runtime is no crate: `pkg/go` is the Go module
+`github.com/ludvigalden/kdlith/pkg/go`, whose package `kdlith` loads
+libkdlith with purego (no cgo), drives it through `kdlith-abi/1` and
+types its batches for a package `kdlith gen schema --lang go` writes
+(`51_go_package_contract.md`). `tests/tools/kdlith-go` is a Go module
+of its own beside it: the runner of the Go scenarios
+(`tests/fixtures/go`) and the generated packages they read through
+(`gen/`), built by the map's `go` action with `CGO_ENABLED=0`. Neither
+is a workspace member; Cargo never sees them.
+
 A tool that reads a schema depends on that schema's generated crate,
 which re-exports the reading, linking, and diagnostic surface it needs;
 the generated crate does not depend on `kdlith-core`, so its contract

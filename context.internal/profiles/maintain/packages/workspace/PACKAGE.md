@@ -98,6 +98,8 @@ Under `context.internal/reference/`:
   subtrees, and the WASI lane — `44_hosts_sources_and_foreign_schemas.md`
 - the JSON Schema projection of a type, its mapping and the verb —
   `45_json_schema_projection.md`
+- the Go runtime, how it loads the core, and what `gen schema --lang
+  go` writes — `51_go_package_contract.md`
 - one code per rejected construct, rendering, and the registry
   history — `50_diagnostic_registry.md`
 - contribution scope, merge, and payload resolution —

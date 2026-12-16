@@ -1,9 +1,9 @@
 ---
 description: >-
-  Driving a generated typed reader from Rust: generating the crate,
-  the reader constructors and builders, items and provenance,
-  linking and reference resolution, value resolution, and loading
-  schemas held in memory.
+  Driving a generated typed reader from Rust or Go: generating the
+  crate or package, the reader constructors and builders, items and
+  provenance, linking and reference resolution, value resolution, and
+  loading schemas held in memory.
 binds_to_depth: main...
 binds_to_paths: ["**/*.kdl"]
 ---
@@ -31,3 +31,5 @@ Read on demand:
   `reference/value_resolution.md`
 - `--backend shared`: a crate that loads libkdlith at run time instead
   of linking the engine — `reference/generated_crates.md`
+- `--lang go`: a Go package read through libkdlith, built with
+  `CGO_ENABLED=0` — `reference/go_packages.md`

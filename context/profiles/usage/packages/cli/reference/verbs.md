@@ -277,6 +277,23 @@ entry documents and documents read from a named source (`--source`)
 are embedded as they are read. The meta-schema and a schema with a
 `use` are refused for it (exit 1, nothing written).
 
+`gen schema --lang go` (default `rust`) writes a Go package instead of
+a crate: `types.go`, `reader.go`, `schema.go` and the ownership
+manifest under `--out`, reading through libkdlith with the Go runtime
+`github.com/ludvigalden/kdlith/pkg/go` and buildable with
+`CGO_ENABLED=0` (see the typed reader's Go packages reference). The
+package is named by `--go-package NAME` (lowercase letters and digits,
+a letter first, no Go keyword; exit 1 otherwise), else by the schema's
+name with its letters and digits lowercased; `--go-package` without
+`--lang go` is a usage error (exit 2), and so is any flag that shapes a
+crate under it (`--crate`, `--backend`, `--kdlith-path`,
+`--kdlith-version`, `--kdlith-workspace`, `--crate-version`,
+`--record-digest`, `--extern`, `--extern-path`). `--dry-run`,
+`--check` (`KDLITH-GEN002`) and the unowned-overwrite refusal
+(`KDLITH-GEN001`) behave as for a crate, and `--root`, `--source` and
+`--handler` are read the same way. The meta-schema and a schema with a
+`use` are refused (exit 1, nothing written).
+
 `gen workspace --sources FILE [--root DIR] [--kdlith-source NAME]`
 checks a consuming cargo workspace against the kdlith source the
 sources manifest declares (default name `kdlith`): it prints the

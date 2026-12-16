@@ -183,11 +183,18 @@ copied by `kdlith_answer_bytes` and `kdlith_reader_answer`.
 
 - **Rust** (`kdlith-shared`, the shared backend's crates) opens the
   library with the platform loader at run time and calls either form.
-- **Go** binaries stay `CGO_ENABLED=0`: a Go host loads libkdlith at
-  run time with a purego-style `dlopen` (no cgo, no C toolchain at
-  build time) and reads through pause/resume only (`kdlith_step`,
+- **Go** binaries stay `CGO_ENABLED=0`: the Go runtime
+  (`github.com/ludvigalden/kdlith/pkg/go`, `51_go_package_contract.md`)
+  loads libkdlith at run time with purego's `dlopen` (no cgo, no C
+  toolchain at build time), from `KDLITH_CORE`, else the path
+  `kdlith core path` prints, refuses a library whose
+  `kdlith_abi_version` is not 1 before any other symbol is looked up,
+  and reads through pause/resume only (`kdlith_step`,
   `kdlith_reader_answer`), so the core never calls into Go
-  (`49_core_callbacks.md`).
+  (`49_core_callbacks.md`). The structures are mirrored field for
+  field and passed by pointer; their sizes are asserted at compile
+  time. Linux and macOS load it (linux/amd64 is where it ran); other
+  platforms build and fail at the load.
 - **JavaScript** hosts load `kdlith-core.wasm` (below) and read in the
   synchronous form through its imports.
 
@@ -233,4 +240,7 @@ release builds:
 | Opening it again in the process                        | 0.03 ms (the in-memory cache)                       |
 | Opening it in a new process from `.cache_dir`          | 0.7 to 0.8 ms                                       |
 
-Reading times are in `49_core_callbacks.md`.
+From Go (`51_go_package_contract.md`, "Measurements"), loading the
+library takes 0.5 ms and opening the schema the same 4.4 to 6.4 ms,
+0.04 ms again and 0.7 to 0.8 ms from a cache directory. Reading times
+are in `49_core_callbacks.md`.
