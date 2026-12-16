@@ -66,6 +66,7 @@ under [`context/`](context); development-facing design notes live in
 | `pkg/rs/diagnostic`           | `kdlith-diagnostic` | Diagnostic codes, labels, and presentation-neutral structures      |
 | `pkg/rs/engine`               | `kdlith-engine`     | Schema validation, linking, compiled processing plans              |
 | `pkg/rs/codegen`              | `kdlith-codegen`    | Deterministic Rust crate generation from compiled definitions      |
+| `pkg/rs/core`                 | `kdlith-core`       | The reading core hosts link, with the compiled-schema cache        |
 | `pkg/rs/schema-kdl`           | `kdlith-schema-kdl` | Hand-maintained reference processor for schema definitions         |
 | `pkg/rs/cli`                  | `kdlith-cli`        | Commands, arguments, and output conventions                        |
 | `tools/kdlith`                | `kdlith-bin`        | Command-line tool                                                  |

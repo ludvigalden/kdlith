@@ -13,8 +13,9 @@ diagnostic
        └─ runtime
             └─ engine              (also parse)
                  └─ schema-kdl     (also runtime)
+                      ├─ core      (also diagnostic, engine, model, parse, runtime)
                       └─ codegen
-                           └─ cli  (also engine, format, model, parse)
+                           └─ cli  (also core, engine, format, model, parse)
                                 ├─ kdlith-bin       (binary kdlith)
                                 └─ kdlith-fixtures  (also codegen)
 ```
@@ -28,14 +29,21 @@ diagnostic
 | `kdlith-runtime`    | `pkg/rs/runtime`              | What every processor shares, hand-written or generated: binding frames, context operations and handlers, sessions and the import invocation stack, provenance, export delivery, and the derived-state store. It has no parser.                  |
 | `kdlith-engine`     | `pkg/rs/engine`               | The shared processor core: compiles definitions once into catalogs and a processing plan, binds documents through that plan, reads data (`DataReader`), links references, exports, and hosts the typed-reader machinery (`src/typed/`).        |
 | `kdlith-schema-kdl` | `pkg/rs/schema-kdl`           | The hand-maintained reference processor for schema definitions, and the host of the definition loaders (`seed`, `load_meta_schema`, `load_schema`, and their `_sources`, `_with` and `_with_uses` forms).                                                    |
+| `kdlith-core`       | `pkg/rs/core`                 | The reading core: one dependency that re-exports the crates a reading host links (`diagnostic`, `model`, `parse`, `runtime`, `engine`, and `schema-kdl` as `schema`) and none it does not (no codegen, formatter, or CLI), and that owns the compiled-schema cache (`SchemaCache`, `46_compiled_schema_cache.md`). |
 | `kdlith-codegen`    | `pkg/rs/codegen`              | Deterministic crate generation: one emission model per definition, written under a pinned writer profile, with the ownership manifest that guards writes and reports drift.                                                                      |
-| `kdlith-cli`        | `pkg/rs/cli`                  | The clap command tree, one module per verb (`generate`, `vet`, `fmt`, `export`, `inspect`, `list`, `read`, `cache`, `sources`, `changelog`) beside the shared usage, handler, values-file, and reporting modules.                                       |
+| `kdlith-cli`        | `pkg/rs/cli`                  | The clap command tree, one module per verb (`generate`, `vet`, `fmt`, `export`, `inspect`, `list`, `read`, `cache`, `sources`, `changelog`) beside the shared usage, handler, values-file, and reporting modules, and `schema_cache`, which routes the definition loads through `kdlith-core`'s cache when `KDLITH_SCHEMA_CACHE` names a directory.                                       |
 | `kdlith-bin`        | `tools/kdlith`                | The binary `kdlith`: a `main.rs` over `kdlith_cli::run()`.                                                                                                                                                                                      |
 | `kdlith-fixtures`   | `tests/tools/kdlith-fixtures` | The fixture harness. It depends on `kdlith-cli` only for its embedded-sources helper (`run_with_sources`) and on `kdlith-codegen` only for the generated-marker constant its oracle comparison excludes; it never interprets its own expectations through the processor under test. |
 
-There is no facade crate: a tool that reads a schema depends on that
-schema's generated crate, which re-exports the reading, linking, and
-diagnostic surface it needs.
+A tool that reads a schema depends on that schema's generated crate,
+which re-exports the reading, linking, and diagnostic surface it needs;
+the generated crate does not depend on `kdlith-core`, so its contract
+(`42_generated_crate_contract.md`) is unchanged. `kdlith-core` is the
+facade for a host that wants the reading core without a generated
+crate, or the compiled-schema cache in front of a generated crate's
+`load`: it adds the cache and nothing a reader would not already link,
+and the hosts of other languages are meant to share it rather than
+each link their own selection of the crates beneath it.
 
 ## Where the cycle breaks
 

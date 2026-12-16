@@ -17,11 +17,26 @@ impl SlotId {
     pub fn index(self) -> usize {
         self.0 as usize
     }
+
+    /// The slot numbered `index`, as [`SlotId::index`] gives it: how a
+    /// compiled definition read back from its stored image names its
+    /// slots again. Not part of the API.
+    #[doc(hidden)]
+    pub fn from_index(index: usize) -> Option<Self> {
+        u32::try_from(index).ok().map(Self)
+    }
 }
 
 impl NamespaceId {
     pub fn index(self) -> usize {
         self.0 as usize
+    }
+
+    /// The namespace numbered `index`, as [`NamespaceId::index`] gives
+    /// it. Not part of the API.
+    #[doc(hidden)]
+    pub fn from_index(index: usize) -> Option<Self> {
+        u32::try_from(index).ok().map(Self)
     }
 }
 
@@ -58,6 +73,11 @@ impl ContextLayout {
 
     pub fn slot_count(&self) -> usize {
         self.namespace_of.len()
+    }
+
+    /// How many namespaces the layout declares, an empty one included.
+    pub fn namespace_count(&self) -> usize {
+        self.members.len()
     }
 
     /// Every slot in declaration order.

@@ -100,6 +100,34 @@ source does not hold is `KDLITH-LOC012`, checked before anything is
 read. `ReadOptions::with_stdin(source)` gives the document an entry
 `-` names, as the CLI's standard input does.
 
+## Caching compiled schemas
+
+A generated crate's `load` compiles the schema each time it is
+called (the canonical meta-schema compiles once per process). A host
+that loads often, or wants later processes to skip compiling, loads
+through `kdlith-core`'s `SchemaCache` instead and hands the result to
+the generated reader:
+
+```rust
+use kdlith_core::{CheckScope, Extensions, ReadOptions, SchemaCache};
+
+let cache = SchemaCache::new().with_dir(cache_dir);
+let compiled = cache.load(&[schema], &Extensions::standard(), CheckScope::Complete, ReadOptions::new())?;
+let reader = parts_kdl::reader(&compiled)?;
+```
+
+`SchemaCache::new()` keeps definitions in process memory; `with_dir`
+also stores them on disk, under a directory per build of the core, and
+nothing is written anywhere without it. `load_sources` takes in-memory
+documents, and `seed`, `load_meta_schema`, `load_schema` and
+`load_schema_with_uses` mirror the loaders of the same names. A cached
+load gives the definition and the diagnostics compiling gives: every
+file the load read is checked again before an entry is used, a changed,
+damaged or other build's entry is recompiled and replaced, a failed
+load is never cached, and a schema whose uses were resolved is not
+cached. `observe` reports where each load's definition came from;
+`prune` removes the entries other builds left in the directory.
+
 ## Assets
 
 An asset type generates a newtype over `Asset` (its `location`,

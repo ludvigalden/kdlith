@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "pkg/rs/cli",
     "pkg/rs/codegen",
+    "pkg/rs/core",
     "pkg/rs/diagnostic",
     "pkg/rs/engine",
     "pkg/rs/format",

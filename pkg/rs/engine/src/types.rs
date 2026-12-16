@@ -11,7 +11,7 @@ use crate::names::{Names, Sym};
 
 /// A type in its catalog; built-ins take the first ids.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct TypeId(u32);
+pub struct TypeId(pub(crate) u32);
 
 impl TypeId {
     pub fn index(self) -> usize {
@@ -750,10 +750,10 @@ pub struct MapType {
 /// contribution order, looked up by interned name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TypeCatalog {
-    types: Vec<TypeDecl>,
-    by_name: BTreeMap<Sym, TypeId>,
+    pub(crate) types: Vec<TypeDecl>,
+    pub(crate) by_name: BTreeMap<Sym, TypeId>,
     /// The member groups each declaration's includes spliced in.
-    expanded: BTreeMap<TypeId, Vec<ExpandedGroup>>,
+    pub(crate) expanded: BTreeMap<TypeId, Vec<ExpandedGroup>>,
 }
 
 /// One member group an `include` spliced into a declaration: the

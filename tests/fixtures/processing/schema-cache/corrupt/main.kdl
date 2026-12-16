@@ -1,0 +1,11 @@
+schema shelf version="1" {
+    import "part.kdl"
+    node shelf role=container {
+        children book
+    }
+    document {
+        first {
+            exactly-one shelf
+        }
+    }
+}

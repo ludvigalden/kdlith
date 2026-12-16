@@ -1,0 +1,10 @@
+schema shelf version="1" {
+    types {
+        object Book {
+            field title String
+        }
+    }
+    node book role=record type=Book parent=shelf {
+        field title arg=0
+    }
+}

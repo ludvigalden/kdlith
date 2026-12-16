@@ -14,12 +14,11 @@ use kdlith_engine::{
     UseMode, check_reading, check_uses, link_reading, resolved_uses,
 };
 use kdlith_model::{Item, SourceId};
-use kdlith_schema_kdl::{
-    load_meta_schema, load_schema_with, load_schema_with_uses, seed, with_raw_uses,
-};
+use kdlith_schema_kdl::with_raw_uses;
 
 use crate::handlers;
 use crate::report::{mirror_diagnostics_as_json, report_all};
+use crate::schema_cache::{self, Governing};
 use crate::schema_hint;
 use crate::{DiagnosticsArg, ScopeArg, VetCommand};
 
@@ -81,10 +80,10 @@ pub(crate) fn scope_of(scope: ScopeArg) -> CheckScope {
 pub(crate) fn governing_meta_schema(
     meta_schema: Option<&Path>,
     extensions: &Extensions,
-) -> Result<Definition, Vec<DiagnosticRecord>> {
+) -> Result<Governing, Vec<DiagnosticRecord>> {
     match meta_schema {
-        Some(file) => load_meta_schema(&[file], extensions, CheckScope::Complete),
-        None => seed(extensions),
+        Some(file) => schema_cache::meta_schema(&[file], extensions, CheckScope::Complete),
+        None => schema_cache::seed(extensions),
     }
 }
 
@@ -192,9 +191,11 @@ pub fn vet_with(
     let extensions = definition_extensions();
     let uses = options.for_uses(entries.first().copied());
     let loaded = match target {
-        VetTarget::MetaSchema => load_meta_schema(entries, &extensions, scope),
+        VetTarget::MetaSchema => {
+            schema_cache::meta_schema(entries, &extensions, scope).map(Governing::into_definition)
+        }
         VetTarget::Schema => match governing_meta_schema(meta_schema, &extensions) {
-            Ok(governing) => load_schema_with_uses(
+            Ok(governing) => schema_cache::schema(
                 &governing,
                 entries,
                 &extensions,
@@ -468,7 +469,7 @@ impl DataOptions {
     pub(crate) fn governing(
         &self,
         extensions: &Extensions,
-    ) -> Result<Definition, Vec<DiagnosticRecord>> {
+    ) -> Result<Governing, Vec<DiagnosticRecord>> {
         governing_meta_schema(self.meta_schema.as_deref(), extensions)
     }
 
@@ -488,16 +489,17 @@ impl DataOptions {
     /// caller already compiled.
     fn load_schema_under(
         &self,
-        governing: &Definition,
+        governing: &Governing,
         schema: &Path,
         extensions: &Extensions,
     ) -> Result<Definition, Vec<DiagnosticRecord>> {
-        load_schema_with(
+        schema_cache::schema(
             governing,
             &[schema],
             extensions,
             CheckScope::Complete,
             self.locations(ReadOptions::new()),
+            UseMode::Referenced,
         )
     }
 

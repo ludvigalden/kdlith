@@ -1,0 +1,20 @@
+[package]
+name = "kdlith-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The reading core of kdlith: parsing, binding, linking and the definition loaders, with the compiled-schema cache"
+license = "MIT"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kdlith-diagnostic = { path = "../diagnostic" }
+kdlith-engine = { path = "../engine" }
+kdlith-model = { path = "../model" }
+kdlith-parse = { path = "../parse" }
+kdlith-runtime = { path = "../runtime" }
+kdlith-schema-kdl = { path = "../schema-kdl" }
+sha2 = { workspace = true }

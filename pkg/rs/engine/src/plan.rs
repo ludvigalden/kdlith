@@ -20,8 +20,8 @@ use crate::types::{TypeCatalog, TypeExpr, TypeKind};
 #[non_exhaustive]
 pub struct ContextPlan {
     pub layout: ContextLayout,
-    slots: BTreeMap<Sym, SlotId>,
-    namespaces: BTreeMap<Sym, NamespaceId>,
+    pub(crate) slots: BTreeMap<Sym, SlotId>,
+    pub(crate) namespaces: BTreeMap<Sym, NamespaceId>,
 }
 
 impl ContextPlan {
@@ -129,7 +129,7 @@ pub struct NodePlan {
 #[non_exhaustive]
 pub struct ProcessingPlan {
     pub context: ContextPlan,
-    nodes: Vec<NodePlan>,
+    pub(crate) nodes: Vec<NodePlan>,
 }
 
 impl ProcessingPlan {

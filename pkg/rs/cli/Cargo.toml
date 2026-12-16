@@ -16,6 +16,7 @@ codegen = ["dep:kdlith-codegen"]
 [dependencies]
 clap = { workspace = true }
 kdlith-codegen = { path = "../codegen", optional = true }
+kdlith-core = { path = "../core" }
 kdlith-diagnostic = { path = "../diagnostic" }
 kdlith-engine = { path = "../engine" }
 kdlith-format = { path = "../format" }
