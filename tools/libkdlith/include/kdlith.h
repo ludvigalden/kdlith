@@ -43,10 +43,10 @@ extern "C" {
 /* ---- statuses ----------------------------------------------------- */
 
 #define KDLITH_OK 0
-/* The host was built against another kdlith-abi version. */
+/* The host was built against another kdlith-abi version, or passed an
+ * options structure smaller than this version's. */
 #define KDLITH_ERR_ABI 1
-/* A null handle or pointer, a string that is not UTF-8, or a
- * structure whose size is too small. */
+/* A null handle or pointer, or a string that is not UTF-8. */
 #define KDLITH_ERR_ARGUMENT 2
 /* The schema did not compile: kdlith_last_diagnostics holds why. */
 #define KDLITH_ERR_SCHEMA 3

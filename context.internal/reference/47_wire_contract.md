@@ -248,3 +248,26 @@ record's fields are already in memory, and `Fields::of_item` reads
 them where they are, each at the next place, with no index table and
 no allocation (writing them as a field block and reading it back
 measured slower than taking them by name).
+
+## Where the decoders live, and the layout bytes
+
+The format (`wire::format`, `wire::kind`, the cursor), the index tables
+(`WireSchema`) and the positional decoders (`decode_records`,
+`FromValue::from_wire` and the `Wire*` helpers behind `typed-wire`) are
+`kdlith-typed`'s (`pkg/rs/typed/src/wire/`), which the engine
+re-exports; the writer, and the tables built from a `Definition`, are
+the engine's. A reader with no engine (a shared-backend crate through
+`kdlith-shared`, a host of another language) gets the tables from the
+core as **layout bytes** (`kdlith_schema_layout`; the encoding is
+specified in `48_core_abi.md`, "The schema layout"): every type by
+name and kind, every node by name with its type, enough to restore the
+names a field block, a member or a variant stands for.
+
+`WireSchema::to_layout` writes them and `WireSchema::from_layout`
+reads them back (refusing another magic, another version, or bytes
+left over); their digest is the batch header's, so a decoder checks a
+batch against the schema it holds by one comparison.
+`decode_records(wire, declarations, batch, each_record, each_other)` is
+the typed reading of one batch without a `TypedReader`: each record and
+declaration through the crate's handlers, every other item as its kind
+and payload.

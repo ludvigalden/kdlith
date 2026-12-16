@@ -268,6 +268,15 @@ crates that disagree are `KDLITH-GEN015`. A use only raw bindings and
 validation name needs no `--extern`, and generates as if it were not
 there.
 
+`gen schema --backend shared` (default `static`) generates a crate
+that links no engine: it depends on `kdlith-shared` alone, embeds the
+schema's texts and digest, and reads through libkdlith loaded at run
+time (`KDLITH_CORE`, else beside the executable, else the platform
+loader; see the typed reader's generated-crates reference). The
+meta-schema, a schema with a `use`, a document read from a named
+source, and more than one entry document are refused for it (exit 1,
+nothing written).
+
 `gen workspace --sources FILE [--root DIR] [--kdlith-source NAME]`
 checks a consuming cargo workspace against the kdlith source the
 sources manifest declares (default name `kdlith`): it prints the

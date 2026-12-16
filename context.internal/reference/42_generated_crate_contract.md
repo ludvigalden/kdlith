@@ -106,6 +106,57 @@ crate that wants batches turns the feature on in its own manifest
 (`kdlith-engine = { …, features = ["typed-wire"] }`), and Cargo unifies
 it into the generated crate's engine (`codegen/gen-schema-wire`).
 
+## The shared backend
+
+`gen schema --backend shared` (the default is `static`) generates a
+crate that links no engine: it depends on `kdlith-shared` alone, and
+reads through libkdlith, loaded at run time (`48_core_abi.md`). The
+decision of 16 December 2026: a host program that reads one schema
+should not carry the engine in its own binary, and the generated types
+already read by position, so the same types serve both backends.
+
+- **The typed modules are the static form's.** `types`, `bindings`,
+  `contexts` and the per-document `processors` modules are emitted as
+  for the static backend and spell the typed layer through
+  `::kdlith_shared::` instead of `::kdlith_engine::`; the two names are
+  as long, so the layout is the same, and `kdlith-shared` re-exports
+  every name they spell from `kdlith-typed`.
+- **The schema is embedded.** `src/compile.rs` holds the entry
+  document's name and text (`NAME`, `TEXT`), every other document of
+  the definition by the name a relative import from the entry spells
+  (`IMPORTS`; names are relative to the directory every document lies
+  under), the context handlers `--handler` admitted (`HANDLERS`), and
+  the digest of the compiled schema's wire tables (`DIGEST`). `open()`
+  opens them in the core `kdlith_shared::Core::load` finds, `open_in`
+  in a given core, and `source()` is what both pass: the core compiles
+  the texts under the canonical meta-schema and refuses them, before a
+  reading starts, when they compile to another digest
+  (`KDLITH_ERR_DIGEST`), so a crate never types batches written under
+  a schema its types were not generated from.
+- **The reader.** `processors::reader(&Schema)` gives a
+  `kdlith_shared::TypedReader`: `read` and `read_sources` hand each
+  item over as `TypedItem::Record`, `Declaration` (a `WireRecord`, its
+  value typed by position, `Err(Mismatch)` where it does not type),
+  `Diagnostic` (the JSON record) or `Other` (kind and payload);
+  `read_with` lets a `Host` answer the reading's requests. It reads in
+  the synchronous form; `Reader::step` is the pause/resume form for a
+  host that drives the core itself.
+- **What it refuses.** The meta-schema, a schema with a `use` (the
+  used schema is not among the texts), a document read from a named
+  source, and more than one entry document are refused before anything
+  is written (exit 1); with no `use` there is nothing for `--extern` to
+  reuse. The value and contribution resolvers of the static
+  `reader_with_*` functions have no shared form yet: a host answers
+  VALUE and CONTRIBUTIONS requests through `read_with`.
+
+The library is looked for in order: the file `KDLITH_CORE` names (and
+nothing else when it is set); `libkdlith.so`, `libkdlith.dylib` or
+`kdlith.dll` beside the running executable, its links resolved; then
+the name alone, which the platform loader looks up on its own path. It
+must speak `kdlith-abi/1`. `codegen/gen-schema-shared` builds a shared
+and a static crate of one schema side by side and requires the same
+records, declarations and diagnostic codes from both.
+
 ## Manifest, packaging, and the embedded seed
 
 A writing run records every owned path in `DIR/kdlith-manifest` and

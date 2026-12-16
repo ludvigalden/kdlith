@@ -253,6 +253,24 @@ a generated crate's handlers (`TypedReader::decode_wire`, under the
 `typed-wire` feature). It is how a host in another language reads
 without the engine's Rust types.
 
+The format, the index tables (`WireSchema`) and the positional decoders
+live in `kdlith-typed`, which the engine re-exports; the writer, and
+the tables built from a compiled `Definition`, stay in the engine. A
+reader that holds only the tables (a shared-backend crate, a host of
+another language) gets them from the core as layout bytes
+(`WireSchema::to_layout`, `from_layout`; the `KDLL` layout of
+`47_wire_contract.md`).
+
+## The core library
+
+libkdlith (`tools/libkdlith`) is the engine behind a C ABI, for hosts
+that do not link Rust crates: `kdlith-abi/1` (`48_core_abi.md`) opens a
+schema through `kdlith-core`'s compiled-schema cache and reads entries
+under it, writing the same batches `vet data --format wire` writes;
+the host answers what the reading asks through `kdlith-callbacks/1`
+(`49_core_callbacks.md`), synchronously or by pausing the reading. It
+is a reading surface only: no generation, formatting or export.
+
 ## schema-kdl
 
 The reference processor (`pkg/rs/schema-kdl`) reads schema definitions
