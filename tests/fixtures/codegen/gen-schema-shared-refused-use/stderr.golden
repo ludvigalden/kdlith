@@ -1,0 +1,1 @@
+kdlith: gen schema: the shared backend cannot generate this crate: the schema uses $probe/probe.kdl, and a shared crate embeds no used schema

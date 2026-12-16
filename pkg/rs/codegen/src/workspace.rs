@@ -96,7 +96,7 @@ pub fn patch_crates() -> impl Iterator<Item = String> {
 /// The root `[workspace.dependencies]` lines a generated schema reader
 /// needs, in manifest order, each spelled exactly as the check expects.
 pub fn workspace_dependencies(source: &CargoSource) -> Vec<String> {
-    crate::dependency_dirs(DefinitionKind::Schema)
+    crate::dependency_dirs(DefinitionKind::Schema, crate::Backend::Static)
         .into_iter()
         .map(|dir| {
             format!(
@@ -158,7 +158,7 @@ pub fn check_workspace(
         found.push((key.to_owned(), entry));
     }
     let mut findings = Vec::new();
-    for (dir, expected) in crate::dependency_dirs(DefinitionKind::Schema)
+    for (dir, expected) in crate::dependency_dirs(DefinitionKind::Schema, crate::Backend::Static)
         .into_iter()
         .zip(workspace_dependencies(source))
     {

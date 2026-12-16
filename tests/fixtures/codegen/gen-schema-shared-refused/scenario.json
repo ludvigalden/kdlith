@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --backend shared refuses the meta-schema: a shared crate opens a schema in the core under the canonical meta-schema, and the meta-schema's own crate seeds the engine, so it generates only for the static backend. The refusal is a generation failure (exit 1) under the gen verb's context line, and nothing is written",
+  "args": [
+    "gen",
+    "schema",
+    "{fx-suite}/../../pkg/kdl/schemas/schema/schema.kdl",
+    "--backend",
+    "shared",
+    "--out",
+    "refused"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden",
+    "absent": [
+      "refused"
+    ]
+  }
+}

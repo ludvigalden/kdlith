@@ -13,7 +13,7 @@ mod render;
 mod workspace;
 
 pub use emit::GeneratedTree;
-pub use foreign::{CrateVersion, Extern, Settings};
+pub use foreign::{Backend, CrateVersion, Extern, Settings};
 pub use manifest::{MANIFEST_NAME, WriteError, check, write};
 pub use workspace::{
     CARGO_CONFIG, CargoSource, PATCH_FILE, cargo_patch, cargo_source, check_patch, check_workspace,
@@ -108,6 +108,11 @@ pub enum Error {
         version: String,
         reason: &'static str,
     },
+    /// The definition, or the run, has no generation for the backend.
+    UnsupportedBackend {
+        backend: &'static str,
+        reason: String,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -188,6 +193,12 @@ impl std::fmt::Display for Error {
                     "the crate version `{version}` cannot be written: {reason}"
                 )
             }
+            Self::UnsupportedBackend { backend, reason } => {
+                write!(
+                    f,
+                    "the {backend} backend cannot generate this crate: {reason}"
+                )
+            }
             Self::DefinitionRejected { records } => {
                 write!(
                     f,
@@ -239,8 +250,12 @@ pub enum Packaging {
 }
 
 /// The directories, under `pkg/rs`, of the kdlith crates a generated
-/// crate of `kind` depends on directly, in manifest order.
-pub(crate) fn dependency_dirs(kind: DefinitionKind) -> Vec<&'static str> {
+/// crate of `kind` depends on directly, in manifest order: a shared
+/// crate depends on kdlith-shared alone.
+pub(crate) fn dependency_dirs(kind: DefinitionKind, backend: Backend) -> Vec<&'static str> {
+    if backend == Backend::Shared {
+        return vec!["shared"];
+    }
     let mut dirs = vec!["diagnostic", "engine"];
     match kind {
         DefinitionKind::MetaSchema => dirs.push("runtime"),
@@ -316,6 +331,17 @@ pub fn generate_schema(
     packaging: Packaging,
     settings: &Settings,
 ) -> Result<GeneratedTree, Error> {
+    // A shared crate embeds one entry document and what it imports: the
+    // core opens a schema from one main text.
+    if settings.backend == Backend::Shared && entries.len() != 1 {
+        return Err(Error::UnsupportedBackend {
+            backend: Backend::Shared.name(),
+            reason: format!(
+                "it embeds one entry document and what that imports, not {}",
+                entries.len()
+            ),
+        });
+    }
     let meta_schema = kdlith_schema_kdl::seed(extensions)
         .map_err(|records| Error::DefinitionRejected { records })?;
     let scope = CheckScope::Complete;

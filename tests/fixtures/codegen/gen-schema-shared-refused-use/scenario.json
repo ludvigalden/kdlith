@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --backend shared refuses a schema that uses another (processing/export/json-schema-raw uses $probe/probe.kdl): a shared crate embeds the texts of its entry document and of what that imports, and the used schema is neither; the refusal names the use, exits 1, and writes nothing. Two entry documents are refused the same way, since the core opens a schema from one main text",
+  "args": [
+    "gen",
+    "schema",
+    "{fx-suite}/processing/export/json-schema-raw/schema.kdl",
+    "--backend",
+    "shared",
+    "--out",
+    "refused"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden",
+    "absent": [
+      "refused"
+    ]
+  }
+}

@@ -16,7 +16,7 @@ use crate::render::{
     Spelling, engine_names, enum_variant, field_name, inline_union_name, named_references, pascal,
     rust_type, spells_btree_map,
 };
-use crate::{Error, Packaging};
+use crate::{Backend, Error, Packaging};
 
 const BUILTINS: [&str; 7] = [
     "String",
@@ -46,6 +46,9 @@ pub struct GeneratedTree {
     /// The package name the generated crate publishes as: the given
     /// `--crate`, or the definition's default.
     pub(crate) crate_name: String,
+    /// What the crate reads through: it decides the kdlith crates the
+    /// manifest names.
+    pub(crate) backend: Backend,
 }
 
 impl GeneratedTree {
@@ -140,10 +143,14 @@ impl Emission<'_> {
     /// Emit the whole tree: Cargo.toml, lib.rs, compile.rs, the four
     /// module trees, and the output manifest, every path sorted.
     pub(crate) fn emit(self) -> Result<GeneratedTree, Error> {
+        let (lib, compile) = match &self.plan.embedded {
+            Some(embedded) => (self.shared_lib_rs(), shared_compile_rs(embedded)),
+            None => (self.lib_rs(), self.compile_rs()?),
+        };
         let mut files: Vec<(String, String)> = vec![
             ("Cargo.toml".to_owned(), self.cargo_toml()),
-            ("src/lib.rs".to_owned(), self.lib_rs()),
-            ("src/compile.rs".to_owned(), self.compile_rs()?),
+            ("src/lib.rs".to_owned(), lib),
+            ("src/compile.rs".to_owned(), compile),
             ("src/types/mod.rs".to_owned(), self.types_mod_rs()),
         ];
         for doc in self.type_documents() {
@@ -175,6 +182,16 @@ impl Emission<'_> {
                 format!("src/processors/{}.rs", doc.module),
                 self.processors_doc_rs(doc),
             ));
+        }
+        // A shared crate names the typed layer through kdlith-shared, which
+        // re-exports it: the two crates' names are as long, so the layout
+        // stays the static form's.
+        if self.plan.backend == Backend::Shared {
+            for (path, text) in &mut files {
+                if path.starts_with("src/") && path != "src/lib.rs" && path != "src/compile.rs" {
+                    *text = text.replace("kdlith_engine", "kdlith_shared");
+                }
+            }
         }
         // The meta-schema form embeds its seed through a build script that
         // copies the canonical documents into `OUT_DIR`: no copy of them
@@ -230,6 +247,7 @@ impl Emission<'_> {
             kind: self.kind,
             packaging: self.packaging,
             crate_name: self.crate_name.clone(),
+            backend: self.plan.backend,
         })
     }
 
@@ -277,7 +295,7 @@ impl Emission<'_> {
         }
         out.blank();
         out.line("[dependencies]");
-        for dir in crate::dependency_dirs(self.kind) {
+        for dir in crate::dependency_dirs(self.kind, self.plan.backend) {
             out.line(&match &self.packaging {
                 Packaging::Sibling => format!("kdlith-{dir} = {{ path = \"../{dir}\" }}"),
                 Packaging::Path(root) => {
@@ -501,6 +519,65 @@ fn cargo_env(name: &str) -> OsString {{
         for (path, names) in &exports {
             out.text.push_str(&use_list("pub ", path, names));
         }
+        rust_file(&out.finish())
+    }
+
+    /// The crate root of a shared crate: the modules, the schema's
+    /// opening, the reader, and the runtime's surface a host names.
+    fn shared_lib_rs(&self) -> String {
+        let mut out = Out::new();
+        out.doc(&[
+            "The typed reader for documents written in this schema, read by the",
+            "reading core (libkdlith) loaded at run time: the crate embeds the",
+            "schema and declares its types, node bindings, and context; reading is",
+            "the core's, and the batches it writes are typed here by position.",
+        ]);
+        for module in ["bindings", "compile", "contexts", "processors", "types"] {
+            out.line(&format!("pub mod {module};"));
+        }
+        out.blank();
+        let names =
+            |list: &[&str]| -> Vec<String> { list.iter().map(|name| (*name).to_owned()).collect() };
+        out.text.push_str(&use_list(
+            "pub ",
+            "compile",
+            &names(&["DIGEST", "open", "open_in", "source"]),
+        ));
+        out.text.push_str(&use_list(
+            "pub ",
+            "kdlith_shared",
+            &names(&[
+                "Answer",
+                "Asset",
+                "Core",
+                "DiagnosticRecord",
+                "Entries",
+                "Error",
+                "FromValue",
+                "Host",
+                "ItemVariant",
+                "Location",
+                "Mismatch",
+                "Origin",
+                "ReadOptions",
+                "Ref",
+                "Schema",
+                "SchemaSource",
+                "Step",
+                "TypedItem",
+                "TypedReader",
+                "Value",
+                "WireRecord",
+            ]),
+        ));
+        let mut processors = names(&["DECLARATIONS", "reader"]);
+        processors.push(self.item_enum.to_owned());
+        if let Some(contribution) = self.contribution_enum {
+            processors.push(contribution.to_owned());
+        }
+        processors.sort_by(|a, b| version_order(a, b));
+        out.text
+            .push_str(&use_list("pub ", "processors", &processors));
         rust_file(&out.finish())
     }
 
@@ -1432,6 +1509,22 @@ fn cargo_env(name: &str) -> OsString {{
             0,
         );
         out.blank();
+        if self.plan.backend == Backend::Shared {
+            let reader = format!("::kdlith_shared::TypedReader<'_, {item}>");
+            out.line("/// A reader of documents written in the schema `schema`, opened in");
+            out.line("/// the core by [`crate::compile::open`].");
+            let head = format!("pub fn reader(schema: &::kdlith_shared::Schema) -> {reader} {{");
+            if head.chars().count() <= 100 {
+                out.line(&head);
+            } else {
+                out.line("pub fn reader(schema: &::kdlith_shared::Schema) -> {");
+                out.line(&format!("    {reader}"));
+                out.line("{");
+            }
+            out.line("    ::kdlith_shared::TypedReader::new(schema, &DECLARATIONS)");
+            out.line("}");
+            return Ok(rust_file(&out.finish()));
+        }
         let (param, reads) = match self.kind {
             DefinitionKind::MetaSchema => (
                 "meta_schema",
@@ -1859,4 +1952,106 @@ fn toml_escape(value: &str) -> String {
         }
     }
     out
+}
+
+/// A shared crate's `compile.rs`: the schema's texts and digest,
+/// embedded, and its opening in the core.
+fn shared_compile_rs(embedded: &crate::foreign::Embedded) -> String {
+    let mut out = Out::new();
+    out.doc(&[
+        "The schema this crate was generated from, embedded: its documents' texts",
+        "and the digest its types were generated against. The core compiles the",
+        "texts when the schema is opened, and refuses them when they compile to",
+        "another digest.",
+    ]);
+    out.blank();
+    out.line("use kdlith_shared::{Core, Error, Schema, SchemaSource};");
+    out.blank();
+    out.line("/// The digest of the compiled schema this crate's types read.");
+    out.line(&format!(
+        "pub const DIGEST: u64 = 0x{:016x};",
+        embedded.digest
+    ));
+    out.blank();
+    out.line("/// The entry document's name, relative to the directory every");
+    out.line("/// document of the schema lies under.");
+    out.line(&format!("pub const NAME: &str = {:?};", embedded.main.0));
+    out.blank();
+    out.line("/// The entry document's text.");
+    out.line(&format!(
+        "pub const TEXT: &str = {};",
+        raw_string(&embedded.main.1)
+    ));
+    out.blank();
+    let mut pairs = Vec::new();
+    for (at, (name, text)) in embedded.imports.iter().enumerate() {
+        let constant = format!("IMPORT_{}", at + 1);
+        out.line(&format!("/// `{name}`'s text."));
+        out.line(&format!("const {constant}: &str = {};", raw_string(text)));
+        out.blank();
+        pairs.push(format!("({name:?}, {constant})"));
+    }
+    out.line("/// The documents the entry imports, by the names its imports spell.");
+    out.line(&list_const("pub const IMPORTS: &[(&str, &str)]", &pairs));
+    out.blank();
+    out.line("/// The context handlers the schema names, which the host answers.");
+    let handlers: Vec<String> = embedded
+        .handlers
+        .iter()
+        .map(|name| format!("{name:?}"))
+        .collect();
+    out.line(&list_const("pub const HANDLERS: &[&str]", &handlers));
+    out.blank();
+    out.text.push_str(
+        "/// What the schema is opened from: its texts, the context handlers it
+/// names, and the digest the core must compile them to.
+pub fn source() -> SchemaSource<'static> {
+    SchemaSource {
+        name: NAME,
+        text: TEXT,
+        imports: IMPORTS,
+        digest: Some(DIGEST),
+        handlers: HANDLERS,
+        ..SchemaSource::default()
+    }
+}
+
+/// Open the schema in the core [`Core::load`] finds: the file
+/// `KDLITH_CORE` names, else the library beside the running executable,
+/// else the one the platform loader finds by name.
+pub fn open() -> Result<Schema, Error> {
+    open_in(Core::load()?)
+}
+
+/// Open the schema in `core`.
+pub fn open_in(core: &'static Core) -> Result<Schema, Error> {
+    core.schema(&source())
+}
+",
+    );
+    rust_file(&out.finish())
+}
+
+/// `text` as a raw string literal no quote inside it ends.
+fn raw_string(text: &str) -> String {
+    let mut hashes = 1;
+    while text.contains(&format!("\"{}", "#".repeat(hashes))) {
+        hashes += 1;
+    }
+    let fence = "#".repeat(hashes);
+    format!("r{fence}\"{text}\"{fence}")
+}
+
+/// `lhs = &[items];` on one line where it fits, else one item a line.
+fn list_const(lhs: &str, items: &[String]) -> String {
+    let flat = format!("{lhs} = &[{}];", items.join(", "));
+    if flat.chars().count() <= 100 {
+        return flat;
+    }
+    let mut text = format!("{lhs} = &[\n");
+    for item in items {
+        let _ = writeln!(text, "    {item},");
+    }
+    text.push_str("];");
+    text
 }

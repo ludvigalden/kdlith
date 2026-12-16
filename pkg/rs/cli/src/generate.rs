@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use kdlith_codegen as codegen;
-use kdlith_codegen::{CrateVersion, Extern, Packaging, Settings, WriteError};
+use kdlith_codegen::{Backend, CrateVersion, Extern, Packaging, Settings, WriteError};
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus, Severity};
 use kdlith_engine::{DeclaredSource, Extensions, ReadOptions};
 
@@ -127,6 +127,11 @@ fn settings_of(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<Setting
     }
     settings.record_digest = args.form.record_digest;
     settings.externs = externs;
+    settings.backend = match args.backend {
+        crate::BackendArg::Static => Backend::Static,
+        crate::BackendArg::Shared => Backend::Shared,
+    };
+    settings.handlers = args.handlers.clone();
     Ok(settings)
 }
 

@@ -216,6 +216,17 @@ struct GenSchemaArgs {
     /// (repeatable)
     #[arg(long = "extern-path", value_name = "NS=DIR", value_parser = handlers::parse_extern)]
     extern_paths: Vec<(String, String)>,
+    /// What the generated crate reads through: `static` links the engine;
+    /// `shared` embeds the schema and loads libkdlith at run time
+    #[arg(long, value_enum, value_name = "BACKEND", default_value = "static")]
+    backend: BackendArg,
+}
+
+/// The `--backend` value of `gen schema`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum BackendArg {
+    Static,
+    Shared,
 }
 
 /// `kdlith gen workspace`.
