@@ -26,12 +26,27 @@ pub enum TypedItem<'r, T> {
     Other { kind: u64, body: &'r [u8] },
 }
 
+/// How a [`TypedReader`] drives the core.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Form {
+    /// Pause/resume (`kdlith_step`): the core reads on its own thread,
+    /// binding the next batch while this one is typed. The default;
+    /// a core without it (the WebAssembly one) is read synchronously.
+    #[default]
+    Stepping,
+    /// The synchronous form (`kdlith_read`): the core reads on the
+    /// calling thread, and each batch is typed before the next is bound.
+    Synchronous,
+}
+
 /// A reader of documents written in a schema, typed through a
 /// generated crate's declarations.
 pub struct TypedReader<'s, T: 'static> {
     schema: &'s Schema,
     declarations: &'static Declarations<T>,
     options: ReadOptions,
+    form: Form,
 }
 
 impl<'s, T: 'static> TypedReader<'s, T> {
@@ -40,7 +55,14 @@ impl<'s, T: 'static> TypedReader<'s, T> {
             schema,
             declarations,
             options: ReadOptions::default(),
+            form: Form::default(),
         }
+    }
+
+    /// The reader driving the core in `form`.
+    pub fn with_form(mut self, form: Form) -> Self {
+        self.form = form;
+        self
     }
 
     /// The reader with `options`: profiles, root, named sources, scope
@@ -74,7 +96,8 @@ impl<'s, T: 'static> TypedReader<'s, T> {
     }
 
     /// Read as [`TypedReader::read`] does, the host answering what the
-    /// reading asks.
+    /// reading asks (a request of a kind it does not serve is answered
+    /// as [`crate::default_answer`] says).
     pub fn read_with(
         &self,
         entries: Entries<'_>,
@@ -130,7 +153,10 @@ impl<'s, T: 'static> TypedReader<'s, T> {
                 }
             }
         };
-        let read = reader.read(host, &mut give);
+        let read = match self.form {
+            Form::Stepping => reader.read_stepping(host, &mut give),
+            Form::Synchronous => reader.read(host, &mut give),
+        };
         if let Some(error) = broken {
             return Err(error);
         }

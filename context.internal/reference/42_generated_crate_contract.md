@@ -138,9 +138,12 @@ already read by position, so the same types serve both backends.
   item over as `TypedItem::Record`, `Declaration` (a `WireRecord`, its
   value typed by position, `Err(Mismatch)` where it does not type),
   `Diagnostic` (the JSON record) or `Other` (kind and payload);
-  `read_with` lets a `Host` answer the reading's requests. It reads in
-  the synchronous form; `Reader::step` is the pause/resume form for a
-  host that drives the core itself.
+  `read_with` lets a `Host` answer the reading's requests. It reads
+  through the pause/resume form (`kdlith_step`, `kdlith_answer`),
+  answering each NEED from the `Host`, or as `default_answer` does when
+  there is none, so the typing of one batch overlaps the binding of the
+  next; `with_form(Form::Synchronous)` reads through `kdlith_read`
+  instead, and a core without pause/resume falls back to it.
 - **What it refuses.** The meta-schema, a schema with a `use` (the
   used schema is not among the texts), a document read from a named
   source, and more than one entry document are refused before anything

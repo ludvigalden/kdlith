@@ -22,11 +22,11 @@ mod typed;
 
 pub use crate::core::{
     Answer, Core, Error, Host, ReadOptions, Reader, Schema, SchemaSource, Step, answer,
-    diagnostics_of, request, status,
+    default_answer, diagnostics_of, request, status,
 };
 pub use crate::ffi::{ABI_VERSION, CALLBACKS_VERSION};
 pub use crate::load::{CORE_ENV, LIBRARY, beside_executable};
-pub use crate::typed::{Entries, TypedItem, TypedReader};
+pub use crate::typed::{Entries, Form, TypedItem, TypedReader};
 
 pub use kdlith_diagnostic::DiagnosticRecord;
 pub use kdlith_model::Location;

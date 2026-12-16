@@ -53,18 +53,25 @@ fn main() {
         std::process::exit(1);
     });
     println!("shared opened digest={:016x}", opened.digest());
-    let found = shared_items(&wire_shared::reader(&opened), &entries);
-    if found == expected {
-        println!("shared equal items={}", found.len());
-    } else {
-        println!("shared differs items={} static={}", found.len(), expected.len());
-        for (at, (one, other)) in found.iter().zip(&expected).enumerate() {
-            if one != other {
-                println!("first difference at {at}:\n  shared {one:?}\n  static {other:?}");
-                break;
+    // The default form reads through pause/resume, the other through
+    // the core's synchronous call; both must give what the static one does.
+    for (form, name) in [
+        (wire_shared::Form::Stepping, "shared"),
+        (wire_shared::Form::Synchronous, "shared synchronous"),
+    ] {
+        let found = shared_items(&wire_shared::reader(&opened).with_form(form), &entries);
+        if found == expected {
+            println!("{name} equal items={}", found.len());
+        } else {
+            println!("{name} differs items={} static={}", found.len(), expected.len());
+            for (at, (one, other)) in found.iter().zip(&expected).enumerate() {
+                if one != other {
+                    println!("first difference at {at}:\n  shared {one:?}\n  static {other:?}");
+                    break;
+                }
             }
+            std::process::exit(1);
         }
-        std::process::exit(1);
     }
 
     // Another digest is refused before anything is read.

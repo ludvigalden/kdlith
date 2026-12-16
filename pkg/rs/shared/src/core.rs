@@ -461,7 +461,19 @@ impl Answer {
     }
 }
 
-/// The host's side of the synchronous form: answer each request.
+/// What the core does with a request no host serves, as an answer: a
+/// LOCATE keeps the path as it was given (`kdlith.h`, a null LOCATE
+/// member), anything else fails with its kind named.
+pub fn default_answer(kind: u32, payload: &[u8]) -> Answer {
+    if kind == request::LOCATE {
+        // The payload is the path as a string; so is the answer.
+        Answer::ok(payload.to_vec())
+    } else {
+        Answer::error(&format!("the host answers no request {kind}"))
+    }
+}
+
+/// The host's side of a reading, in either form: answer each request.
 pub trait Host {
     /// Whether the host answers requests of `kind`; the core treats one
     /// it does not as `kdlith.h` says for a null member.
@@ -616,6 +628,47 @@ impl Reader<'_> {
         let status = unsafe { (api.read)(self.handle, table_ptr, Some(batch), user) };
         self.schema.core.checked(status)?;
         Ok(self.failed() == Some(true))
+    }
+
+    /// Read in the pause/resume form, natively the faster: the core
+    /// binds the next batch on its own thread while `each` takes this
+    /// one. Each request is answered by `host` where it serves the
+    /// request's kind, else by [`default_answer`]. A core that has no
+    /// pause/resume form (`status::UNSUPPORTED`) is read in the
+    /// synchronous form instead. `Ok(true)` when an error diagnostic was
+    /// among the items.
+    pub fn read_stepping(
+        &mut self,
+        mut host: Option<&mut dyn Host>,
+        each: &mut dyn FnMut(&[u8]) -> bool,
+    ) -> Result<bool, Error> {
+        let mut first = true;
+        loop {
+            let need = match self.step() {
+                Ok(Step::Batch(batch)) => {
+                    if !each(batch) {
+                        return Err(Error::new(
+                            status::CANCELLED,
+                            "the host stopped the reading",
+                        ));
+                    }
+                    None
+                }
+                Ok(Step::Need { kind, payload }) => Some(match host.as_deref_mut() {
+                    Some(host) if host.serves(kind) => host.answer(kind, payload),
+                    _ => default_answer(kind, payload),
+                }),
+                Ok(Step::Done { failed }) => return Ok(failed),
+                Err(error) if first && error.status == status::UNSUPPORTED => {
+                    return self.read(host, each);
+                }
+                Err(error) => return Err(error),
+            };
+            first = false;
+            if let Some(answer) = need {
+                self.answer(&answer)?;
+            }
+        }
     }
 
     /// The pause/resume form: run the reading to its next step.

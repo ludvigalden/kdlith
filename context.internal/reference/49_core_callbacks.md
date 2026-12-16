@@ -118,15 +118,21 @@ five):
 
 | Reading                                                   | Time      |
 | --------------------------------------------------------- | --------- |
-| Static crate, in process (`TypedReader::read`)            | 185 ms    |
+| Static crate, in process (`TypedReader::read`)            | 177 ms    |
 | libkdlith, batches only, synchronous                      | 181 ms    |
 | libkdlith, batches only, pause/resume                     | 185 ms    |
-| Shared crate, typed, synchronous (`TypedReader::read`)    | 215 ms    |
-| Shared crate, typed, pause/resume (`step` then decode)    | 183 ms    |
+| Shared crate, typed, pause/resume (`TypedReader::read`)   | 179 ms    |
+| Shared crate, typed, synchronous (`Form::Synchronous`)    | 204 ms    |
 
 Binding dominates every row; writing the batches costs what encoding
-costs (`47_wire_contract.md`), and typing them by position about 30 ms
+costs (`47_wire_contract.md`), and typing them by position about 25 ms
 more when it runs on the reading's thread. The pause/resume form is
 not slower: its reading thread binds the next batch while the host
 types this one, so the typing overlaps the binding, and its 79 steps
-cost a channel hand-off each.
+cost a channel hand-off each. That is why the shared crate's
+`TypedReader` reads through `step` and `answer` by default, answering
+each NEED from its `Host` (or as `default_answer` does, when none is
+given or it serves no such request), and keeps the synchronous form
+behind `with_form(Form::Synchronous)`; a core that has no
+pause/resume (the WebAssembly reactor) refuses the first step, and the
+reader falls back to the synchronous form.

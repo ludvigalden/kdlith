@@ -397,7 +397,12 @@ instead of `load` and `reader(&definition)`) and the items
 value typed by position, instead of the static reader's struct-like
 variants). `read_sources` reads entries held in memory; `read_with`
 takes a `Host` that answers the reading's requests (a context handler
-the schema names, the files when the host owns them).
+the schema names, the files when the host owns them). The reader
+reads through the core's pause/resume form, answering each request
+from the `Host` (or as `kdlith_shared::default_answer` does when there
+is none), so typing a batch overlaps the binding of the next;
+`with_form(kdlith_shared::Form::Synchronous)` reads through the core's
+synchronous call instead.
 
 The library is found, in order: the file `KDLITH_CORE` names (and only
 it, when set); `libkdlith.so` (`libkdlith.dylib`, `kdlith.dll`) beside
@@ -413,6 +418,6 @@ document read from a named source, and more than one entry document.
 Measured on one 100 000-record
 document, a minimal consumer is 0.72 MB stripped against the static
 one's 5.4 MB, builds from clean in 6 s against 34 s, and reads in
-215 ms against 185 ms; the library it loads is 6.4 MB, once per
+179 ms against 177 ms; the library it loads is 6.4 MB, once per
 machine.
 

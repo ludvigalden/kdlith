@@ -553,6 +553,7 @@ fn cargo_env(name: &str) -> OsString {{
                 "DiagnosticRecord",
                 "Entries",
                 "Error",
+                "Form",
                 "FromValue",
                 "Host",
                 "ItemVariant",
