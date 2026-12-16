@@ -2,23 +2,27 @@ change core-library {
     summary "libkdlith reads documents through a C ABI, natively and as WebAssembly"
     category added
     impact public
-    touches "context" "input:fixtures" "pkg/rs/cli" "pkg/rs/diagnostic" \
-            "pkg/rs/shared" "tests/tools/kdlith-abi" "tools/libkdlith"
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/cli" \
+            "pkg/rs/diagnostic" "pkg/rs/shared" "tests/tools/kdlith-abi" "tools/libkdlith" \
+            "@repo"
     commit "60365ed74191b15846c21f3c291035ffef473c39"
     commit "105730df4a565d79641f12c727437a297fdc5d4c"
+    commit "dd0c4462436d736a08459ce971a903d9e6a986ff"
     detail """
         libkdlith is kdlith's reading core as a library: libkdlith.so and \
         libkdlith.dylib, built beside kdlith, and kdlith-core.wasm, a wasm32-wasip1 \
         reactor. Its hand-written header include/kdlith.h is the stable C ABI \
-        kdlith-abi/1: a host opens a schema from its texts or its path, the digest it \
-        was generated against checked, and reads entries from paths or memory into the \
-        kdlith-wire/1 batches vet data --format wire writes, byte for byte. The host \
-        answers what a reading asks (its files, context handlers, computed values, \
-        contributions) through kdlith-callbacks/1, either as a synchronous table of C \
-        functions or by pausing the reading at each request and resuming it with the \
-        answer, natively without replaying it. The WebAssembly core reads in the \
-        synchronous form, its callbacks the module's imports. kdlith core path prints \
-        the library shipped beside kdlith, and KDLITH-CLI005 says why one cannot be \
-        used.
+        kdlith-abi/1: a host opens a schema from its texts or its paths (several entry \
+        documents and named sources included), the digest it was generated against \
+        checked, and reads entries from paths or memory into the kdlith-wire/1 batches \
+        vet data --format wire writes, byte for byte. The host answers what a reading \
+        asks (its files, context handlers, computed values, contributions) through \
+        kdlith-callbacks/1, either as a synchronous table of C functions or by pausing \
+        the reading at each request and resuming it with the answer, natively without \
+        replaying it. The WebAssembly core reads in the synchronous form, its \
+        callbacks the module's imports. kdlith core path prints the library shipped \
+        beside kdlith, and KDLITH-CLI005 says why one cannot be used. Each release \
+        archive packs libkdlith and kdlith.h beside kdlith, and a release publishes \
+        kdlith-core-{version}.wasm, one file for every platform.
         """
 }
