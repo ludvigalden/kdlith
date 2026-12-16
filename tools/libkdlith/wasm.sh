@@ -3,9 +3,9 @@
 # (wasm32-wasip1) and copy the module beside cargo's as
 # kdlith-core.wasm, the name a release publishes it under (with its
 # version). Cargo's JSON messages pass through for the diagnostics
-# parser, and one more compiler-artifact record names the copy as the
-# build's executable, the value the action captures. The module's size,
-# raw and gzipped, goes to stderr.
+# parser, and one line of its own, {"reason":"made","name":"core",...},
+# names the copy by its path, the value the action captures as `core`.
+# The module's size, raw and gzipped, goes to stderr.
 set -eu
 target=$1
 messages=$(mktemp)
@@ -25,4 +25,4 @@ cp "$module" "$core"
 raw=$(wc -c < "$core" | tr -d ' ')
 gzipped=$(gzip -9 -c "$core" | wc -c | tr -d ' ')
 echo "kdlith-core.wasm: $raw bytes, $gzipped gzipped" >&2
-printf '{"reason":"compiler-artifact","target":{"name":"kdlith-core"},"executable":"%s"}\n' "$core"
+printf '{"reason":"made","name":"core","path":"%s"}\n' "$core"

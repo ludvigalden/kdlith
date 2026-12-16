@@ -13,9 +13,13 @@ makes and the answers it reads back, is `kdlith-callbacks/1`
 
 The library is built three ways from one crate: `libkdlith.so` and
 `libkdlith.dylib` (crate type `cdylib`, library name `kdlith`), which a
-release packs beside `kdlith`, and `kdlith-core.wasm`, the WebAssembly
-reactor (`relmap run kdlith.wasi-core --with wasi`), which a release
-publishes as `kdlith-core-{version}.wasm`. It links `kdlith-core` and
+release packs beside `kdlith` in each platform's archive, with
+`kdlith.h` (`map/delivery.kdl`: the tarball's `library` and `include`),
+and `kdlith-core.wasm`, the WebAssembly reactor (`relmap run
+kdlith.core-wasm --with wasi`), which a release publishes once, for
+every platform, as `kdlith-core-{version}.wasm` (the `kdlith-core` file
+artifact, built by that action). `tools/libkdlith` is a component of the
+kdlith line, so the library and the module carry the CLI's version. It links `kdlith-core` and
 `kdlith-typed` and nothing that generates, formats or exports.
 
 ## The surface
@@ -183,7 +187,7 @@ have: `kdlith_step` returns `KDLITH_STEP_ERROR` with
 `KDLITH_ERR_UNSUPPORTED`. A JavaScript host that must not block reads
 in a worker instead. `tests/tools/kdlith-abi/wasm.mjs` reads the ABI
 scenarios through the module under Node and holds its batches to the
-same goldens (`relmap run kdlith.wasi-core-abi --with wasi`).
+same goldens (`relmap run kdlith.core-wasm-abi --with wasi`).
 
 ## Measurements
 
@@ -194,7 +198,7 @@ release builds:
 | ------------------------------------------------------ | --------------------------------------------------- |
 | `libkdlith.so`, release, stripped                      | 6.39 MB (2.48 MB gzipped); 8.60 MB unstripped       |
 | `libkdlith.so`, size-optimised (`z`, LTO, abort)       | 3.25 MB (1.33 MB gzipped)                           |
-| `kdlith-core.wasm` (the `wasi-core` action)            | 2.42 MB (854 KB gzipped)                            |
+| `kdlith-core.wasm` (the `core-wasm` action)            | 2.42 MB (854 KB gzipped)                            |
 | Loading the library (`dlopen`, symbols resolved)       | 0.25 to 0.3 ms                                      |
 | Opening a schema, first in a process                   | 5 to 6 ms (the static crate's first `load`: 5 ms)   |
 | Opening it again in the process                        | 0.03 ms (the in-memory cache)                       |

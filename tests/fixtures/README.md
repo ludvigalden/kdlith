@@ -328,7 +328,7 @@ JavaScript host loads it: `tests/tools/kdlith-abi/wasm.mjs` reads each
 `golden` scenario that names no context handler in the synchronous form,
 from disk through WASI and held in memory, every batch handed over
 through the `kdlith_host.batch` import, and checks the pause/resume form
-refuses (`relmap run kdlith.wasi-core-abi --with wasi`).
+refuses (`relmap run kdlith.core-wasm-abi --with wasi`).
 
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports
