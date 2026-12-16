@@ -1,0 +1,13 @@
+{
+  "description": "The asset scenario under the gc case's moving stack and running collector: a named source handed to the core through the reading's options, from the core's own files and through the host's, each reading equal to the asset scenario's golden",
+  "case": "gc",
+  "package": "shelfasset",
+  "dir": "codegen/gen-schema-asset/inputs",
+  "entries": [
+    "docs/entry.kdl"
+  ],
+  "sources": [
+    "lib=codegen/gen-schema-asset/inputs/lib"
+  ],
+  "golden": "go/asset/typed.golden"
+}

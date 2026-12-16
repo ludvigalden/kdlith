@@ -1,0 +1,13 @@
+{
+  "description": "The handler scenario read again and again while the collector runs without pause and every call into the core, and every request the Go host serves, is made at another depth of a fresh goroutine's stack, so the stack grows and shrinks around and between the calls: each reading equals the handler scenario's golden",
+  "case": "gc",
+  "package": "handler",
+  "dir": "processing/wire/handler",
+  "entries": [
+    "data.kdl"
+  ],
+  "handlers": [
+    "copy-fields"
+  ],
+  "golden": "go/handler/typed.golden"
+}

@@ -43,6 +43,28 @@ Go dependency.
   and nothing is passed or returned by value. Each call whose failure
   is read through `kdlith_last_error` runs with the goroutine locked
   to its thread, so the error is the call's.
+- **Go memory the core reaches.** A goroutine's stack moves when it
+  grows or shrinks, and the core keeps no Go pointer past the call
+  that receives it, so every piece of Go memory it is handed must stay
+  in place for that call. Two routes reach it. A pointer passed as an
+  argument (an out-parameter such as `&handle`, the bytes of a path, a
+  source or an answer) is an `unsafe.Pointer` converted to `uintptr` in
+  the argument list of the call to `call`, the one function that calls
+  into the core, never in a helper: `call` carries
+  `//go:uintptrescapes`, so the compiler moves what each such argument
+  points at to the heap and keeps it alive for the call. purego's
+  `SyscallN` carries the same directive, but it covers only the
+  conversions in its own argument list, which are none here: before
+  `call` had it, an out-parameter on the caller's stack went stale
+  when the stack grew inside the call, and the core wrote the handle
+  to where the stack had been (a reader opened after a collection read
+  "no reader"). Memory reached through a structure (the option
+  structures, their `kdlith_str` and `kdlith_pair` arrays and the
+  strings those point at) is pinned with a `runtime.Pinner` built
+  with the structure and unpinned after the call, which also forces it
+  onto the heap. A batch, a request's payload, a layout and an error
+  message are the core's memory, which Go reads or copies before the
+  next call on the handle.
 - **Opening a schema.** `Core.OpenSchema(SchemaSource)` opens a schema
   from its texts (the entry's name and text, the other documents by
   the names their imports spell, the entry documents after the first,
@@ -208,7 +230,13 @@ The fixture suite is the test (`tests/fixtures/README.md`):
   golden; sites and links equal to what `kdlith inspect wire` decodes
   from the same batches; references resolved; a Go handler and a Go
   value function answering; and the refusals (another digest, no core,
-  a missing file, another ABI version, a host's error).
+  a missing file, another ABI version, a host's error). The `gc` case
+  (`gc-handler`, `gc-entries`, `gc-asset`) reads a typed scenario a few
+  hundred times, each round from a fresh goroutine driven a little
+  deeper into its stack, with the collector running without pause and
+  each host request served after a collection and from deeper still,
+  so the stack grows and shrinks around and between the calls into the
+  core; every reading must equal the scenario's golden.
 - `codegen/gen-go-oracle` (heavy) reads the same documents with each
   schema's static Rust crate and requires the same goldens, so the Go
   reading and the Rust one agree through them.

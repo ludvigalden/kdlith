@@ -60,23 +60,23 @@ func (h *readerHandle) free() {
 // NewReader is a reader of documents under s.
 func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
 	c := s.core
-	profiles, profilesPtr := strsOf(options.Profiles)
+	// The options, and the Go memory they point at, are pinned for the
+	// call: the core reads them through pointers.
+	var pin runtime.Pinner
+	defer pin.Unpin()
 	names := make([]string, len(options.Sources))
 	dirs := make([]string, len(options.Sources))
 	for i, named := range options.Sources {
 		names[i], dirs[i] = named.Name, named.Dir
 	}
-	sources, sourcesPtr := pairsOf(names, dirs)
 	o := &cReadOptions{
-		abi:         ABIVersion,
-		size:        sizeReadOptions,
-		batchBytes:  options.BatchBytes,
-		profiles:    profilesPtr,
-		profilesLen: uintptr(len(profiles)),
-		root:        strOf(options.Root),
-		sources:     sourcesPtr,
-		sourcesLen:  uintptr(len(sources)),
+		abi:        ABIVersion,
+		size:       sizeReadOptions,
+		batchBytes: options.BatchBytes,
+		root:       strOf(&pin, options.Root),
 	}
+	o.profiles, o.profilesLen = strsOf(&pin, options.Profiles)
+	o.sources, o.sourcesLen = pairsOf(&pin, names, dirs)
 	if options.Sites {
 		o.wire |= 1
 	}
@@ -95,14 +95,11 @@ func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
 	if options.HostValues {
 		o.flags |= 1 << 1
 	}
+	pin.Pin(o)
 	var handle uintptr
 	err := c.checked(func() int32 {
 		return int32(call(c.api.readerNew, s.handle.address, uintptr(unsafe.Pointer(o)), uintptr(unsafe.Pointer(&handle))))
 	})
-	runtime.KeepAlive(o)
-	runtime.KeepAlive(options)
-	runtime.KeepAlive(profiles)
-	runtime.KeepAlive(sources)
 	runtime.KeepAlive(s)
 	if err != nil {
 		return nil, err
@@ -120,32 +117,20 @@ func (r *Reader) Schema() *Schema { return r.schema }
 // order added. A reader reads either paths or in-memory sources.
 func (r *Reader) AddPath(path string) error {
 	c := r.schema.core
-	text := []byte(path)
-	err := c.checked(func() int32 {
-		return int32(call(c.api.readerAddPath, r.handle.address, bytesPtr(text), uintptr(len(text))))
+	return c.checked(func() int32 {
+		return int32(call(c.api.readerAddPath, r.handle.address,
+			uintptr(unsafe.Pointer(unsafe.StringData(path))), uintptr(len(path))))
 	})
-	runtime.KeepAlive(text)
-	return err
 }
 
 // AddSource adds an entry document held in memory, shown as name.
 func (r *Reader) AddSource(name, text string) error {
 	c := r.schema.core
-	n, t := []byte(name), []byte(text)
-	err := c.checked(func() int32 {
+	return c.checked(func() int32 {
 		return int32(call(c.api.readerAddSource, r.handle.address,
-			bytesPtr(n), uintptr(len(n)), bytesPtr(t), uintptr(len(t))))
+			uintptr(unsafe.Pointer(unsafe.StringData(name))), uintptr(len(name)),
+			uintptr(unsafe.Pointer(unsafe.StringData(text))), uintptr(len(text))))
 	})
-	runtime.KeepAlive(n)
-	runtime.KeepAlive(t)
-	return err
-}
-
-func bytesPtr(b []byte) uintptr {
-	if len(b) == 0 {
-		return 0
-	}
-	return uintptr(unsafe.Pointer(&b[0]))
 }
 
 // StepKind is what a step of a reading yields.
@@ -197,11 +182,10 @@ func (r *Reader) Step() (StepKind, uint64, []byte, error) {
 // Answer answers the request the last step returned.
 func (r *Reader) answer(a answer) error {
 	c := r.schema.core
-	err := c.checked(func() int32 {
-		return int32(call(c.api.answer, r.handle.address, uintptr(a.status), bytesPtr(a.body), uintptr(len(a.body))))
+	return c.checked(func() int32 {
+		return int32(call(c.api.answer, r.handle.address, uintptr(a.status),
+			uintptr(unsafe.Pointer(unsafe.SliceData(a.body))), uintptr(len(a.body))))
 	})
-	runtime.KeepAlive(a.body)
-	return err
 }
 
 // Failed says whether an error diagnostic was among the reading's
