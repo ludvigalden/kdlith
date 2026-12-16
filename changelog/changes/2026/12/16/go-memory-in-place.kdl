@@ -1,0 +1,17 @@
+change go-memory-in-place {
+    summary "The Go runtime keeps the memory it hands libkdlith in place for a call"
+    category fixed
+    impact public
+    touches "context.internal" "input:fixtures" "pkg/go" "tests/tools/kdlith-go"
+    commit "3c2eb99397dbbee547f1243719cea31cbaee094d"
+    detail """
+        The Go runtime passed pointers into the calling goroutine's stack to libkdlith \
+        (the handle a schema open or a new reader writes, the bytes of a path, a \
+        source or an answer) without telling the compiler to keep them in place: when \
+        the stack grew during the call, the core wrote through a stale pointer, so a \
+        reader opened after a collection failed with "kdlith: no reader" or a schema \
+        with "kdlith_schema_layout needs a schema". Every pointer argument now moves \
+        to the heap for its call, and the option structures and the strings and arrays \
+        they point at are pinned until the call returns. No API changes.
+        """
+}
