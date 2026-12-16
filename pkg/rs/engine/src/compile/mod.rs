@@ -114,7 +114,92 @@ pub fn compile_schema_input_with_uses(
 /// compile the canonical meta-schema a typed reader is constructed over,
 /// because reading that meta-schema's own documents through a reader
 /// already needs a compiled meta-schema.
+///
+/// The bootstrap compiles one set of documents under one set of
+/// extensions once per process: a second call with the same documents
+/// (each path and text) and extensions gets a copy of the first's
+/// definition, sharing what binding builds from it. Only a definition
+/// that compiled is kept, so a failing call reports what compiling
+/// reports, every time.
 pub fn compile_meta_schema(
+    documents: &[ParsedDocument],
+    extensions: &Extensions,
+) -> Result<Definition, Vec<DiagnosticRecord>> {
+    if let Some(definition) = seeds::find(documents, extensions) {
+        return Ok(definition);
+    }
+    let definition = compile_seed(documents, extensions)?;
+    seeds::keep(documents, extensions, &definition);
+    Ok(definition)
+}
+
+/// The meta-schemas the seed bootstrap compiled in this process.
+mod seeds {
+    use std::sync::{Mutex, PoisonError};
+
+    use crate::definition::Definition;
+    use crate::extensions::Extensions;
+    use crate::syntax::ParsedDocument;
+
+    /// How many document and extension sets are kept: a process seeds
+    /// under one or two, so the bound only stops a host that seeds under
+    /// many from growing without end.
+    const KEPT: usize = 8;
+
+    struct Seed {
+        documents: Vec<(String, String)>,
+        extensions: Extensions,
+        definition: Definition,
+    }
+
+    static SEEDS: Mutex<Vec<Seed>> = Mutex::new(Vec::new());
+
+    fn same(seed: &Seed, documents: &[ParsedDocument], extensions: &Extensions) -> bool {
+        seed.extensions == *extensions
+            && seed.documents.len() == documents.len()
+            && seed
+                .documents
+                .iter()
+                .zip(documents)
+                .all(|((path, text), document)| path == document.path() && text == document.text())
+    }
+
+    pub(super) fn find(
+        documents: &[ParsedDocument],
+        extensions: &Extensions,
+    ) -> Option<Definition> {
+        let seeds = SEEDS.lock().unwrap_or_else(PoisonError::into_inner);
+        seeds
+            .iter()
+            .find(|seed| same(seed, documents, extensions))
+            .map(|seed| seed.definition.clone())
+    }
+
+    pub(super) fn keep(
+        documents: &[ParsedDocument],
+        extensions: &Extensions,
+        definition: &Definition,
+    ) {
+        let mut seeds = SEEDS.lock().unwrap_or_else(PoisonError::into_inner);
+        if seeds.iter().any(|seed| same(seed, documents, extensions)) {
+            return;
+        }
+        if seeds.len() >= KEPT {
+            seeds.remove(0);
+        }
+        seeds.push(Seed {
+            documents: documents
+                .iter()
+                .map(|document| (document.path().to_owned(), document.text().to_owned()))
+                .collect(),
+            extensions: extensions.clone(),
+            definition: definition.clone(),
+        });
+    }
+}
+
+/// [`compile_meta_schema`] itself, every call.
+fn compile_seed(
     documents: &[ParsedDocument],
     extensions: &Extensions,
 ) -> Result<Definition, Vec<DiagnosticRecord>> {
