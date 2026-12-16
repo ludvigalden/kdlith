@@ -1,0 +1,13 @@
+{
+  "description": "A context control naming the copy-fields handler, the host answering each HANDLER request with the effects copy-fields makes (a set per field), in both callback forms and through the host's files: the batches vet data --format wire --handler copy-fields wrote, byte for byte",
+  "case": "golden",
+  "schema": "processing/bind/handler-effect/schema.kdl",
+  "handlers": [
+    "copy-fields"
+  ],
+  "dir": "processing/wire/handler",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "processing/wire/handler/stdout.golden"
+}

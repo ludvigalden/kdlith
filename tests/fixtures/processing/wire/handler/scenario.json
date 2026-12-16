@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes the stream of a reading whose context control runs the built-in copy-fields handler (--handler copy-fields): the stamp record reads the locale the handler set, as kdlith-wire/1 batches, byte for byte; the reading the C ABI makes with the host answering the handler (tests/fixtures/abi/handler) is compared with this golden",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/bind/handler-effect/schema.kdl",
+    "--handler",
+    "copy-fields",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

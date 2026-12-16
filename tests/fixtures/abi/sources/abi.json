@@ -1,0 +1,14 @@
+{
+  "description": "An entry held in memory (kdlith_reader_add_source) read through the C ABI in both callback forms: it belongs to no source, so its document carries no place, and its batches are the ones vet data --format wire wrote for the same text read from standard input unanchored, byte for byte",
+  "case": "golden",
+  "schema": "processing/bind/casegrouprule.kdl",
+  "dir": "processing/wire/bool",
+  "entries": [
+    "data.kdl"
+  ],
+  "forms": [
+    "sync-sources",
+    "step-sources"
+  ],
+  "golden": "processing/wire/stdin/stdout.golden"
+}

@@ -15,6 +15,7 @@ use crate::pattern::anchored;
 use crate::syntax::parse_u64;
 use crate::type_expr::{self, ExprError};
 use crate::types::{Builtin, CodecDecl, StringType, TypeCatalog, TypeExpr, TypeId, TypeKind};
+pub(crate) use kdlith_typed::number::{Class, class, found};
 
 /// The compiled patterns of one definition's string types and codecs,
 /// built once.
@@ -617,43 +618,5 @@ fn builtin_accepts(builtin: Builtin, value: &Value) -> bool {
             Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_)
         ),
         _ => false,
-    }
-}
-
-#[derive(PartialEq, Eq)]
-pub(crate) enum Class {
-    Integer,
-    Fraction,
-    /// `#inf`, `#-inf`, or `#nan`.
-    Special,
-}
-
-/// The lexical class of a number spelling as the parser keeps it.
-pub(crate) fn class(text: &str) -> Class {
-    if text.starts_with('#') {
-        return Class::Special;
-    }
-    let digits = text.trim_start_matches(['+', '-']);
-    let radix = ["0x", "0o", "0b"].iter().any(|p| digits.starts_with(p));
-    if !radix && digits.contains(['.', 'e', 'E']) {
-        Class::Fraction
-    } else {
-        Class::Integer
-    }
-}
-
-/// A short rendering of a value for diagnostics.
-pub(crate) fn found(value: &Value) -> String {
-    match value {
-        Value::Null => "#null".to_owned(),
-        Value::Bool(flag) => format!("#{flag}"),
-        Value::Number(text) => format!("number {text}"),
-        Value::String(text) => format!("string {text:?}"),
-        Value::List(_) => "a list".to_owned(),
-        Value::Map(_) => "a node with fields".to_owned(),
-        Value::Reference(reference) => format!("reference {:?}", reference.written),
-        Value::Asset(asset) => format!("asset {:?}", asset.location),
-        Value::Raw(raw) => format!("raw KDL ({} bytes)", raw.text.len()),
-        _ => "an unsupported value".to_owned(),
     }
 }

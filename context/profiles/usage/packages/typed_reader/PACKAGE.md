@@ -29,3 +29,5 @@ Read on demand:
   `reference/linking_api.md`
 - the value-resolution hook and `--resolve-from` —
   `reference/value_resolution.md`
+- `--backend shared`: a crate that loads libkdlith at run time instead
+  of linking the engine — `reference/generated_crates.md`

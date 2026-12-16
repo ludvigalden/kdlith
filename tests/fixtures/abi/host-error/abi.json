@@ -1,0 +1,20 @@
+{
+  "description": "A host answering a READ request with an error while the reading reads through the host's files (KDLITH_READ_HOST_FS): the entry cannot be read, so the reading reports it as an error diagnostic carrying the host's reason and ends failed, the same in both callback forms",
+  "case": "host-error",
+  "schema": "processing/bind/casegrouprule.kdl",
+  "dir": "processing/wire/bool",
+  "entries": [
+    "data.kdl"
+  ],
+  "fail": [
+    "read"
+  ],
+  "forms": [
+    "sync-host-fs",
+    "step-host-fs"
+  ],
+  "expect": {
+    "failed": true,
+    "diagnostic-contains": "the host refuses to read"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "description": "A host answering a HANDLER request with an error: a context handler has no error to give the engine, so the reading runs out and ends with KDLITH_ERR_HOST and the host's reason, the same in both callback forms",
+  "case": "host-error",
+  "schema": "processing/bind/handler-effect/schema.kdl",
+  "handlers": [
+    "copy-fields"
+  ],
+  "dir": "processing/wire/handler",
+  "entries": [
+    "data.kdl"
+  ],
+  "fail": [
+    "handler"
+  ],
+  "forms": [
+    "sync",
+    "step"
+  ],
+  "expect": {
+    "status": 6,
+    "message-contains": "the host refuses to handler"
+  }
+}

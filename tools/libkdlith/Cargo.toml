@@ -1,0 +1,23 @@
+[package]
+name = "libkdlith"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "kdlith's reading core as a shared library and a WebAssembly reactor, behind the kdlith-abi/1 C ABI"
+license = "MIT"
+publish = false
+autotests = false
+
+[lints]
+workspace = true
+
+# The library is `kdlith`: libkdlith.so, libkdlith.dylib, kdlith.wasm.
+# Its header is include/kdlith.h.
+[lib]
+name = "kdlith"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+kdlith-core = { path = "../../pkg/rs/core" }
+kdlith-typed = { path = "../../pkg/rs/typed" }

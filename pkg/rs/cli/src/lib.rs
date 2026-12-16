@@ -3,6 +3,7 @@
 //! read, cache, changelog, plus help).
 mod cache;
 mod changelog;
+mod core;
 mod export;
 mod export_schema;
 mod fmt;
@@ -80,6 +81,9 @@ enum Command {
     /// Print a relmap changelog export target embedded when this
     /// binary was built
     Changelog(ChangelogArgs),
+    /// Locate the reading core library (libkdlith) installed beside
+    /// this binary
+    Core(CoreArgs),
     /// Print help for a command
     Help(HelpArgs),
 }
@@ -89,6 +93,21 @@ enum Command {
 struct HelpArgs {
     /// The command to print help for
     command: Vec<String>,
+}
+
+/// `kdlith core path`.
+#[derive(Args)]
+struct CoreArgs {
+    #[command(subcommand)]
+    command: CoreCommand,
+}
+
+#[derive(Subcommand)]
+enum CoreCommand {
+    /// Print the absolute path of the libkdlith beside this binary, its
+    /// links resolved, once it loads and speaks this kdlith's kdlith-abi
+    /// version
+    Path,
 }
 
 /// `kdlith changelog [--target TARGET]`.
@@ -197,6 +216,17 @@ struct GenSchemaArgs {
     /// (repeatable)
     #[arg(long = "extern-path", value_name = "NS=DIR", value_parser = handlers::parse_extern)]
     extern_paths: Vec<(String, String)>,
+    /// What the generated crate reads through: `static` links the engine;
+    /// `shared` embeds the schema and loads libkdlith at run time
+    #[arg(long, value_enum, value_name = "BACKEND", default_value = "static")]
+    backend: BackendArg,
+}
+
+/// The `--backend` value of `gen schema`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum BackendArg {
+    Static,
+    Shared,
 }
 
 /// `kdlith gen workspace`.
@@ -1219,6 +1249,9 @@ where
         Command::Cache(args) => cache::run(args.command),
         Command::Sources(args) => sources::run(args.command),
         Command::Changelog(args) => changelog::run(args.target),
+        Command::Core(args) => match args.command {
+            CoreCommand::Path => core::path(),
+        },
         Command::Help(args) => help(&args.command),
     }
 }
@@ -1267,7 +1300,7 @@ impl Command {
                 | SourcesCommand::List(args)
                 | SourcesCommand::Lock(args) => &mut args.locations,
             },
-            Command::Changelog(_) | Command::Help(_) => return None,
+            Command::Changelog(_) | Command::Core(_) | Command::Help(_) => return None,
         })
     }
 }

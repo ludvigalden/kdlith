@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 /// What a load runs through, relative to this crate: the crates'
 /// manifests and sources, and the documents the seed compiles.
-const INPUTS: [&str; 15] = [
+const INPUTS: [&str; 17] = [
     "Cargo.toml",
     "src",
     "../diagnostic/Cargo.toml",
@@ -23,6 +23,8 @@ const INPUTS: [&str; 15] = [
     "../parse/src",
     "../runtime/Cargo.toml",
     "../runtime/src",
+    "../typed/Cargo.toml",
+    "../typed/src",
     "../engine/Cargo.toml",
     "../engine/src",
     "../schema-kdl/Cargo.toml",

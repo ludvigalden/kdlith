@@ -1,0 +1,5 @@
+{
+  "description": "A host built against another kdlith-abi version is refused (KDLITH_ERR_ABI) by kdlith_schema_open and kdlith_reader_new after reading only the structures' first two words, and a callback table of another kdlith-callbacks version by kdlith_read (KDLITH_ERR_CALLBACK); kdlith_last_error names the version",
+  "case": "abi-version",
+  "schema": "processing/bind/casegrouprule.kdl"
+}

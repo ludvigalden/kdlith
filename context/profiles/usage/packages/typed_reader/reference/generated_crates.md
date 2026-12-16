@@ -370,3 +370,56 @@ named `schema`. The meta-schema's imports are literal, so the
 location flags (`--root`, `--source`) and `--handler` have nothing to
 act on there; the packaging flags and `--kdlith-workspace` apply to
 both.
+
+## The shared backend
+
+`gen schema --backend shared` writes a crate that links no engine. It
+depends on `kdlith-shared` alone, embeds the schema's documents and
+the digest its types were generated against (`compile::DIGEST`), and
+reads through libkdlith, the reading core as a shared library, loaded
+when the program first opens the schema:
+
+```rust
+let schema = shelf_kdl::open()?; // the embedded schema, compiled in the core
+let reader = shelf_kdl::reader(&schema);
+reader.read(&[Path::new("shelf.kdl")], &mut |item| match item {
+    shelf_kdl::TypedItem::Record(record) => { /* record.value: Result<Item, Mismatch> */ }
+    shelf_kdl::TypedItem::Diagnostic(json) => { /* the diagnostic's JSON record */ }
+    _ => {}
+})?;
+```
+
+The types, bindings and context modules are the static form's, so
+code that matches on the item enum and reads the generated types moves
+between the backends unchanged; what differs is the opening (`open()`
+instead of `load` and `reader(&definition)`) and the items
+(`TypedItem::Record(WireRecord)` and `Declaration(WireRecord)`, the
+value typed by position, instead of the static reader's struct-like
+variants). `read_sources` reads entries held in memory; `read_with`
+takes a `Host` that answers the reading's requests (a context handler
+the schema names, the files when the host owns them). The reader
+reads through the core's pause/resume form, answering each request
+from the `Host` (or as `kdlith_shared::default_answer` does when there
+is none), so typing a batch overlaps the binding of the next;
+`with_form(kdlith_shared::Form::Synchronous)` reads through the core's
+synchronous call instead.
+
+The library is found, in order: the file `KDLITH_CORE` names (and only
+it, when set); `libkdlith.so` (`libkdlith.dylib`, `kdlith.dll`) beside
+the running executable, its links resolved; then the platform loader's
+own search by that name. `kdlith core path` prints the one shipped
+beside `kdlith`. A core that speaks another `kdlith-abi` version, or
+that compiles the embedded texts to another digest, is refused when the
+schema is opened, before anything is read.
+
+The shared backend embeds every document the schema compiled from:
+several entry documents (`compile::ENTRIES` names those after the
+first) and documents read from a named source (named `$NAME/PATH`). It
+refuses the meta-schema and a schema that uses another (`use`, so
+there is nothing for `--extern` to reuse).
+Measured on one 100 000-record
+document, a minimal consumer is 0.72 MB stripped against the static
+one's 5.4 MB, builds from clean in 6 s against 34 s, and reads in
+179 ms against 177 ms; the library it loads is 6.4 MB, once per
+machine.
+

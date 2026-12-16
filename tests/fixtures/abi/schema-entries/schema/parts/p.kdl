@@ -1,0 +1,6 @@
+// A document of the named source parts, which a.kdl imports by pattern.
+schema entries version="1" {
+    node note role=record type=Note {
+        field text arg=0
+    }
+}

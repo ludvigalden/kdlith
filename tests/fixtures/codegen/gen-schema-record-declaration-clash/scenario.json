@@ -43,7 +43,8 @@
             "model",
             "parse",
             "runtime",
-            "schema-kdl"
+            "schema-kdl",
+            "typed"
           ],
           "documents": ["schemas/schema"]
         },

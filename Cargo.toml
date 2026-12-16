@@ -11,9 +11,13 @@ members = [
     "pkg/rs/parse",
     "pkg/rs/runtime",
     "pkg/rs/schema-kdl",
+    "pkg/rs/shared",
+    "pkg/rs/typed",
+    "tests/tools/kdlith-abi",
     "tests/tools/kdlith-fixtures",
     "tools/kdlith",
     "tools/kdlith-wasi",
+    "tools/libkdlith",
 ]
 
 [workspace.package]

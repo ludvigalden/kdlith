@@ -2,9 +2,11 @@
 //! logical types, node declarations, context slots, and the handlers
 //! that turn bound items into its own values.
 
-use crate::bindings::Role;
-use crate::definition::DefinitionKind;
-use crate::typed::value::{Fields, FromFields, LogicalType, Mismatch, read_fields};
+use kdlith_diagnostic::DiagnosticRecord;
+use kdlith_diagnostic::registry::{lookup, render};
+
+use crate::roles::{DefinitionKind, Role};
+use crate::value::{Fields, FromFields, LogicalType, Mismatch, read_fields};
 
 /// The type expression a Rust type stands for, as the definition spells it.
 pub type Expression = fn() -> String;
@@ -14,7 +16,6 @@ pub type ReadFn<T> = for<'a> fn(Fields<'a>) -> Result<T, Mismatch>;
 
 /// A logical type as a processor declares it.
 #[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
 pub enum TypeShape {
     String {
         name: &'static str,
@@ -408,4 +409,49 @@ impl<T: 'static> Declarations<T> {
         self.uses = uses;
         self
     }
+}
+
+/// The code a processor's disagreement with what it reads is reported
+/// under.
+const MISMATCH: &str = "KDLITH-GEN003";
+
+impl<T: 'static> Declarations<T> {
+    /// The handler registered for an item's declaring node, else the
+    /// one registered for its type.
+    #[doc(hidden)]
+    pub fn handler(&self, role: Role, node: &str, type_name: &str) -> Option<&'static Handler<T>> {
+        let handlers = || {
+            self.handlers
+                .iter()
+                .flat_map(|handlers| handlers.iter())
+                .filter(move |handler| handler.role == role && handler.ty == type_name)
+        };
+        handlers()
+            .find(|handler| handler.node == Some(node))
+            .or_else(|| handlers().find(|handler| handler.node.is_none()))
+    }
+
+    /// The `KDLITH-GEN003` mismatch of a `role` item of `type_name`.
+    #[doc(hidden)]
+    pub fn failed(&self, role: Role, type_name: &str, reason: &str) -> Box<DiagnosticRecord> {
+        let processor = format!("{} {}", self.kind.root_name(), self.name);
+        let subject = format!("{} items of type {type_name}", role.name());
+        Box::new(mismatch(&processor, &subject, reason))
+    }
+}
+
+/// The `KDLITH-GEN003` record of a processor disagreeing with what it
+/// reads.
+#[doc(hidden)]
+pub fn mismatch(processor: &str, subject: &str, reason: &str) -> DiagnosticRecord {
+    let record = DiagnosticRecord::from_code(MISMATCH)
+        .expect("the processor mismatch code is registered and never retired");
+    let record = match lookup(MISMATCH) {
+        Some(definition) => record.with_message(render(
+            definition.message_template,
+            &[processor, subject, reason],
+        )),
+        None => record,
+    };
+    record.with_origin("processor")
 }

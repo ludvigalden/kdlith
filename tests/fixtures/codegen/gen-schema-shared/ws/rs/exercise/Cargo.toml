@@ -1,0 +1,9 @@
+[package]
+name = "shared-exercise"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[dependencies]
+wire-proc = { path = "../wire-proc" }
+wire-shared = { path = "../wire-shared" }

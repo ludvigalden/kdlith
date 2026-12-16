@@ -1,0 +1,9 @@
+{
+  "description": "A reading's links after its items (KDLITH_WIRE_LINKS), read through the C ABI in both callback forms: the batches vet data --format wire --include links wrote, byte for byte",
+  "case": "golden",
+  "schema": "processing/linking/openworld.kdl",
+  "dir": "processing/wire/links",
+  "entries": ["data.kdl"],
+  "wire": ["links"],
+  "golden": "processing/wire/links/stdout.golden"
+}

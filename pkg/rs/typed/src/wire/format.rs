@@ -82,7 +82,7 @@ impl std::error::Error for WireError {}
 
 /// Append `value` as unsigned LEB128.
 #[inline]
-pub(crate) fn put_u(buf: &mut Vec<u8>, mut value: u64) {
+pub fn put_u(buf: &mut Vec<u8>, mut value: u64) {
     while value >= 0x80 {
         buf.push((value as u8) | 0x80);
         value >>= 7;
@@ -92,18 +92,18 @@ pub(crate) fn put_u(buf: &mut Vec<u8>, mut value: u64) {
 
 /// Append a length-prefixed byte string.
 #[inline]
-pub(crate) fn put_bytes(buf: &mut Vec<u8>, bytes: &[u8]) {
+pub fn put_bytes(buf: &mut Vec<u8>, bytes: &[u8]) {
     put_u(buf, bytes.len() as u64);
     buf.extend_from_slice(bytes);
 }
 
 #[inline]
-pub(crate) fn put_str(buf: &mut Vec<u8>, text: &str) {
+pub fn put_str(buf: &mut Vec<u8>, text: &str) {
     put_bytes(buf, text.as_bytes());
 }
 
 /// Append an optional string: a presence byte, then the string.
-pub(crate) fn put_opt_str(buf: &mut Vec<u8>, text: Option<&str>) {
+pub fn put_opt_str(buf: &mut Vec<u8>, text: Option<&str>) {
     match text {
         Some(text) => {
             buf.push(1);
@@ -115,7 +115,7 @@ pub(crate) fn put_opt_str(buf: &mut Vec<u8>, text: Option<&str>) {
 
 /// A scalar value: its tag, its length, its bytes.
 #[inline]
-pub(crate) fn put_scalar(buf: &mut Vec<u8>, tag: u8, bytes: &[u8]) {
+pub fn put_scalar(buf: &mut Vec<u8>, tag: u8, bytes: &[u8]) {
     buf.push(tag);
     put_bytes(buf, bytes);
 }
@@ -123,7 +123,7 @@ pub(crate) fn put_scalar(buf: &mut Vec<u8>, tag: u8, bytes: &[u8]) {
 /// Open a composite value: its tag and a one-byte length placeholder.
 /// [`close`] fixes the length once the payload is written.
 #[inline]
-pub(crate) fn open(buf: &mut Vec<u8>, tag: u8) -> usize {
+pub fn open(buf: &mut Vec<u8>, tag: u8) -> usize {
     buf.push(tag);
     buf.push(0);
     buf.len()
@@ -133,7 +133,7 @@ pub(crate) fn open(buf: &mut Vec<u8>, tag: u8) -> usize {
 /// length, widening the placeholder when the length needs more than one
 /// byte.
 #[inline]
-pub(crate) fn close(buf: &mut Vec<u8>, mark: usize) {
+pub fn close(buf: &mut Vec<u8>, mark: usize) {
     let len = buf.len() - mark;
     if len < 0x80 {
         buf[mark - 1] = len as u8;
@@ -291,7 +291,7 @@ impl<'a> Cursor<'a> {
 }
 
 /// Skip the location a site wrapper begins with.
-pub(crate) fn skip_site(cursor: &mut Cursor<'_>) -> Result<(), WireError> {
+pub fn skip_site(cursor: &mut Cursor<'_>) -> Result<(), WireError> {
     for _ in 0..7 {
         cursor.u()?;
     }

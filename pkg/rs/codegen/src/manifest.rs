@@ -288,7 +288,7 @@ pub fn write(tree: &GeneratedTree, out: &Path) -> Result<(), WriteError> {
         // lexically against the output crate's parent so an `out` that
         // does not exist yet still checks the layout it will land in.
         let sibling_root = out.parent().unwrap_or(Path::new(""));
-        for dir in crate::dependency_dirs(tree.kind) {
+        for dir in crate::dependency_dirs(tree.kind, tree.backend) {
             let crate_dir = sibling_root.join(dir);
             if !crate_dir.join("Cargo.toml").is_file() {
                 let name = format!("kdlith-{dir}");

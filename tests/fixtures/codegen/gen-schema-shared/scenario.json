@@ -1,0 +1,81 @@
+{
+  "heavy": true,
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "The shared backend reads as the static one: gen schema --backend shared generates the shared binding schema processing/bind/schema.kdl, read by suite path, twice into two scratch trees the harness requires byte-identical: a crate that depends on kdlith-shared alone, embeds the schema's texts and the digest its types were generated against, and reads through libkdlith, loaded at run time. The compile step generates the same schema for the static backend beside it and builds an exercise crate depending on both, inside a scratch workspace materialized from this scenario's committed template. The exercise, run with KDLITH_CORE naming the library kdlith core path prints, checks the embedded digest is the static definition's, opens the embedded schema in the core, then reads two committed documents (a copy of processing/bind/stream, which imports a third, and of processing/bind/context) through both crates: every record and declaration, and every diagnostic code, must be the same, in the same order, the shared crate's typed by position from the core's batches, read once through the core's pause/resume form (the default) and once through its synchronous call, and the static crate's read in process. A digest the shared crate was not generated against is refused before anything is read",
+  "form": "schema",
+  "entrypoint": "{fx-suite}/processing/bind/schema.kdl",
+  "crate": "wire-shared",
+  "steps": [
+    {
+      "generate": {
+        "out": "ws/rs/wire-shared",
+        "args": [
+          "--backend",
+          "shared",
+          "--kdlith-path",
+          ".."
+        ]
+      }
+    },
+    {
+      "generate": {
+        "out": "gen-again",
+        "args": [
+          "--backend",
+          "shared",
+          "--kdlith-path",
+          ".."
+        ]
+      }
+    },
+    {
+      "determinism": [
+        "ws/rs/wire-shared",
+        "gen-again"
+      ]
+    },
+    {
+      "compile": {
+        "workspace": "ws",
+        "copy": {
+          "crates": [
+            "diagnostic",
+            "engine",
+            "model",
+            "parse",
+            "runtime",
+            "schema-kdl",
+            "shared",
+            "typed"
+          ],
+          "documents": [
+            "schemas/schema"
+          ]
+        },
+        "command": [
+          "sh",
+          "-c",
+          "\"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/processing/bind/schema.kdl\" --crate wire-proc --out ws/rs/wire-proc --kdlith-path .. >/dev/null && cargo build --offline --manifest-path ws/rs/exercise/Cargo.toml"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "KDLITH_CORE=\"$(\"$KDLITH_FX_KDLITH\" core path)\" && export KDLITH_CORE && exec cargo run --offline --quiet --manifest-path ws/rs/exercise/Cargo.toml -- processing/bind/schema.kdl inputs/input.kdl inputs/context.kdl"
+        ],
+        "stdout-contains": [
+          "digest equal c9bb73a4fea19f57\n",
+          "shared opened digest=c9bb73a4fea19f57\n",
+          "static records=6 declarations=2 diagnostics=0\n",
+          "shared equal items=8\n",
+          "shared synchronous equal items=8\n",
+          "other digest refused status=4\n"
+        ]
+      }
+    }
+  ]
+}

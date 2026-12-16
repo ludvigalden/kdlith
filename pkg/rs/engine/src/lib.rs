@@ -120,6 +120,13 @@ pub use kdlith_runtime::{
 pub use kdlith_runtime::{
     EntryKind, HostFs, NormPath, PathError, default_host, default_host_at, platform_host,
 };
+/// The declaration macros generated types are spelled with; they are
+/// `kdlith-typed`'s, re-exported so a generated crate names them through
+/// the engine.
+pub use kdlith_typed::{
+    __typed_wire, asset_type, codec_type, contribution_type, enum_type, inline_union_type,
+    item_type, map_type, object_type, reference_type, string_type, union_type,
+};
 pub use link::{
     BoundReference, DuplicateDeclaration, IdentityIndex, IndexedDeclaration, Link, LinkInputs,
     LinkOutcome, LinkReport, ReferenceLinks, SiblingFill, SiblingWindow, UnmetQualifier,
@@ -158,7 +165,7 @@ pub use typed::{
     ItemVariant, LogicalType, Mismatch, NodeShape, Nullable, OpenError, OrderedMap, Origin, RawKdl,
     RawSchema, ReadError, ReadFn, Reading, Ref, ResolveError, Resolved, Shaped, SlotShape,
     TypeShape, TypedItem, TypedReader, ValueExpr, VariantShape, member_value, object_value,
-    read_fields, reference_value, text_value, variant_value,
+    raw_source, read_fields, reference_value, text_value, variant_value,
 };
 #[cfg(feature = "typed-wire")]
 pub use typed::{

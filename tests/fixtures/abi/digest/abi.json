@@ -1,0 +1,6 @@
+{
+  "description": "kdlith_schema_open with KDLITH_SCHEMA_CHECK_DIGEST opens a schema compiled to the digest the host expects and refuses one compiled to another (KDLITH_ERR_DIGEST), naming both",
+  "case": "digest",
+  "schema": "schemas/vet/import-namespace/main.kdl",
+  "digest": "1df8119f22df84cc"
+}

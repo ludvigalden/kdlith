@@ -2,13 +2,17 @@
 // relmap's reusable workflow (.github/workflows/relmap.yml) on a push
 // to main whose checks and tests passed.
 //
-// The kdlith line ships one archive of the binary per platform, with
-// the digest list beside them, as the assets of a GitHub release. The
-// platforms are the Linux and macOS ones kdlith targets,
-// each built by a hosted runner: the Linux archives natively on the
-// oldest Ubuntu image of their architecture, the macOS ones on the
-// arm64 macOS runner. relmap's own release build
-// (`release-build: core.release-build`) builds and packs them.
+// The kdlith line ships one archive per platform, with the digest list
+// beside them, as the assets of a GitHub release. Each archive holds
+// the binary, libkdlith built for the same platform (libkdlith.so,
+// libkdlith.dylib), where `kdlith core path` and a shared-backend crate
+// find it, and the library's C header, kdlith.h. The platforms are the
+// Linux and macOS ones kdlith targets, each built by a hosted runner:
+// the Linux archives natively on the oldest Ubuntu image of their
+// architecture, the macOS ones on the arm64 macOS runner. relmap's own
+// release build (`release-build: core.release-build`) builds and packs
+// them. Beside the archives, one file for every platform: the reading
+// core as a WebAssembly reactor, which kdlith.core-wasm builds.
 repo kdlith {
     target github kind=github-release repo="ludvigalden/kdlith"
     artifact kdlith-archive component="tools/kdlith" kind=tarball {
@@ -16,6 +20,14 @@ repo kdlith {
         checksum sha256
         platforms "x86_64-unknown-linux-gnu" "aarch64-unknown-linux-gnu" \
                 "x86_64-apple-darwin" "aarch64-apple-darwin"
+        library "tools/libkdlith"
+        include "tools/libkdlith/include/kdlith.h"
+        to github
+    }
+    artifact kdlith-core component="tools/libkdlith" kind=file {
+        name "kdlith-core-{version}.wasm"
+        checksum sha256
+        build kdlith.core-wasm capture="core"
         to github
     }
 }

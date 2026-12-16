@@ -12,13 +12,14 @@ workspace = true
 # Typed decoding from kdlith-wire/1: generated types read a record's
 # field block by position (TypedReader::decode_wire). Off by default, so
 # a consumer reading documents carries no wire decoder.
-typed-wire = []
+typed-wire = ["kdlith-typed/typed-wire"]
 
 [dependencies]
 kdlith-diagnostic = { path = "../diagnostic" }
 kdlith-model = { path = "../model" }
 kdlith-parse = { path = "../parse" }
 kdlith-runtime = { path = "../runtime" }
+kdlith-typed = { path = "../typed" }
 regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

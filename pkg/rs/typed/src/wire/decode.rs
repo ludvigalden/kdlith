@@ -16,7 +16,7 @@ use serde_json::{Map, Value as Json, json};
 use super::format::{
     Cursor, FLAG_ORIGINS, HEADER_LEN, MAGIC, RawValue, VERSION, WireError, kind, skip_site, tag,
 };
-use super::plan::{EntryKind, WireSchema};
+use super::schema::{EntryKind, WireSchema};
 
 /// One batch of a wire stream: its header and its items' bytes.
 #[derive(Clone, Copy, Debug)]
@@ -89,13 +89,13 @@ pub enum Decoded {
 }
 
 /// Reads items and values of one schema's batches.
-pub(crate) struct Decoder<'s> {
+pub struct Decoder<'s> {
     schema: &'s WireSchema,
     origins: bool,
 }
 
 /// What a record or declaration item holds before its field block.
-pub(crate) struct RecordHead<'a> {
+pub struct RecordHead<'a> {
     pub(crate) node: u32,
     pub(crate) ty: u32,
     pub(crate) id: NodeId,
@@ -140,7 +140,7 @@ impl<'a> RecordHead<'a> {
 }
 
 impl<'s> Decoder<'s> {
-    pub(crate) fn new(schema: &'s WireSchema, flags: u16) -> Self {
+    pub fn new(schema: &'s WireSchema, flags: u16) -> Self {
         Self {
             schema,
             origins: flags & FLAG_ORIGINS != 0,
@@ -148,7 +148,7 @@ impl<'s> Decoder<'s> {
     }
 
     /// The item of kind `item` whose payload is `body`.
-    pub(crate) fn item(&self, item: u64, body: &[u8]) -> Result<Decoded, WireError> {
+    pub fn item(&self, item: u64, body: &[u8]) -> Result<Decoded, WireError> {
         let mut c = Cursor::new(body);
         let mut sites = Vec::new();
         let decoded = match item {
@@ -404,7 +404,7 @@ impl<'s> Decoder<'s> {
     }
 
     /// A value, site wrappers dropped and declared names restored.
-    pub(crate) fn value(&self, raw: RawValue<'_>) -> Result<Value, WireError> {
+    pub fn value(&self, raw: RawValue<'_>) -> Result<Value, WireError> {
         let mut c = Cursor::new(raw.body);
         Ok(match raw.tag {
             tag::NULL => Value::Null,
@@ -614,7 +614,7 @@ fn place(c: &mut Cursor<'_>, source: SourceId) -> Result<(ByteSpan, Option<Locat
     Ok((ByteSpan::new(start, end), site))
 }
 
-pub(crate) fn node_id(c: &mut Cursor<'_>) -> Result<NodeId, WireError> {
+pub fn node_id(c: &mut Cursor<'_>) -> Result<NodeId, WireError> {
     Ok(NodeId::new(SourceId(c.u32()?), c.u32()?))
 }
 
@@ -624,7 +624,7 @@ fn positions(c: &mut Cursor<'_>) -> Result<Span, WireError> {
     Ok(Span::new(start, end))
 }
 
-pub(crate) fn location(c: &mut Cursor<'_>) -> Result<Location, WireError> {
+pub fn location(c: &mut Cursor<'_>) -> Result<Location, WireError> {
     let source = SourceId(c.u32()?);
     Ok(Location::new(source, positions(c)?))
 }
@@ -643,7 +643,7 @@ fn identity(c: &mut Cursor<'_>) -> Result<Identity, WireError> {
     Ok(Identity::new(domain, QualifiedName(strings(c)?)))
 }
 
-pub(crate) fn reference(c: &mut Cursor<'_>) -> Result<Reference, WireError> {
+pub fn reference(c: &mut Cursor<'_>) -> Result<Reference, WireError> {
     let domain = c.str()?.to_owned();
     let name = QualifiedName(strings(c)?);
     let written = c.str()?.to_owned();

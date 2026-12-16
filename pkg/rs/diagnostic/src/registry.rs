@@ -201,6 +201,16 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Choose a view the target supports; see the command's --help",
         retired: false,
     },
+    CodeDefinition {
+        code: "KDLITH-CLI005",
+        label: "core-unavailable",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "kdlith core path finds no libkdlith beside the running executable, or the library there does not load or speaks another kdlith-abi version",
+        message_template: "the core library <path> cannot be used: <reason>",
+        correction: "Install libkdlith beside kdlith from the same release archive",
+        retired: false,
+    },
     // SRC
     CodeDefinition {
         code: "KDLITH-SRC001",

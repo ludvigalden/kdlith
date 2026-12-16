@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use kdlith_diagnostic::{DiagnosticRecord, registry};
-use kdlith_engine::{Definition, ResolvedUse, UseDecl};
+use kdlith_engine::{Definition, DefinitionKind, ResolvedUse, UseDecl};
 
 use crate::manifest::{MANIFEST_NAME, record};
 use crate::render::{is_identifier, pascal};
@@ -95,10 +95,39 @@ impl Extern {
     }
 }
 
+/// What a generated crate reads through.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Backend {
+    /// The engine, linked into the crate: it compiles the schema from
+    /// its documents and reads in process.
+    #[default]
+    Static,
+    /// libkdlith, loaded at run time: the crate embeds the schema's
+    /// texts and digest, links no engine, and types the batches the core
+    /// writes by position.
+    Shared,
+}
+
+impl Backend {
+    /// The backend's flag spelling.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Static => "static",
+            Self::Shared => "shared",
+        }
+    }
+}
+
 /// What a generation run takes beyond the definition and the packaging.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Settings {
+    /// What the generated crate reads through.
+    pub backend: Backend,
+    /// The context handlers the schema may name: a shared crate passes
+    /// them to the core when it opens the schema.
+    pub handlers: Vec<String>,
     /// The generated crate's version; `None` keeps the generator's.
     pub crate_version: Option<CrateVersion>,
     /// Record the definition's digest in the output manifest, so a crate
@@ -109,6 +138,10 @@ pub struct Settings {
     /// The output directory: the workspace members are its siblings, and
     /// a relative `--extern-path` is read from it.
     pub out: PathBuf,
+    /// The entry documents the definition was loaded from, in order: a
+    /// shared crate opens the schema from the same entries.
+    /// [`crate::generate_schema`] sets them.
+    pub entries: Vec<PathBuf>,
 }
 
 impl Settings {
@@ -195,6 +228,118 @@ pub(crate) struct Plan {
     pub externs: Vec<ExternCrate>,
     /// The definition's own digest, recorded under `record_digest`.
     pub definition_digest: String,
+    pub backend: Backend,
+    /// The schema a shared crate embeds; `None` for the static backend.
+    pub embedded: Option<Embedded>,
+}
+
+/// The schema a shared crate embeds: its documents' texts, named
+/// relative to the directory they share (`$NAME/PATH` for a document of
+/// the named source NAME), and the digest the core must compile them to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Embedded {
+    /// The first entry document's name and text.
+    pub main: (String, String),
+    /// Every other document, by the name a relative import from the
+    /// entry spells, in contribution order.
+    pub imports: Vec<(String, String)>,
+    /// The entry documents after the first, by their names among
+    /// `imports`, in the order they were given.
+    pub entries: Vec<String>,
+    /// The digest of the compiled schema's wire tables.
+    pub digest: u64,
+    pub handlers: Vec<String>,
+}
+
+/// What a shared crate embeds of `definition`, or why it cannot: the
+/// meta-schema and a used schema have no embedding this version defines,
+/// and an entry document must be found among the definition's documents.
+fn embedded(definition: &Definition, settings: &Settings) -> Result<Embedded, Error> {
+    let refuse = |reason: String| {
+        Err(Error::UnsupportedBackend {
+            backend: Backend::Shared.name(),
+            reason,
+        })
+    };
+    if definition.kind == DefinitionKind::MetaSchema {
+        return refuse("the meta-schema generates only for the static backend".to_owned());
+    }
+    if let Some(used) = definition.uses.first() {
+        return refuse(format!(
+            "the schema uses {}, and a shared crate embeds no used schema",
+            used.path
+        ));
+    }
+    let paths: Vec<String> = definition
+        .documents
+        .iter()
+        .map(|path| crate::render::normalize_path(path))
+        .collect();
+    if paths.is_empty() {
+        return refuse("the schema has no documents".to_owned());
+    }
+    // A document of a named source keeps its `$NAME/PATH`, which the
+    // core holds in that source; the others are named relative to the
+    // directory they all lie under: the common prefix of their parents.
+    let files: Vec<Vec<&str>> = paths
+        .iter()
+        .filter(|path| !path.starts_with('$'))
+        .map(|path| path.split('/').collect())
+        .collect();
+    let mut common: Vec<&str> = files
+        .first()
+        .map(|first| first[..first.len().saturating_sub(1)].to_vec())
+        .unwrap_or_default();
+    for parts in files.iter().skip(1) {
+        let parent = &parts[..parts.len().saturating_sub(1)];
+        let shared = common
+            .iter()
+            .zip(parent)
+            .take_while(|(one, other)| one == other)
+            .count();
+        common.truncate(shared);
+    }
+    let names: Vec<String> = paths
+        .iter()
+        .map(|path| {
+            if path.starts_with('$') {
+                path.clone()
+            } else {
+                path.split('/')
+                    .skip(common.len())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            }
+        })
+        .collect();
+    // The first document is the first entry's; every other entry is
+    // found by the path it was given (or its tail, where the documents
+    // show root-relative paths).
+    let mut entries = Vec::new();
+    for entry in settings.entries.iter().skip(1) {
+        let given = crate::render::normalize_path(&entry.to_string_lossy());
+        let found = paths.iter().enumerate().skip(1).position(|(at, path)| {
+            (given == *path || given.ends_with(&format!("/{path}")))
+                && !entries.contains(&names[at])
+        });
+        let Some(found) = found else {
+            return refuse(format!(
+                "the entry {given} is not among the schema's documents as they are shown"
+            ));
+        };
+        entries.push(names[found + 1].clone());
+    }
+    let mut named = names.into_iter().zip(definition.texts.iter().cloned());
+    let Some(main) = named.next() else {
+        return refuse("the schema has no documents".to_owned());
+    };
+    Ok(Embedded {
+        main,
+        imports: named.collect(),
+        entries,
+        digest: kdlith_engine::wire::WireSchema::new(definition).digest(),
+        handlers: settings.handlers.clone(),
+    })
 }
 
 /// Resolve what `settings` name against the definition's typed uses:
@@ -417,12 +562,18 @@ pub(crate) fn resolve(
             }
         }
     }
+    let embedded = match settings.backend {
+        Backend::Static => None,
+        Backend::Shared => Some(embedded(definition, settings)?),
+    };
     Ok(Plan {
         warnings,
         crate_version: settings.crate_version.clone(),
         record_digest: settings.record_digest,
         externs,
         definition_digest: definition.digest(),
+        backend: settings.backend,
+        embedded,
     })
 }
 

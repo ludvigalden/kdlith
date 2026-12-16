@@ -268,6 +268,15 @@ crates that disagree are `KDLITH-GEN015`. A use only raw bindings and
 validation name needs no `--extern`, and generates as if it were not
 there.
 
+`gen schema --backend shared` (default `static`) generates a crate
+that links no engine: it depends on `kdlith-shared` alone, embeds the
+schema's texts and digest, and reads through libkdlith loaded at run
+time (`KDLITH_CORE`, else beside the executable, else the platform
+loader; see the typed reader's generated-crates reference). Several
+entry documents and documents read from a named source (`--source`)
+are embedded as they are read. The meta-schema and a schema with a
+`use` are refused for it (exit 1, nothing written).
+
 `gen workspace --sources FILE [--root DIR] [--kdlith-source NAME]`
 checks a consuming cargo workspace against the kdlith source the
 sources manifest declares (default name `kdlith`): it prints the
@@ -280,6 +289,18 @@ warned about (`KDLITH-GEN009`) and left alone. `--dry-run` and
 `--check` behave as on the other forms; see the typed reader's
 generated-crates reference for the patch file and the one-time cache
 seed.
+
+## core path
+
+`kdlith core path` prints the absolute path of the reading core,
+libkdlith (`libkdlith.so`, `libkdlith.dylib`, `kdlith.dll`), that this
+kdlith was shipped with: the file beside the running binary, links to
+the binary resolved, printed once it loads and speaks this kdlith's
+`kdlith-abi` version. A host or a packager asks it where the library
+is; a crate generated with `--backend shared` loads that library at
+run time. A library that is missing, does not load, or speaks another
+ABI version is `KDLITH-CLI005` (exit 1), naming the path and the
+reason.
 
 ## changelog and --version
 
@@ -311,7 +332,7 @@ build.
 - 1 — a diagnostic or gate failure the run reports (binding, link,
   export delivery, drift check, generation refusal, cache fault,
   changelog data unavailable, an unformatted document under
-  `fmt --check`)
+  `fmt --check`, a core library `core path` cannot use)
 - 2 — an argument fault (`KDLITH-CLI001` through `KDLITH-CLI004`),
   reported before any document is read
 

@@ -1,0 +1,15 @@
+{
+  "description": "A schema opened from its texts (the main document and the one it imports, by the name its import spells) compiles to the digest vet schema prints for the same files (schemas/vet/import-namespace) and reads the same batches as the schema opened by its path",
+  "case": "schema-texts",
+  "schema": "schemas/vet/import-namespace/main.kdl",
+  "texts": "schemas/vet/import-namespace",
+  "main": "main.kdl",
+  "imports": [
+    "part.kdl"
+  ],
+  "digest": "1df8119f22df84cc",
+  "dir": "schemas/vet/import-namespace",
+  "entries": [
+    "data.kdl"
+  ]
+}

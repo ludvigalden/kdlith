@@ -7,11 +7,11 @@ use std::marker::PhantomData;
 
 use kdlith_model::{Location, Position, SourceId, Value};
 
-use crate::typed::value::{FromValue, LogicalType, Mismatch};
+use crate::value::{FromValue, LogicalType, Mismatch};
 
 /// A `ref<T>` value: a symbolic reference, as bound, to a declaration
 /// whose identity domain is the logical type `T`. Reading it never
-/// resolves it; a linked [`Reading`](crate::Reading) does.
+/// resolves it; a linked `Reading` does.
 pub struct Ref<T> {
     domain: String,
     name: Vec<String>,

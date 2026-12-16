@@ -11,6 +11,13 @@ repo kdlith {
         }
     }
 
+    // The C header libkdlith's hosts include, written by hand: the
+    // declaration of the kdlith-abi/1 ABI; and the C file that checks it.
+    class c-source {
+        tags code source
+        glob "*.h" "*.c"
+    }
+
     // The filesystem backings, and the engine's reading through them,
     // are tested against real links and names that are not UTF-8 on the
     // host, which the fixture corpus cannot hold. The module roots
@@ -28,6 +35,14 @@ repo kdlith {
     tests allow "pkg/rs/engine/src/anchor_tests.rs" reason="""
         anchoring an in-memory document at a directory of a named source, and the base \
         a match path is made absolute from, which no command line reaches
+        """
+
+    // The runner of the ABI scenarios under tests/fixtures/abi: it loads
+    // libkdlith as a host does and drives it through its C ABI, which no
+    // command line reaches; the scenarios are the suite's cases.
+    tests allow "tests/tools/kdlith-abi/src/main.rs" reason="""
+        the runner of the fixture suite's ABI scenarios, driving libkdlith through its \
+        C ABI, which no command line reaches
         """
 
     exclude "untracked worked examples, never committed" {

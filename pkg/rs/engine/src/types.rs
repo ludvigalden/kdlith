@@ -158,7 +158,7 @@ pub enum TypeKind {
 }
 
 /// The name of the built-in type a raw binding fills.
-pub const RAW_KDL: &str = "raw-kdl";
+pub use kdlith_typed::RAW_KDL;
 
 /// An asset type: what the location a field holds must name, and how
 /// an unprefixed relative spelling resolves.

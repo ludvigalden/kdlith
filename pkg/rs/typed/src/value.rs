@@ -7,17 +7,16 @@ use std::fmt;
 
 use kdlith_model::{Asset, Entry, Field, Value};
 
-use crate::decode::{Class, class, found};
-use crate::syntax::{parse_i64, parse_u64};
+use crate::number::{Class, class, found, parse_i64, parse_u64};
 #[cfg(feature = "typed-wire")]
 use std::borrow::Cow;
 
 #[cfg(feature = "typed-wire")]
-use crate::typed::wire::{WireFields, WireValue, key_label, keyed_wire, malformed, text_wire};
-#[cfg(feature = "typed-wire")]
 use crate::wire::format::Cursor;
 #[cfg(feature = "typed-wire")]
-use crate::wire::{Layout, WireSchema};
+use crate::wire::schema::{Layout, WireSchema};
+#[cfg(feature = "typed-wire")]
+use crate::wire::typed::{WireFields, WireValue, key_label, keyed_wire, malformed, text_wire};
 
 /// `ValueExpr`: any single KDL scalar, kept as bound.
 pub type ValueExpr = Value;
