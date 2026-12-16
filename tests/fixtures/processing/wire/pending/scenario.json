@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes pending bindings: two pending-binding items, each its field's raw value and the reference it waits on, beside contributions and a declaration as kdlith-wire/1 batches, byte for byte; the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--schema",
+    "schema.kdl",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

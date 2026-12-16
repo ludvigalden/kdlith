@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "inspect wire passes over an item of a kind this version does not know, by its length: batches.wire is processing/wire/stream's golden with an item of kind 99 and three payload bytes spliced in first (the header's count and length raised to match); every other item decodes as before, so stdout is processing/wire/stream-json's, and stderr notes the one item skipped",
+  "args": [
+    "inspect",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "-"
+  ],
+  "stdin": "batches.wire",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

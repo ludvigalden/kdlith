@@ -71,7 +71,7 @@ identity; `REF003` ambiguous; `REF004`
 unmet required qualifier; `REF005` a pending payload that does not
 fit its declaration.
 
-## CTX, SRC, CAC, GEN, CLI, SYN, EXP, CHG, FMT — the rest
+## CTX, SRC, CAC, GEN, CLI, SYN, EXP, CHG, FMT, WIR — the rest
 
 Context faults (`CTX004` snapshot mismatch, `CTX005` an effect on an
 undeclared slot or namespace, `CTX006` a slot duplicate under
@@ -97,4 +97,7 @@ built without changelog data); formatting faults (`FMT001` a document
 `fmt --check` finds unformatted, `FMT002` a layout that would not read
 back as its document, so nothing was written, `FMT003` a formatted
 document that could not be written, `FMT004` an argument of `fmt auto`
-that is neither a document nor `--schema=FILE`, exit 2).
+that is neither a document nor `--schema=FILE`, exit 2); wire faults
+(`WIR001` bytes `inspect wire` reads that are not whole
+`kdlith-wire/1` batches, `WIR002` a batch written under another
+schema's digest than the one `inspect wire` reads it under).

@@ -1,0 +1,11 @@
+blob keep { // kept: the brace line's comment
+    size 0x10 1_000 #true
+    /-size 0
+    path #"C:\tmp\"#   /* block */
+    note """
+        two
+        lines
+        """
+}
+blob empty {}
+blob absent

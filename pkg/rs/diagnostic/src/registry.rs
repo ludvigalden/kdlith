@@ -149,6 +149,11 @@ pub const AREAS: &[AreaDefinition] = &[
         owner: "format",
         scope: "formatting documents into the canonical layout: unformatted files, layouts that would not read back, writes",
     },
+    AreaDefinition {
+        name: "WIR",
+        owner: "engine",
+        scope: "the kdlith-wire/1 item stream: batch framing, the schema digest a batch was written under",
+    },
 ];
 
 /// The registered codes, grouped by area in [`AREAS`] order and
@@ -1439,6 +1444,27 @@ pub const CODES: &[CodeDefinition] = &[
         trigger: "fmt auto reads a document argument that starts with `-` and is neither `-` nor `--schema=FILE`",
         message_template: "<item> is neither a document nor --schema=FILE",
         correction: "Name the schema as --schema=FILE (with `=`), put options before the documents, or write a document starting with `-` as ./NAME",
+        retired: false,
+    },
+    // WIR
+    CodeDefinition {
+        code: "KDLITH-WIR001",
+        label: "wire-malformed",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "bytes read as kdlith-wire/1 batches are not: a wrong magic or version, a length past the end, or an item that does not decode",
+        message_template: "<path> is not kdlith-wire/1: <reason>",
+        correction: "Read only what a kdlith-wire/1 writer produced, whole and unaltered",
+        retired: false,
+    },
+    CodeDefinition {
+        code: "KDLITH-WIR002",
+        label: "wire-digest-mismatch",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "a batch was written under a definition whose digest is not the reading schema's, so its indices name other nodes and types",
+        message_template: "<path> was written under schema digest <batch>, not <schema>",
+        correction: "Read the batches under the schema they were written under, or write them again under this one",
         retired: false,
     },
 ];

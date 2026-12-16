@@ -2,6 +2,25 @@
 //! decoding, conformance shape, and serialization, spelled the same way
 //! in hand-written and generated processors.
 
+/// The items a declaration macro adds for the `typed-wire` feature:
+/// kept when the engine is built with it, dropped otherwise, so a
+/// processor built without it carries no wire decoder.
+#[cfg(feature = "typed-wire")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __typed_wire {
+    ($($item:tt)*) => { $($item)* };
+}
+
+/// The items a declaration macro adds for the `typed-wire` feature,
+/// dropped: the engine is built without it.
+#[cfg(not(feature = "typed-wire"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __typed_wire {
+    ($($item:tt)*) => {};
+}
+
 /// A patterned string type: a newtype over the bound text.
 #[macro_export]
 macro_rules! string_type {
@@ -58,6 +77,14 @@ macro_rules! string_type {
                 value: &$crate::__private::Value,
             ) -> ::core::result::Result<Self, $crate::Mismatch> {
                 $crate::text_value(value).map(|text| Self(::std::borrow::ToOwned::to_owned(text)))
+            }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    $crate::text_wire(value).map(|text| Self(text.into_owned()))
+                }
             }
         }
 
@@ -153,6 +180,14 @@ macro_rules! enum_type {
             ) -> ::core::result::Result<Self, $crate::Mismatch> {
                 $crate::member_value(value, Self::MEMBERS)
             }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    $crate::member_wire(value, Self::MEMBERS)
+                }
+            }
         }
 
         impl $crate::LogicalType for $name {
@@ -219,6 +254,14 @@ macro_rules! enum_type {
             ) -> ::core::result::Result<Self, $crate::Mismatch> {
                 $crate::member_value(value, Self::MEMBERS)
             }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    $crate::member_wire(value, Self::MEMBERS)
+                }
+            }
         }
 
         impl $crate::LogicalType for $name {
@@ -252,6 +295,14 @@ macro_rules! object_type {
                 value: &$crate::__private::Value,
             ) -> ::core::result::Result<Self, $crate::Mismatch> {
                 $crate::object_value(value)
+            }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    $crate::object_wire(value)
+                }
             }
         }
 
@@ -501,6 +552,20 @@ macro_rules! union_type {
                     ))),
                 }
             }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    $crate::variant_wire(
+                        value,
+                        &[$((
+                            $node,
+                            |inner| <$ty as $crate::FromValue>::from_wire(inner).map(Self::$variant),
+                        )),+],
+                    )
+                }
+            }
         }
 
         impl $crate::LogicalType for $name {
@@ -564,6 +629,20 @@ macro_rules! union_type {
                         "{other} is not a variant of {}",
                         $spelled
                     ))),
+                }
+            }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    $crate::variant_wire(
+                        value,
+                        &[$((
+                            $node,
+                            |inner| <$ty as $crate::FromValue>::from_wire(inner).map(Self::$variant),
+                        )),+],
+                    )
                 }
             }
         }
@@ -690,6 +769,14 @@ macro_rules! codec_type {
             ) -> ::core::result::Result<Self, $crate::Mismatch> {
                 <$output as $crate::FromValue>::from_value(value).map(Self)
             }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    <$output as $crate::FromValue>::from_wire(value).map(Self)
+                }
+            }
         }
 
         impl $crate::LogicalType for $name {
@@ -743,6 +830,14 @@ macro_rules! asset_type {
             ) -> ::core::result::Result<Self, $crate::Mismatch> {
                 <$crate::Asset as $crate::FromValue>::from_value(value).map(Self)
             }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    <$crate::Asset as $crate::FromValue>::from_wire(value).map(Self)
+                }
+            }
         }
 
         impl $crate::LogicalType for $name {
@@ -786,6 +881,17 @@ macro_rules! map_type {
                     value,
                 )
                 .map(Self)
+            }
+
+            $crate::__typed_wire! {
+                fn from_wire(
+                    value: $crate::WireValue<'_>,
+                ) -> ::core::result::Result<Self, $crate::Mismatch> {
+                    <::std::collections::BTreeMap<$key, $value> as $crate::FromValue>::from_wire(
+                        value,
+                    )
+                    .map(Self)
+                }
             }
         }
 

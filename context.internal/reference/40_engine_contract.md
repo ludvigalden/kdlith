@@ -240,6 +240,19 @@ A definition holding a resolved schema use has no image: the resolved
 use holds live document trees. The image is the compiled-schema
 cache's storage form (`46_compiled_schema_cache.md`) and not an API.
 
+## The wire
+
+A reading's items also travel as bytes, `kdlith-wire/1`
+(`pkg/rs/engine/src/wire/`, `47_wire_contract.md`): batches of items
+with nodes, types, fields, enum members and union variants by the
+index the compiled definition fixes, pinned by its digest. The engine
+writes them from the data reader's items (`WireWriter`,
+`read_batches`; `vet data --format wire`), reads them back generically
+(`decode_stream`; `inspect wire`), and types them by position through
+a generated crate's handlers (`TypedReader::decode_wire`, under the
+`typed-wire` feature). It is how a host in another language reads
+without the engine's Rust types.
+
 ## schema-kdl
 
 The reference processor (`pkg/rs/schema-kdl`) reads schema definitions

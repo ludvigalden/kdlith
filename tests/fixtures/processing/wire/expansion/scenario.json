@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes a schema document bound as data of the meta-schema: an expansion item for its include, beside declarations; no --schema, so the batch carries the meta-schema's digest as kdlith-wire/1 batches, byte for byte; the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

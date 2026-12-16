@@ -1,0 +1,83 @@
+{
+  "heavy": true,
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "Typed reading through kdlith-wire/1: gen schema generates the shared binding schema processing/bind/schema.kdl, read by suite path, twice into two scratch trees the harness requires byte-identical, and the crate compiles inside a scratch workspace materialized from this scenario's committed template, whose exercise crate turns on the engine's typed-wire feature. The exercise reads two committed documents through the generated typed reader: a copy of processing/bind/stream (declarations with keyed maps of objects, a record with an enum, objects, a list, a reference and union variants, a contribution and an import) and of processing/bind/context (records whose fields come from context, some absent); writes the same reading as wire batches with sites and types them back by position with decode_wire; then types the batches vet data --format wire wrote for the same documents (processing/wire/stream's golden). Each decoding must give every record and declaration the value the typed reader gives, in the same order: the generated types read by index what they read by name",
+  "form": "schema",
+  "entrypoint": "{fx-suite}/processing/bind/schema.kdl",
+  "crate": "wire-proc",
+  "steps": [
+    {
+      "generate": {
+        "out": "ws/rs/wire-proc",
+        "args": [
+          "--kdlith-path",
+          ".."
+        ]
+      }
+    },
+    {
+      "generate": {
+        "out": "gen-again",
+        "args": [
+          "--kdlith-path",
+          ".."
+        ]
+      }
+    },
+    {
+      "determinism": [
+        "ws/rs/wire-proc",
+        "gen-again"
+      ]
+    },
+    {
+      "compile": {
+        "workspace": "ws",
+        "copy": {
+          "crates": [
+            "diagnostic",
+            "engine",
+            "model",
+            "parse",
+            "runtime",
+            "schema-kdl"
+          ],
+          "documents": [
+            "schemas/schema"
+          ]
+        },
+        "command": [
+          "cargo",
+          "build",
+          "--offline",
+          "--manifest-path",
+          "ws/rs/wire-proc/Cargo.toml"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "cargo",
+          "run",
+          "--offline",
+          "--quiet",
+          "--manifest-path",
+          "ws/rs/exercise/Cargo.toml",
+          "--",
+          "processing/bind/schema.kdl",
+          "processing/wire/stream/stdout.golden",
+          "inputs/input.kdl",
+          "inputs/context.kdl"
+        ],
+        "stdout-contains": [
+          "schema ok digest=c9bb73a4fea19f57\n",
+          "typed records=6 declarations=2\n",
+          "written equal items=8\n",
+          "golden equal items=3\n"
+        ]
+      }
+    }
+  ]
+}

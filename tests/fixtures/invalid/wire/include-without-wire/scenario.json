@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --include asks what wire batches carry, so without --format wire it is an argument fault: KDLITH-CLI001, exit 2, nothing read",
+  "args": [
+    "vet",
+    "data",
+    "--include",
+    "sites",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

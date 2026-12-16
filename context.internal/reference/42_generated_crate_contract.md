@@ -89,6 +89,23 @@ reads a bare scalar exactly as the binder decodes it; the engine's
 `variant_value` takes the variant table, and the `union_type!` macro
 builds it from `prefix "…"` annotations.
 
+## Reading by position
+
+A generated type reads its fields through `Fields`, by name
+(`Fields::take`), whatever stands behind them: in process, the bound
+record's fields where the binder wrote them, each found at the next
+place with no index table and no allocation; from `kdlith-wire/1`
+batches (`TypedReader::decode_wire`, `47_wire_contract.md`), the
+record's field block, each declared field read where its index puts
+it. The second path is the engine's `typed-wire` feature: with it the
+declaration macros give each generated type a `from_wire` that reads
+an enum member, an object's field block and a union variant by index;
+without it they add nothing, so a consumer that only reads documents
+links no wire decoder. The generated source is the same either way: a
+crate that wants batches turns the feature on in its own manifest
+(`kdlith-engine = { …, features = ["typed-wire"] }`), and Cargo unifies
+it into the generated crate's engine (`codegen/gen-schema-wire`).
+
 ## Manifest, packaging, and the embedded seed
 
 A writing run records every owned path in `DIR/kdlith-manifest` and

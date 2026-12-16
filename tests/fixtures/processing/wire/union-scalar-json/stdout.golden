@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"input.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"msg","fields":[{"name":"channel","value":{"kind":"string","value":"mailto:a@b"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"msg","fields":[{"name":"channel","value":{"kind":"string","value":"@handle"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:4214167ba579b7edc974727c2782dcf389f3ea9a07c8d5ed05ca101f875c1854","overridden":false}]}}

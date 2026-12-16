@@ -61,7 +61,7 @@ pub(crate) fn run(command: InspectCommand) -> ExitStatus {
                         .with_meta_schema(args.meta_schema)
                         .with_scope(crate::vet::scope_of(args.scope)),
                     rendering == Rendering::References,
-                    |out, item| {
+                    |out, _, item| {
                         revisions.observe(item);
                         render_data(args.view, &revisions, out, item)
                     },
@@ -93,6 +93,99 @@ pub(crate) fn run(command: InspectCommand) -> ExitStatus {
                 Err(status) => status,
             }
         }
+        InspectCommand::Wire(args) => {
+            mirror_diagnostics_as_json(args.diagnostics.is_some_and(DiagnosticsArg::json));
+            let options = args
+                .locations
+                .apply(crate::vet::DataOptions::new(None, args.handlers))
+                .with_meta_schema(args.meta_schema);
+            inspect_wire(args.schema.as_deref(), args.file.as_deref(), &options)
+        }
+    }
+}
+
+/// `inspect wire`: decode the `kdlith-wire/1` batches `file` holds
+/// (standard input when it is absent or `-`) under the schema the
+/// options name, or the meta-schema, and print each item as one JSON
+/// line with its names restored. An item kind this version does not
+/// know is skipped, and the count of those is noted on stderr.
+fn inspect_wire(
+    schema: Option<&Path>,
+    file: Option<&Path>,
+    options: &crate::vet::DataOptions,
+) -> ExitStatus {
+    use kdlith_engine::wire::{Decoded, StreamError, WireSchema, decode_stream};
+    use std::io::{Read as _, Write as _};
+    let extensions = options.extensions();
+    let loaded = match schema {
+        Some(schema) => options.load_schema(schema, &extensions),
+        None => options
+            .governing(&extensions)
+            .map(crate::schema_cache::Governing::into_definition),
+    };
+    let definition = match loaded {
+        Ok(definition) => definition,
+        Err(records) => return report_all(&records),
+    };
+    let file = file.filter(|file| *file != Path::new(kdlith_engine::STDIN_ENTRY));
+    let shown = file.map_or_else(|| "-".to_owned(), |file| file.display().to_string());
+    let bytes = match file {
+        Some(file) => std::fs::read(file),
+        None => {
+            let mut bytes = Vec::new();
+            std::io::stdin()
+                .lock()
+                .read_to_end(&mut bytes)
+                .map(|_| bytes)
+        }
+    };
+    let bytes = match bytes {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            let record = crate::read::source_error("KDLITH-SRC001", &[&shown, &error.to_string()])
+                .with_source(shown);
+            return report_all(&[record]);
+        }
+    };
+    let plan = WireSchema::new(&definition);
+    let mut out = crate::vet::stdout();
+    let mut written = Ok(());
+    let mut skipped = 0usize;
+    let decoded = decode_stream(&plan, &bytes, &mut |decoded| match decoded {
+        Decoded::Item(item) => {
+            if written.is_ok() {
+                written = serde_json::to_writer(&mut out, &item)
+                    .map_err(std::io::Error::from)
+                    .and_then(|()| out.write_all(b"\n"));
+            }
+        }
+        Decoded::Skipped(_) => skipped += 1,
+        _ => {}
+    });
+    let written = written.and_then(|()| out.flush());
+    drop(out);
+    if skipped > 0 {
+        eprintln!(
+            "kdlith: {shown}: skipped {skipped} item(s) of a kind this version does not know"
+        );
+    }
+    let status = match decoded {
+        Ok(()) => ExitStatus::Success,
+        Err(StreamError::Digest { batch, schema }) => report_all(&[crate::read::source_error(
+            "KDLITH-WIR002",
+            &[&shown, &format!("{batch:016x}"), &format!("{schema:016x}")],
+        )
+        .with_source(shown)]),
+        Err(error) => {
+            report_all(&[
+                crate::read::source_error("KDLITH-WIR001", &[&shown, &error.to_string()])
+                    .with_source(shown),
+            ])
+        }
+    };
+    match (status, written) {
+        (ExitStatus::Success, Err(_)) => ExitStatus::Failure,
+        (status, _) => status,
     }
 }
 

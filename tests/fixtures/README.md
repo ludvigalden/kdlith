@@ -183,6 +183,18 @@ the document is `KDLITH-IMP002` (`stdin-anchored-cycle`).
 source, whose imports fail closed. `invalid/data/stdin-escape` and
 `invalid/data/stdin-home-missing` pin `KDLITH-LOC002` and `KDLITH-LOC012`.
 
+`processing/wire/` holds the `kdlith-wire/1` scenarios: each pins the batch
+`vet data --format wire` writes byte for byte as a golden (`batches.wire`),
+and its `-json` twin feeds that golden to `kdlith inspect wire` on standard
+input and expects the JSON lines `vet data` prints for the same input
+(`stream-sites-json` and `links-json` decode the opt-ins). `skip-unknown`
+splices an item of a kind the decoder does not know into a golden and expects
+it passed over. `invalid/wire/` pins `KDLITH-WIR001` (a truncated batch),
+`KDLITH-WIR002` (a batch of another schema digest), and `--include` without
+`--format wire`. A change to the wire's encoding regenerates every golden in
+the same commit, and `context.internal/reference/47_wire_contract.md` records
+why.
+
 `processing/raw/` holds the raw subtree scenarios: a raw-bound node's
 children block binds as its verbatim text with its span (`roundtrip`), export
 writes it as the `raw` value kind (`export`), `vet data` validates it with the

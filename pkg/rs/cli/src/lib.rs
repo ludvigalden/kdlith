@@ -418,9 +418,33 @@ struct VetDataArgs {
     /// is unchanged
     #[arg(long = "diagnostics", value_enum, value_name = "FORMAT")]
     diagnostics: Option<DiagnosticsArg>,
+    /// How the item stream is written to stdout: one JSON line per item
+    /// (json), or kdlith-wire/1 batches (wire)
+    #[arg(long, value_enum, value_name = "FORMAT", default_value_t = StreamFormatArg::Json)]
+    format: StreamFormatArg,
+    /// What wire batches carry beyond the values (repeatable): each
+    /// value's site, each field's origins, the reading's links; only
+    /// with --format wire
+    #[arg(long = "include", value_enum, value_name = "PART")]
+    include: Vec<WirePartArg>,
     /// Data documents
     #[arg(required = true)]
     files: Vec<PathBuf>,
+}
+
+/// The `--format` value of `vet data`: how its item stream is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum StreamFormatArg {
+    Json,
+    Wire,
+}
+
+/// One `--include` value of `vet data --format wire`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum WirePartArg {
+    Sites,
+    Origins,
+    Links,
 }
 
 /// Where import locations resolve, on every verb that reads a schema or
@@ -643,6 +667,34 @@ enum InspectCommand {
     /// the meta-schema itself without --schema; each bound item goes to
     /// stdout as one JSON line
     Data(InspectDataArgs),
+    /// Read kdlith-wire/1 batches written under the --schema schema
+    /// (`vet data --format wire`) and print each item as one JSON line,
+    /// names restored from the schema; an item kind this version does
+    /// not know is skipped and counted on stderr
+    Wire(InspectWireArgs),
+}
+
+#[derive(Args)]
+struct InspectWireArgs {
+    /// A meta-schema definition document replacing the bundled one
+    #[arg(long = "meta-schema", value_name = "FILE")]
+    meta_schema: Option<PathBuf>,
+    /// The schema definition document the batches were written under;
+    /// without one, the meta-schema
+    #[arg(long = "schema", value_name = "FILE")]
+    schema: Option<PathBuf>,
+    #[command(flatten)]
+    locations: LocationArgs,
+    /// A built-in context handler the writing installed, by name
+    /// (repeatable)
+    #[arg(long = "handler", value_name = "NAME", value_parser = handlers::parse_handler)]
+    handlers: Vec<String>,
+    /// Also write every diagnostic of the run to stdout as one compact
+    /// JSON line per record, beside the unchanged stderr text
+    #[arg(long = "diagnostics", value_enum, value_name = "FORMAT")]
+    diagnostics: Option<DiagnosticsArg>,
+    /// The batches; standard input when absent or `-`
+    file: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -1193,6 +1245,7 @@ impl Command {
             Command::Inspect(args) => match &mut args.command {
                 InspectCommand::Schema(args) => &mut args.locations,
                 InspectCommand::Data(args) => &mut args.locations,
+                InspectCommand::Wire(args) => &mut args.locations,
             },
             Command::List(args) => match &mut args.command {
                 ListCommand::Types(args)

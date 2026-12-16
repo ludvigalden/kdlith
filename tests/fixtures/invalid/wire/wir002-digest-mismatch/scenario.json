@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect wire refuses a batch written under another schema: input.wire is processing/wire/stream's golden, written under processing/bind/schema.kdl, read here under processing/resolution/replace.kdl, whose digest differs, so its indices would name other nodes and types; KDLITH-WIR002, exit 1, before any item is printed",
+  "args": [
+    "inspect",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/resolution/replace.kdl",
+    "-"
+  ],
+  "stdin": "input.wire",
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}
