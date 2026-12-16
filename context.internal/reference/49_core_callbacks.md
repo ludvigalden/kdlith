@@ -27,7 +27,11 @@ are `tools/libkdlith/src/proto.rs`.
   or `ERROR` (the bytes are the message). A host that cannot be
   called from C on an arbitrary frame (Go, whose cgo callbacks are
   costly and must not block the scheduler; a JavaScript host with
-  promises) uses it: the core never calls the host.
+  promises) uses it: the core never calls the host. The Go host is
+  built without cgo (`CGO_ENABLED=0`): it loads libkdlith at run time
+  through a purego-style `dlopen` and calls only `kdlith_step`,
+  `kdlith_reader_answer` and the plain functions around them, never
+  the callback table.
 
 A request's payload and an answer's bytes are the same in both forms,
 so a host can implement the protocol once and serve either.

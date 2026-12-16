@@ -162,6 +162,18 @@ with `kdlith_reader_free`, also in the middle of a reading
 (`49_core_callbacks.md`, "Freeing a reading midway"). Answer bytes are
 copied by `kdlith_answer_bytes` and `kdlith_reader_answer`.
 
+## How each host loads it
+
+- **Rust** (`kdlith-shared`, the shared backend's crates) opens the
+  library with the platform loader at run time and calls either form.
+- **Go** binaries stay `CGO_ENABLED=0`: a Go host loads libkdlith at
+  run time with a purego-style `dlopen` (no cgo, no C toolchain at
+  build time) and reads through pause/resume only (`kdlith_step`,
+  `kdlith_reader_answer`), so the core never calls into Go
+  (`49_core_callbacks.md`).
+- **JavaScript** hosts load `kdlith-core.wasm` (below) and read in the
+  synchronous form through its imports.
+
 ## The WebAssembly reactor
 
 `kdlith-core.wasm` is built for `wasm32-wasip1` as a reactor: it has no
