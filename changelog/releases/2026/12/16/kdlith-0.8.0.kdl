@@ -7,4 +7,5 @@ release kdlith version="0.8.0" channel=stable {
         """
     includes core-library go-packages schema-cache shared-backend ts-modules \
             wire-stream
+    sealed at="ea0eb61a978786e16d6d546336744a4e7ca56518"
 }
