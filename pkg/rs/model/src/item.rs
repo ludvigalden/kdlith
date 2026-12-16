@@ -44,6 +44,12 @@ pub struct BoundRecord {
     /// item's serialized form.
     #[serde(skip)]
     pub parent: Option<NodeId>,
+    /// The position of the node declaration that bound the item among
+    /// the definition's node declarations, in contribution order, as
+    /// the binder knows it; `None` for an item restored from a snapshot
+    /// or cache. Not part of the item's serialized form.
+    #[serde(skip)]
+    pub decl: Option<u32>,
 }
 
 /// A node of the declaration role: registers an identity and exposes
@@ -73,6 +79,12 @@ pub struct BoundDeclaration {
     /// record; not part of the item's serialized form.
     #[serde(skip)]
     pub parent: Option<NodeId>,
+    /// The position of the node declaration that bound the item among
+    /// the definition's node declarations, in contribution order, as
+    /// the binder knows it; `None` for an item restored from a snapshot
+    /// or cache. Not part of the item's serialized form.
+    #[serde(skip)]
+    pub decl: Option<u32>,
 }
 
 /// An assignment or overlay preserved unresolved, so a resolver can apply
@@ -319,7 +331,15 @@ impl BoundRecord {
             span,
             site: None,
             parent: None,
+            decl: None,
         }
+    }
+
+    /// The record bound by the node declaration at `decl`.
+    #[must_use]
+    pub fn with_decl(mut self, decl: Option<u32>) -> Self {
+        self.decl = decl;
+        self
     }
 
     /// The record with the location its node was written at.
@@ -352,6 +372,7 @@ impl BoundDeclaration {
             span,
             site,
             parent,
+            decl,
         } = record;
         Self {
             node,
@@ -364,6 +385,7 @@ impl BoundDeclaration {
             span,
             site,
             parent,
+            decl,
         }
     }
 

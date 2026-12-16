@@ -5,6 +5,8 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+#[cfg(feature = "typed-wire")]
+use std::sync::OnceLock;
 
 use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord};
@@ -29,6 +31,8 @@ use crate::typed::origin::Origin;
 use crate::typed::shape::{Declarations, Handler};
 use crate::typed::value::{Fields, FromValue, Mismatch};
 use crate::value_resolver::SharedResolver;
+#[cfg(feature = "typed-wire")]
+use crate::wire::{Batch, RecordHead, StreamError, WireSchema, kind};
 
 const MISMATCH: &str = "KDLITH-GEN003";
 
@@ -576,6 +580,37 @@ pub struct TypedReader<'d, T: 'static> {
     /// Whether each document item carries the profiles its entry
     /// invocation selected.
     provenance: bool,
+    /// The definition's `kdlith-wire/1` indices, made when batches are
+    /// first decoded.
+    #[cfg(feature = "typed-wire")]
+    wire: OnceLock<WireSchema>,
+}
+
+/// A node's handler as [`TypedReader::decode_wire`] found it, with the
+/// type it was found for.
+#[cfg(feature = "typed-wire")]
+type NodeHandler<T> = (u32, Option<&'static Handler<T>>);
+
+/// One record or declaration typed from `kdlith-wire/1` batches by
+/// [`TypedReader::decode_wire`].
+#[cfg(feature = "typed-wire")]
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct WireRecord<'r, T> {
+    /// The node the item was bound from.
+    pub node: NodeId,
+    /// The declared node that bound it.
+    pub node_name: &'r str,
+    /// Its type: the node's name for a node-local type.
+    pub type_name: &'r str,
+    /// The identity a declaration registers; `None` for a record.
+    pub identity: Option<Identity>,
+    pub span: ByteSpan,
+    pub site: Option<Location>,
+    pub parent: Option<NodeId>,
+    /// The typed value, or the `KDLITH-GEN003` mismatch that kept the
+    /// item from one.
+    pub value: Result<T, Box<DiagnosticRecord>>,
 }
 
 impl<'d, T: 'static> TypedReader<'d, T> {
@@ -593,6 +628,8 @@ impl<'d, T: 'static> TypedReader<'d, T> {
                 linking: None,
                 capture: Vec::new(),
                 provenance: false,
+                #[cfg(feature = "typed-wire")]
+                wire: OnceLock::new(),
             });
         }
         let processor = format!("{} {}", declarations.kind.root_name(), declarations.name);
@@ -1068,6 +1105,98 @@ impl<'d, T: 'static> TypedReader<'d, T> {
             return Err(failed("no handler"));
         };
         (handler.read)(Fields::of_item(fields)).map_err(|m| failed(&m.to_string()))
+    }
+}
+
+#[cfg(feature = "typed-wire")]
+impl<T: 'static> TypedReader<'_, T> {
+    /// Type the records and declarations of `kdlith-wire/1` batches
+    /// written under this reader's definition (by `kdlith vet data
+    /// --format wire`, or [`crate::wire::WireWriter`]) through the
+    /// processor's handlers, each given to `each` in order. Nodes
+    /// and types are read by index and each field block by position;
+    /// every other item is passed over. A batch written under another
+    /// definition fails before any of its items is given.
+    pub fn decode_wire(
+        &self,
+        bytes: &[u8],
+        each: &mut dyn FnMut(WireRecord<'_, T>),
+    ) -> Result<(), StreamError> {
+        let schema = self
+            .wire
+            .get_or_init(|| WireSchema::new(self.reader.definition()));
+        // Each node's handler, found once: a node binds one role, and
+        // almost always one type.
+        let mut handlers: Vec<Option<NodeHandler<T>>> = Vec::new();
+        let mut rest = bytes;
+        while !rest.is_empty() {
+            let (batch, tail) = Batch::split(rest).map_err(StreamError::Malformed)?;
+            if batch.digest != schema.digest() {
+                return Err(StreamError::Digest {
+                    batch: batch.digest,
+                    schema: schema.digest(),
+                });
+            }
+            for item in batch.items() {
+                let (item, body) = item.map_err(StreamError::Malformed)?;
+                if item != kind::RECORD && item != kind::DECLARATION {
+                    continue;
+                }
+                let head = RecordHead::read(item, body).map_err(StreamError::Malformed)?;
+                let node_name = schema.node_name(head.node).unwrap_or_default();
+                let type_name = match head.ty {
+                    0 => node_name,
+                    ty => schema.type_name(ty).unwrap_or_default(),
+                };
+                let role = if head.identity.is_some() {
+                    Role::Declaration
+                } else {
+                    Role::Record
+                };
+                let at = head.node as usize;
+                if handlers.len() <= at {
+                    handlers.resize(at + 1, None);
+                }
+                let handler = match handlers[at] {
+                    Some((ty, handler)) if ty == head.ty => handler,
+                    _ => {
+                        let handler = self.handler(role, node_name, type_name);
+                        handlers[at] = Some((head.ty, handler));
+                        handler
+                    }
+                };
+                let layout = schema.block_layout(head.node, head.ty);
+                let value = match handler {
+                    Some(handler) => Fields::of_block(head.block, layout, schema)
+                        .and_then(handler.read)
+                        .map_err(|m| self.failed(role, type_name, &m.to_string())),
+                    None => Err(self.failed(role, type_name, "no handler")),
+                };
+                each(WireRecord {
+                    node: head.id,
+                    node_name,
+                    type_name,
+                    identity: head.identity,
+                    span: head.span,
+                    site: head.site,
+                    parent: head.parent,
+                    value,
+                });
+            }
+            rest = tail;
+        }
+        Ok(())
+    }
+
+    /// The `KDLITH-GEN003` mismatch of a `role` item of `type_name`.
+    fn failed(&self, role: Role, type_name: &str, reason: &str) -> Box<DiagnosticRecord> {
+        let processor = format!(
+            "{} {}",
+            self.declarations.kind.root_name(),
+            self.declarations.name
+        );
+        let subject = format!("{} items of type {type_name}", role.name());
+        Box::new(mismatch(&processor, &subject, reason))
     }
 }
 

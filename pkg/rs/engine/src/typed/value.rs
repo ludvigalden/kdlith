@@ -9,6 +9,15 @@ use kdlith_model::{Asset, Entry, Field, Value};
 
 use crate::decode::{Class, class, found};
 use crate::syntax::{parse_i64, parse_u64};
+#[cfg(feature = "typed-wire")]
+use std::borrow::Cow;
+
+#[cfg(feature = "typed-wire")]
+use crate::typed::wire::{WireFields, WireValue, key_label, keyed_wire, malformed, text_wire};
+#[cfg(feature = "typed-wire")]
+use crate::wire::format::Cursor;
+#[cfg(feature = "typed-wire")]
+use crate::wire::{Layout, WireSchema};
 
 /// `ValueExpr`: any single KDL scalar, kept as bound.
 pub type ValueExpr = Value;
@@ -68,6 +77,15 @@ impl std::error::Error for Mismatch {}
 pub trait FromValue: Sized {
     fn from_value(value: &Value) -> Result<Self, Mismatch>;
 
+    /// Decode the value from its `kdlith-wire/1` form. The declaration
+    /// macros and the built-in types read it by position (an object's
+    /// fields, an enum's member and a union's variant by index); the
+    /// default reads it back into a [`Value`] first.
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        Self::from_value(&value.to_value()?)
+    }
+
     /// The value of an absent field; `None` makes absence a mismatch.
     fn absent() -> Option<Self> {
         None
@@ -90,59 +108,179 @@ pub trait FromFields: Sized {
     fn from_fields(fields: &mut Fields<'_>) -> Result<Self, Mismatch>;
 }
 
-/// The named fields of one bound node, each taken at most once.
+/// The named fields of one bound node, each taken at most once: bound
+/// fields by name, or a `kdlith-wire/1` field block by position.
 #[derive(Debug)]
 pub struct Fields<'a> {
-    fields: Vec<(&'a str, &'a Value, bool)>,
+    inner: Inner<'a>,
+}
+
+#[derive(Debug)]
+enum Inner<'a> {
+    Bound(BoundFields<'a>),
+    Named(Vec<(&'a str, &'a Value, bool)>),
+    #[cfg(feature = "typed-wire")]
+    Wire(WireFields<'a>),
+}
+
+/// A bound item's fields, read where they are: the binder writes them
+/// in the order the node binds them, which a generated reader takes
+/// them in, so each is found at the next place and only one taken out
+/// of order is searched for.
+#[derive(Debug)]
+struct BoundFields<'a> {
+    fields: &'a [Field],
+    next: usize,
+    /// The taken fields among the first 64; past them, `more`.
+    taken: u64,
+    more: Vec<bool>,
+}
+
+impl<'a> BoundFields<'a> {
+    #[inline]
+    fn is_taken(&self, at: usize) -> bool {
+        if at < 64 {
+            self.taken & (1 << at) != 0
+        } else {
+            self.more.get(at - 64).copied().unwrap_or(false)
+        }
+    }
+
+    #[inline]
+    fn mark(&mut self, at: usize) {
+        if at < 64 {
+            self.taken |= 1 << at;
+        } else {
+            if self.more.len() <= at - 64 {
+                self.more.resize(at - 63, false);
+            }
+            self.more[at - 64] = true;
+        }
+    }
+
+    #[inline]
+    fn take(&mut self, name: &str) -> Option<&'a Value> {
+        let next = self.next;
+        if let Some(field) = self.fields.get(next) {
+            if !self.is_taken(next) && field.name == name {
+                self.mark(next);
+                self.next = next + 1;
+                return Some(&field.value);
+            }
+        }
+        let at = (0..self.fields.len())
+            .find(|at| !self.is_taken(*at) && self.fields[*at].name == name)?;
+        self.mark(at);
+        self.next = at + 1;
+        Some(&self.fields[at].value)
+    }
+
+    fn untaken(&self) -> Option<&'a str> {
+        (0..self.fields.len())
+            .find(|at| !self.is_taken(*at))
+            .map(|at| self.fields[at].name.as_str())
+    }
 }
 
 impl<'a> Fields<'a> {
     /// The fields of a bound item.
     pub fn of_item(fields: &'a [Field]) -> Self {
         Self {
-            fields: fields
-                .iter()
-                .map(|f| (f.name.as_str(), &f.value, false))
-                .collect(),
+            inner: Inner::Bound(BoundFields {
+                fields,
+                next: 0,
+                taken: 0,
+                more: Vec::new(),
+            }),
         }
     }
 
     /// The fields of a node bound as part of its parent.
     pub fn of_map(entries: &'a [Entry]) -> Self {
         Self {
-            fields: entries
-                .iter()
-                .map(|e| (e.key.as_str(), &e.value, false))
-                .collect(),
+            inner: Inner::Named(
+                entries
+                    .iter()
+                    .map(|e| (e.key.as_str(), &e.value, false))
+                    .collect(),
+            ),
         }
+    }
+
+    /// The field block at the start of `block`, whose declared fields
+    /// `layout` names.
+    #[cfg(feature = "typed-wire")]
+    pub(crate) fn of_block(
+        block: &'a [u8],
+        layout: &'a Layout,
+        schema: &'a WireSchema,
+    ) -> Result<Self, Mismatch> {
+        let mut start = Cursor::new(block);
+        let count = start.usize().map_err(malformed)?;
+        Ok(Self {
+            inner: Inner::Wire(WireFields {
+                schema,
+                names: layout.names(),
+                start,
+                cursor: start,
+                count,
+                next: 0,
+                taken: Vec::new(),
+                in_order: true,
+            }),
+        })
     }
 
     /// Decode field `name`; an absent field takes [`FromValue::absent`].
     pub fn take<T: FromValue>(&mut self, name: &str) -> Result<T, Mismatch> {
-        let slot = self
-            .fields
-            .iter_mut()
-            .find(|(field, _, taken)| *field == name && !*taken);
-        match slot {
-            Some((_, value, taken)) => {
-                *taken = true;
-                T::from_value(value).map_err(|m| m.within(name))
+        let found = match &mut self.inner {
+            Inner::Bound(fields) => fields.take(name),
+            Inner::Named(fields) => fields
+                .iter_mut()
+                .find(|(field, _, taken)| *field == name && !*taken)
+                .map(|(_, value, taken)| {
+                    *taken = true;
+                    *value
+                }),
+            #[cfg(feature = "typed-wire")]
+            Inner::Wire(wire) => {
+                return match wire.take(name).map_err(|m| m.within(name))? {
+                    Some(value) => T::from_wire(value).map_err(|m| m.within(name)),
+                    None => absent(name),
+                };
             }
-            None => {
-                T::absent().ok_or_else(|| Mismatch::new("required field is absent").within(name))
-            }
+        };
+        match found {
+            Some(value) => T::from_value(value).map_err(|m| m.within(name)),
+            None => absent(name),
         }
     }
 
     /// Fail on a bound field the processor did not take.
     pub fn finish(self) -> Result<(), Mismatch> {
-        match self.fields.iter().find(|(_, _, taken)| !*taken) {
-            Some((name, _, _)) => {
-                Err(Mismatch::new("field is not declared by the processor").within(*name))
-            }
-            None => Ok(()),
+        match self.inner {
+            Inner::Bound(fields) => match fields.untaken() {
+                Some(name) => {
+                    Err(Mismatch::new("field is not declared by the processor").within(name))
+                }
+                None => Ok(()),
+            },
+            Inner::Named(fields) => match fields.iter().find(|(_, _, taken)| !*taken) {
+                Some((name, _, _)) => {
+                    Err(Mismatch::new("field is not declared by the processor").within(*name))
+                }
+                None => Ok(()),
+            },
+            #[cfg(feature = "typed-wire")]
+            Inner::Wire(wire) => wire.finish(),
         }
     }
+}
+
+/// The value of a field that is absent: `T`'s own, or the mismatch of a
+/// required field.
+fn absent<T: FromValue>(name: &str) -> Result<T, Mismatch> {
+    T::absent().ok_or_else(|| Mismatch::new("required field is absent").within(name))
 }
 
 /// Read every field of one node as `T`; a field `T` leaves untaken fails.
@@ -222,6 +360,11 @@ impl FromValue for String {
     fn from_value(value: &Value) -> Result<Self, Mismatch> {
         text_value(value).map(str::to_owned)
     }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        text_wire(value).map(Cow::into_owned)
+    }
 }
 
 impl LogicalType for String {
@@ -235,6 +378,14 @@ impl FromValue for bool {
         match value {
             Value::Bool(flag) => Ok(*flag),
             other => Err(Mismatch::expected("a boolean", other)),
+        }
+    }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        match value.flag() {
+            Some(flag) => Ok(flag),
+            None => Self::from_value(&value.to_value()?),
         }
     }
 }
@@ -254,6 +405,14 @@ impl FromValue for u64 {
             other => Err(Mismatch::expected("a U64", other)),
         }
     }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        match value.number().and_then(parse_u64) {
+            Some(number) => Ok(number),
+            None => Self::from_value(&value.to_value()?),
+        }
+    }
 }
 
 impl LogicalType for u64 {
@@ -271,6 +430,14 @@ impl FromValue for i64 {
                 parse_i64(spelled).ok_or_else(|| Mismatch::expected("an Integer", value))
             }
             other => Err(Mismatch::expected("an Integer", other)),
+        }
+    }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        match value.number().and_then(parse_i64) {
+            Some(number) => Ok(number),
+            None => Self::from_value(&value.to_value()?),
         }
     }
 }
@@ -298,6 +465,14 @@ impl FromValue for Decimal {
         match value {
             Value::Number(spelled) if class(spelled) != Class::Special => Ok(Self(spelled.clone())),
             other => Err(Mismatch::expected("a Decimal", other)),
+        }
+    }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        match value.number() {
+            Some(spelled) if class(spelled) != Class::Special => Ok(Self(spelled.to_owned())),
+            _ => Self::from_value(&value.to_value()?),
         }
     }
 }
@@ -331,6 +506,14 @@ impl<T: FromValue> FromValue for Nullable<T> {
             Value::Null => Ok(Self::Null),
             other => T::from_value(other).map(Self::Value),
         }
+    }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        if value.is_null() {
+            return Ok(Self::Null);
+        }
+        T::from_wire(value).map(Self::Value)
     }
 }
 
@@ -383,6 +566,11 @@ impl<T: FromValue> FromValue for Option<T> {
         T::from_value(value).map(Some)
     }
 
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        T::from_wire(value).map(Some)
+    }
+
     fn absent() -> Option<Self> {
         Some(None)
     }
@@ -409,6 +597,18 @@ impl<T: FromValue> FromValue for Vec<T> {
                 .collect(),
             other => Err(Mismatch::expected("a list", other)),
         }
+    }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        let Some(items) = value.items() else {
+            return Self::from_value(&value.to_value()?);
+        };
+        let mut read = Vec::with_capacity(items.remaining());
+        for (at, item) in items.enumerate() {
+            read.push(T::from_wire(item?).map_err(|m| m.within(at.to_string()))?);
+        }
+        Ok(read)
     }
 }
 
@@ -456,6 +656,18 @@ impl<K: FromValue, V: FromValue> FromValue for OrderedMap<K, V> {
             .collect::<Result<_, _>>()?;
         Ok(Self { entries })
     }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        let Some(mut seq) = value.entries() else {
+            return Self::from_value(&value.to_value()?);
+        };
+        let mut entries = Vec::with_capacity(seq.remaining() / 2);
+        while let (Some(key), Some(item)) = (seq.next(), seq.next()) {
+            entries.push(keyed_wire(key?, item?)?);
+        }
+        Ok(Self { entries })
+    }
 }
 
 /// `map<K, V>`: unique keys, ordered by key. A reference key keeps the
@@ -472,6 +684,24 @@ impl<K: FromValue + Ord, V: FromValue> FromValue for BTreeMap<K, V> {
             if map.insert(key, value).is_some() {
                 let repeated = Mismatch::new("the key repeats an earlier key");
                 return Err(repeated.within(entry.key.as_str()));
+            }
+        }
+        Ok(map)
+    }
+
+    #[cfg(feature = "typed-wire")]
+    fn from_wire(value: WireValue<'_>) -> Result<Self, Mismatch> {
+        let Some(mut seq) = value.entries() else {
+            return Self::from_value(&value.to_value()?);
+        };
+        let mut map = BTreeMap::new();
+        while let (Some(key), Some(item)) = (seq.next(), seq.next()) {
+            let key = key?;
+            let label = key_label(key);
+            let (key, value) = keyed_wire(key, item?)?;
+            if map.insert(key, value).is_some() {
+                let repeated = Mismatch::new("the key repeats an earlier key");
+                return Err(repeated.within(label));
             }
         }
         Ok(map)

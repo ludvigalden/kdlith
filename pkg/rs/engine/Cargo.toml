@@ -8,6 +8,12 @@ autotests = false
 [lints]
 workspace = true
 
+[features]
+# Typed decoding from kdlith-wire/1: generated types read a record's
+# field block by position (TypedReader::decode_wire). Off by default, so
+# a consumer reading documents carries no wire decoder.
+typed-wire = []
+
 [dependencies]
 kdlith-diagnostic = { path = "../diagnostic" }
 kdlith-model = { path = "../model" }

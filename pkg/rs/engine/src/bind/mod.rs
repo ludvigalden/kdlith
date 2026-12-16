@@ -2993,7 +2993,8 @@ impl<'d, 's> Binder<'d, 's> {
                     node, node_name, type_name, fields, origin, validation, frame.span,
                 )
                 .with_site(node_site)
-                .with_parent(frame.parent),
+                .with_parent(frame.parent)
+                .with_decl(u32::try_from(owner.index()).ok()),
             ),
             Role::Declaration => {
                 let identity = identity.expect("a declaration composes its identity above");
@@ -3002,7 +3003,8 @@ impl<'d, 's> Binder<'d, 's> {
                         BoundRecord::new(
                             node, node_name, type_name, fields, origin, validation, frame.span,
                         )
-                        .with_parent(frame.parent),
+                        .with_parent(frame.parent)
+                        .with_decl(u32::try_from(owner.index()).ok()),
                         identity,
                     )
                     .with_site(node_site),

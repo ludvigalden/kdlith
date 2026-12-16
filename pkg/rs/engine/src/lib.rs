@@ -45,6 +45,7 @@ mod typed;
 mod types;
 mod uses;
 mod value_resolver;
+pub mod wire;
 
 pub use bind::{BindFrame, Binder, BindingSession, EntryValue, NodeStart, ParseEvents};
 pub use bindings::{
@@ -158,6 +159,10 @@ pub use typed::{
     RawSchema, ReadError, ReadFn, Reading, Ref, ResolveError, Resolved, Shaped, SlotShape,
     TypeShape, TypedItem, TypedReader, ValueExpr, VariantShape, member_value, object_value,
     read_fields, reference_value, text_value, variant_value,
+};
+#[cfg(feature = "typed-wire")]
+pub use typed::{
+    VariantRead, WireRecord, WireSeq, WireValue, member_wire, object_wire, text_wire, variant_wire,
 };
 pub use types::{
     AssetBase, AssetDecl, AssetKind, Builtin, CaptureDef, CodecDecl, Constraint, DefaultSpec,
