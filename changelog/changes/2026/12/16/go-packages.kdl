@@ -1,0 +1,26 @@
+change go-packages {
+    summary "gen schema --lang go writes Go packages that read through libkdlith"
+    category added
+    impact public
+    touches "context" "context.internal" "pkg/go" "pkg/rs/cli" "pkg/rs/codegen"
+    commit "a970dde6d7abab7e2d62b79b1042f7d096feefd8"
+    commit "f10f735566304e31bc8caf235050eb54d8fefe67"
+    commit "c9b5988a9bdd04db9911c32d6cbf1d502d28884c"
+    detail """
+        kdlith gen schema --lang go writes a Go package of a schema's types, its typed \
+        reader and the embedded schema, read through the new Go runtime \
+        github.com/ludvigalden/kdlith/pkg/go. The runtime loads libkdlith at run time \
+        with purego, from KDLITH_CORE or the path kdlith core path prints, so a \
+        consumer builds with CGO_ENABLED=0; it refuses a core of another ABI version \
+        and a schema of another digest, answers the core's file, handler and value \
+        requests from Go (an fs.FS or the operating system), and types records by \
+        position, with the sites of their values and references resolved through a \
+        collected reading, to the same JSON the Rust crates' serde form writes. \
+        --go-package names the package; --dry-run, --check and the ownership manifest \
+        work as for a crate, and the crate flags are usage errors with --lang go. \
+        Reading 100,000 records takes 183 ms where the static Rust crate takes 188 ms, \
+        and a minimal consumer is 2.7 MB stripped. Contribution resolvers answered by \
+        the host and schemas that use another are not supported from Go yet. Rust \
+        generation is unchanged.
+        """
+}
