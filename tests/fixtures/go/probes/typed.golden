@@ -1,0 +1,6 @@
+record probe probe {"v":{"number":320}}
+record probe probe {"v":{"template":"${wait}"}}
+record label label {"v":{"number":7}}
+record label label {"v":{"text":"hello"}}
+record slot slot {"v":{"text":"plain"}}
+record slot slot {"v":{"template":"${name}"}}

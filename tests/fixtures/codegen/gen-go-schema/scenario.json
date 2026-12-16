@@ -1,0 +1,25 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang go generates a committed schema definition's Go package into a scratch output directory, the package named after the schema (its letters and digits, lowercased) when --go-package is absent: reader.go (the item interface, a direct decoder per type, the processor and NewReader), schema.go (the embedded texts, the digest and the opening functions) and types.go (the Go types), and the generator's manifest naming the package and the language, each byte for byte its golden",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "go",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "ok: generated schema package parts at out (4 owned files)\n"
+    ],
+    "files": {
+      "out/kdlith-manifest": "golden/kdlith-manifest.golden",
+      "out/reader.go": "golden/reader.go.golden",
+      "out/schema.go": "golden/schema.go.golden",
+      "out/types.go": "golden/types.go.golden"
+    }
+  }
+}

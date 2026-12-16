@@ -1,0 +1,3 @@
+record item Item {"name":"first"}
+record note Note {"text":"a note"}
+record tag Item {"name":"label"}

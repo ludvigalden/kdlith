@@ -1,0 +1,25 @@
+# The scratch workspace that compiles the static crates of the schemas
+# the Go lane reads, side by side: the same inheritance tables the
+# repository root defines, so the copied engine crates resolve their
+# version, edition, lints, and dependency pins. Kept in lockstep with
+# the repository root manifest.
+[workspace]
+resolver = "2"
+members = ["asset-proc", "bind-proc", "constructs-proc", "diagnostic", "engine", "entries-proc", "exercise", "expressions-proc", "model", "parse", "probes-proc", "runtime", "schema-kdl", "stamp-proc", "typed"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[workspace.dependencies]
+clap = { version = "=4.6.7", features = ["derive"] }
+libtest-mimic = "=0.8.2"
+regex = "=1.13.1"
+rustix = { version = "=1.1.5", features = ["fs", "pipe", "process"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.151", features = ["preserve_order"] }
+sha2 = { version = "=0.10.9", default-features = false }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

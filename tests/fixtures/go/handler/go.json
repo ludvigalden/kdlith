@@ -1,0 +1,15 @@
+{
+  "description": "A context control naming copy-fields, answered by a Go handler registered on the host (a set per field): the stamp record reads the locale the handler copied into context, in every form, as the Rust static reader with the handler installed reads it, sites as the CLI decodes them under --handler copy-fields",
+  "case": "typed",
+  "package": "handler",
+  "dir": "processing/wire/handler",
+  "entries": [
+    "data.kdl"
+  ],
+  "handlers": [
+    "copy-fields"
+  ],
+  "schema": "processing/bind/handler-effect/schema.kdl",
+  "sites": true,
+  "golden": "go/handler/typed.golden"
+}

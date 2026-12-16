@@ -1,0 +1,24 @@
+{
+  "binary": "kdlith",
+  "description": "A flag that shapes a Rust crate (--crate here; --backend, --kdlith-path, --kdlith-version, --kdlith-workspace, --crate-version, --record-digest, --extern and --extern-path alike) is refused under --lang go as a usage error, before anything is read or written",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "go",
+    "--crate",
+    "parts",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-contains": [
+      "error[KDLITH-CLI001]: --crate applies to a Rust crate; --lang go takes --go-package and --out\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

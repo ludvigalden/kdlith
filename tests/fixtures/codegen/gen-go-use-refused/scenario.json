@@ -1,0 +1,22 @@
+{
+  "binary": "kdlith",
+  "description": "A schema that uses another schema is refused under --lang go, as the shared Rust backend refuses it: a Go package embeds no used schema. The refusal names the used schema, and nothing is written",
+  "args": [
+    "gen",
+    "schema",
+    "{fx-suite}/codegen/gen-schema-raw-only/inputs/host.kdl",
+    "--lang",
+    "go",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "kdlith: gen schema: the go backend cannot generate this package: the schema uses $probe/probe.kdl, and a Go package embeds no used schema\n"
+    ],
+    "absent": [
+      "out"
+    ]
+  }
+}

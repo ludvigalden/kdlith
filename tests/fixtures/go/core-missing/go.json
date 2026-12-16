@@ -1,0 +1,10 @@
+{
+  "description": "With KDLITH_CORE unset and no kdlith on PATH, loading the core fails, saying how to get one",
+  "case": "core",
+  "core": "missing",
+  "package": "bind",
+  "expect": {
+    "status": -1,
+    "message-contains": "set KDLITH_CORE to the library's path, or put kdlith on PATH"
+  }
+}

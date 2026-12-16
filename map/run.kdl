@@ -13,6 +13,7 @@ repo kdlith {
     import "$relmap/profiles/security/tools.kdl"
     import "$relmap/profiles/github/tools.kdl"
     import "$relmap/profiles/zig/tools.kdl"
+    import "$relmap/profiles/go/tools.kdl"
 
     // Everything; the fixture corpus holds Cargo crates that are data
     // the suite generates into, never units of this workspace.
@@ -49,6 +50,13 @@ repo kdlith {
     enable security.betterleaks-check
 
     // ---- tools ------------------------------------------------------------
+
+    // Go, for the runtime package (pkg/go) and the Go lane: the host's,
+    // at the release line go.mod names, never one go downloads itself.
+    configure go.go {
+        pin "1.26"
+        provide host
+    }
 
     // relmap reads the map and the changelog and renders CHANGELOG.md
     // and the per-version files from them. It is not pinned: the one a
@@ -221,6 +229,36 @@ repo kdlith {
             stream stderr
             parse core.positions
         }
+    }
+
+    // The Go lane: the scenarios under tests/fixtures/go read through the
+    // Go packages kdlith generated (tests/tools/kdlith-go/gen, kept
+    // current by codegen/gen-go-lane-current) and the Go runtime package
+    // (pkg/go), built with CGO_ENABLED=0 and loading the libkdlith beside
+    // the kdlith under test (`kdlith core path`): typed records equal the
+    // goldens the Rust static reader prints (codegen/gen-go-oracle), sites
+    // and links the CLI's decoding of the same batches, and the refusals
+    // (another digest, no core, another ABI version, a host's error)
+    // theirs. zig builds the library of another ABI version the core-abi
+    // scenario loads. The tool is a libtest event stream, a scenario per
+    // test.
+    action go kind=test tool=go.go {
+        about """
+            Reads the Go lane's scenarios through generated Go packages and the Go runtime
+            """
+        on repo
+        env CGO_ENABLED "0"
+        timeout "15m"
+        attach "pkg/go" "tests/tools/kdlith-go"
+        inputs "tests/fixtures/**" "pkg/kdl/**" "pkg/go/**" "tests/tools/kdlith-go/**"
+        run "sh" "tests/tools/kdlith-go/go.sh" "{capture.bins.kdlith}" "tests/fixtures" \
+                "-Z" "unstable-options" "--format" "json" {
+            ok 0
+            findings 1
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.bins
+        needs-tool zig.zig
     }
 
     // The same suite with every kdlith run reading through the

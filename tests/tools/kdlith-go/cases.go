@@ -1,0 +1,420 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+
+	"github.com/ludvigalden/kdlith/pkg/go/kdlith"
+)
+
+// outcome is one typed reading, as the scenarios compare it: a line per
+// record, declaration and diagnostic, and each record's sites.
+type outcome struct {
+	lines       []string
+	sites       [][]kdlith.Site
+	failed      bool
+	diagnostics []*kdlith.Diagnostic
+}
+
+// line is a record's or declaration's canonical line: its role, node,
+// type and value as JSON, the form the Rust oracle prints for the same
+// record read by the static reader.
+func line[T any](record *kdlith.Record[T]) (string, error) {
+	if record.Err != nil {
+		return fmt.Sprintf("mismatch %s %s %v", record.NodeName, record.TypeName, record.Err), nil
+	}
+	value, err := kdlith.Marshal(record.Value)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s %s %s %s", record.Role, record.NodeName, record.TypeName, value), nil
+}
+
+func readTyped[T any](typed *kdlith.TypedReader[T], r *run) (*outcome, error) {
+	out := &outcome{}
+	options := r.options
+	host := kdlith.Host{}
+	if r.host != nil {
+		host = *r.host
+	}
+	switch r.form {
+	case "host-os":
+		options.HostFS = true
+	case "host-fs":
+		// The fs.FS is the scenario's directory: a named source under it
+		// is named by its path in the FS.
+		options.HostFS = true
+		host.FS = os.DirFS(".")
+		cwd, err := os.Getwd()
+		if err != nil {
+			return nil, err
+		}
+		options.Sources = append([]kdlith.NamedSource(nil), options.Sources...)
+		for i, named := range options.Sources {
+			rel, err := filepath.Rel(cwd, named.Dir)
+			if err != nil || strings.HasPrefix(rel, "..") {
+				return nil, fmt.Errorf("the named source %s is outside the scenario's directory", named.Name)
+			}
+			options.Sources[i].Dir = "/" + filepath.ToSlash(rel)
+		}
+	}
+	typed = typed.WithOptions(options).WithHost(&host)
+	each := func(item kdlith.Item[T]) error {
+		switch {
+		case item.Record != nil:
+			text, err := line(item.Record)
+			if err != nil {
+				return err
+			}
+			out.lines = append(out.lines, text)
+			out.sites = append(out.sites, item.Record.Sites)
+		case item.Diagnostic != nil:
+			out.lines = append(out.lines, "diagnostic "+item.Diagnostic.Code)
+			out.diagnostics = append(out.diagnostics, item.Diagnostic)
+		}
+		return nil
+	}
+	var err error
+	if r.form == "memory" {
+		var docs []kdlith.Document
+		for _, entry := range r.Entries {
+			text, readErr := os.ReadFile(entry)
+			if readErr != nil {
+				return nil, readErr
+			}
+			docs = append(docs, kdlith.Document{Name: entry, Text: string(text)})
+		}
+		out.failed, err = typed.ReadSources(docs, each)
+	} else {
+		out.failed, err = typed.Read(r.Entries, each)
+	}
+	return out, err
+}
+
+// copyFields is the copy-fields context handler, as the CLI's built-in
+// makes it: a set of each field's slot to the field's value.
+func copyFields(request kdlith.HandlerRequest) ([]kdlith.Effect, error) {
+	effects := make([]kdlith.Effect, 0, len(request.Fields))
+	for _, field := range request.Fields {
+		effects = append(effects, kdlith.SetSlot(field.Key, field.Value))
+	}
+	return effects, nil
+}
+
+func (r *run) handlers() {
+	if len(r.Handlers) == 0 {
+		return
+	}
+	if r.host == nil {
+		r.host = &kdlith.Host{}
+	}
+	r.host.Handlers = map[string]kdlith.HandlerFunc{}
+	for _, name := range r.Handlers {
+		if name == "copy-fields" {
+			r.host.Handlers[name] = copyFields
+		}
+	}
+}
+
+// typedCase reads the entries in every form; each form's lines must be
+// the golden, and with Sites each record's sites the CLI's.
+func (r *run) typedCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	schema, err := p.open()
+	if err != nil {
+		return fmt.Errorf("open: %w", err)
+	}
+	defer schema.Close()
+	if schema.Digest() != p.digest {
+		return fmt.Errorf("the schema opened to %016x, the package was generated against %016x", schema.Digest(), p.digest)
+	}
+	r.handlers()
+	forms := r.Forms
+	if len(forms) == 0 {
+		forms = []string{"disk", "host-os", "host-fs", "memory"}
+	}
+	var first *outcome
+	for _, form := range forms {
+		r.form = form
+		out, err := p.typed(schema, r)
+		if err != nil {
+			return fmt.Errorf("%s: read: %w", form, err)
+		}
+		if err := r.golden(form, out.lines); err != nil {
+			return err
+		}
+		if first == nil {
+			first = out
+		}
+	}
+	if r.Expect.Failed != nil && first.failed != *r.Expect.Failed {
+		return fmt.Errorf("the reading failed=%v; the scenario expects %v", first.failed, *r.Expect.Failed)
+	}
+	if r.Sites {
+		return r.judgeSites(first.sites)
+	}
+	return nil
+}
+
+func collectTyped[T any](typed *kdlith.TypedReader[T], r *run) ([]string, error) {
+	reading, err := typed.WithOptions(r.options).Collect(r.Entries)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for _, record := range reading.Records() {
+		for _, ref := range refsOf(reflect.ValueOf(record.Value)) {
+			lines = append(lines, resolution(reading, record.NodeName, ref))
+		}
+	}
+	for _, diagnostic := range reading.Diagnostics {
+		lines = append(lines, "diagnostic "+diagnostic.Code)
+	}
+	if err := judgeLinks(r, reading.Links()); err != nil {
+		return nil, err
+	}
+	return lines, nil
+}
+
+func resolution[T any](reading *kdlith.Reading[T], node string, ref kdlith.Ref) string {
+	head := fmt.Sprintf("ref %s %s:%s", node, ref.Domain, ref.Written)
+	target, err := reading.Resolve(ref)
+	switch {
+	case errors.Is(err, kdlith.ErrNotLinkedHere):
+		return head + " not linked here"
+	case err != nil:
+		return head + " error " + err.Error()
+	}
+	value, err := kdlith.Marshal(target.Value)
+	if err != nil {
+		return head + " error " + err.Error()
+	}
+	return fmt.Sprintf("%s -> %s %s %s", head, target.NodeName, target.TypeName, value)
+}
+
+// refsOf finds the references a record's value holds, in field order.
+func refsOf(v reflect.Value) []kdlith.Ref {
+	var out []kdlith.Ref
+	var walk func(reflect.Value)
+	walk = func(v reflect.Value) {
+		switch v.Kind() {
+		case reflect.Interface, reflect.Pointer:
+			if !v.IsNil() {
+				walk(v.Elem())
+			}
+		case reflect.Struct:
+			if ref, ok := v.Interface().(kdlith.Ref); ok {
+				out = append(out, ref)
+				return
+			}
+			for i := range v.NumField() {
+				if v.Type().Field(i).IsExported() {
+					walk(v.Field(i))
+				}
+			}
+		case reflect.Slice, reflect.Array:
+			for i := range v.Len() {
+				walk(v.Index(i))
+			}
+		case reflect.Map:
+			for _, key := range v.MapKeys() {
+				walk(v.MapIndex(key))
+			}
+		}
+	}
+	walk(v)
+	return out
+}
+
+// collectCase reads the entries whole and resolves every reference
+// the records hold against the reading's links.
+func (r *run) collectCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	schema, err := p.open()
+	if err != nil {
+		return fmt.Errorf("open: %w", err)
+	}
+	defer schema.Close()
+	lines, err := p.collect(schema, r)
+	if err != nil {
+		return err
+	}
+	return r.golden("resolutions", lines)
+}
+
+// digestCase: a schema compiled to another digest than the host expects
+// is refused when it opens, and a package's reader refuses a schema of
+// another digest than its types were generated against.
+func (r *run) digestCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	core, err := kdlith.Load()
+	if err != nil {
+		return err
+	}
+	source := p.source()
+	source.Digest = p.digest ^ 1
+	source.CheckDigest = true
+	if _, err := core.OpenSchema(source); err == nil || kdlith.StatusOf(err) != kdlith.StatusDigest {
+		return fmt.Errorf("another digest opened: %v", err)
+	} else if !strings.Contains(err.Error(), fmt.Sprintf("%016x", p.digest)) {
+		return fmt.Errorf("the refusal does not name the compiled digest: %v", err)
+	}
+	// Any other package's schema, under this package's reader.
+	for name, other := range packages {
+		if name == r.Package || other.digest == p.digest {
+			continue
+		}
+		schema, err := other.open()
+		if err != nil {
+			return fmt.Errorf("open %s: %w", name, err)
+		}
+		_, err = p.typed(schema, r)
+		schema.Close()
+		return r.expectError(err)
+	}
+	return fmt.Errorf("no other package to refuse")
+}
+
+// coreCase loads the core the way the scenario says and judges the
+// load against the expectation.
+func (r *run) coreCase() error {
+	empty, err := os.MkdirTemp("", "kdlith-go-path")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(empty) }()
+	switch r.Core {
+	case "path":
+		// The kdlith under test, alone on PATH.
+		if err := os.Symlink(r.kdlith, empty+"/kdlith"); err != nil {
+			return err
+		}
+		must(os.Unsetenv(kdlith.CoreEnv))
+		must(os.Setenv("PATH", empty))
+		core, err := kdlith.Load()
+		if err != nil {
+			return err
+		}
+		want, err := corePath(r.kdlith)
+		if err != nil {
+			return err
+		}
+		if core.Path() != want || core.ABIVersion() != kdlith.ABIVersion {
+			return fmt.Errorf("loaded %s (ABI %d); kdlith core path names %s", core.Path(), core.ABIVersion(), want)
+		}
+		p, err := r.pkg()
+		if err != nil {
+			return err
+		}
+		schema, err := p.open()
+		if err != nil {
+			return err
+		}
+		schema.Close()
+		return nil
+	case "missing":
+		must(os.Unsetenv(kdlith.CoreEnv))
+		must(os.Setenv("PATH", empty))
+	case "absent":
+		must(os.Setenv(kdlith.CoreEnv, empty+"/libkdlith.so"))
+	case "abi":
+		if r.fakeABI == "" {
+			return fmt.Errorf("the lane built no library of another ABI version (--go-fake-abi)")
+		}
+		must(os.Setenv(kdlith.CoreEnv, r.fakeABI))
+	default:
+		return fmt.Errorf("unknown core %q", r.Core)
+	}
+	_, err = kdlith.Load()
+	if err := r.expectError(err); err != nil {
+		return err
+	}
+	// A generated package's opening says the same.
+	p, perr := r.pkg()
+	if perr != nil {
+		return perr
+	}
+	_, err = p.open()
+	return r.expectError(err)
+}
+
+// failingFS refuses every file.
+type failingFS struct{}
+
+func (failingFS) Open(name string) (fs.File, error) {
+	return nil, &fs.PathError{Op: "open", Path: name, Err: errors.New("the host refuses to read")}
+}
+
+// hostErrorCase reads through a host whose files all fail: the entry
+// cannot be read, and the reading reports it as an error diagnostic.
+func (r *run) hostErrorCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	schema, err := p.open()
+	if err != nil {
+		return err
+	}
+	defer schema.Close()
+	r.host = &kdlith.Host{FS: failingFS{}}
+	r.form = "host-fs-failing"
+	r.options.HostFS = true
+	out, err := p.typed(schema, r)
+	if err != nil {
+		return fmt.Errorf("read: %w", err)
+	}
+	if r.Expect.Failed != nil && out.failed != *r.Expect.Failed {
+		return fmt.Errorf("the reading failed=%v; the scenario expects %v", out.failed, *r.Expect.Failed)
+	}
+	for _, diagnostic := range out.diagnostics {
+		if strings.Contains(diagnostic.Text(), r.Expect.DiagnosticContains) {
+			return nil
+		}
+	}
+	return fmt.Errorf("no diagnostic contains %q: %v", r.Expect.DiagnosticContains, out.lines)
+}
+
+// handlerErrorCase answers a HANDLER request with an error: the reading
+// ends with the host's status and reason.
+func (r *run) handlerErrorCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	schema, err := p.open()
+	if err != nil {
+		return err
+	}
+	defer schema.Close()
+	r.host = &kdlith.Host{Handlers: map[string]kdlith.HandlerFunc{}}
+	for _, name := range r.Handlers {
+		r.host.Handlers[name] = func(kdlith.HandlerRequest) ([]kdlith.Effect, error) {
+			return nil, errors.New("the host refuses to handle " + name)
+		}
+	}
+	r.form = "disk"
+	_, err = p.typed(schema, r)
+	return r.expectError(err)
+}
+
+// must stops the scenario on an environment the process cannot set.
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}

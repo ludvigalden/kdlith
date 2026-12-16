@@ -1,0 +1,16 @@
+[package]
+name = "go-oracle-exercise"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[dependencies]
+asset-proc = { path = "../asset-proc" }
+bind-proc = { path = "../bind-proc" }
+constructs-proc = { path = "../constructs-proc" }
+entries-proc = { path = "../entries-proc" }
+expressions-proc = { path = "../expressions-proc" }
+kdlith-engine = { path = "../engine" }
+probes-proc = { path = "../probes-proc" }
+serde_json = { workspace = true }
+stamp-proc = { path = "../stamp-proc" }

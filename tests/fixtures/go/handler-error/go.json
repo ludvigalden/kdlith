@@ -1,0 +1,16 @@
+{
+  "description": "A Go handler answering its HANDLER request with an error: the reading ends with KDLITH_ERR_HOST and the handler's reason",
+  "case": "handler-error",
+  "package": "handler",
+  "dir": "processing/wire/handler",
+  "entries": [
+    "data.kdl"
+  ],
+  "handlers": [
+    "copy-fields"
+  ],
+  "expect": {
+    "status": 6,
+    "message-contains": "the host refuses to handle copy-fields"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "description": "Unions of scalars and of declared types read through the generated Go package in every form, each value's variant as the Rust static reader picks it",
+  "case": "typed",
+  "package": "probes",
+  "dir": "codegen/gen-schema-union-scalar/inputs",
+  "entries": [
+    "data.kdl"
+  ],
+  "schema": "codegen/gen-schema-union-scalar/inputs/probes.kdl",
+  "sites": true,
+  "golden": "go/probes/typed.golden"
+}

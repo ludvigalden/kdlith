@@ -1,0 +1,10 @@
+{
+  "description": "A library speaking another kdlith-abi version is refused before anything else is looked up in it (status ABI), naming both versions",
+  "case": "core",
+  "core": "abi",
+  "package": "bind",
+  "expect": {
+    "status": 1,
+    "message-contains": "speaks kdlith-abi/2, this package kdlith-abi/1"
+  }
+}

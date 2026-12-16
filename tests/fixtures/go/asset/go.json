@@ -1,0 +1,14 @@
+{
+  "description": "Asset fields under a named source read through the generated Go package, from the core's own files and through the host's: each asset's location, source and digest as the Rust static reader reads them",
+  "case": "typed",
+  "package": "shelfasset",
+  "dir": "codegen/gen-schema-asset/inputs",
+  "entries": [
+    "docs/entry.kdl"
+  ],
+  "sources": [
+    "lib=codegen/gen-schema-asset/inputs/lib"
+  ],
+  "schema": "codegen/gen-schema-asset/inputs/shelf.kdl",
+  "golden": "go/asset/typed.golden"
+}

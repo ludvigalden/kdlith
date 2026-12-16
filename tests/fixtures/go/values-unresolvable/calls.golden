@@ -1,0 +1,4 @@
+call source=inputs/bad-data.kdl site=2:1 node=service field=region type=String secret=false stage=staging dependencies=["env.region"] providers=[]
+call source=inputs/bad-data.kdl site=2:1 node=service field=token type=String secret=true stage=staging dependencies=["vault"] providers=["vault ttl=300 argc=3 argv=[\"sh\", \"-c\", \"touch provider-executed\"]"]
+message KDLITH-BND009 service.region of service could not be resolved: no fixture value for staging/env.region
+diagnostic KDLITH-BND009

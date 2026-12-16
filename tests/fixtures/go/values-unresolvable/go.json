@@ -1,0 +1,11 @@
+{
+  "description": "A computed default the Go value function cannot answer: the host's error reaches the reading as the Rust resolver's refusal does, KDLITH-BND009 naming the host's reason",
+  "case": "values",
+  "package": "vault",
+  "dir": "codegen/gen-schema-resolver",
+  "entries": [
+    "inputs/bad-data.kdl"
+  ],
+  "values": "inputs/values.txt",
+  "golden": "go/values-unresolvable/calls.golden"
+}

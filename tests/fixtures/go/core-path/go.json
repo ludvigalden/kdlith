@@ -1,0 +1,6 @@
+{
+  "description": "With KDLITH_CORE unset, the runtime asks the kdlith on PATH for its library (kdlith core path), loads it and checks it speaks kdlith-abi/1; a generated package opens its schema in it",
+  "case": "core",
+  "core": "path",
+  "package": "bind"
+}

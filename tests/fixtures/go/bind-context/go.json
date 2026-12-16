@@ -1,0 +1,12 @@
+{
+  "description": "The shared binding schema's context scenario read through its generated Go package in every form, records and sites judged as in bind-stream",
+  "case": "typed",
+  "package": "bind",
+  "dir": "processing/bind/context",
+  "entries": [
+    "input.kdl"
+  ],
+  "schema": "processing/bind/schema.kdl",
+  "sites": true,
+  "golden": "go/bind-context/typed.golden"
+}

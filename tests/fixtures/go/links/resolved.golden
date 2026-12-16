@@ -1,0 +1,5 @@
+ref entry Group:core -> group Group {"name":"core"}
+ref entry Group:extra -> group Group {"name":"extra"}
+ref entry Group:late -> group Group {"name":"late"}
+ref entry Group:missing error kdlith: the reference is unresolved
+ref entry Group:twice -> group Group {"name":"twice"}

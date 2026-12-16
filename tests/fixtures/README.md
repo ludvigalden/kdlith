@@ -332,6 +332,33 @@ from disk through WASI and held in memory, every batch handed over
 through the `kdlith_host.batch` import, and checks the pause/resume form
 refuses (`relmap run kdlith.core-wasm-abi --with wasi`).
 
+The scenarios under `go/` are not run by this harness either (each holds
+a `go.json`): `tests/tools/kdlith-go` runs them, a Go program built with
+`CGO_ENABLED=0` against the Go runtime (`pkg/go`) and the packages
+`kdlith gen schema --lang go` wrote under `tests/tools/kdlith-go/gen`
+(`codegen/gen-go-lane-current` requires each to be current). It loads the
+libkdlith `kdlith core path` names for the kdlith under test, the way a Go
+host loads it, and each scenario runs in its own process, in the
+directory it names. A `typed` case reads its entries through a generated
+package in each form it names (`disk`: the core's own files; `host-os` and
+`host-fs`: every file through the Go host, from the operating system and
+from an `fs.FS`; `memory`: entries held in memory) and writes one line
+per record (role, node, type and the value's JSON), mismatch and
+diagnostic code, which must equal its `typed.golden` in every form; with
+`sites`, the sites of every record and of each of its values must equal
+what `kdlith inspect wire` decodes from the batches `vet data --format
+wire` writes for the same documents. `links` resolves each reference
+through `Reading.Resolve` and holds the links to `inspect wire`'s;
+`values` answers computed defaults from a Go function and pins its calls;
+the other cases pin the refusals: another digest (`digest`), the core's
+lookup (`core-path`, `core-missing`, `core-absent`) and another ABI
+version (`core-abi`, a stub library the lane compiles with `zig cc`), a
+host's file error (`host-error`) and a handler's (`handler-error`).
+`KDLITH_GO_BLESS=1` rewrites the goldens from the first form. The lane is
+`relmap run kdlith.go`; `codegen/gen-go-oracle` (heavy) reads the same
+documents through each schema's static Rust crate and requires the same
+`typed.golden`, so the Go and Rust readings agree.
+
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports
 `$acme/part.kdl`, and its `sources.kdl` (with `overrides.kdl` and a

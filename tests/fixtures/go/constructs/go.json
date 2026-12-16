@@ -1,0 +1,12 @@
+{
+  "description": "The constructs schema's data read through the generated Go package in every form, records as the Rust static reader reads them and sites as the CLI decodes them",
+  "case": "typed",
+  "package": "constructs",
+  "dir": "codegen/gen-schema-constructs/inputs",
+  "entries": [
+    "data.kdl"
+  ],
+  "schema": "schemas/inspect/constructs/schema.kdl",
+  "sites": true,
+  "golden": "go/constructs/typed.golden"
+}

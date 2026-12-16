@@ -1,0 +1,2 @@
+record plan Plan {"tier":"premium","start":"03","end":"17","owner":"ana","contact":"ana@example.org"}
+record plan Plan {"tier":"basic","owner":"bo"}

@@ -1,0 +1,24 @@
+{
+  "binary": "kdlith",
+  "description": "A writing run of gen schema --lang go into a destination holding an unowned file at a generator-owned path (dest/reader.go, with no generator manifest) refuses the whole write with KDLITH-GEN001 before anything is written",
+  "args": [
+    "gen",
+    "schema",
+    "schema.kdl",
+    "--lang",
+    "go",
+    "--out",
+    "dest"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "error[KDLITH-GEN001]: refusing to overwrite unowned reader.go"
+    ],
+    "absent": [
+      "dest/schema.go",
+      "dest/types.go",
+      "dest/kdlith-manifest"
+    ]
+  }
+}

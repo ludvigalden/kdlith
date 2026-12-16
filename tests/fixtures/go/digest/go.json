@@ -1,0 +1,9 @@
+{
+  "description": "A schema compiled to another digest than the host expects is refused when it opens (KDLITH_ERR_DIGEST, naming the compiled digest), and a generated reader refuses a schema of another digest than its types were generated against",
+  "case": "digest",
+  "package": "bind",
+  "expect": {
+    "status": 4,
+    "message-contains": "generated against"
+  }
+}
