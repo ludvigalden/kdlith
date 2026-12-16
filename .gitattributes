@@ -2,6 +2,7 @@
 * text=auto eol=lf
 
 # The classes' attributes
+go.sum linguist-generated
 pnpm-lock.yaml linguist-generated
 yarn.lock linguist-generated
 package-lock.json linguist-generated
@@ -14,3 +15,7 @@ Cargo.lock linguist-generated
 /**/CHANGELOG.md linguist-generated
 /**/Cargo.lock linguist-generated
 /changelog/versions/** linguist-generated
+/pkg/go/go.mod linguist-generated
+/pkg/go/go.sum linguist-generated
+/tests/tools/kdlith-go/go.mod linguist-generated
+/tests/tools/kdlith-go/go.sum linguist-generated

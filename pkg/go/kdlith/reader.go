@@ -1,0 +1,258 @@
+package kdlith
+
+import (
+	"errors"
+	"runtime"
+	"sync"
+	"unsafe"
+)
+
+// ReadOptions says what a reading's batches carry and how its host is
+// asked.
+type ReadOptions struct {
+	// Sites wraps each field value in its site, so a record can say
+	// where each of its values was written.
+	Sites bool
+	// Origins ends each field block with its fields' origins.
+	Origins bool
+	// Links has the reading's links follow its items; Complete checks
+	// its references, the failed ones following the items as
+	// diagnostics.
+	Links    bool
+	Complete bool
+	// HostFS reads every file through the host (Host.FS, else the
+	// operating system through Go) instead of the core's own files.
+	HostFS bool
+	// HostValues asks the host for absent computed defaults.
+	HostValues bool
+	// BatchBytes is what a batch gathers before it is handed on; 0:
+	// 64 KiB.
+	BatchBytes uint32
+	// Profiles is the profile set every entry binds under; empty: each
+	// entry's own.
+	Profiles []string
+	// Root is the project root; empty: none.
+	Root string
+	// Sources are the named sources a `$NAME/` location addresses.
+	Sources []NamedSource
+}
+
+// Reader is one reading under a schema, in the core's pause/resume
+// form: Step runs it to its next batch or request. Read drives it to the
+// end. A reader is used by one goroutine at a time.
+type Reader struct {
+	schema *Schema
+	handle *readerHandle
+	// cleanup frees the reader once it is unreachable.
+	cleanup runtime.Cleanup
+}
+
+type readerHandle struct {
+	once    sync.Once
+	core    *Core
+	address uintptr
+}
+
+func (h *readerHandle) free() {
+	h.once.Do(func() { call(h.core.api.readerFree, h.address) })
+}
+
+// NewReader is a reader of documents under s.
+func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
+	c := s.core
+	profiles, profilesPtr := strsOf(options.Profiles)
+	names := make([]string, len(options.Sources))
+	dirs := make([]string, len(options.Sources))
+	for i, named := range options.Sources {
+		names[i], dirs[i] = named.Name, named.Dir
+	}
+	sources, sourcesPtr := pairsOf(names, dirs)
+	o := &cReadOptions{
+		abi:         ABIVersion,
+		size:        sizeReadOptions,
+		batchBytes:  options.BatchBytes,
+		profiles:    profilesPtr,
+		profilesLen: uintptr(len(profiles)),
+		root:        strOf(options.Root),
+		sources:     sourcesPtr,
+		sourcesLen:  uintptr(len(sources)),
+	}
+	if options.Sites {
+		o.wire |= 1
+	}
+	if options.Origins {
+		o.wire |= 1 << 1
+	}
+	if options.Links {
+		o.wire |= 1 << 8
+	}
+	if options.Complete {
+		o.scope = 1
+	}
+	if options.HostFS {
+		o.flags |= 1
+	}
+	if options.HostValues {
+		o.flags |= 1 << 1
+	}
+	var handle uintptr
+	err := c.checked(func() int32 {
+		return int32(call(c.api.readerNew, s.handle.address, uintptr(unsafe.Pointer(o)), uintptr(unsafe.Pointer(&handle))))
+	})
+	runtime.KeepAlive(o)
+	runtime.KeepAlive(options)
+	runtime.KeepAlive(profiles)
+	runtime.KeepAlive(sources)
+	runtime.KeepAlive(s)
+	if err != nil {
+		return nil, err
+	}
+	held := &readerHandle{core: c, address: handle}
+	r := &Reader{schema: s, handle: held}
+	r.cleanup = runtime.AddCleanup(r, func(h *readerHandle) { h.free() }, held)
+	return r, nil
+}
+
+// Schema is the schema the reader reads under.
+func (r *Reader) Schema() *Schema { return r.schema }
+
+// AddPath adds an entry document by its path; entries are read in the
+// order added. A reader reads either paths or in-memory sources.
+func (r *Reader) AddPath(path string) error {
+	c := r.schema.core
+	text := []byte(path)
+	err := c.checked(func() int32 {
+		return int32(call(c.api.readerAddPath, r.handle.address, bytesPtr(text), uintptr(len(text))))
+	})
+	runtime.KeepAlive(text)
+	return err
+}
+
+// AddSource adds an entry document held in memory, shown as name.
+func (r *Reader) AddSource(name, text string) error {
+	c := r.schema.core
+	n, t := []byte(name), []byte(text)
+	err := c.checked(func() int32 {
+		return int32(call(c.api.readerAddSource, r.handle.address,
+			bytesPtr(n), uintptr(len(n)), bytesPtr(t), uintptr(len(t))))
+	})
+	runtime.KeepAlive(n)
+	runtime.KeepAlive(t)
+	return err
+}
+
+func bytesPtr(b []byte) uintptr {
+	if len(b) == 0 {
+		return 0
+	}
+	return uintptr(unsafe.Pointer(&b[0]))
+}
+
+// StepKind is what a step of a reading yields.
+type StepKind int
+
+// The steps.
+const (
+	StepBatch StepKind = 1
+	StepNeed  StepKind = 2
+	StepDone  StepKind = 3
+)
+
+// Step runs the reading to its next step: a batch (its bytes), a
+// request (its kind and payload; answer it with Answer before the next
+// step) or the end. The bytes are the core's, valid until the next call
+// on the reader.
+func (r *Reader) Step() (StepKind, uint64, []byte, error) {
+	c := r.schema.core
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	var ptr unsafe.Pointer
+	var n uintptr
+	step := int32(call(c.api.step, r.handle.address, uintptr(unsafe.Pointer(&ptr)), uintptr(unsafe.Pointer(&n))))
+	bytes := borrowed(ptr, n)
+	switch step {
+	case 1:
+		return StepBatch, 0, bytes, nil
+	case 2:
+		cur := Cursor{b: bytes}
+		kind := cur.uvarint()
+		if cur.err != nil {
+			return 0, 0, nil, &Error{Status: StatusDecode, Message: "a request is malformed: " + cur.err.Error()}
+		}
+		return StepNeed, kind, cur.rest(), nil
+	case 3:
+		return StepDone, 0, nil, nil
+	default:
+		var msg unsafe.Pointer
+		var msgLen uintptr
+		status := int32(call(c.api.lastError, uintptr(unsafe.Pointer(&msg)), uintptr(unsafe.Pointer(&msgLen))))
+		err := &Error{Status: Status(status), Message: string(borrowed(msg, msgLen))}
+		if err.Message == "" {
+			err.Message = string(bytes)
+		}
+		return 0, 0, nil, err
+	}
+}
+
+// Answer answers the request the last step returned.
+func (r *Reader) answer(a answer) error {
+	c := r.schema.core
+	err := c.checked(func() int32 {
+		return int32(call(c.api.answer, r.handle.address, uintptr(a.status), bytesPtr(a.body), uintptr(len(a.body))))
+	})
+	runtime.KeepAlive(a.body)
+	return err
+}
+
+// Failed says whether an error diagnostic was among the reading's
+// items; ok is false before the reading ended.
+func (r *Reader) Failed() (failed, ok bool) {
+	switch int32(call(r.schema.core.api.readerFailed, r.handle.address)) {
+	case 0:
+		return false, true
+	case 1:
+		return true, true
+	default:
+		return false, false
+	}
+}
+
+// Close frees the reader, also in the middle of a reading.
+func (r *Reader) Close() {
+	r.cleanup.Stop()
+	r.handle.free()
+	runtime.KeepAlive(r.schema)
+}
+
+// ErrStop stops a reading when a batch callback returns it; Read then
+// returns nil.
+var ErrStop = errors.New("kdlith: the reading was stopped")
+
+// Read drives the reading to its end: each batch, copied into Go memory
+// once, is given to each, and each request is answered by host (nil: as
+// the core answers one no host serves). It reports whether an error
+// diagnostic was among the reading's items.
+func (r *Reader) Read(host *Host, each func(batch []byte) error) (bool, error) {
+	for {
+		kind, request, bytes, err := r.Step()
+		if err != nil {
+			return false, err
+		}
+		switch kind {
+		case StepBatch:
+			if err := each(append([]byte(nil), bytes...)); err != nil {
+				if errors.Is(err, ErrStop) {
+					return false, nil
+				}
+				return false, err
+			}
+		case StepNeed:
+			if err := r.answer(host.serve(request, bytes, true)); err != nil {
+				return false, err
+			}
+		case StepDone:
+			failed, _ := r.Failed()
+			return failed, nil
+		}
+	}
+}
