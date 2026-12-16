@@ -131,7 +131,10 @@ repo kdlith {
 
     // The reading core as a WebAssembly reactor (wasm32-wasip1): libkdlith,
     // exporting kdlith-abi/1 with the host's callbacks as imports, built
-    // for size as the CLI's WASI build is. tools/libkdlith/wasm.sh copies
+    // for speed (opt-level 3): it reads the reading benchmark's 100 000
+    // records typed in 226 ms where opt-level "z" takes 356 ms, for 1.20 MB
+    // gzipped instead of 0.86 MB (52_ts_package_contract.md,
+    // "Measurements"). tools/libkdlith/wasm.sh copies
     // the module beside cargo's as kdlith-core.wasm and names the copy in
     // one JSON line of its own, captured as {capture.core-wasm.core}: the
     // file a release publishes as kdlith-core-{version}.wasm (the
@@ -143,7 +146,7 @@ repo kdlith {
             Builds libkdlith as a WebAssembly reactor (wasm32-wasip1): kdlith-core.wasm
             """
         on repo
-        env CARGO_PROFILE_RELEASE_OPT_LEVEL "z"
+        env CARGO_PROFILE_RELEASE_OPT_LEVEL "3"
         env CARGO_PROFILE_RELEASE_LTO "true"
         env CARGO_PROFILE_RELEASE_STRIP "symbols"
         env CARGO_PROFILE_RELEASE_CODEGEN_UNITS "1"
