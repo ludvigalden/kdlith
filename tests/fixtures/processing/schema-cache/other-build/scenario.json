@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "A compiled-schema cache entry another build of kdlith wrote is never read: with this build's entries moved under another build's directory, this build misses (the trace says compiled and stored, with no refusal), writes its own directory and leaves the other's two entries alone; and an entry in this build's directory whose header names another build, its checksum recomputed so only the identity differs, is refused as other-build, compiled and replaced. Every run prints the bytes and exits as an uncached run does. No generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs check.sh in the scratch copy",
+  "entrypoint": "unused.kdl",
+  "crate": "unused",
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "check.sh"],
+        "stdout-contains": ["another build's entries are never read\n"]
+      }
+    }
+  ]
+}

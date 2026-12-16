@@ -483,6 +483,18 @@ resolved values' place in the cache identity: an unchanged value set
 hits, a changed one misses and re-binds, and a document for which a
 secret was resolved is never cached.
 
+`processing/schema-cache/` holds the compiled-schema cache scenarios,
+which are about the definitions a verb reads under, not the data cache
+above. Each runs a `check.sh` exercise that names the cache directory
+itself through `KDLITH_SCHEMA_CACHE` (unsetting what the run inherits)
+and pins every load's `KDLITH_SCHEMA_CACHE_TRACE` line: `identical`
+holds the verbs' streams and exits byte for byte uncached, filling and
+filled; `stale` edits the imported document under a stored entry;
+`corrupt` damages, truncates and replaces entries with directories; and
+`other-build` moves entries under another build's directory and
+rewrites an entry header to name another build. Their exercises run in
+the `std` lane only, as every exercise step does.
+
 `processing/resolution/` holds the contribution-resolution scenarios.
 `settings.kdl` declares an option declaration and a setting contribution
 whose target is a `ref<Option>`, whose layer is bound from the `layer`

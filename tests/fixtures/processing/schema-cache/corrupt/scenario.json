@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "A damaged compiled-schema cache entry is refused, never read: with one byte of each entry changed, or each entry cut short, the checksum refuses it (trace: refused corrupt), the seed and the schema compile and are stored again, and vet data prints the bytes and exits as an uncached run does; the rewritten entries serve the next run from disk. An entry that cannot be read (a directory in its place) is refused as unreadable and cannot be replaced, and the load still compiles to the same output. No generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs check.sh in the scratch copy",
+  "entrypoint": "unused.kdl",
+  "crate": "unused",
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "check.sh"],
+        "stdout-contains": ["damaged entries fall back to compiling\n"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "A compiled-schema cache entry outlives no change to what it was compiled from: after the document the schema imports is edited, the entry (whose key names only the entry document) is refused as stale by the replay of the reads it recorded, the schema compiles and is stored again, and vet data prints the bytes an uncached run on the edited files prints; the next run is served from disk again. When the edit breaks the schema, the refused entry is not replaced and the load fails with the diagnostics compiling prints. The trace (KDLITH_SCHEMA_CACHE_TRACE) is pinned line for line on every run. No generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs check.sh in the scratch copy",
+  "entrypoint": "unused.kdl",
+  "crate": "unused",
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "check.sh"],
+        "stdout-contains": ["stale entries fall back to compiling\n"]
+      }
+    }
+  ]
+}

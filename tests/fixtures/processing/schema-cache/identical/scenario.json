@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "The compiled-schema cache (KDLITH_SCHEMA_CACHE) changes no verb's output: vet data on a clean and a failing document, vet schema and list types, each under the bundled meta-schema and under a --meta-schema, print the same stdout and stderr and exit the same uncached, with the cache directory filling, and with it filled. With KDLITH_SCHEMA_CACHE_TRACE the filled directory serves the --meta-schema and the schema from disk, the trace lines are the only stderr added, and the entries sit under one 32-hex directory named for the build. No generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs check.sh in the scratch copy",
+  "entrypoint": "unused.kdl",
+  "crate": "unused",
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "check.sh"],
+        "stdout-contains": ["cached and compiled loads agree\n"]
+      }
+    }
+  ]
+}
