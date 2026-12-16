@@ -1,7 +1,7 @@
 ---
 description: >-
-  Driving a generated typed reader from Rust or Go: generating the
-  crate or package, the reader constructors and builders, items and
+  Driving a generated typed reader from Rust, Go or TypeScript:
+  generating the crate, package or module, the reader constructors and builders, items and
   provenance, linking and reference resolution, value resolution, and
   loading schemas held in memory.
 binds_to_depth: main...
@@ -33,3 +33,6 @@ Read on demand:
   of linking the engine — `reference/generated_crates.md`
 - `--lang go`: a Go package read through libkdlith, built with
   `CGO_ENABLED=0` — `reference/go_packages.md`
+- `--lang ts`: a TypeScript module read through `kdlith-core.wasm`
+  with `@kdlith/core`, in Node or a browser —
+  `reference/ts_modules.md`

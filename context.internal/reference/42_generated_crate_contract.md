@@ -173,7 +173,9 @@ schema's types, typed by position from the same batches through the Go
 runtime `github.com/ludvigalden/kdlith/pkg/go`, with the schema
 embedded and its digest checked as here. Its names, types, reader and
 refusals are in `51_go_package_contract.md`; every flag that shapes a
-crate is a usage error under it.
+crate is a usage error under it. `gen schema --lang ts` writes it in
+TypeScript, read through `kdlith-core.wasm` and the runtime
+`@kdlith/core` (`52_ts_package_contract.md`), under the same refusals.
 
 ## Manifest, packaging, and the embedded seed
 

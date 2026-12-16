@@ -220,8 +220,10 @@ payload, len, answer)` for each request and gives each batch to
 `kdlith_host.batch(user, ptr, len)` (a nonzero return stops the
 reading). The pause/resume form needs a thread the reactor does not
 have: `kdlith_step` returns `KDLITH_STEP_ERROR` with
-`KDLITH_ERR_UNSUPPORTED`. A JavaScript host that must not block reads
-in a worker instead. `tests/tools/kdlith-abi/wasm.mjs` reads the ABI
+`KDLITH_ERR_UNSUPPORTED`. A JavaScript host whose answers come as
+promises reads through `@kdlith/core`, which suspends the module on
+them with JavaScript Promise Integration, or replays the reading where
+the engine has none (`52_ts_package_contract.md`). `tests/tools/kdlith-abi/wasm.mjs` reads the ABI
 scenarios through the module under Node and holds its batches to the
 same goldens (`relmap run kdlith.core-wasm-abi --with wasi`).
 
