@@ -32,9 +32,7 @@ use kdlith_core::engine::Source;
 use crate::abi::{
     ABI_VERSION, KAnswer, KCallbacks, KReadOptions, KSchemaOptions, bytes, list, text,
 };
-use crate::error::{
-    ERR_ABI, ERR_ARGUMENT, ERR_CANCELLED, ERR_INTERNAL, ERR_STATE, OK, clear, fail, fail_with,
-};
+use crate::error::{ERR_ABI, ERR_ARGUMENT, ERR_INTERNAL, ERR_STATE, OK, clear, fail, fail_with};
 use crate::host::{Host, HostBacking};
 use crate::reader::Plan;
 use crate::schema::Schema;
@@ -64,6 +62,7 @@ pub struct KReader {
     state: State,
     /// The bytes the last step returned, borrowed by the host until its
     /// next call on the reader.
+    #[cfg_attr(target_family = "wasm", allow(dead_code))]
     step: Vec<u8>,
 }
 
@@ -517,8 +516,11 @@ fn imported_batch(_: *mut c_void, _: &[u8]) -> bool {
     true
 }
 
+#[cfg_attr(target_family = "wasm", allow(dead_code))]
 const STEP_BATCH: i32 = 1;
+#[cfg_attr(target_family = "wasm", allow(dead_code))]
 const STEP_NEED: i32 = 2;
+#[cfg_attr(target_family = "wasm", allow(dead_code))]
 const STEP_DONE: i32 = 3;
 const STEP_ERROR: i32 = 4;
 
@@ -641,7 +643,7 @@ pub unsafe extern "C" fn kdlith_reader_answer(
                 return OK;
             }
             _reader.state = State::Broken;
-            return fail(ERR_CANCELLED, "the reading ended before the answer");
+            return fail(error::ERR_CANCELLED, "the reading ended before the answer");
         }
         fail(ERR_STATE, "no request waits for an answer")
     })

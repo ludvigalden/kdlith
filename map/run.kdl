@@ -121,6 +121,35 @@ repo kdlith {
         }
     }
 
+    // The reading core as a WebAssembly reactor (wasm32-wasip1): libkdlith,
+    // exporting kdlith-abi/1 with the host's callbacks as imports, built
+    // for size as the CLI's WASI build is. tools/libkdlith/wasm.sh copies
+    // the module beside cargo's as kdlith-core.wasm and reports the copy
+    // as the build's executable: `relmap run kdlith.wasi-core --with wasi`.
+    action wasi-core kind=build tool=rust.cargo {
+        about """
+            Builds libkdlith as a WebAssembly reactor (wasm32-wasip1): kdlith-core.wasm
+            """
+        on repo
+        env CARGO_PROFILE_RELEASE_OPT_LEVEL "z"
+        env CARGO_PROFILE_RELEASE_LTO "true"
+        env CARGO_PROFILE_RELEASE_STRIP "symbols"
+        env CARGO_PROFILE_RELEASE_CODEGEN_UNITS "1"
+        env CARGO_PROFILE_RELEASE_PANIC "abort"
+        exclusive "cargo-build-dir"
+        label "wasi"
+        option target about="The target the build is for" fixed="wasm32-wasip1"
+        run "sh" "tools/libkdlith/wasm.sh" "{option.target}" {
+            ok 0
+            findings 101
+            parse rust.diagnostics
+            capture key="target.name" value="executable" {
+                where "reason" equals="compiler-artifact"
+                where "executable" exists=#true
+            }
+        }
+    }
+
     // ---- tests --------------------------------------------------------------
 
     // The harness is a libtest-mimic program: one JSON event stream,
@@ -233,6 +262,28 @@ repo kdlith {
             parse rust.libtest-json path="tests/fixtures/{name}"
         }
         needs kdlith.bins kdlith.wasi
+    }
+
+    // The WebAssembly core under Node, as a JavaScript host loads it:
+    // tests/tools/kdlith-abi/wasm.mjs reads the ABI scenarios it can (the
+    // synchronous form, from disk through WASI and held in memory, every
+    // batch through the `kdlith_host.batch` import) and checks the
+    // pause/resume form refuses. On request, with the build:
+    // `relmap run kdlith.wasi-core-abi --with wasi`.
+    action wasi-core-abi kind=test tool=node.node {
+        about "Reads the ABI scenarios through kdlith-core.wasm under Node's WASI"
+        on repo
+        timeout "10m"
+        attach "tools/libkdlith" "tests/tools/kdlith-abi"
+        inputs "tests/fixtures/abi/**" "tests/fixtures/processing/**"
+        label "wasi"
+        run "node" "--no-warnings" "tests/tools/kdlith-abi/wasm.mjs" \
+                "{capture.wasi-core.kdlith-core}" "tests/fixtures" {
+            ok 0
+            findings 1
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.wasi-core
     }
 
     // The heavy tier, on request (`--with heavy`): every scenario, the

@@ -322,7 +322,13 @@ answering an error (`host-error`, `handler-error`), a reading freed or
 stopped midway (`free`), and a schema opened from its texts (`schema-texts`).
 Each scenario runs in its own process, in the directory its entries are
 named from. The lane is `relmap run kdlith.abi`; `tests/tools/kdlith-abi/abi.sh`
-finds the library with `kdlith core path`.
+finds the library with `kdlith core path`. The same scenarios drive the
+core built as a WebAssembly reactor (`kdlith-core.wasm`) under Node, as a
+JavaScript host loads it: `tests/tools/kdlith-abi/wasm.mjs` reads each
+`golden` scenario that names no context handler in the synchronous form,
+from disk through WASI and held in memory, every batch handed over
+through the `kdlith_host.batch` import, and checks the pause/resume form
+refuses (`relmap run kdlith.wasi-core-abi --with wasi`).
 
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports

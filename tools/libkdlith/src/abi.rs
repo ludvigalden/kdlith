@@ -246,6 +246,9 @@ pub(crate) mod imported {
     use crate::host::Host;
     use crate::proto::Answer;
 
+    // The answer is opaque to the host: it only passes the pointer back
+    // to `kdlith_answer_bytes`.
+    #[allow(improper_ctypes)]
     #[link(wasm_import_module = "kdlith_host")]
     unsafe extern "C" {
         fn request(

@@ -301,6 +301,7 @@ fn finished(c: &Cursor<'_>) -> Result<(), WireError> {
 }
 
 /// A NEED step's bytes: the request's kind, then its payload.
+#[cfg_attr(target_family = "wasm", allow(dead_code))]
 pub(crate) fn need(kind: u32, payload: &[u8]) -> Vec<u8> {
     let mut buf = Vec::with_capacity(payload.len() + 1);
     put_u(&mut buf, u64::from(kind));
