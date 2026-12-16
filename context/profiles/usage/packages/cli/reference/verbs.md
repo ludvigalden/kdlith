@@ -281,6 +281,18 @@ warned about (`KDLITH-GEN009`) and left alone. `--dry-run` and
 generated-crates reference for the patch file and the one-time cache
 seed.
 
+## core path
+
+`kdlith core path` prints the absolute path of the reading core,
+libkdlith (`libkdlith.so`, `libkdlith.dylib`, `kdlith.dll`), that this
+kdlith was shipped with: the file beside the running binary, links to
+the binary resolved, printed once it loads and speaks this kdlith's
+`kdlith-abi` version. A host or a packager asks it where the library
+is; a crate generated with `--backend shared` loads that library at
+run time. A library that is missing, does not load, or speaks another
+ABI version is `KDLITH-CLI005` (exit 1), naming the path and the
+reason.
+
 ## changelog and --version
 
 `kdlith changelog [--target TARGET]` prints one of the relmap export
@@ -311,7 +323,7 @@ build.
 - 1 — a diagnostic or gate failure the run reports (binding, link,
   export delivery, drift check, generation refusal, cache fault,
   changelog data unavailable, an unformatted document under
-  `fmt --check`)
+  `fmt --check`, a core library `core path` cannot use)
 - 2 — an argument fault (`KDLITH-CLI001` through `KDLITH-CLI004`),
   reported before any document is read
 

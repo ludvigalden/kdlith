@@ -1,0 +1,22 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire writes a document read from standard input as belonging to no source (--stdin-unanchored), shown as --stdin-name: its document item carries no place, the rest is the bool scenario's stream as kdlith-wire/1 batches, byte for byte; the reading the C ABI makes of an entry held in memory (tests/fixtures/abi/sources) is compared with this golden",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/bind/casegrouprule.kdl",
+    "--stdin-name",
+    "data.kdl",
+    "--stdin-unanchored",
+    "-"
+  ],
+  "stdin": "stdin.kdl",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

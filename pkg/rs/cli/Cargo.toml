@@ -23,4 +23,5 @@ kdlith-format = { path = "../format" }
 kdlith-model = { path = "../model" }
 kdlith-parse = { path = "../parse" }
 kdlith-schema-kdl = { path = "../schema-kdl" }
+kdlith-shared = { path = "../shared" }
 serde_json = { workspace = true }

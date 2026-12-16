@@ -1,0 +1,10 @@
+{
+  "description": "A reading freed while its request waits for an answer, freed after its first batch, freed before its first step, and stopped by its host's batch function (KDLITH_ERR_CANCELLED, then KDLITH_ERR_STATE for a second reading) ends without harm: the next readings under the same schema, in both forms, are the golden's",
+  "case": "free",
+  "schema": "processing/bind/schema.kdl",
+  "dir": "processing/wire/stream",
+  "entries": [
+    "input.kdl"
+  ],
+  "golden": "processing/wire/stream/stdout.golden"
+}

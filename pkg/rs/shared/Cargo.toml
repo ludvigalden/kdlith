@@ -1,0 +1,17 @@
+[package]
+name = "kdlith-shared"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The runtime of a shared-backend generated crate: loads libkdlith at run time and reads through its C ABI, typing kdlith-wire/1 batches by position"
+license = "MIT"
+autotests = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kdlith-diagnostic = { path = "../diagnostic" }
+kdlith-model = { path = "../model" }
+kdlith-typed = { path = "../typed", features = ["typed-wire"] }
+serde_json = { workspace = true }

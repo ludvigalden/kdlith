@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "kind": "codegen-oracle",
+  "description": "core path prints the absolute path of the libkdlith beside the running kdlith, links resolved, once the library loads and speaks kdlith's kdlith-abi version (exit 0, stderr empty); a kdlith reached through a link reports the library beside its target; a kdlith copied where no library is beside it, or beside a file that is no library, fails closed with KDLITH-CLI005 naming the path and the reason (exit 1, stdout empty). No generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs check.sh in the scratch copy, against the kdlith under test, which the fixture lanes build with the library beside it",
+  "entrypoint": "unused.kdl",
+  "crate": "unused",
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "check.sh"],
+        "stdout-contains": ["core path as declared\n"]
+      }
+    }
+  ]
+}

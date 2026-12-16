@@ -12,6 +12,7 @@ repo kdlith {
     import "$relmap/profiles/node/tools.kdl"
     import "$relmap/profiles/security/tools.kdl"
     import "$relmap/profiles/github/tools.kdl"
+    import "$relmap/profiles/zig/tools.kdl"
 
     // Everything; the fixture corpus holds Cargo crates that are data
     // the suite generates into, never units of this workspace.
@@ -72,12 +73,15 @@ repo kdlith {
 
     // ---- the binaries under test --------------------------------------------
 
+    // libkdlith is built beside kdlith, where `kdlith core path` and a
+    // shared-backend crate look for it, with the tool that tests its C
+    // ABI; the lanes find it through `kdlith core path`.
     action bins kind=build tool=rust.cargo {
-        about "Builds kdlith and the fixture harness"
+        about "Builds kdlith, libkdlith and the test harnesses"
         on repo
         exclusive "cargo-build-dir"
         run "cargo" "build" "--message-format=json" "-p" "kdlith-bin" "-p" \
-                "kdlith-fixtures" {
+                "kdlith-fixtures" "-p" "libkdlith" "-p" "kdlith-abi" {
             ok 0
             findings 101
             parse rust.diagnostics
@@ -137,6 +141,54 @@ repo kdlith {
             parse rust.libtest-json path="tests/fixtures/{name}"
         }
         needs kdlith.bins
+    }
+
+    // The C ABI lane: libkdlith, loaded as a host loads it, reads the
+    // scenarios under tests/fixtures/abi in both callback forms of
+    // kdlith-callbacks/1, each reading's batches compared byte for byte
+    // with the goldens vet data --format wire wrote; the refusals (another
+    // ABI or callbacks version, another digest, a host's error) and a
+    // reading freed midway are scenarios too. The script finds the library
+    // with `kdlith core path`; the tool is a libtest-mimic program, one
+    // JSON event stream, a scenario per test.
+    action abi kind=test {
+        about "Drives libkdlith through its C ABI over the ABI scenarios"
+        on repo
+        timeout "10m"
+        attach "tools/libkdlith" "tests/tools/kdlith-abi"
+        inputs "tests/fixtures/**" "pkg/kdl/**"
+        run "sh" "tests/tools/kdlith-abi/abi.sh" "{capture.bins.kdlith-abi}" \
+                "{capture.bins.kdlith}" "tests/fixtures" "-Z" "unstable-options" "--format" \
+                "json" {
+            ok 0
+            findings 1 101
+            parse rust.libtest-json path="tests/fixtures/{name}"
+        }
+        needs kdlith.bins
+    }
+
+    // kdlith.h is written by hand: it must compile as C99 and as C++
+    // with every warning an error, and each function must have the type
+    // tests/tools/kdlith-abi/header.c spells. Zig's clang compiles it to
+    // an object that is thrown away (nothing is linked); each error is a
+    // finding at its line.
+    action header kind=lint tool=zig.zig {
+        about "kdlith.h compiles as C99 and C++ with every warning an error"
+        on repo
+        inputs "tools/libkdlith/include/**" "tests/tools/kdlith-abi/header.c"
+        check "sh" "-c" """
+            set -e
+            out=$(mktemp -d)
+            trap 'rm -rf "$out"' EXIT
+            flags="-Wall -Wextra -Werror -pedantic -c"
+            zig cc -std=c99 $flags -o "$out/c.o" tests/tools/kdlith-abi/header.c
+            zig c++ -std=c++11 $flags -x c++ -o "$out/cxx.o" tests/tools/kdlith-abi/header.c
+            """ {
+            ok 0
+            findings 1
+            stream stderr
+            parse core.positions
+        }
     }
 
     // The same suite with every kdlith run reading through the

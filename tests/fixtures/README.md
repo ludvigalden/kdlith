@@ -303,6 +303,27 @@ header gives (stdin of any size generated at run time, no preopen, links
 planted at run time), with goldens made by the native binary. The lane is
 `relmap run kdlith.wasi-fixtures --with wasi`.
 
+The scenarios under `abi/` are not run by this harness either (each holds
+an `abi.json`, not a `scenario.json`): `tests/tools/kdlith-abi` runs them
+against libkdlith, the reading core built as a shared library, loaded the
+way a host loads it and driven through its C ABI (`kdlith-abi/1`,
+`tools/libkdlith/include/kdlith.h`). A `golden` case reads its entries in
+each form it names, the synchronous callback table and the pause/resume
+steps, from disk (`sync`, `step`), through the host's files
+(`sync-host-fs`, `step-host-fs`: every LOCATE, READ, STAT and LIST answered
+by the tool from the real filesystem) or as entries held in memory
+(`sync-sources`, `step-sources`), and every form's batches must be the
+golden `vet data --format wire` wrote for the same documents, byte for
+byte; `processing/wire/handler` and `processing/wire/stdin` hold the
+goldens of a reading with a context handler and of an unanchored entry
+for it. The other cases pin the refusals and the edges: another ABI or
+callbacks version (`abi-version`), another digest (`digest`), a host
+answering an error (`host-error`, `handler-error`), a reading freed or
+stopped midway (`free`), and a schema opened from its texts (`schema-texts`).
+Each scenario runs in its own process, in the directory its entries are
+named from. The lane is `relmap run kdlith.abi`; `tests/tools/kdlith-abi/abi.sh`
+finds the library with `kdlith core path`.
+
 `processing/sources/` holds the sources-manifest scenarios over the shared
 `processing/sources/schema.kdl`: each scenario's `map/entry.kdl` imports
 `$acme/part.kdl`, and its `sources.kdl` (with `overrides.kdl` and a

@@ -1,0 +1,8 @@
+{
+  "description": "The shared binding stream (a declaration with a keyed map, records with enums, objects, a list, a reference and unions, a contribution, an import and the imported document's items) read through the C ABI in both callback forms, from disk and through the host's files: every form's batches are the ones vet data --format wire wrote, byte for byte",
+  "case": "golden",
+  "schema": "processing/bind/schema.kdl",
+  "dir": "processing/wire/stream",
+  "entries": ["input.kdl"],
+  "golden": "processing/wire/stream/stdout.golden"
+}

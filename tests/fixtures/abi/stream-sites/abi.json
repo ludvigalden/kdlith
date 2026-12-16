@@ -1,0 +1,9 @@
+{
+  "description": "The shared binding stream with sites and origins, read through the C ABI in both callback forms, from disk and through the host's files: the batches vet data --format wire --include sites --include origins wrote, byte for byte",
+  "case": "golden",
+  "schema": "processing/bind/schema.kdl",
+  "dir": "processing/wire/stream-sites",
+  "entries": ["input.kdl"],
+  "wire": ["sites", "origins"],
+  "golden": "processing/wire/stream-sites/stdout.golden"
+}

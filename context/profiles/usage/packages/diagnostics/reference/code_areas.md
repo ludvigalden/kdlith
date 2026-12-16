@@ -91,7 +91,9 @@ type of the crate also has, `GEN015` extern crates that disagree: one
 crate located two ways, or an `--extern` for a used schema's own use
 naming a crate the used schema's crate does not depend on);
 argument faults (`CLI001`–`CLI004`, exit 2, before any document is
-read); syntax faults (`SYN…` from the KDL parser); export faults
+read); the core fault (`CLI005`, exit 1: the core library `core path`
+finds beside the binary is missing, does not load, or speaks another
+ABI version); syntax faults (`SYN…` from the KDL parser); export faults
 (`EXP002` provisional delivery, `EXP004` a generic type named for a JSON Schema); changelog faults (`CHG001` a binary
 built without changelog data); formatting faults (`FMT001` a document
 `fmt --check` finds unformatted, `FMT002` a layout that would not read
