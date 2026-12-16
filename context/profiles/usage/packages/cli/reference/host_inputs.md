@@ -9,6 +9,20 @@ it, the governing meta-schema reads the data. `--meta-schema FILE`
 replaces the bundled meta-schema a schema is written in; its root
 must be `schema schema`.
 
+## Compiled-schema cache
+
+`KDLITH_SCHEMA_CACHE=DIR` lets the verbs that read under a schema
+(`vet`, `list`, `read`, `export`, `cache`, `fmt`) keep the definitions
+they compile, the bundled meta-schema, a `--meta-schema` and the
+`--schema`, in `DIR`, and read them from there on later runs. The
+output is the same with and without it: an entry is used only while
+every file its schema read still reads the same, and a damaged entry or
+one another build of kdlith wrote is passed over and replaced. Unset or
+empty, nothing is cached. `KDLITH_SCHEMA_CACHE_TRACE=1` adds one line
+per load to standard error, `kdlith: schema cache: <load>: <outcome>`,
+naming where the definition came from (`memory`, `disk`, `compiled`,
+`stored`, `refused <why>`).
+
 ## Root and sources
 
 `--root DIR` (also spelled `--match-root`) names the project root on

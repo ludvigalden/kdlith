@@ -219,6 +219,27 @@ bootstrap compiles nothing else, and the equivalence it exists for is
 fixture-pinned: reading the canonical files through the reader they
 seed reproduces the seed's own digest.
 
+The seed compiles once per process. `compile_meta_schema` keeps the
+definitions it compiled (at most eight, successes only), each under the
+documents' paths and texts and the extensions it compiled with, and
+answers a repeat of the same input with a clone of the kept definition;
+a different text, a different extension set, or a failure compiles as
+before. The clone is what the generated crates' `load` already
+returns by value, so their contract is unchanged.
+
+A compiled `Definition` also has an image (`image.rs`, doc-hidden
+`to_image`/`from_image`, `IMAGE_FORMAT`, `image_layout`): every catalog,
+the plan, and the definition's metadata in a flat varint encoding
+written by exhaustive per-type destructuring, so adding a field to a
+compiled type fails to build until the image carries it. The derived
+lookup tables (the interned-name index, the context layout's members)
+are rebuilt on read and checked against the image, and the runtime
+cell, which holds compiled regexes and caches, starts empty, so a
+definition read from an image recompiles its patterns on first use.
+A definition holding a resolved schema use has no image: the resolved
+use holds live document trees. The image is the compiled-schema
+cache's storage form (`46_compiled_schema_cache.md`) and not an API.
+
 ## schema-kdl
 
 The reference processor (`pkg/rs/schema-kdl`) reads schema definitions
