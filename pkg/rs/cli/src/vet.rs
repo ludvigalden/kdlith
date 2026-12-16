@@ -12,6 +12,7 @@ use kdlith_engine::{
     CheckScope, DataReader, Definition, EntryContext, Extensions, Handlers, LAYERED, Layered,
     LinkInputs, LinkReport, RawPolicy, ReadOptions, ResolvedUse, SharedResolver, SourceTree,
     UseMode, check_reading, check_uses, link_reading, resolved_uses,
+    wire::{WireOptions, WireSchema, WireWriter},
 };
 use kdlith_model::{Item, SourceId};
 use kdlith_schema_kdl::with_raw_uses;
@@ -20,7 +21,7 @@ use crate::handlers;
 use crate::report::{mirror_diagnostics_as_json, report_all};
 use crate::schema_cache::{self, Governing};
 use crate::schema_hint;
-use crate::{DiagnosticsArg, ScopeArg, VetCommand};
+use crate::{DiagnosticsArg, ScopeArg, StreamFormatArg, VetCommand, WirePartArg};
 
 /// Run a parsed `vet` subcommand.
 pub(crate) fn run(command: VetCommand) -> ExitStatus {
@@ -55,7 +56,17 @@ pub(crate) fn run(command: VetCommand) -> ExitStatus {
                         .with_meta_schema(args.meta_schema)
                         .with_scope(scope)
                         .with_raw(raw);
-                    vet_data(args.schema.as_deref(), &paths(&args.files), &options)
+                    match wire_parts(args.format, &args.include) {
+                        Ok(None) => vet_data(args.schema.as_deref(), &paths(&args.files), &options),
+                        Ok(Some((wire, links))) => vet_data_wire(
+                            args.schema.as_deref(),
+                            &paths(&args.files),
+                            &options,
+                            wire,
+                            links,
+                        ),
+                        Err(status) => status,
+                    }
                 }
                 Err(status) => status,
             }
@@ -617,7 +628,109 @@ impl DataOptions {
 /// source identity. Bound items go to stdout as JSON lines; diagnostics
 /// go to stderr.
 pub fn vet_data(schema: Option<&Path>, entries: &[&Path], options: &DataOptions) -> ExitStatus {
-    stream_data(schema, entries, options, write_item)
+    stream_data(schema, entries, options, |out, _, item| {
+        write_item(out, item)
+    })
+}
+
+/// What `--format` and `--include` ask of `vet data`: `None` for the
+/// JSON lines, else what the wire batches carry and whether the
+/// reading's links follow its items. `--include` without `--format
+/// wire` is a usage error.
+fn wire_parts(
+    format: StreamFormatArg,
+    include: &[WirePartArg],
+) -> Result<Option<(WireOptions, bool)>, ExitStatus> {
+    if format == StreamFormatArg::Json {
+        if include.is_empty() {
+            return Ok(None);
+        }
+        return Err(crate::usage::report_invalid_argument(
+            "--include applies to --format wire only",
+        ));
+    }
+    let mut options = WireOptions::new();
+    let mut links = false;
+    for part in include {
+        match part {
+            WirePartArg::Sites => options = options.with_sites(),
+            WirePartArg::Origins => options = options.with_origins(),
+            WirePartArg::Links => links = true,
+        }
+    }
+    Ok(Some((options, links)))
+}
+
+/// [`vet_data`] writing the item stream as `kdlith-wire/1` batches,
+/// each batch handed to stdout once it fills and the last when the
+/// reading ends; with `links`, the reading's every link follows its
+/// items as link items. Diagnostics and the exit are `vet data`'s.
+pub fn vet_data_wire(
+    schema: Option<&Path>,
+    entries: &[&Path],
+    options: &DataOptions,
+    wire: WireOptions,
+    links: bool,
+) -> ExitStatus {
+    use std::cell::{OnceCell, RefCell};
+    use std::io::Write as _;
+    let plan: OnceCell<WireSchema> = OnceCell::new();
+    let writer: RefCell<Option<WireWriter<'_>>> = RefCell::new(None);
+    let writer_of = |definition: &Definition| {
+        let plan = plan.get_or_init(|| WireSchema::new(definition));
+        let mut writer = writer.borrow_mut();
+        if writer.is_none() {
+            *writer = Some(WireWriter::new(plan, wire));
+        }
+        drop(writer);
+    };
+    stream_data_then(
+        schema,
+        entries,
+        options,
+        links,
+        |out, definition, item| {
+            writer_of(definition);
+            let mut slot = writer.borrow_mut();
+            let Some(writer) = slot.as_mut() else {
+                return Ok(());
+            };
+            writer.push(item);
+            let mut written = Ok(());
+            if writer.is_full() {
+                writer.take(&mut |batch| {
+                    if written.is_ok() {
+                        written = out.write_all(batch);
+                    }
+                });
+            }
+            written
+        },
+        |definition, _, linked, status| {
+            let Some(definition) = definition else {
+                return status;
+            };
+            writer_of(definition);
+            let mut slot = writer.borrow_mut();
+            let Some(writer) = slot.as_mut() else {
+                return status;
+            };
+            if let (true, Some(linked)) = (links, linked) {
+                writer.push_links(linked.report);
+            }
+            let mut out = stdout();
+            let mut written = Ok(());
+            writer.take(&mut |batch| {
+                if written.is_ok() {
+                    written = out.write_all(batch);
+                }
+            });
+            match written.and_then(|()| out.flush()) {
+                Ok(()) => status,
+                Err(_) => ExitStatus::Failure,
+            }
+        },
+    )
 }
 
 /// [`vet_data`] with each item written by `render`, which may reframe
@@ -628,7 +741,7 @@ pub(crate) fn stream_data(
     schema: Option<&Path>,
     entries: &[&Path],
     options: &DataOptions,
-    render: impl FnMut(&mut Out, &Item) -> std::io::Result<()>,
+    render: impl FnMut(&mut Out, &Definition, &Item) -> std::io::Result<()>,
 ) -> ExitStatus {
     stream_data_then(
         schema,
@@ -660,7 +773,7 @@ pub(crate) fn stream_data_then(
     entries: &[&Path],
     options: &DataOptions,
     report_links: bool,
-    mut render: impl FnMut(&mut Out, &Item) -> std::io::Result<()>,
+    mut render: impl FnMut(&mut Out, &Definition, &Item) -> std::io::Result<()>,
     finish: impl FnOnce(
         Option<&Definition>,
         &[EntryContext],
@@ -709,7 +822,7 @@ pub(crate) fn stream_data_then(
         if linking {
             inputs.observe(&item);
         }
-        written &= render(&mut out, &item).is_ok();
+        written &= render(&mut out, definition, &item).is_ok();
     };
     let read = reader.read_entry_contexts(entries, &read_options, &mut sink);
     // Every item reaches stdout before any diagnostic reaches stderr.
