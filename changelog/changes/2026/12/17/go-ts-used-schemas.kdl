@@ -1,0 +1,23 @@
+change go-ts-used-schemas {
+    summary "Go packages and TypeScript modules reuse a used schema's types"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/cli" \
+            "pkg/rs/codegen" "pkg/rs/diagnostic" "tests/tools/kdlith-go" \
+            "tests/tools/kdlith-ts"
+    commit "7ed495e6139add4844209c7ec684810deb0a3011"
+    detail """
+        gen schema --lang go and --lang ts now generate a schema whose types reuse a \
+        used schema's. --extern NAMESPACE=IMPORT names, for the namespace, the import \
+        path of the Go package or the module specifier of the TypeScript module \
+        generated from the used schema; the package reuses its types and reads them \
+        with its exported readers, and a typed use without --extern is KDLITH-GEN012. \
+        The used schemas' texts, at any depth, are embedded by their $NAME/PATH names, \
+        so the core resolves the use from them. NewReader (newReader) first runs \
+        CheckUses (checkUses), which refuses an extern package or module generated \
+        from another version of the used schema, by the schema digest it exports. \
+        Every generated Go package now exports Read<T> for each declared type, and \
+        every TypeScript module read<T>. A use no type names is still refused, now \
+        saying that it was not resolved; --extern-path stays a Rust flag.
+        """
+}
