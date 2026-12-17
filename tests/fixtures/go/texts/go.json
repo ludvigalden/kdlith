@@ -1,0 +1,11 @@
+{
+  "description": "A reading with ReadOptions.Texts: each document item carries its document's text (KDLITH_WIRE_TEXTS), the entry's and the imported document's, equal to its file's in every form (the core's files, the host's from the operating system and from an fs.FS, and the entry held in memory placed beside its import), while the records stay the shared binding stream's golden",
+  "case": "typed",
+  "package": "bind",
+  "dir": "processing/bind/stream",
+  "entries": [
+    "input.kdl"
+  ],
+  "texts": true,
+  "golden": "go/bind-stream/typed.golden"
+}

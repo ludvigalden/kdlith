@@ -233,7 +233,8 @@ handlers or named sources set). A schema of another digest is refused
 (`Status.Digest`) before anything is read. `read(entries, each)` and
 `readAsync(entries, each)` give each item in stream order:
 
-- a document starting;
+- a document starting (its source and path, and under
+  `ReadOptions.texts` its text, `FLAG_TEXTS` of `47_wire_contract.md`);
 - a record (role, node and type names, a declaration's identity, span,
   site, parent node, document, the `Item` spread into it (its
   `typeName` narrows its `value`) or its `error` as a `MismatchError`, and, under `ReadOptions.sites`, the site of

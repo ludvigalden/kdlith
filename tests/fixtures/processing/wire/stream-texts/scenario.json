@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire --include texts writes the shared binding stream with each document item ending in the document's text (FLAG_TEXTS in each batch header): the entry's and the imported document's, as kdlith-wire/1 batches, byte for byte; everything else as processing/wire/stream writes it, and the diagnostics on stderr and the exit are vet data's",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--include",
+    "texts",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

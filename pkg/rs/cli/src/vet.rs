@@ -58,13 +58,20 @@ pub(crate) fn run(command: VetCommand) -> ExitStatus {
                         .with_raw(raw);
                     match wire_parts(args.format, &args.include) {
                         Ok(None) => vet_data(args.schema.as_deref(), &paths(&args.files), &options),
-                        Ok(Some((wire, links))) => vet_data_wire(
-                            args.schema.as_deref(),
-                            &paths(&args.files),
-                            &options,
-                            wire,
-                            links,
-                        ),
+                        Ok(Some((wire, links))) => {
+                            let options = if wire.texts {
+                                options.with_document_texts()
+                            } else {
+                                options
+                            };
+                            vet_data_wire(
+                                args.schema.as_deref(),
+                                &paths(&args.files),
+                                &options,
+                                wire,
+                                links,
+                            )
+                        }
                         Err(status) => status,
                     }
                 }
@@ -321,6 +328,7 @@ pub struct DataOptions {
     stdin_name: Option<String>,
     stdin_unanchored: bool,
     raw: RawPolicy,
+    document_texts: bool,
 }
 
 impl DataOptions {
@@ -345,6 +353,7 @@ impl DataOptions {
             stdin_name: None,
             stdin_unanchored: false,
             raw: RawPolicy::Off,
+            document_texts: false,
         }
     }
 
@@ -435,6 +444,14 @@ impl DataOptions {
     #[must_use]
     pub fn with_scope(mut self, scope: CheckScope) -> Self {
         self.scope = scope;
+        self
+    }
+
+    /// The same options carrying each document's text on its document
+    /// item, for `--include texts`.
+    #[must_use]
+    pub(crate) fn with_document_texts(mut self) -> Self {
+        self.document_texts = true;
         self
     }
 
@@ -615,6 +632,9 @@ impl DataOptions {
         if let Some(threads) = self.threads {
             options = options.with_threads(threads as usize);
         }
+        if self.document_texts {
+            options = options.with_document_texts();
+        }
         self.locations(options)
     }
 }
@@ -656,6 +676,7 @@ fn wire_parts(
             WirePartArg::Sites => options = options.with_sites(),
             WirePartArg::Origins => options = options.with_origins(),
             WirePartArg::Links => links = true,
+            WirePartArg::Texts => options = options.with_texts(),
         }
     }
     Ok(Some((options, links)))

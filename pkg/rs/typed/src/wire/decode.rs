@@ -14,7 +14,8 @@ use kdlith_model::{
 use serde_json::{Map, Value as Json, json};
 
 use super::format::{
-    Cursor, FLAG_ORIGINS, HEADER_LEN, MAGIC, RawValue, VERSION, WireError, kind, skip_site, tag,
+    Cursor, FLAG_ORIGINS, FLAG_TEXTS, HEADER_LEN, MAGIC, RawValue, VERSION, WireError, kind,
+    skip_site, tag,
 };
 use super::schema::{EntryKind, WireSchema};
 
@@ -92,6 +93,7 @@ pub enum Decoded {
 pub struct Decoder<'s> {
     schema: &'s WireSchema,
     origins: bool,
+    texts: bool,
 }
 
 /// What a record or declaration item holds before its field block.
@@ -144,6 +146,7 @@ impl<'s> Decoder<'s> {
         Self {
             schema,
             origins: flags & FLAG_ORIGINS != 0,
+            texts: flags & FLAG_TEXTS != 0,
         }
     }
 
@@ -152,22 +155,7 @@ impl<'s> Decoder<'s> {
         let mut c = Cursor::new(body);
         let mut sites = Vec::new();
         let decoded = match item {
-            kind::DOCUMENT => {
-                let source = SourceId(c.u32()?);
-                let path = c.str()?.to_owned();
-                let digest = c.opt_str()?.map(str::to_owned);
-                let place = if c.flag()? {
-                    let source = c.opt_str()?.map(str::to_owned);
-                    Some(DocumentPlace::new(source, c.str()?))
-                } else {
-                    None
-                };
-                let mut document = SourceDocument::new(source, path).with_place(place);
-                if let Some(digest) = digest {
-                    document = document.with_digest(digest);
-                }
-                Item::Document(document)
-            }
+            kind::DOCUMENT => Item::Document(document_in(&mut c, self.texts)?),
             kind::RECORD | kind::DECLARATION => {
                 let head = RecordHead::read(item, body)?;
                 let mut c = Cursor::new(head.block);
@@ -762,4 +750,31 @@ fn reorder<T>(items: Vec<T>, slots: &[usize], order: &[usize]) -> Result<Vec<T>,
                 })
         })
         .collect()
+}
+
+/// The document item whose payload is `body`, in a batch whose header
+/// flags are `flags`: under [`FLAG_TEXTS`] it carries the document's
+/// text.
+pub fn document(body: &[u8], flags: u16) -> Result<SourceDocument, WireError> {
+    document_in(&mut Cursor::new(body), flags & FLAG_TEXTS != 0)
+}
+
+fn document_in(c: &mut Cursor<'_>, texts: bool) -> Result<SourceDocument, WireError> {
+    let source = SourceId(c.u32()?);
+    let path = c.str()?.to_owned();
+    let digest = c.opt_str()?.map(str::to_owned);
+    let place = if c.flag()? {
+        let source = c.opt_str()?.map(str::to_owned);
+        Some(DocumentPlace::new(source, c.str()?))
+    } else {
+        None
+    };
+    let mut document = SourceDocument::new(source, path).with_place(place);
+    if let Some(digest) = digest {
+        document = document.with_digest(digest);
+    }
+    if texts {
+        document = document.with_text(c.str()?);
+    }
+    Ok(document)
 }

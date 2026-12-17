@@ -235,7 +235,9 @@ types batches written under a schema it was not generated from. `Read(paths, eac
 `ReadSources(documents, each)` (a document with a `Place` added at it
 through `kdlith_reader_add_source_in`, so its relative imports
 resolve) give each item in stream order: a
-document starting, a `Record` (a record's or declaration's role, node
+document starting (its `Source` and `Path`, and under
+`ReadOptions{Texts: true}` its `Text`, `FLAG_TEXTS` of
+`47_wire_contract.md`), a `Record` (a record's or declaration's role, node
 and type names, identity, span, site, parent node and document, its
 value as the package's type or a `*MismatchError`, and, under
 `ReadOptions{Sites: true}`, the site of each field value and of each
@@ -283,7 +285,8 @@ The fixture suite is the test (`tests/fixtures/README.md`):
   those packages with `CGO_ENABLED=0` against the libkdlith beside the
   kdlith under test and runs `tests/fixtures/go`: typed readings in
   every form (the core's files, the host's from the operating system
-  and from an `fs.FS`, entries held in memory), each record equal to a
+  and from an `fs.FS`, entries held in memory; with `texts`, each
+  document item's text equal to its file's), each record equal to a
   golden; sites and links equal to what `kdlith inspect wire` decodes
   from the same batches; references resolved; a Go handler and a Go
   value function answering; a schema reusing a used schema's types

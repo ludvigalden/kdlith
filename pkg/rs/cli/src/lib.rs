@@ -491,8 +491,8 @@ struct VetDataArgs {
     #[arg(long, value_enum, value_name = "FORMAT", default_value_t = StreamFormatArg::Json)]
     format: StreamFormatArg,
     /// What wire batches carry beyond the values (repeatable): each
-    /// value's site, each field's origins, the reading's links; only
-    /// with --format wire
+    /// value's site, each field's origins, the reading's links, each
+    /// document's text; only with --format wire
     #[arg(long = "include", value_enum, value_name = "PART")]
     include: Vec<WirePartArg>,
     /// Data documents
@@ -513,6 +513,7 @@ enum WirePartArg {
     Sites,
     Origins,
     Links,
+    Texts,
 }
 
 /// Where import locations resolve, on every verb that reads a schema or

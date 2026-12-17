@@ -82,6 +82,8 @@ export interface ReadOptions {
 	complete?: boolean | undefined;
 	/** Ask the host for absent computed defaults. */
 	hostValues?: boolean | undefined;
+	/** End each document item with the document's text, which a typed reading gives as the item's `text`; a core that predates it gives none. */
+	texts?: boolean | undefined;
 	/** What a batch gathers before it is handed on; 0: 64 KiB. */
 	batchBytes?: number | undefined;
 	/** The profile set every entry binds under; none: each entry's own. */
@@ -793,7 +795,13 @@ export class Schema {
 			const o = scope.alloc(READ_OPTIONS);
 			scope.u32(o, ABI_VERSION);
 			scope.u32(o + 4, READ_OPTIONS);
-			scope.u32(o + 8, (options.sites ? 1 : 0) | (options.origins ? 2 : 0) | (options.links ? 1 << 8 : 0));
+			scope.u32(
+				o + 8,
+				(options.sites ? 1 : 0) |
+					(options.origins ? 2 : 0) |
+					(options.texts ? 1 << 3 : 0) |
+					(options.links ? 1 << 8 : 0),
+			);
 			scope.u32(o + 12, options.complete ? 1 : 0);
 			scope.u32(o + 16, READ_HOST_FS | (options.hostValues ? READ_HOST_VALUES : 0));
 			scope.u32(o + 20, options.batchBytes ?? 0);

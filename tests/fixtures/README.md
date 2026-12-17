@@ -187,7 +187,8 @@ source, whose imports fail closed. `invalid/data/stdin-escape` and
 `vet data --format wire` writes byte for byte as a golden (`batches.wire`),
 and its `-json` twin feeds that golden to `kdlith inspect wire` on standard
 input and expects the JSON lines `vet data` prints for the same input
-(`stream-sites-json` and `links-json` decode the opt-ins). `skip-unknown`
+(`stream-sites-json`, `stream-texts-json` and `links-json` decode the
+opt-ins). `skip-unknown`
 splices an item of a kind the decoder does not know into a golden and expects
 it passed over. `invalid/wire/` pins `KDLITH-WIR001` (a truncated batch),
 `KDLITH-WIR002` (a batch of another schema digest), and `--include` without
@@ -316,7 +317,9 @@ by the tool from the real filesystem) or as entries held in memory
 `sync-placed-host-fs` place each as a file of its own directory, through
 `kdlith_reader_add_source_in`), and every form's batches must be the
 golden `vet data --format wire` wrote for the same documents, byte for
-byte; `processing/wire/handler` and `processing/wire/stdin` hold the
+byte, and where a batch carries texts (`texts`), each document item the
+Rust shared backend's decoder reads back must hold its file's text;
+`processing/wire/handler` and `processing/wire/stdin` hold the
 goldens of a reading with a context handler and of an unanchored entry
 for it. The other cases pin the refusals and the edges: another ABI or
 callbacks version (`abi-version`), another digest (`digest`), a host
@@ -357,6 +360,9 @@ what `kdlith inspect wire` decodes from the batches `vet data --format
 wire` writes for the same documents. `links` resolves each reference
 through `Reading.Resolve` and holds the links to `inspect wire`'s;
 `values` answers computed defaults from a Go function and pins its calls;
+a typed scenario with `texts` (`texts`) reads with `ReadOptions.Texts`
+and requires every document item's text to be its file's, as the
+TypeScript lane's `texts` does with `texts`;
 the other cases pin the refusals: another digest (`digest`), the core's
 lookup (`core-path`, `core-missing`, `core-absent`) and another ABI
 version (`core-abi`, a stub library the lane compiles with `zig cc`), a

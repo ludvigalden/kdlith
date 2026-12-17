@@ -5,7 +5,8 @@
 // Each `golden` scenario without context handlers is read in the forms
 // the WebAssembly core has: its entries from disk (`sync`, through
 // WASI, the scenario's directory the module's PWD) and, where the
-// scenario lists them, held in memory (`sync-sources`); its batches,
+// scenario lists them, held in memory (`sync-sources`, and placed as a
+// file of its own directory, `sync-placed`); its batches,
 // handed over through the `kdlith_host.batch` import, must be the
 // golden `vet data --format wire` wrote, byte for byte. The
 // pause/resume form must refuse (KDLITH_ERR_UNSUPPORTED): the reactor
@@ -27,7 +28,8 @@ process.stderr.write(`kdlith-core.wasm: ${readFileSync(modulePath).length} bytes
 const ABI_VERSION = 1;
 const STEP_ERROR = 4;
 const ERR_UNSUPPORTED = 11;
-const WIRE = { sites: 1, origins: 1 << 1, links: 1 << 8 };
+const WIRE = { sites: 1, origins: 1 << 1, texts: 1 << 3, links: 1 << 8 };
+const SOURCE_OPTIONS_SIZE = 40;
 const SCHEMA_OPTIONS_SIZE = 104; // sizeof(kdlith_schema_options) on wasm32
 const READ_OPTIONS_SIZE = 48; // sizeof(kdlith_read_options) on wasm32
 
@@ -128,6 +130,22 @@ function readForm(manifest, dir, form) {
 			const [namePtr, nameLen] = place(core, encoder.encode(entry));
 			const [textPtr, textLen] = place(core, readFileSync(join(dir, entry)));
 			check(core, core.kdlith_reader_add_source(reader, namePtr, nameLen, textPtr, textLen), "add_source");
+		} else if (form === "sync-placed") {
+			// Held in memory, placed as a file of its own directory in the
+			// local source (kdlith_source_options, wasm32: 40 bytes).
+			const at = entry.lastIndexOf("/");
+			const fields = [entry, readFileSync(join(dir, entry)), "", at < 0 ? "" : entry.slice(0, at)].map((field) =>
+				typeof field === "string" ? place(core, encoder.encode(field)) : place(core, field),
+			);
+			const options = core.kdlith_alloc(SOURCE_OPTIONS_SIZE);
+			const view = new DataView(core.memory.buffer);
+			view.setUint32(options, ABI_VERSION, true);
+			view.setUint32(options + 4, SOURCE_OPTIONS_SIZE, true);
+			fields.forEach(([ptr, len], n) => {
+				view.setUint32(options + 8 + n * 8, len === 0 ? 0 : ptr, true);
+				view.setUint32(options + 12 + n * 8, len, true);
+			});
+			check(core, core.kdlith_reader_add_source_in(reader, options), "add_source_in");
 		} else {
 			const [pathPtr, pathLen] = place(core, encoder.encode(entry));
 			check(core, core.kdlith_reader_add_path(reader, pathPtr, pathLen), "add_path");
@@ -172,7 +190,9 @@ function scenario(name, manifest) {
 	const dir = join(suite, manifest.dir);
 	const golden = readFileSync(join(suite, manifest.golden));
 	const listed = manifest.forms ?? ["sync"];
-	const forms = ["sync", "sync-sources"].filter((form) => listed.includes(form) || (form === "sync" && !manifest.forms));
+	const forms = ["sync", "sync-sources", "sync-placed"].filter(
+		(form) => listed.includes(form) || (form === "sync" && !manifest.forms),
+	);
 	const lines = [];
 	for (const form of forms) {
 		const read = readForm(manifest, dir, form);

@@ -17,13 +17,15 @@ use crate::link::{Link, LinkOutcome};
 use crate::syntax::{parse_i64, parse_u64};
 use kdlith_typed::wire::schema::{EntryKind, Layout, Scalar, Shape, VariantEntry, WireSchema};
 
-/// What a writer adds beyond the values: each value's site, and each
-/// field's origins. Both are off unless asked for.
+/// What a writer adds beyond the values: each value's site, each
+/// field's origins, and each document's text. All are off unless asked
+/// for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct WireOptions {
     pub sites: bool,
     pub origins: bool,
+    pub texts: bool,
 }
 
 impl WireOptions {
@@ -43,6 +45,15 @@ impl WireOptions {
     #[must_use]
     pub fn with_origins(mut self) -> Self {
         self.origins = true;
+        self
+    }
+
+    /// End each document item with the document's text, which the
+    /// reading must carry ([`crate::ReadOptions::with_document_texts`]);
+    /// a document item without one ends with an empty text.
+    #[must_use]
+    pub fn with_texts(mut self) -> Self {
+        self.texts = true;
         self
     }
 }
@@ -421,6 +432,9 @@ impl<'s> Encoder<'s> {
         match item {
             Item::Document(document) => self.framed(buf, kind::DOCUMENT, |buf| {
                 document_body(buf, document);
+                if self.options.texts {
+                    put_str(buf, document.text.as_deref().unwrap_or_default());
+                }
             }),
             Item::Record(record) => self.framed(buf, kind::RECORD, |buf| {
                 let at =

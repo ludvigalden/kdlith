@@ -45,6 +45,7 @@ const (
 const (
 	flagSites   = 1
 	flagOrigins = 1 << 1
+	flagTexts   = 1 << 3
 )
 
 // headerLen is a batch header's size.

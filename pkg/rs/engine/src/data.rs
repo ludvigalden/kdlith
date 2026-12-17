@@ -76,6 +76,7 @@ pub struct ReadOptions {
     workspace_dirs: Vec<PathBuf>,
     raw_policy: RawPolicy,
     raw_uses: Vec<(String, RawUse)>,
+    document_texts: bool,
 }
 
 /// The host backing a reading's options name, held as the options are
@@ -138,6 +139,15 @@ impl ReadOptions {
     #[must_use]
     pub fn with_max_invocations(mut self, max: usize) -> Self {
         self.max_invocations = Some(max);
+        self
+    }
+
+    /// Carry each document's text on its document item
+    /// ([`kdlith_model::SourceDocument::text`]), for a consumer that
+    /// shows or keeps what was read without reading it again.
+    #[must_use]
+    pub fn with_document_texts(mut self) -> Self {
+        self.document_texts = true;
         self
     }
 
@@ -268,6 +278,7 @@ impl ReadOptions {
             workspace_dirs: self.workspace_dirs.clone(),
             raw_policy: RawPolicy::Off,
             raw_uses: Vec::new(),
+            document_texts: false,
         }
     }
 
@@ -1007,9 +1018,11 @@ impl<'d> DataReader<'d> {
         let Some((scope, enclosing)) = dispatch_scope(def, &text, record.node) else {
             return Ok(Restored::Miss);
         };
-        sink(Item::Document(
-            SourceDocument::new(source, shown.clone()).with_digest(&revision),
-        ));
+        let mut item = SourceDocument::new(source, shown.clone()).with_digest(&revision);
+        if options.document_texts {
+            item = item.with_text(text.as_str());
+        }
+        sink(Item::Document(item));
         let mut session = BindingSession::restored(
             def,
             (source, &shown, &text),
@@ -1131,6 +1144,10 @@ impl<'d> DataReader<'d> {
         sides: Sides<'_, '_, '_>,
         mode: Mode,
     ) -> Result<Outcome, ReadError> {
+        let mode = Mode {
+            texts: mode.texts || options.document_texts,
+            ..mode
+        };
         if options.raw_policy == RawPolicy::Off || !binds_raw(self.def) {
             return self.read_threaded(entries, options, sink, sides, mode);
         }
@@ -1506,6 +1523,8 @@ struct Mode {
     /// Whether each entry's context carries every record its reading
     /// bound, with the context the record bound under.
     records: bool,
+    /// Whether each document item carries the document's text.
+    texts: bool,
 }
 
 impl Mode {
@@ -1517,6 +1536,7 @@ impl Mode {
             results: false,
             contexts: false,
             records: false,
+            texts: false,
         }
     }
 }
@@ -2016,11 +2036,13 @@ impl Reading<'_, '_> {
             .and_then(|place| document_place(place, &self.sources.root));
         (self.profiling)(&self.selection);
         (self.texts)(text);
-        (self.sink)(Item::Document(
-            SourceDocument::new(source, shown.to_owned())
-                .with_digest(digest)
-                .with_place(place),
-        ));
+        let mut document = SourceDocument::new(source, shown.to_owned())
+            .with_digest(digest)
+            .with_place(place);
+        if self.mode.texts {
+            document = document.with_text(text);
+        }
+        (self.sink)(Item::Document(document));
     }
 
     /// Bind one document in its turn, following each import as its

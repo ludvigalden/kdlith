@@ -115,7 +115,8 @@ its items). What ends a reading otherwise is thrown as a
   every field value and of each list element and map entry, by path:
   `k.siteOf(record, "tags", "0")`), `links`, `complete`, `profiles`,
   `root`, `sources` (named sources a `$NAME/` location addresses),
-  `hostValues`.
+  `hostValues`, `texts` (each document item's `text`, the document's
+  text, as the core read it).
 - **In memory.** Entries may be documents held in memory
   (`reader.read([{ name, text }], each)`), and a host's files may be
   too (`k.memoryFileSystem({ "/library.kdl": text })`). A document

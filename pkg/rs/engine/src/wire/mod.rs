@@ -16,8 +16,9 @@ use kdlith_model::Item;
 
 pub use encode::WireOptions;
 pub use kdlith_typed::wire::{
-    Batch, CONTRACT, Cursor, Decoded, FLAG_CONTEXT, FLAG_ORIGINS, FLAG_SITES, HEADER_LEN, MAGIC,
-    RawValue, StreamError, VERSION, WireError, WireSchema, decode_stream, kind, tag,
+    Batch, CONTRACT, Cursor, Decoded, FLAG_CONTEXT, FLAG_ORIGINS, FLAG_SITES, FLAG_TEXTS,
+    HEADER_LEN, MAGIC, RawValue, StreamError, VERSION, WireError, WireSchema, decode_stream, kind,
+    tag,
 };
 
 pub(crate) use encode::Encoder;
@@ -70,6 +71,9 @@ impl<'s> WireWriter<'s> {
         }
         if options.origins {
             flags |= FLAG_ORIGINS;
+        }
+        if options.texts {
+            flags |= FLAG_TEXTS;
         }
         self.buf.extend_from_slice(&flags.to_le_bytes());
         self.buf.extend_from_slice(&[0; 8]);
