@@ -116,12 +116,32 @@ export const nodeFileSystem: FileSystem = {
 };
 
 /**
+ * The module the published package carries beside its code
+ * (`kdlith-core.wasm` at the package's root), when it is there: a
+ * checkout of the source has none.
+ */
+function bundledCore(): string | undefined {
+	const url = new URL("../kdlith-core.wasm", import.meta.url);
+	if (url.protocol !== "file:") return undefined;
+	const node = nodeProcess().getBuiltinModule?.("node:url") as { fileURLToPath(url: URL): string } | undefined;
+	if (node === undefined) return undefined;
+	const path = node.fileURLToPath(url);
+	try {
+		return fs().statSync(path).isFile() ? path : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * The core compiled from the module at `path`, else the one
- * KDLITH_CORE_WASM names, its readings reading the operating system's
- * files unless their host names others.
+ * KDLITH_CORE_WASM names, else the one the published package carries,
+ * its readings reading the operating system's files unless their host
+ * names others.
  */
 export function loadCore(path?: string, options: CoreOptions = {}): Core {
-	const file = path ?? nodeProcess().env[CORE_WASM_ENV];
+	const env = nodeProcess().env[CORE_WASM_ENV];
+	const file = path ?? (env === undefined || env === "" ? bundledCore() : env);
 	if (file === undefined || file === "") {
 		throw new KdlithError(
 			Status.Load,

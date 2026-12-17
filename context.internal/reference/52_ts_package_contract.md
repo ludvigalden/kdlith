@@ -20,7 +20,8 @@ export is the runtime and works wherever WebAssembly does. Its `./node`
 export adds the operating system's files and a loader from a path, and
 takes `node:fs` through `process.getBuiltinModule`, so the package
 needs no Node types to compile and no bundler shim in a browser. The
-package is private and not published yet. A generated module imports
+package is prepared for npm and not published yet (Publishing,
+below). A generated module imports
 it as `@kdlith/core` (or whatever specifier `--ts-runtime` names), and
 nothing else of kdlith.
 
@@ -31,8 +32,10 @@ nothing else of kdlith.
   else is compiled from its bytes. `Core.compile(bytes)` compiles
   synchronously where the engine allows a module of this size. From
   `@kdlith/core/node`, `loadCore(path?)` reads the file it is given,
-  else the one `KDLITH_CORE_WASM` names. With neither, it fails with
-  `Status.Load` and says how to get one. `kdlith_abi_version` is called
+  else the one `KDLITH_CORE_WASM` names, else the `kdlith-core.wasm`
+  the published package carries at its root. With none of them (a
+  checkout of the source carries none), it fails with `Status.Load`
+  and says how to get one. `kdlith_abi_version` is called
   before anything else: a module of another version is refused
   (`Status.ABI`, naming both), and so is one missing an export the
   runtime calls.
@@ -363,6 +366,34 @@ every answer a promise, JSPI read in 268 ms and replay in 264 ms.
   are offered, and the asynchronous default is JSPI where the engine
   has it.
 
+## Publishing
+
+`@kdlith/core` is a member of the kdlith line: `map/lines.kdl` keeps
+`pkg/es/core/package.json`'s version in step with the workspace's, since
+the package carries the release's WebAssembly core and a generated
+module opens its schema only in the core of the kdlith that generated
+it. `pkg/es/core/pack.sh WASM OUT` packs it as npm will publish it:
+`tsc -p tsconfig.build.json` compiles the sources to `dist/` (JavaScript
+with `.js` imports, and declarations; Node strips no types under
+`node_modules`), the core is copied to `kdlith-core.wasm` at the root,
+and `pnpm pack` writes the manifest with `publishConfig`'s `exports`
+(`dist/`) in place of the checkout's (`src/`), so the workspace keeps
+reading the sources. The tarball holds `dist/`, `kdlith-core.wasm`,
+`package.json` and `LICENSE`.
+
+`map/delivery.kdl` declares the `npm` target (`kind=npm-registry`,
+public, `latest` for stable) and the `kdlith-core-npm` artifact
+(`kdlith-core-{version}.tgz`), which goes to no target: no release
+builds or publishes it. Publishing is two edits once npmjs.com is set
+up: `to npm` on the artifact, and `release-build: kdlith.release-build`
+in `.github/workflows/relmap.yml`. That action
+(`.github/release/build.sh`) runs relmap's own release build on the
+decision without the npm artifact, which `relmap release build`
+refuses as a kind it does not make, then packs the tarball around the
+WebAssembly core it just built, on the runner that builds the files of
+no platform. relmap's workflow publishes it through its `release-npm`
+action, with provenance from this public repository's OIDC token.
+
 ## Not yet
 
 - CONTRIBUTIONS requests (a host resolver settling contributions) are
@@ -370,5 +401,5 @@ every answer a promise, JSPI read in 268 ms and replay in 264 ms.
 - A use no type names is refused: it is not resolved when the schema
   compiles, so there is no text to embed. A reused codec type is
   refused.
-- The package is not published.
+- The package is not published (Publishing).
 - `kdlith_step` is not offered from WebAssembly (above).

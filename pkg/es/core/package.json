@@ -1,8 +1,13 @@
 {
 	"name": "@kdlith/core",
-	"version": "0.0.0",
+	"version": "0.8.0",
 	"description": "The kdlith reading core as WebAssembly, and the runtime generated TypeScript readers read through",
-	"private": true,
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ludvigalden/kdlith.git",
+		"directory": "pkg/es/core"
+	},
 	"type": "module",
 	"sideEffects": false,
 	"engines": {
@@ -11,6 +16,27 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./node": "./src/node.ts"
+	},
+	"files": [
+		"dist",
+		"kdlith-core.wasm"
+	],
+	"scripts": {
+		"build": "tsc -p tsconfig.build.json"
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true,
+		"exports": {
+			".": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"./node": {
+				"types": "./dist/node.d.ts",
+				"default": "./dist/node.js"
+			}
+		}
 	},
 	"devDependencies": {
 		"typescript": "7.0.2"
