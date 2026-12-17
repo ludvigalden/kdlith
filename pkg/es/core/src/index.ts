@@ -30,8 +30,8 @@ export {
 } from "./diagnostics.ts";
 export { digestMismatch, hex, KdlithError, Status, statusName, statusOf } from "./errors.ts";
 export {
-	type AnyValue,
 	AnswerStatus,
+	type AnyValue,
 	cleanPath,
 	clearNamespace,
 	type DirEntry,
@@ -46,11 +46,11 @@ export {
 	type Maybe,
 	memoryFileSystem,
 	type Provider,
-	removeSlot,
 	Request,
+	removeSlot,
 	type Sensitivity,
-	setSlot,
 	type Stat,
+	setSlot,
 	type ValueFn,
 	type ValueRequest,
 } from "./host.ts";

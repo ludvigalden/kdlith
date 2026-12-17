@@ -82,6 +82,7 @@ export type Entry = string | Document;
  * Where a batch of a reading lies: bytes `[start, end)` of `bytes`,
  * valid only for the call. Return `false` to stop the reading.
  */
+// biome-ignore lint/suspicious/noConfusingVoidType: a sink that returns nothing reads on
 export type BatchSink = (bytes: Uint8Array, start: number, end: number) => boolean | undefined | void;
 
 /** How a reading ended: whether an error diagnostic was among its items, and whether the sink stopped it. */
@@ -223,10 +224,7 @@ class Instance {
 		}
 		const version = exports.kdlith_abi_version();
 		if (version !== ABI_VERSION) {
-			throw new KdlithError(
-				Status.ABI,
-				`${name} speaks kdlith-abi/${version}, this package kdlith-abi/${ABI_VERSION}`,
-			);
+			throw new KdlithError(Status.ABI, `${name} speaks kdlith-abi/${version}, this package kdlith-abi/${ABI_VERSION}`);
 		}
 		for (const export_ of REQUIRED) {
 			if (exports[export_] === undefined) {
@@ -261,7 +259,9 @@ class Instance {
 	lastError(status: number): KdlithError {
 		const e = this.exports;
 		e.kdlith_last_error(this.out, this.out + 4);
-		const message = new TextDecoder().decode(this.bytes().slice(this.u32(this.out), this.u32(this.out) + this.u32(this.out + 4)));
+		const message = new TextDecoder().decode(
+			this.bytes().slice(this.u32(this.out), this.u32(this.out) + this.u32(this.out + 4)),
+		);
 		e.kdlith_last_diagnostics(this.out, this.out + 4);
 		const length = this.u32(this.out + 4);
 		let diagnostics: Diagnostic[] = [];
@@ -372,7 +372,9 @@ class Scope {
 	strs(texts: readonly string[] | undefined): [number, number] {
 		if (texts === undefined || texts.length === 0) return [0, 0];
 		const at = this.alloc(texts.length * 8);
-		texts.forEach((text, n) => this.str(at + n * 8, text));
+		texts.forEach((text, n) => {
+			this.str(at + n * 8, text);
+		});
 		return [at, texts.length];
 	}
 
@@ -697,7 +699,12 @@ export class Schema {
 	}
 
 	/** Replay a reading until every answer the host gives as a promise was at hand. */
-	private async replay(entries: readonly Entry[], options: ReadOptions, host: Host, sink: BatchSink): Promise<ReadResult> {
+	private async replay(
+		entries: readonly Entry[],
+		options: ReadOptions,
+		host: Host,
+		sink: BatchSink,
+	): Promise<ReadResult> {
 		const instance = this.core.instance(false);
 		const answers = new Map<string, Answer>();
 		const latin1 = new TextDecoder("latin1");

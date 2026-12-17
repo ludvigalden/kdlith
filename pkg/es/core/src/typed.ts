@@ -119,6 +119,7 @@ export function siteOf(record: RecordHead, ...path: string[]): Site | undefined 
 }
 
 /** A callback of each item; returning `false` stops the reading. */
+// biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing reads on
 export type Each<I extends ItemValue> = (item: Item<I>) => boolean | undefined | void;
 
 interface NodeHandler<I extends ItemValue> {
@@ -376,7 +377,9 @@ export class TypedReader<I extends ItemValue> {
 	/** @internal */
 	readWith(entries: readonly Entry[], options: ReadOptions, each: Each<I>): ReadResult {
 		const stream = new Stream(this.schema, this.processor, each);
-		return this.schema.readBatches(entries, options, this.host, (bytes, start, end) => stream.batches(bytes, start, end));
+		return this.schema.readBatches(entries, options, this.host, (bytes, start, end) =>
+			stream.batches(bytes, start, end),
+		);
 	}
 
 	/** @internal */

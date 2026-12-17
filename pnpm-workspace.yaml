@@ -1,0 +1,5 @@
+# The TypeScript packages: the runtime package @kdlith/core and the
+# TypeScript lane that reads the fixture scenarios through it.
+packages:
+  - pkg/es/core
+  - tests/tools/kdlith-ts

@@ -51,7 +51,9 @@ function cli(run: Run, include: string): CliItem[] {
 		maxBuffer: 1 << 28,
 	});
 	if (inspect.error !== undefined || inspect.status !== 0) {
-		throw new Error(`kdlith inspect wire: ${inspect.error?.message ?? `exit ${inspect.status}`}: ${decoder.decode(inspect.stderr)}`);
+		throw new Error(
+			`kdlith inspect wire: ${inspect.error?.message ?? `exit ${inspect.status}`}: ${decoder.decode(inspect.stderr)}`,
+		);
 	}
 	return decoder
 		.decode(inspect.stdout)
@@ -75,7 +77,9 @@ export function judgeSites(run: Run, sites: readonly (readonly k.Site[])[]): voi
 		const w = want[i]!;
 		const g = sites[i]!;
 		if (w.length !== g.length) {
-			throw new Error(`record ${i}: the CLI has ${w.length} sites, the TypeScript reader ${g.length}: ${JSON.stringify(g)}`);
+			throw new Error(
+				`record ${i}: the CLI has ${w.length} sites, the TypeScript reader ${g.length}: ${JSON.stringify(g)}`,
+			);
 		}
 		for (let j = 0; j < w.length; j++) {
 			const site = g[j]!;
@@ -87,7 +91,9 @@ export function judgeSites(run: Run, sites: readonly (readonly k.Site[])[]): voi
 				column: site.start.column,
 			};
 			if (JSON.stringify(got) !== JSON.stringify(w[j])) {
-				throw new Error(`record ${i} site ${j}: the CLI has ${JSON.stringify(w[j])}, the TypeScript reader ${JSON.stringify(got)}`);
+				throw new Error(
+					`record ${i} site ${j}: the CLI has ${JSON.stringify(w[j])}, the TypeScript reader ${JSON.stringify(got)}`,
+				);
 			}
 			total++;
 		}

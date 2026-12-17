@@ -260,9 +260,12 @@ The fixture suite is the test (`tests/fixtures/README.md`):
 - The goldens are the Go lane's, which `codegen/gen-go-oracle` (heavy)
   holds to each schema's static Rust crate, so the TypeScript, Go and
   Rust readings agree through them.
-- `relmap check` type-checks `pkg/es` and the lane (generated modules
-  included) with `tsc`. The repository has no Biome configuration, so
-  neither is formatted or linted by relmap yet.
+- `relmap check` type-checks `pkg/es/core` and the lane (generated
+  modules included) with the TypeScript their manifests pin, and
+  formats and lints them with Biome (`biome.json`; the generated
+  modules are left to the generator). They are one pnpm workspace at
+  the repository root (`pnpm-workspace.yaml`, `pnpm-lock.yaml`), which
+  `relmap install` installs.
 
 A smoke run read real schemas' documents through generated modules and
 compared each document's record count and outcome with `kdlith vet

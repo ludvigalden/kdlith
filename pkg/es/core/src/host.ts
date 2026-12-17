@@ -7,7 +7,7 @@
 import { Cursor, textOf, utf8Of, Writer } from "./bytes.ts";
 import { Decoder } from "./decode.ts";
 import { Layout } from "./layout.ts";
-import { type Asset, type Location, RawKDL, Ref } from "./values.ts";
+import { type Asset, type Location, type RawKDL, Ref } from "./values.ts";
 import { location, reference, skipSite, Tag } from "./wire.ts";
 
 /** The kdlith-callbacks/1 request kinds. */
@@ -89,16 +89,7 @@ export class KdlNumber {
  * list, a map by string keys, and, given only, a reference, an asset or
  * raw KDL.
  */
-export type AnyValue =
-	| null
-	| boolean
-	| KdlNumber
-	| string
-	| AnyValue[]
-	| Map<string, AnyValue>
-	| Ref
-	| Asset
-	| RawKDL;
+export type AnyValue = null | boolean | KdlNumber | string | AnyValue[] | Map<string, AnyValue> | Ref | Asset | RawKDL;
 
 /** A value a host answers: a generic value, where a JavaScript number or bigint stands for its spelling. */
 export type HostValue = null | boolean | number | bigint | KdlNumber | string | HostValue[] | Map<string, HostValue>;
@@ -271,7 +262,12 @@ function fileAnswer(files: FileSystem, kind: number, payload: Uint8Array): Maybe
 			return after(files.stat(path), (found) => {
 				if (found === undefined) return notFound();
 				const code = found.kind === "file" ? 1 : found.kind === "directory" ? 2 : 3;
-				return ok(new Writer(12).byte(code).uvarint(found.size + 1).done());
+				return ok(
+					new Writer(12)
+						.byte(code)
+						.uvarint(found.size + 1)
+						.done(),
+				);
 			});
 		default:
 			return after(files.list(path), (found) => {
@@ -418,7 +414,10 @@ export function putAny(out: Writer, value: HostValue): void {
 	}
 	switch (typeof value) {
 		case "boolean":
-			out.byte(Tag.Bool).uvarint(1).byte(value ? 1 : 0);
+			out
+				.byte(Tag.Bool)
+				.uvarint(1)
+				.byte(value ? 1 : 0);
 			return;
 		case "number":
 			if (!Number.isFinite(value)) throw new Error(`a host cannot answer the number ${value}`);
@@ -460,7 +459,9 @@ export function putAny(out: Writer, value: HostValue): void {
  * as text or bytes. A path is relative to the root, and LOCATE answers
  * it cleaned, from the root: what a browser host reads through.
  */
-export function memoryFileSystem(files: Readonly<Record<string, string | Uint8Array>> | ReadonlyMap<string, string | Uint8Array>): FileSystem {
+export function memoryFileSystem(
+	files: Readonly<Record<string, string | Uint8Array>> | ReadonlyMap<string, string | Uint8Array>,
+): FileSystem {
 	const held = new Map<string, Uint8Array>();
 	const dirs = new Map<string, Map<string, EntryKind>>();
 	dirs.set("/", new Map());

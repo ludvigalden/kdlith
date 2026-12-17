@@ -1,0 +1,10 @@
+{
+	"name": "kdlith-es",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=22.18"
+	},
+	"packageManager": "pnpm@12.23.0"
+}
