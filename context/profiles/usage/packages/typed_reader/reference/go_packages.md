@@ -127,7 +127,8 @@ returns it (`kdlith.ErrStop` to stop quietly).
   list element and map entry, by path: `tags`, `tags.0`, `labels.a`;
   `record.SiteOf("tags", "0")`), `Links`, `Complete`, `Profiles`,
   `Root`, `Sources` (named sources a `$NAME/` location addresses),
-  `HostFS`, `HostValues`.
+  `HostFS`, `HostValues`, `Texts` (each document item's `Text`, the
+  document's text, as the core read it).
 - **In memory.** `reader.ReadSources([]kdlith.Document{{Name, Text}},
   each)` reads entry documents held in memory. A document belongs to no
   source, so an import inside it other than a `$NAME/` location fails

@@ -159,9 +159,12 @@ func joinPath(path []string) string {
 // item kept as its kind and payload.
 type Item[T any] struct {
 	Kind uint64
-	// Source and Path name the document a document item starts.
+	// Source and Path name the document a document item starts, and
+	// Text is its text where the reading asked for it
+	// (ReadOptions.Texts).
 	Source uint32
 	Path   string
+	Text   string
 	// Record is a record's or declaration's.
 	Record *Record[T]
 	// Diagnostic is a diagnostic item's.
@@ -260,6 +263,8 @@ type stream[T any] struct {
 	each      func(Item[T]) error
 	decoder   *Decoder
 	documents map[uint32]string
+	// texts is whether the batch being read carries documents' texts.
+	texts bool
 	// handlers caches each node's handler for the type it last read.
 	handlers []nodeHandler[T]
 	// slab is where the next records are allocated from, a block at a
@@ -296,6 +301,7 @@ func (s *stream[T]) batch(bytes []byte) error {
 				"a batch is for schema digest %016x, the reader's schema is %016x", batch.Digest, s.schema.digest)}
 		}
 		sites := batch.Flags&flagSites != 0
+		s.texts = batch.Flags&flagTexts != 0
 		if err := batch.Items(func(kind uint64, payload []byte) error {
 			item, err := s.item(kind, payload, sites)
 			if err != nil {
@@ -320,6 +326,14 @@ func (s *stream[T]) item(kind uint64, payload []byte, sites bool) (Item[T], erro
 	case ItemDocument:
 		c := Cursor{b: payload}
 		item.Source, item.Path = c.u32(), c.str()
+		if s.texts {
+			c.optStr()
+			if c.flag() {
+				c.optStr()
+				c.str()
+			}
+			item.Text = c.str()
+		}
 		if c.err != nil {
 			return item, malformed(c.err)
 		}

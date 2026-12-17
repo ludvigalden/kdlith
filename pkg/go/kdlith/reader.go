@@ -25,6 +25,10 @@ type ReadOptions struct {
 	HostFS bool
 	// HostValues asks the host for absent computed defaults.
 	HostValues bool
+	// Texts ends each document item with the document's text, which a
+	// typed reading gives as the document item's Text. A core that
+	// predates it gives none.
+	Texts bool
 	// BatchBytes is what a batch gathers before it is handed on; 0:
 	// 64 KiB.
 	BatchBytes uint32
@@ -85,6 +89,9 @@ func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
 	}
 	if options.Links {
 		o.wire |= 1 << 8
+	}
+	if options.Texts {
+		o.wire |= 1 << 3
 	}
 	if options.Complete {
 		o.scope = 1

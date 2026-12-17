@@ -44,6 +44,8 @@ export interface Scenario {
 	handlers?: string[];
 	/** Judge every record's sites against the CLI's. */
 	sites?: boolean;
+	/** Read with `texts` and require every document item's text to be its file's. */
+	texts?: boolean;
 	/**
 	 * The forms the reading takes: node (the operating system's files
 	 * through node:fs, synchronously), memory (the scenario's directory
@@ -81,6 +83,7 @@ const KEYS = new Set([
 	"schema",
 	"handlers",
 	"sites",
+	"texts",
 	"forms",
 	"golden",
 	"values",
@@ -367,12 +370,18 @@ async function readTyped(
 	host: k.Host = {},
 	limit = Infinity,
 ): Promise<Outcome> {
-	const f = run.form(form, { sites: run.s.sites, ...options }, host);
+	const f = run.form(form, { sites: run.s.sites, texts: run.s.texts, ...options }, host);
 	const reader = run.module().reader(run.schema(form)).withOptions(f.options).withHost(f.host);
 	const out: Outcome = { lines: [], sites: [], failed: false, stopped: false, diagnostics: [] };
 	let records = 0;
+	let texts = 0;
 	const each = (item: k.Item<k.ItemValue>): boolean => {
-		if (item.kind === "record") {
+		if (item.kind === "document" && run.s.texts === true) {
+			if (item.text !== fs.readFileSync(item.path, "utf8")) {
+				throw new Error(`${form}: ${item.path}: the document item's text is not its file's`);
+			}
+			texts++;
+		} else if (item.kind === "record") {
 			out.lines.push(line(item.record));
 			out.sites.push(item.record.sites);
 			if (++records >= limit) {
@@ -386,6 +395,7 @@ async function readTyped(
 		return true;
 	};
 	out.failed = f.async ? await reader.readAsync(f.entries, each) : reader.read(f.entries, each);
+	if (run.s.texts === true && texts === 0) throw new Error(`${form}: no document item carried a text`);
 	return out;
 }
 

@@ -1,0 +1,10 @@
+{
+  "description": "A reading asked for KDLITH_WIRE_TEXTS ends each document item with the document's text, from disk, through the host's files, and from an entry held in memory placed beside its import, in both callback forms: every form's batches are the ones vet data --format wire --include texts wrote, byte for byte, and the Rust shared backend's decoder (kdlith_shared::wire::document) reads each document's text back as its file holds it",
+  "case": "golden",
+  "schema": "processing/bind/schema.kdl",
+  "dir": "processing/wire/stream-texts",
+  "entries": ["input.kdl"],
+  "wire": ["texts"],
+  "forms": ["sync", "step", "sync-host-fs", "step-host-fs", "sync-placed", "step-placed"],
+  "golden": "processing/wire/stream-texts/stdout.golden"
+}

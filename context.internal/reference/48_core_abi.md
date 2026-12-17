@@ -165,8 +165,9 @@ its own directory are those of the file read from disk, byte for byte
 ## Reading
 
 A reader is made under a schema with `kdlith_read_options`: `wire`
-(`KDLITH_WIRE_SITES`, `ORIGINS`, `LINKS`: what `vet data --format wire
---include` adds), `scope` (`KDLITH_SCOPE_COMPLETE` checks references,
+(`KDLITH_WIRE_SITES`, `ORIGINS`, `TEXTS`, `LINKS`: what `vet data
+--format wire --include` adds; a core that predates `TEXTS` ignores the
+bit and sets no `FLAG_TEXTS`, so a host reads no text from it), `scope` (`KDLITH_SCOPE_COMPLETE` checks references,
 the failed links following the items as diagnostics), `flags`
 (`KDLITH_READ_HOST_FS` reads every file through the host,
 `KDLITH_READ_HOST_VALUES` asks the host for absent computed defaults),

@@ -47,6 +47,9 @@ type scenario struct {
 	Handlers      []string `json:"handlers"`
 	// Sites judges every record's sites against the CLI's.
 	Sites bool `json:"sites"`
+	// Texts reads with ReadOptions.Texts and requires every document
+	// item's text to be its file's.
+	Texts bool `json:"texts"`
 	// Forms are the ways the typed case reads: disk (the core's own
 	// files), host-os (every file through the host, from the operating
 	// system), host-fs (through the host, from an fs.FS of the scenario
@@ -153,6 +156,7 @@ func (r *run) prepare() error {
 		r.options.Sources = append(r.options.Sources, kdlith.NamedSource{Name: name, Dir: filepath.Join(r.suite, dir)})
 	}
 	r.options.Sites = r.Sites
+	r.options.Texts = r.Texts
 	if r.Case == "core" {
 		return nil
 	}

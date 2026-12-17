@@ -299,6 +299,7 @@ impl Run {
                 "sites" => ReadOptions::SITES,
                 "origins" => ReadOptions::ORIGINS,
                 "links" => ReadOptions::LINKS,
+                "texts" => ReadOptions::TEXTS,
                 _ => 0,
             };
         }
@@ -416,8 +417,9 @@ impl Run {
                 return Err(format!("{form}: the reading ended {:?}", outcome.end));
             }
             same(&form, &outcome.bytes, &golden)?;
+            let texts = document_texts(&outcome.bytes)?;
             println!(
-                "{form}: {} bytes equal, {} requests",
+                "{form}: {} bytes equal, {} requests, {texts} document texts as on disk",
                 golden.len(),
                 host.asked
             );
@@ -993,4 +995,40 @@ impl Host for DiskHost {
         self.serve(kind, payload)
             .unwrap_or_else(|reason| Answer::error(&format!("malformed request: {reason}")))
     }
+}
+
+/// Decode each document item of `bytes` with the Rust shared backend's
+/// decoder; where a batch carries texts (`FLAG_TEXTS`), each document's
+/// text must be its file's, read from the scenario's directory. How many
+/// texts were judged.
+fn document_texts(mut bytes: &[u8]) -> Result<usize, String> {
+    use kdlith_shared::wire::{Batch, FLAG_TEXTS, document, kind};
+    let mut judged = 0;
+    while !bytes.is_empty() {
+        let (batch, rest) = Batch::split(bytes).map_err(|error| error.to_string())?;
+        for item in batch.items() {
+            let (item, body) = item.map_err(|error| error.to_string())?;
+            if item != kind::DOCUMENT {
+                continue;
+            }
+            let decoded = document(body, batch.flags).map_err(|error| error.to_string())?;
+            if batch.flags & FLAG_TEXTS == 0 {
+                if decoded.text.is_some() {
+                    return Err(format!("{}: a text without FLAG_TEXTS", decoded.path));
+                }
+                continue;
+            }
+            let want = std::fs::read_to_string(&decoded.path)
+                .map_err(|error| format!("{}: {error}", decoded.path))?;
+            if decoded.text.as_deref() != Some(want.as_str()) {
+                return Err(format!(
+                    "{}: the document's text is not its file's",
+                    decoded.path
+                ));
+            }
+            judged += 1;
+        }
+        bytes = rest;
+    }
+    Ok(judged)
 }

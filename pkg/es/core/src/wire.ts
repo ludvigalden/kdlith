@@ -39,7 +39,7 @@ export const Tag = {
 } as const;
 
 /** The batch header's flags. */
-export const BatchFlag = { Sites: 1, Origins: 1 << 1 } as const;
+export const BatchFlag = { Sites: 1, Origins: 1 << 1, Texts: 1 << 3 } as const;
 
 /** A batch header's size. */
 export const HEADER = 24;

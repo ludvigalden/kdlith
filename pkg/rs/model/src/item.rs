@@ -256,6 +256,21 @@ pub struct SourceDocument {
     /// anchor sits nowhere.
     #[serde(skip)]
     pub place: Option<DocumentPlace>,
+    /// The document's text, the bytes its items were bound from, when
+    /// the reading was asked to carry it (`ReadOptions::with_document_texts`);
+    /// serialized only then.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_text"
+    )]
+    pub text: Option<std::sync::Arc<str>>,
+}
+
+fn serialize_text<S: serde::Serializer>(
+    text: &Option<std::sync::Arc<str>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_some(&text.as_deref())
 }
 
 /// The directory of a source a document is a file of: the named source
@@ -284,7 +299,15 @@ impl SourceDocument {
             path: path.into(),
             digest: None,
             place: None,
+            text: None,
         }
+    }
+
+    /// The document with its text.
+    #[must_use]
+    pub fn with_text(mut self, text: impl Into<std::sync::Arc<str>>) -> Self {
+        self.text = Some(text.into());
+        self
     }
 
     /// The document sitting at `place`.

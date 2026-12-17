@@ -98,7 +98,7 @@ export type TypedRecord<I extends ItemValue> = RecordHead &
 
 /** One item of a typed reading, in stream order. */
 export type Item<I extends ItemValue> =
-	| { kind: "document"; source: number; path: string }
+	| { kind: "document"; source: number; path: string; text?: string | undefined }
 	| { kind: "record"; record: TypedRecord<I> }
 	| { kind: "diagnostic"; diagnostic: Diagnostic }
 	| { kind: "link"; link: Link }
@@ -156,6 +156,8 @@ class Stream<I extends ItemValue> {
 	private readonly each: Each<I>;
 	private readonly decoder: Decoder;
 	private readonly documents = new Map<number, string>();
+	/** Whether the batch being read carries documents' texts. */
+	private texts = false;
 	private readonly handlers: (NodeHandler<I> | undefined)[] = [];
 
 	constructor(schema: Schema, processor: Processor<I>, each: Each<I>) {
@@ -182,6 +184,7 @@ class Stream<I extends ItemValue> {
 				);
 			}
 			const sites = (batch.flags & BatchFlag.Sites) !== 0;
+			this.texts = (batch.flags & BatchFlag.Texts) !== 0;
 			const c = new Cursor(bytes, batch.start, batch.end);
 			for (let n = 0; n < batch.count; n++) {
 				let item: Item<I>;
@@ -210,7 +213,13 @@ class Stream<I extends ItemValue> {
 				const source = c.uvarint();
 				const path = c.str();
 				this.documents.set(source, path);
-				return { kind: "document", source, path };
+				if (!this.texts) return { kind: "document", source, path };
+				c.optStr();
+				if (c.flag()) {
+					c.optStr();
+					c.str();
+				}
+				return { kind: "document", source, path, text: c.str() };
 			}
 			case ItemKind.Diagnostic:
 				return { kind: "diagnostic", diagnostic: diagnosticAt(bytes, start, end) };

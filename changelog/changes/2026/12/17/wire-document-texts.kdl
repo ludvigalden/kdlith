@@ -1,0 +1,21 @@
+change wire-document-texts {
+    summary "Wire document items can carry the document's text"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/es/core" "pkg/go" \
+            "pkg/rs/cli" "pkg/rs/engine" "pkg/rs/model" "pkg/rs/shared" "pkg/rs/typed" \
+            "tests/tools/kdlith-abi" "tests/tools/kdlith-go" "tests/tools/kdlith-ts" \
+            "tools/libkdlith"
+    commit "982342e2de2c0391ea676eac39f1c503a23181e8"
+    detail """
+        kdlith-wire/1 adds the header flag FLAG_TEXTS (bit 3): each document item then \
+        ends with the document's text, the bytes its items were bound from. It is an \
+        opt-in: vet data --format wire --include texts, KDLITH_WIRE_TEXTS in \
+        kdlith_read_options, ReadOptions.Texts in Go, texts in @kdlith/core and \
+        ReadOptions::TEXTS in kdlith-shared, whose wire::document decodes the item; \
+        the engine carries the text only under ReadOptions::with_document_texts, and \
+        SourceDocument gains text, which inspect wire prints. A core that predates the \
+        flag ignores the option and sets no flag, and a decoder reads the text only \
+        where the header sets it.
+        """
+}

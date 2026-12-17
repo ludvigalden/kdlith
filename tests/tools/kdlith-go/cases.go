@@ -68,8 +68,18 @@ func readTyped[T any](typed *kdlith.TypedReader[T], r *run) (*outcome, error) {
 		}
 	}
 	typed = typed.WithOptions(options).WithHost(&host)
+	texts := 0
 	each := func(item kdlith.Item[T]) error {
 		switch {
+		case item.Kind == kdlith.ItemDocument && r.Texts:
+			want, err := os.ReadFile(item.Path)
+			if err != nil {
+				return err
+			}
+			if item.Text != string(want) {
+				return fmt.Errorf("%s: the document item's text is not its file's", item.Path)
+			}
+			texts++
 		case item.Record != nil:
 			text, err := line(item.Record)
 			if err != nil {
@@ -98,6 +108,9 @@ func readTyped[T any](typed *kdlith.TypedReader[T], r *run) (*outcome, error) {
 		out.failed, err = typed.ReadSources(docs, each)
 	} else {
 		out.failed, err = typed.Read(r.Entries, each)
+	}
+	if err == nil && r.Texts && texts == 0 {
+		return nil, fmt.Errorf("%s: no document item carried a text", r.form)
 	}
 	return out, err
 }

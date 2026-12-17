@@ -53,16 +53,36 @@ decode batches as they arrive.
 | 0   | `FLAG_SITES`   | field values are wrapped in their sites (value tag `SITE`)       |
 | 1   | `FLAG_ORIGINS` | each field block ends with its fields' origins                  |
 | 2   | `FLAG_CONTEXT` | reserved for captured context; no writer sets it yet            |
+| 3   | `FLAG_TEXTS`   | each document item ends with the document's text (a string)     |
 
 Each is a reader's opt-in (`WireOptions::with_sites`,
-`with_origins`; `kdlith vet data --format wire --include sites|origins`).
-A batch without them is what a typed reading needs and no more.
+`with_origins`, `with_texts`; `kdlith vet data --format wire --include
+sites|origins|texts`). A batch without them is what a typed reading needs
+and no more.
+
+`FLAG_TEXTS` carries each document's text, the bytes its items were bound
+from, so a host can show or keep what was read without reading the file
+again (a document held in memory, a host's files). It came after the
+first release of `kdlith-wire/1` and follows this section's rule for a
+minor addition: a new flag, which a reader opts into
+(`KDLITH_WIRE_TEXTS`, Go's `ReadOptions.Texts`, TypeScript's
+`texts`), and which changes the bytes only of the batches that set it,
+as `FLAG_SITES` changes how a value is written. The text ends the
+document item, after the place, so a decoder that predates the flag
+and reads a document's leading fields still reads them; one that knows
+it reads the text only where the header sets the flag. A new item kind
+beside the document was the other choice; it was not taken because a
+writer may hand a batch on between two items, so a host would hold a
+document item it could not complete until the next batch, where the
+text in the item is there when the document is. The reading carries
+the text only when asked (`ReadOptions::with_document_texts`), so a
+reading without the flag copies nothing.
 
 ## Item kinds
 
 | Kind | Item              | Payload                                                                                                    |
 | ---- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| 1    | document          | source id, path, optional digest, place (`0`, or `1`, optional source name, directory)                     |
+| 1    | document          | source id, path, optional digest, place (`0`, or `1`, optional source name, directory), and under `FLAG_TEXTS` the document's text |
 | 2    | record            | record head, field block                                                                                    |
 | 3    | declaration       | record head, identity (domain, name strings), field block                                                   |
 | 4    | contribution      | node id, target reference body, value, optional layer, optional scope, origin, validation, place          |
