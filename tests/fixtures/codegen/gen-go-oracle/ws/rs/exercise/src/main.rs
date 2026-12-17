@@ -186,6 +186,20 @@ fn main() {
         lines!(stamp_proc, Item, stamp, reader, ["data.kdl"])
     });
 
+    let checks = load!(
+        checks_proc,
+        [at("processing/bind/extern/schema.kdl")],
+        &plain,
+        options().with_source(
+            "probe",
+            checks_proc::SourceTree::dir(at("codegen/gen-schema-extern/inputs/foreign"))
+        )
+    );
+    judge("extern", "processing/bind/extern", &|| {
+        let reader = checks_proc::reader(&checks).unwrap_or_else(|_| std::process::exit(1));
+        lines!(checks_proc, Item, checks, reader, ["data.kdl"])
+    });
+
     if differ > 0 {
         std::process::exit(1);
     }

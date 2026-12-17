@@ -14,9 +14,11 @@ export interface Scenario {
 	 * typed (records compared with a golden in every form), collect
 	 * (references resolved across the reading), values (absent computed
 	 * defaults answered by the host), stop (the reading stopped after its
-	 * first record), digest, core, host-error, handler-error or
+	 * first record), digest, core, host-error, handler-error,
 	 * link-escape (an import through a link out of the tree, refused
-	 * alike in every form).
+	 * alike in every form) or stale-use (a module whose extern module was
+	 * generated from another version of the used schema, refused by its
+	 * reader).
 	 */
 	case: string;
 	module?: string;
@@ -402,6 +404,8 @@ export async function runScenario(lane: Lane, name: string): Promise<void> {
 				return await handlerErrorCase(run);
 			case "link-escape":
 				return await linkEscapeCase(run);
+			case "stale-use":
+				return staleUseCase(run);
 		}
 		throw new Error(`unknown case ${JSON.stringify(run.s.case)}`);
 	} finally {
@@ -580,6 +584,25 @@ function digestCase(run: Run): void {
 		throw new Error(`the ${run.s.module} reader took the ${name} schema`);
 	}
 	throw new Error("no other module to refuse");
+}
+
+/**
+ * A module generated against one version of a used schema, whose extern
+ * module was generated from another, opens its schema, and its reader
+ * refuses it, naming the use.
+ */
+function staleUseCase(run: Run): void {
+	const module = run.module();
+	const schema = module.open(run.core("sync"));
+	try {
+		module.reader(schema);
+	} catch (error) {
+		run.expectError(error);
+		return;
+	} finally {
+		schema.close();
+	}
+	throw new Error(`the ${run.s.module} reader took its schema`);
 }
 
 /** A module of kdlith-abi/2: memory and kdlith_abi_version, which answers 2. */

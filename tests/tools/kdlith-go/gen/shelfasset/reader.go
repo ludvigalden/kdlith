@@ -80,3 +80,27 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadSpec reads v as the type Spec: for a package generated
+// from a schema that uses this one.
+func ReadSpec(v kdlith.Value) Spec {
+	return readSpec(v)
+}
+
+// ReadFolder reads v as the type Folder: for a package generated
+// from a schema that uses this one.
+func ReadFolder(v kdlith.Value) Folder {
+	return readFolder(v)
+}
+
+// ReadDoc reads v as the type Doc: for a package generated
+// from a schema that uses this one.
+func ReadDoc(v kdlith.Value) Doc {
+	return readDoc(v)
+}
+
+// ReadTree reads v as the type Tree: for a package generated
+// from a schema that uses this one.
+func ReadTree(v kdlith.Value) Tree {
+	return readTree(v)
+}

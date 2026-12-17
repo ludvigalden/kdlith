@@ -1,0 +1,4 @@
+check home viewport=mobile {
+    size 390 844
+}
+check docs viewport=desktop

@@ -1,0 +1,30 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang go reuses a used schema's types from the used schema's own Go package, which --extern names by its import path: the package embeds the used schema's text as $probe/probe.kdl beside its own, spells probe.Viewport and probe.Size as the extern package's types, reads them with its exported ReadViewport and ReadSize, and its reader checks the extern package's SchemaDigest (and that package's own uses) before it reads; every declared type's reader is exported as Read<T> for a package that uses this schema in turn",
+  "args": [
+    "gen",
+    "schema",
+    "{fx-suite}/processing/bind/extern/schema.kdl",
+    "--source",
+    "probe={fx-suite}/codegen/gen-schema-extern/inputs/foreign",
+    "--lang",
+    "go",
+    "--go-package",
+    "checks",
+    "--extern",
+    "probe=example.com/probe",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "ok: generated schema package checks at out (4 owned files)\n"
+    ],
+    "files": {
+      "out/schema.go": "golden/schema.go.golden",
+      "out/reader.go": "golden/reader.go.golden",
+      "out/types.go": "golden/types.go.golden"
+    }
+  }
+}

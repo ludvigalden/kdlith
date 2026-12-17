@@ -10,11 +10,11 @@ const groupFields = ["name"];
 
 const noteFields = ["text"];
 
-function readLocale(d: k.Decoder): Locale {
+export function readLocale(d: k.Decoder): Locale {
 	return d.string();
 }
 
-function readEntry(d: k.Decoder): Entry {
+export function readEntry(d: k.Decoder): Entry {
 	const f = d.fields(entryFields);
 	const out = fieldsEntry(f);
 	f.end();
@@ -30,7 +30,7 @@ function fieldsEntry(f: k.Fields): Entry {
 	};
 }
 
-function readGroup(d: k.Decoder): Group {
+export function readGroup(d: k.Decoder): Group {
 	const f = d.fields(groupFields);
 	const out = fieldsGroup(f);
 	f.end();
@@ -44,11 +44,11 @@ function fieldsGroup(f: k.Fields): Group {
 	};
 }
 
-function readGroupName(d: k.Decoder): GroupName {
+export function readGroupName(d: k.Decoder): GroupName {
 	return d.string();
 }
 
-function readGroupRef(d: k.Decoder): GroupRef {
+export function readGroupRef(d: k.Decoder): GroupRef {
 	return d.ref("Group");
 }
 

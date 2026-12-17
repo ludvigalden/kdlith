@@ -8,15 +8,15 @@ const docFields = ["spec"];
 
 const treeFields = ["folder"];
 
-function readSpec(d: k.Decoder): Spec {
+export function readSpec(d: k.Decoder): Spec {
 	return d.asset();
 }
 
-function readFolder(d: k.Decoder): Folder {
+export function readFolder(d: k.Decoder): Folder {
 	return d.asset();
 }
 
-function readDoc(d: k.Decoder): Doc {
+export function readDoc(d: k.Decoder): Doc {
 	const f = d.fields(docFields);
 	const out = fieldsDoc(f);
 	f.end();
@@ -30,7 +30,7 @@ function fieldsDoc(f: k.Fields): Doc {
 	};
 }
 
-function readTree(d: k.Decoder): Tree {
+export function readTree(d: k.Decoder): Tree {
 	const f = d.fields(treeFields);
 	const out = fieldsTree(f);
 	f.end();

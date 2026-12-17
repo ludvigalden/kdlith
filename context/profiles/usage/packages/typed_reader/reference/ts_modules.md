@@ -28,10 +28,28 @@ embedded as `$NAME/PATH`) and `--handler`. Two flags shape the module:
   mismatch) or as `bigint` (exact over the whole 64-bit range).
 
 The crate flags (`--crate`, `--backend`, `--kdlith-*`,
-`--crate-version`, `--record-digest`, `--extern`, `--extern-path`) and
+`--crate-version`, `--record-digest`, `--extern-path`) and
 `--go-package` are usage errors with `--lang ts`, and so are the two
-`--ts-` flags without it. The meta-schema and a schema with a `use`
-are refused.
+`--ts-` flags without it. The meta-schema is refused.
+
+A schema whose types reuse a used schema's (`"probe.Viewport"`) takes
+`--extern NAMESPACE=SPEC`, the module specifier of the TypeScript
+module generated from the used schema, written verbatim into the
+imports; without one it is `KDLITH-GEN012`. Generate the used schema's
+module first:
+
+```sh
+kdlith gen schema --lang ts --out src/probe schema/probe.kdl
+kdlith gen schema --lang ts --out src/shelf \
+  --source probe=schema/probe --extern probe=../probe/index.ts schema/shelf.kdl
+```
+
+The module embeds the used schema's text with its own, uses the extern
+module's types and reads them with its exported `readViewport` (every
+module exports `read<T>` for each declared type). Its `newReader`
+calls `checkUses()`, which throws for an extern module generated from
+another version of the used schema. Only direct uses need an
+`--extern`. A use no type names (a raw node's `schema`) is refused.
 
 The files import each other with `.ts` extensions, so Node runs them
 as they are (type stripping, Node 22.18 and later) and `tsc` checks

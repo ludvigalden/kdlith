@@ -231,6 +231,46 @@ pub(crate) struct Plan {
     pub backend: Backend,
     /// The schema a shared crate embeds; `None` for the static backend.
     pub embedded: Option<Embedded>,
+    /// The packages a Go package or TypeScript module reuses used
+    /// schemas' types from, one per typed use, in declaration order;
+    /// empty for a Rust crate.
+    pub packages: Vec<ForeignPackage>,
+}
+
+/// A typed use of a Go package or TypeScript module: the package or
+/// module generated from the used schema, which `--extern` names by its
+/// import path or module specifier, and whose types and readers the
+/// generated one reuses.
+#[derive(Clone, Debug)]
+pub(crate) struct ForeignPackage {
+    /// The `as=` namespace of the use.
+    pub namespace: String,
+    /// The import path or module specifier, as `--extern` spelled it.
+    pub import: String,
+    /// The digest of the used schema's wire tables: the extern package
+    /// was generated from the used schema as it resolves now when its own
+    /// schema digest is this one.
+    pub digest: u64,
+    /// Whether the used schema has typed uses of its own: its package
+    /// then checks its own extern packages, and exports that check.
+    pub checks_uses: bool,
+    /// The used schema's types the schema reuses, by their own names, in
+    /// name order.
+    pub types: Vec<String>,
+    /// The used schema, whose declarations say how a reused type reads.
+    pub definition: std::sync::Arc<Definition>,
+}
+
+impl ForeignPackage {
+    /// The used schema's declaration of the type `name`.
+    pub(crate) fn declared(&self, name: &str) -> Option<&kdlith_engine::TypeDecl> {
+        let names = &self.definition.names;
+        self.definition
+            .types
+            .iter()
+            .map(|(_, decl)| decl)
+            .find(|decl| names.resolve(decl.name) == name)
+    }
 }
 
 /// The schema a shared crate embeds: its documents' texts, named
@@ -252,9 +292,11 @@ pub(crate) struct Embedded {
 }
 
 /// What a shared crate embeds of `definition`, or why it cannot: the
-/// meta-schema and a used schema have no embedding this version defines,
-/// and an entry document must be found among the definition's documents.
-fn embedded(definition: &Definition, settings: &Settings) -> Result<Embedded, Error> {
+/// meta-schema has no embedding, a used schema is embedded only where
+/// `uses` asks for it (a Go package or a TypeScript module; a shared
+/// Rust crate embeds none), and an entry document must be found among
+/// the definition's documents.
+fn embedded(definition: &Definition, settings: &Settings, uses: bool) -> Result<Embedded, Error> {
     let refuse = |reason: String| {
         Err(Error::UnsupportedBackend {
             backend: Backend::Shared.name(),
@@ -264,17 +306,64 @@ fn embedded(definition: &Definition, settings: &Settings) -> Result<Embedded, Er
     if definition.kind == DefinitionKind::MetaSchema {
         return refuse("the meta-schema generates only for the static backend".to_owned());
     }
-    if let Some(used) = definition.uses.first() {
+    if !uses && let Some(used) = definition.uses.first() {
         return refuse(format!(
             "the schema uses {}, and a shared crate embeds no used schema",
             used.path
         ));
     }
-    let paths: Vec<String> = definition
+    let mut paths: Vec<String> = definition
         .documents
         .iter()
         .map(|path| crate::render::normalize_path(path))
         .collect();
+    let mut texts: Vec<String> = definition.texts.clone();
+    // Each used schema the definition compiles against, at any depth, is
+    // embedded by the names its documents have in their named source
+    // (`$NAME/PATH`): the core holds them there, and resolves the use as
+    // the engine did.
+    if uses {
+        // An untyped use resolves only when a load asks for every use, so
+        // its schema was not read and cannot be embedded.
+        if let Some(unresolved) = unresolved_use(definition, 0) {
+            return refuse(format!(
+                "the schema uses {unresolved}, which no type of the schema names, so it was \
+                 not resolved and a shared crate embeds no used schema it did not resolve"
+            ));
+        }
+        let mut used = Vec::new();
+        resolved_uses(definition, 0, &mut used);
+        for resolved in used {
+            for (path, text) in resolved
+                .definition
+                .documents
+                .iter()
+                .zip(&resolved.definition.texts)
+            {
+                // A used schema is read from a named source, so the
+                // engine shows each of its documents as `$NAME/PATH`.
+                let name = crate::render::normalize_path(path);
+                if !name.starts_with('$') {
+                    return refuse(format!(
+                        "the used schema {} has the document {path}, which no named source holds",
+                        resolved.entry.shown()
+                    ));
+                }
+                match paths.iter().position(|known| *known == name) {
+                    Some(at) if texts[at] != *text => {
+                        return refuse(format!(
+                            "the document {name} is read with two different texts"
+                        ));
+                    }
+                    Some(_) => {}
+                    None => {
+                        paths.push(name);
+                        texts.push(text.clone());
+                    }
+                }
+            }
+        }
+    }
     if paths.is_empty() {
         return refuse("the schema has no documents".to_owned());
     }
@@ -329,7 +418,7 @@ fn embedded(definition: &Definition, settings: &Settings) -> Result<Embedded, Er
         };
         entries.push(names[found + 1].clone());
     }
-    let mut named = names.into_iter().zip(definition.texts.iter().cloned());
+    let mut named = names.into_iter().zip(texts);
     let Some(main) = named.next() else {
         return refuse("the schema has no documents".to_owned());
     };
@@ -564,7 +653,7 @@ pub(crate) fn resolve(
     }
     let embedded = match settings.backend {
         Backend::Static => None,
-        Backend::Shared => Some(embedded(definition, settings)?),
+        Backend::Shared => Some(embedded(definition, settings, false)?),
     };
     Ok(Plan {
         warnings,
@@ -574,7 +663,94 @@ pub(crate) fn resolve(
         definition_digest: definition.digest(),
         backend: settings.backend,
         embedded,
+        packages: Vec::new(),
     })
+}
+
+/// Resolve what `settings` name for a Go package or a TypeScript module:
+/// every typed use needs an `--extern NAMESPACE=IMPORT` naming the
+/// package or module generated from the used schema, whose types and
+/// readers the generated one reuses; the used schemas' texts, at any
+/// depth, are embedded with the schema's own, so the core compiles the
+/// schema as the engine did. The extern package is checked when the
+/// schema is opened, by the schema digest it exports.
+pub(crate) fn resolve_packages(
+    definition: &Definition,
+    settings: &Settings,
+) -> Result<Plan, Error> {
+    let mut packages = Vec::new();
+    for decl in definition.uses.iter().filter(|decl| decl.typed) {
+        let namespace = definition.names.resolve(decl.namespace);
+        let Some(spec) = settings.externs.iter().find(|e| e.namespace == namespace) else {
+            return Err(rejected(typed_use(definition, decl)));
+        };
+        let resolved = decl
+            .resolved
+            .as_ref()
+            .ok_or_else(|| rejected(typed_use(definition, decl)))?;
+        let used = &resolved.definition;
+        packages.push(ForeignPackage {
+            namespace: namespace.to_owned(),
+            import: spec.crate_name.clone(),
+            digest: kdlith_engine::wire::WireSchema::new(used.as_ref()).digest(),
+            checks_uses: used.uses.iter().any(|decl| decl.typed),
+            types: resolved
+                .reused()
+                .map(|sym| definition.names.resolve(sym).to_owned())
+                .collect(),
+            definition: used.clone(),
+        });
+    }
+    let warnings = settings
+        .externs
+        .iter()
+        .filter(|spec| !packages.iter().any(|p| p.namespace == spec.namespace))
+        .map(|spec| {
+            format!(
+                "--extern {}={} names a namespace no typed use of the schema declares",
+                spec.namespace, spec.crate_name
+            )
+        })
+        .collect();
+    Ok(Plan {
+        warnings,
+        crate_version: None,
+        record_digest: false,
+        externs: Vec::new(),
+        definition_digest: definition.digest(),
+        backend: Backend::Shared,
+        embedded: Some(embedded(definition, settings, true)?),
+        packages,
+    })
+}
+
+/// The path of the first use of `definition`, or of a definition it
+/// resolves to, that did not resolve.
+fn unresolved_use(definition: &Definition, depth: usize) -> Option<String> {
+    if depth >= MAX_USE_DEPTH {
+        return None;
+    }
+    definition
+        .uses
+        .iter()
+        .find_map(|decl| match &decl.resolved {
+            None => Some(decl.path.clone()),
+            Some(resolved) => unresolved_use(&resolved.definition, depth + 1),
+        })
+}
+
+/// Every resolved use of `definition`, and of the definitions they
+/// resolve to, each before its own.
+fn resolved_uses<'d>(definition: &'d Definition, depth: usize, out: &mut Vec<&'d ResolvedUse>) {
+    if depth >= MAX_USE_DEPTH {
+        return;
+    }
+    for decl in &definition.uses {
+        if let Some(resolved) = &decl.resolved {
+            out.push(resolved);
+            resolved_uses(&resolved.definition, depth + 1, out);
+        }
+    }
 }
 
 pub(crate) fn rejected(record: DiagnosticRecord) -> Error {

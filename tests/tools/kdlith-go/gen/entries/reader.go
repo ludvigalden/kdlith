@@ -73,3 +73,15 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[ItemKind], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadItem reads v as the type Item: for a package generated
+// from a schema that uses this one.
+func ReadItem(v kdlith.Value) Item {
+	return readItem(v)
+}
+
+// ReadNote reads v as the type Note: for a package generated
+// from a schema that uses this one.
+func ReadNote(v kdlith.Value) Note {
+	return readNote(v)
+}

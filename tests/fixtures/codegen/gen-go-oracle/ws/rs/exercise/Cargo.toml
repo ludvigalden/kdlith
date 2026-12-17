@@ -7,6 +7,7 @@ rust-version = "1.85"
 [dependencies]
 asset-proc = { path = "../asset-proc" }
 bind-proc = { path = "../bind-proc" }
+checks-proc = { path = "../checks-proc" }
 constructs-proc = { path = "../constructs-proc" }
 entries-proc = { path = "../entries-proc" }
 expressions-proc = { path = "../expressions-proc" }

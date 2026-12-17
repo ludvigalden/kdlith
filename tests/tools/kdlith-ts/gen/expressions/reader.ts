@@ -16,15 +16,15 @@ const keyedFields = ["name", "values", "plain"];
 
 const tallyFields = ["n", "v"];
 
-function readName(d: k.Decoder): Name {
+export function readName(d: k.Decoder): Name {
 	return d.string();
 }
 
-function readDay(d: k.Decoder): Day {
+export function readDay(d: k.Decoder): Day {
 	return d.string();
 }
 
-function readNote(d: k.Decoder): Note {
+export function readNote(d: k.Decoder): Note {
 	const f = d.fields(noteFields);
 	const out = fieldsNote(f);
 	f.end();
@@ -38,11 +38,11 @@ function fieldsNote(f: k.Fields): Note {
 	};
 }
 
-function readNotes(d: k.Decoder): Notes {
+export function readNotes(d: k.Decoder): Notes {
 	return shape1(d);
 }
 
-function readAttr(d: k.Decoder): Attr {
+export function readAttr(d: k.Decoder): Attr {
 	const f = d.fields(attrFields);
 	const out = fieldsAttr(f);
 	f.end();
@@ -56,7 +56,7 @@ function fieldsAttr(f: k.Fields): Attr {
 	};
 }
 
-function readEv(d: k.Decoder): Ev {
+export function readEv(d: k.Decoder): Ev {
 	const f = d.fields(evFields);
 	const out = fieldsEv(f);
 	f.end();
@@ -70,7 +70,7 @@ function fieldsEv(f: k.Fields): Ev {
 	};
 }
 
-function readRec(d: k.Decoder): Rec {
+export function readRec(d: k.Decoder): Rec {
 	const f = d.fields(recFields);
 	const out = fieldsRec(f);
 	f.end();
@@ -90,7 +90,7 @@ function fieldsRec(f: k.Fields): Rec {
 	};
 }
 
-function readKeyed(d: k.Decoder): Keyed {
+export function readKeyed(d: k.Decoder): Keyed {
 	const f = d.fields(keyedFields);
 	const out = fieldsKeyed(f);
 	f.end();
@@ -106,7 +106,7 @@ function fieldsKeyed(f: k.Fields): Keyed {
 	};
 }
 
-function readAttrRef(d: k.Decoder): AttrRef {
+export function readAttrRef(d: k.Decoder): AttrRef {
 	return d.ref("attrs");
 }
 

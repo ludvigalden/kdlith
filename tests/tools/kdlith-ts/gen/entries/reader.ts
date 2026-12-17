@@ -8,7 +8,7 @@ const itemFields = ["name"];
 
 const noteFields = ["text"];
 
-function readItem(d: k.Decoder): Item {
+export function readItem(d: k.Decoder): Item {
 	const f = d.fields(itemFields);
 	const out = fieldsItem(f);
 	f.end();
@@ -22,7 +22,7 @@ function fieldsItem(f: k.Fields): Item {
 	};
 }
 
-function readNote(d: k.Decoder): Note {
+export function readNote(d: k.Decoder): Note {
 	const f = d.fields(noteFields);
 	const out = fieldsNote(f);
 	f.end();

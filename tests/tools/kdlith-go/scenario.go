@@ -22,8 +22,10 @@ type scenario struct {
 	// and the stack moves around every call into the core), collect
 	// (references resolved across the reading), values (absent computed
 	// defaults answered by the host), digest, core, host-error,
-	// handler-error or link-escape (an import through a link out of the
-	// tree, refused alike in every form).
+	// handler-error, link-escape (an import through a link out of the
+	// tree, refused alike in every form) or stale-use (a package whose
+	// extern package was generated from another version of the used
+	// schema, refused by its reader).
 	Case    string `json:"case"`
 	Package string `json:"package"`
 	// Dir is the directory, under the suite, the entries are named from
@@ -223,6 +225,8 @@ func (r *run) dispatch() error {
 		return r.handlerErrorCase()
 	case "link-escape":
 		return r.linkEscapeCase()
+	case "stale-use":
+		return r.staleUseCase()
 	}
 	return fmt.Errorf("unknown case %q", r.Case)
 }

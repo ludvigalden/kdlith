@@ -1298,9 +1298,9 @@ pub const CODES: &[CodeDefinition] = &[
         label: "typed-use-without-extern",
         severity: Severity::Error,
         exit_class: 1,
-        trigger: "gen schema reads a definition with a typed use (a type expression names a used schema's type) and no extern crate is named for its namespace; the generated crate cannot carry a foreign type until it links the used schema's own crate, which --extern names",
+        trigger: "gen schema reads a definition with a typed use (a type expression names a used schema's type) and no extern crate is named for its namespace; the generated crate cannot carry a foreign type until it links the used schema's own crate, which --extern names (under --lang go or ts, the used schema's own Go package or TypeScript module)",
         message_template: "schema <schema> reuses the type <qualified> of used schema <used>, and no extern crate is named for namespace <namespace>",
-        correction: "Name the used schema's generated crate for the namespace with --extern NAMESPACE=CRATE, or embed the foreign document as a raw node instead of a typed field",
+        correction: "Name the used schema's generated crate for the namespace with --extern NAMESPACE=CRATE (under --lang go or ts, its Go package's import path or its TypeScript module's specifier), or embed the foreign document as a raw node instead of a typed field",
         retired: false,
     },
     CodeDefinition {

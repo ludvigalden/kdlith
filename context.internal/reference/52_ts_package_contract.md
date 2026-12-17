@@ -125,9 +125,12 @@ kdlith; DO NOT EDIT.`:
 
 - `types.ts`: the schema's types and the `Item` union.
 - `reader.ts`: a field-name array and a direct decoder per type, the
-  processor, and `newReader(schema)`.
+  processor, and `newReader(schema)`; each declared type's and
+  reference type's decoder, `read<T>(d)`, is exported, for a module
+  generated from a schema that uses this one.
 - `schema.ts`: the embedded texts, `SCHEMA_DIGEST` (a `bigint`),
-  `schemaSource()` and `openSchema(core)`.
+  `schemaSource()` and `openSchema(core)`, and `checkUses()` where the
+  schema reuses a used schema's types.
 - `index.ts`: re-exports the three.
 - `kdlith-manifest`: the owned paths and the provenance, with `#@ module
   NAME` and `#@ language ts` in place of the crate and packaging lines.
@@ -140,15 +143,38 @@ another specifier (a path to `pkg/es/core/src/index.ts` in a checkout,
 as the lane's modules do). Imports between the generated files end in
 `.ts`, as Node's type stripping and `allowImportingTsExtensions` need.
 
-`--lang ts` takes `--ts-runtime`, `--ts-integers`, `--out`, the
-reading flags (`--root`, `--source`, `--handler`) and the modes. Every
-flag that shapes a Rust crate (`--crate`, `--backend`, `--kdlith-path`,
-`--kdlith-version`, `--kdlith-workspace`, `--crate-version`,
-`--record-digest`, `--extern`, `--extern-path`) and `--go-package` is a
-usage error under it, and so are `--ts-runtime` and `--ts-integers`
-without it. A schema with a `use` is refused (exit 1, nothing written),
-as the Go form and the shared backend refuse it. The meta-schema is
-refused as a usage error (exit 2): only Rust is generated for it.
+`--lang ts` takes `--ts-runtime`, `--ts-integers`, `--extern`,
+`--out`, the reading flags (`--root`, `--source`, `--handler`) and the
+modes. Every flag that shapes a Rust crate (`--crate`, `--backend`,
+`--kdlith-path`, `--kdlith-version`, `--kdlith-workspace`,
+`--crate-version`, `--record-digest`, `--extern-path`) and
+`--go-package` is a usage error under it, and so are `--ts-runtime`
+and `--ts-integers` without it. A schema with a use no type names is
+refused (exit 1, nothing written), as the Go form refuses it. The
+meta-schema is refused as a usage error (exit 2): only Rust is
+generated for it.
+
+### Used schemas
+
+A schema whose types reuse a used schema's is generated as the Go form
+generates it (`51_go_package_contract.md`, "Used schemas"):
+`--extern probe=SPEC` names the module specifier of the TypeScript
+module generated from the used schema, written verbatim into the
+imports (`../probe/index.ts` beside it, or a package name). A typed use
+no `--extern` names is `KDLITH-GEN012`.
+
+- The used schemas' texts, at any depth, are embedded by their
+  `$NAME/PATH` names, so the core resolves the use from them.
+- `probe.Viewport` is the extern module's type, imported with `import
+  type * as probe` in `types.ts` and `import * as probe` in `reader.ts`,
+  and reads with its exported `readViewport`.
+- `checkUses()` compares the extern module's `SCHEMA_DIGEST` with the
+  digest of the used schema's wire tables as this module compiles it,
+  and calls the extern module's own `checkUses()` where it has one;
+  `newReader` calls it after the digest check, so a module whose extern
+  module was generated from another version of the used schema throws
+  (`kdlith: use probe: the module … was generated from a schema of
+  digest …`).
 
 ### Names
 
@@ -160,7 +186,8 @@ An enum's member constants are Pascal case, from the same word split
 as the Rust translation (`render.rs::enum_variant`). The module-level
 names a type would collide with (`SCHEMA_DIGEST`, `Map`, `Array`) are
 reserved, and a type spelling one fails closed. The item union is
-`Item`, else `ItemKind` when a type is named `Item`. Decoders and field tables are unexported.
+`Item`, else `ItemKind` when a type is named `Item`. Field tables, and
+the decoders of node-local types and inline unions, are unexported.
 
 ### Types
 
@@ -182,6 +209,7 @@ reserved, and a type spelling one fails closed. The item union is
 | `ordered-map<K, V>`                      | `Map<K, V>`, in the order written                                                                           |
 | `nullable<T>`                            | `T \| null`                                                                                                 |
 | `optional<T>`                            | an optional property, `key?: T \| undefined`                                                                |
+| a used schema's type `ns.T`              | the extern module's `T`, read with its `readT`                                                              |
 
 `Item` is the union `{ typeName: "Book"; value: Book } | …` of every
 type an item node reads, named by the type, or by the node for a node
@@ -241,8 +269,11 @@ The fixture suite is the test (`tests/fixtures/README.md`):
   (`gen-ts-schema`; `gen-ts-bigint` with `--ts-integers bigint` and a
   `--ts-runtime` path), `--dry-run`, `--check` drift, the
   unowned-overwrite refusal, and the refusals of flags, the
-  meta-schema and a `use`. `codegen/gen-ts-lane-current` requires each
-  module under `tests/tools/kdlith-ts/gen` to be current.
+  meta-schema and an untyped `use`; `gen-ts-extern` a module reusing a
+  used schema's types through `--extern`, and `gen-ts-extern-missing`
+  its refusal without one (`KDLITH-GEN012`).
+  `codegen/gen-ts-lane-current` requires each module under
+  `tests/tools/kdlith-ts/gen` to be current.
 - The TypeScript lane (`relmap run kdlith.ts --with wasi`,
   `tests/tools/kdlith-ts`) runs under the Node relmap provisions,
   against the `kdlith-core.wasm` the `core-wasm` action builds, over
@@ -258,7 +289,10 @@ The fixture suite is the test (`tests/fixtures/README.md`):
   absent file, another ABI version, a host's error, a handler's
   error, an import through a link out of the tree, which `node:fs`
   answers at once and as promises and the core refuses with
-  `KDLITH-LOC002`).
+  `KDLITH-LOC002`, and an extern module generated from another version
+  of the used schema, `stale-use`). The `extern` scenario reads a
+  schema reusing a used schema's types through that schema's own
+  module.
 - The goldens are the Go lane's, which `codegen/gen-go-oracle` (heavy)
   holds to each schema's static Rust crate, so the TypeScript, Go and
   Rust readings agree through them.
@@ -333,7 +367,8 @@ every answer a promise, JSPI read in 268 ms and replay in 264 ms.
 
 - CONTRIBUTIONS requests (a host resolver settling contributions) are
   not answered, and a contribution's value is not typed.
-- A schema with a `use` is refused: the used schemas' documents are not
-  embedded.
+- A use no type names is refused: it is not resolved when the schema
+  compiles, so there is no text to embed. A reused codec type is
+  refused.
 - The package is not published.
 - `kdlith_step` is not offered from WebAssembly (above).

@@ -104,8 +104,8 @@ fn lang_flags(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<(), Stri
     }
     let (name, takes) = match lang {
         crate::LangArg::Rust => return Ok(()),
-        crate::LangArg::Go => ("go", "--go-package and --out"),
-        crate::LangArg::Ts => ("ts", "--ts-runtime, --ts-integers and --out"),
+        crate::LangArg::Go => ("go", "--go-package, --extern and --out"),
+        crate::LangArg::Ts => ("ts", "--ts-runtime, --ts-integers, --extern and --out"),
     };
     if target == GenTarget::MetaSchema {
         return Err(format!(
@@ -125,7 +125,6 @@ fn lang_flags(args: &crate::GenSchemaArgs, target: GenTarget) -> Result<(), Stri
         ("--kdlith-workspace", form.kdlith_workspace),
         ("--crate-version", form.crate_version.is_some()),
         ("--record-digest", form.record_digest),
-        ("--extern", !args.externs.is_empty()),
         ("--extern-path", !args.extern_paths.is_empty()),
         ("--backend", args.backend.is_some()),
     ];

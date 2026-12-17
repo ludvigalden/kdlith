@@ -1,0 +1,10 @@
+{
+  "description": "A schema reusing a used schema's enum and object types in typed fields, read through its generated Go package, which embeds the used schema's text and reads the reused types with the used schema's own package (generated with --extern): each record as the Rust static reader reads it, in every form",
+  "case": "typed",
+  "package": "host",
+  "dir": "processing/bind/extern",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/extern/typed.golden"
+}

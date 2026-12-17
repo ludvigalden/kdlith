@@ -361,7 +361,10 @@ host's file error (`host-error`) and a handler's (`handler-error`), and
 an import through a link out of the tree (`link-escape`, planted in a
 scratch copy as the ABI lane's is), refused with `KDLITH-LOC002` alike
 from the core's own files, the operating system's through the host and
-an `fs.FS`.
+an `fs.FS`, and an extern package generated from another version of the
+used schema (`stale-use`). `extern` reads a schema reusing a used
+schema's types (`processing/bind/extern`) through the used schema's own
+package.
 A `gc` case reads a typed scenario's entries a few hundred times, each
 round from a fresh goroutine driven deeper into its stack, while the
 collector runs without pause and each host request is served after a
@@ -390,7 +393,8 @@ cases load it from `KDLITH_CORE_WASM` (`env`), from a streamed
 an absent file (`absent`) and a module of another ABI version (`abi`, a
 stub the lane holds as bytes); `link-escape` reads an import through a
 planted link out of the tree through `node:fs`, at once and as promises,
-refused with `KDLITH-LOC002` in every form. `KDLITH_TS_BLESS=1` rewrites the goldens.
+refused with `KDLITH-LOC002` in every form; `extern` and `stale-use` are
+the Go lane's, through generated modules. `KDLITH_TS_BLESS=1` rewrites the goldens.
 The lane is `relmap run kdlith.ts --with wasi`.
 
 `processing/sources/` holds the sources-manifest scenarios over the shared

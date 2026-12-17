@@ -21,8 +21,31 @@ exit 1) and the refusal to overwrite a file the manifest does not own
 `--source NAME=DIR` (a document read from a named source is embedded
 as `$NAME/PATH`) and `--handler`. The crate flags (`--crate`,
 `--backend`, `--kdlith-*`, `--crate-version`, `--record-digest`,
-`--extern`, `--extern-path`) are usage errors with `--lang go`. The
-meta-schema and a schema with a `use` are refused.
+`--extern-path`) are usage errors with `--lang go`. The meta-schema is
+refused.
+
+A schema whose types reuse a used schema's (`"probe.Viewport"`) takes
+`--extern NAMESPACE=IMPORT`, the import path of the Go package
+generated from the used schema; without one it is `KDLITH-GEN012`.
+Generate the used schema's package first:
+
+```sh
+kdlith gen schema --lang go --go-package probe --out internal/probe schema/probe.kdl
+kdlith gen schema --lang go --go-package shelf --out internal/shelf \
+  --source probe=schema/probe --extern probe=example.com/app/internal/probe schema/shelf.kdl
+```
+
+The package embeds the used schema's text with its own (no named
+source is needed at run time), uses the extern package's types
+(`probe.Viewport`) and reads them with its exported `ReadViewport`
+(every package exports `Read<T>` for each declared type). Its
+`NewReader` calls `CheckUses()`, which refuses an extern package
+generated from another version of the used schema
+(`kdlith: use probe: the package … was generated from a schema of
+digest …`): regenerate the used schema's package first, then this one.
+Only direct uses need an `--extern`. A use no type names (a raw node's
+`schema`) is refused: it is not resolved when the schema compiles, so
+there is no text to embed.
 
 The package imports the runtime module
 `github.com/ludvigalden/kdlith/pkg/go` (package `kdlith`), which

@@ -15,7 +15,7 @@
   "expect": {
     "exit": 2,
     "stderr-contains": [
-      "error[KDLITH-CLI001]: --backend applies to a Rust crate; --lang ts takes --ts-runtime, --ts-integers and --out\n"
+      "error[KDLITH-CLI001]: --backend applies to a Rust crate; --lang ts takes --ts-runtime, --ts-integers, --extern and --out\n"
     ],
     "absent": [
       "out"

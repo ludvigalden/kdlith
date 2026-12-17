@@ -27,19 +27,19 @@ const mediaVariants: k.UnionVariant[] = [
 	{ discriminator: "video", accepts: acceptMedia1 },
 ];
 
-function readLocale(d: k.Decoder): Locale {
+export function readLocale(d: k.Decoder): Locale {
 	return d.string();
 }
 
-function readCode(d: k.Decoder): Code {
+export function readCode(d: k.Decoder): Code {
 	return d.string();
 }
 
-function readKind(d: k.Decoder): Kind {
+export function readKind(d: k.Decoder): Kind {
 	return d.member(kindMembers);
 }
 
-function readItem(d: k.Decoder): Item {
+export function readItem(d: k.Decoder): Item {
 	const f = d.fields(itemFields);
 	const out = fieldsItem(f);
 	f.end();
@@ -62,7 +62,7 @@ function fieldsItem(f: k.Fields): Item {
 	};
 }
 
-function readMedia(d: k.Decoder): Media {
+export function readMedia(d: k.Decoder): Media {
 	const clean = d.clean();
 	const at = d.variant(mediaVariants);
 	let out: Media;
@@ -88,7 +88,7 @@ function acceptMedia1(d: k.Decoder): void {
 	readVideo(d);
 }
 
-function readImage(d: k.Decoder): Image {
+export function readImage(d: k.Decoder): Image {
 	const f = d.fields(imageFields);
 	const out = fieldsImage(f);
 	f.end();
@@ -102,7 +102,7 @@ function fieldsImage(f: k.Fields): Image {
 	};
 }
 
-function readVideo(d: k.Decoder): Video {
+export function readVideo(d: k.Decoder): Video {
 	const f = d.fields(videoFields);
 	const out = fieldsVideo(f);
 	f.end();
@@ -117,7 +117,7 @@ function fieldsVideo(f: k.Fields): Video {
 	};
 }
 
-function readGroup(d: k.Decoder): Group {
+export function readGroup(d: k.Decoder): Group {
 	const f = d.fields(groupFields);
 	const out = fieldsGroup(f);
 	f.end();
@@ -132,7 +132,7 @@ function fieldsGroup(f: k.Fields): Group {
 	};
 }
 
-function readLabel(d: k.Decoder): Label {
+export function readLabel(d: k.Decoder): Label {
 	const f = d.fields(labelFields);
 	const out = fieldsLabel(f);
 	f.end();
@@ -146,7 +146,7 @@ function fieldsLabel(f: k.Fields): Label {
 	};
 }
 
-function readSection(d: k.Decoder): Section {
+export function readSection(d: k.Decoder): Section {
 	const f = d.fields(sectionFields);
 	const out = fieldsSection(f);
 	f.end();
@@ -160,7 +160,7 @@ function fieldsSection(f: k.Fields): Section {
 	};
 }
 
-function readSetting(d: k.Decoder): Setting {
+export function readSetting(d: k.Decoder): Setting {
 	const f = d.fields(settingFields);
 	const out = fieldsSetting(f);
 	f.end();

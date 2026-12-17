@@ -6,11 +6,11 @@ import { SCHEMA_DIGEST } from "./schema.ts";
 
 const stampFields = ["at"];
 
-function readLocale(d: k.Decoder): Locale {
+export function readLocale(d: k.Decoder): Locale {
 	return d.string();
 }
 
-function readStamp(d: k.Decoder): Stamp {
+export function readStamp(d: k.Decoder): Stamp {
 	const f = d.fields(stampFields);
 	const out = fieldsStamp(f);
 	f.end();

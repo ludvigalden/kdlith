@@ -295,3 +295,57 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadName reads v as the type Name: for a package generated
+// from a schema that uses this one.
+func ReadName(v kdlith.Value) Name {
+	return readName(v)
+}
+
+// ReadDay reads v as the type Day: for a package generated
+// from a schema that uses this one.
+func ReadDay(v kdlith.Value) Day {
+	return readDay(v)
+}
+
+// ReadNote reads v as the type Note: for a package generated
+// from a schema that uses this one.
+func ReadNote(v kdlith.Value) Note {
+	return readNote(v)
+}
+
+// ReadNotes reads v as the type Notes: for a package generated
+// from a schema that uses this one.
+func ReadNotes(v kdlith.Value) Notes {
+	return readNotes(v)
+}
+
+// ReadAttr reads v as the type Attr: for a package generated
+// from a schema that uses this one.
+func ReadAttr(v kdlith.Value) Attr {
+	return readAttr(v)
+}
+
+// ReadEv reads v as the type Ev: for a package generated
+// from a schema that uses this one.
+func ReadEv(v kdlith.Value) Ev {
+	return readEv(v)
+}
+
+// ReadRec reads v as the type Rec: for a package generated
+// from a schema that uses this one.
+func ReadRec(v kdlith.Value) Rec {
+	return readRec(v)
+}
+
+// ReadKeyed reads v as the type Keyed: for a package generated
+// from a schema that uses this one.
+func ReadKeyed(v kdlith.Value) Keyed {
+	return readKeyed(v)
+}
+
+// ReadAttrRef reads v as the type AttrRef: for a package generated
+// from a schema that uses this one.
+func ReadAttrRef(v kdlith.Value) AttrRef {
+	return readAttrRef(v)
+}
