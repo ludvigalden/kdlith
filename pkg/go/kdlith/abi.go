@@ -76,6 +76,16 @@ type cReadOptions struct {
 	sourcesLen  uintptr
 }
 
+// cSourceOptions is kdlith_source_options.
+type cSourceOptions struct {
+	abi    uint32
+	size   uint32
+	name   cStr
+	text   cStr
+	source cStr
+	dir    cStr
+}
+
 // The sizes and offsets kdlith.h gives these structures on LP64; a
 // layout that drifted from them fails to compile.
 const (
@@ -83,6 +93,7 @@ const (
 	sizePair          = 32
 	sizeSchemaOptions = 176
 	sizeReadOptions   = 72
+	sizeSourceOptions = 72
 )
 
 var (
@@ -94,6 +105,8 @@ var (
 	_ [unsafe.Sizeof(cSchemaOptions{}) - sizeSchemaOptions]byte
 	_ [sizeReadOptions - unsafe.Sizeof(cReadOptions{})]byte
 	_ [unsafe.Sizeof(cReadOptions{}) - sizeReadOptions]byte
+	_ [sizeSourceOptions - unsafe.Sizeof(cSourceOptions{})]byte
+	_ [unsafe.Sizeof(cSourceOptions{}) - sizeSourceOptions]byte
 	_ [80 - unsafe.Offsetof(cSchemaOptions{}.digest)]byte
 	_ [unsafe.Offsetof(cSchemaOptions{}.digest) - 80]byte
 	_ [136 - unsafe.Offsetof(cSchemaOptions{}.callbacks)]byte
@@ -154,10 +167,13 @@ type api struct {
 	readerNew       uintptr
 	readerAddPath   uintptr
 	readerAddSource uintptr
-	step            uintptr
-	answer          uintptr
-	readerFailed    uintptr
-	readerFree      uintptr
+	// readerAddSourceIn is kdlith_reader_add_source_in, 0 in a library
+	// that predates it.
+	readerAddSourceIn uintptr
+	step              uintptr
+	answer            uintptr
+	readerFailed      uintptr
+	readerFree        uintptr
 }
 
 // resolve looks every function up; a library that lacks one is no core.
@@ -188,6 +204,10 @@ func resolve(handle uintptr) (api, error) {
 			return a, &Error{Status: StatusLoad, Message: "the library exports no " + sym.name + ": " + err.Error()}
 		}
 		*sym.at = address
+	}
+	// Later minor additions, which an older library lacks.
+	if address, err := dlsym(handle, "kdlith_reader_add_source_in"); err == nil {
+		a.readerAddSourceIn = address
 	}
 	return a, nil
 }

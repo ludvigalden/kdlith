@@ -7,6 +7,12 @@ import { type Module, modules } from "./modules.ts";
 import { fs, process } from "./node.ts";
 import { judgeLinks, judgeSites } from "./oracle.ts";
 
+/** The directory of a relative `/`-separated path, empty for a bare name. */
+function dirname(path: string): string {
+	const at = path.lastIndexOf("/");
+	return at < 0 ? "" : path.slice(0, at);
+}
+
 /** A ts.json manifest: one reading, or one refusal, through a generated module. */
 export interface Scenario {
 	description: string;
@@ -41,7 +47,8 @@ export interface Scenario {
 	/**
 	 * The forms the reading takes: node (the operating system's files
 	 * through node:fs, synchronously), memory (the scenario's directory
-	 * held in memory), documents (the entries held in memory), and
+	 * held in memory), documents (the entries held in memory, each placed
+	 * as a file of its own directory), and
 	 * promise-jspi and promise-replay (the directory held in memory,
 	 * every answer of the host a promise, read in the asynchronous form
 	 * named). All five when empty.
@@ -200,7 +207,13 @@ export class Run {
 			case "documents":
 				return {
 					async: false,
-					entries: this.entries.map((entry) => ({ name: entry, text: fs.readFileSync(entry, "utf8") })),
+					// Each entry placed as a file of its own directory, so an
+					// import beside it resolves as it does from the disk.
+					entries: this.entries.map((entry) => ({
+						name: entry,
+						text: fs.readFileSync(entry, "utf8"),
+						place: { dir: dirname(entry) },
+					})),
 					options: { ...options, sources: named(false) },
 					host: { handlers: this.handlers(now), ...host },
 					core: "sync",

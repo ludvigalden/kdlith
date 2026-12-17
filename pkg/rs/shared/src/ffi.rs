@@ -93,6 +93,17 @@ pub(crate) struct KReadOptions {
     pub(crate) sources_len: usize,
 }
 
+/// `kdlith_source_options`: an entry held in memory and its place.
+#[repr(C)]
+pub(crate) struct KSourceOptions {
+    pub(crate) abi: u32,
+    pub(crate) size: u32,
+    pub(crate) name: KStr,
+    pub(crate) text: KStr,
+    pub(crate) source: KStr,
+    pub(crate) dir: KStr,
+}
+
 /// `kdlith_schema` and `kdlith_reader`, opaque.
 #[repr(C)]
 pub(crate) struct KSchema {
@@ -123,6 +134,9 @@ pub(crate) struct Api {
     pub(crate) reader_add_path: unsafe extern "C" fn(*mut KReader, *const c_char, usize) -> i32,
     pub(crate) reader_add_source:
         unsafe extern "C" fn(*mut KReader, *const c_char, usize, *const c_char, usize) -> i32,
+    /// `kdlith_reader_add_source_in`, which a library before it lacks.
+    pub(crate) reader_add_source_in:
+        Option<unsafe extern "C" fn(*mut KReader, *const KSourceOptions) -> i32>,
     pub(crate) read:
         unsafe extern "C" fn(*mut KReader, *const KCallbacks, BatchFn, *mut c_void) -> i32,
     pub(crate) step: unsafe extern "C" fn(*mut KReader, *mut *const u8, *mut usize) -> i32,
@@ -133,13 +147,19 @@ pub(crate) struct Api {
 }
 
 macro_rules! resolve {
-    ($library:expr, $($field:ident = $name:literal),* $(,)?) => {
+    ($library:expr, optional { $($optional:ident = $optional_name:literal),* $(,)? },
+     $($field:ident = $name:literal),* $(,)?) => {
         Api {
             $($field: {
                 let address = $library.symbol($name)?;
                 // SAFETY: the library exports `$name` with the signature
                 // kdlith.h declares, which the field's type spells.
                 unsafe { function(address) }
+            },)*
+            $($optional: match $library.symbol($optional_name) {
+                // SAFETY: as above, for a function a library may lack.
+                Ok(address) => Some(unsafe { function(address) }),
+                Err(_) => None,
             },)*
         }
     };
@@ -157,10 +177,14 @@ unsafe fn function<F: Copy>(address: *const c_void) -> F {
 }
 
 impl Api {
-    /// The library's functions, every one of them required.
+    /// The library's functions, every one of them required but those
+    /// a later minor addition brought.
     pub(crate) fn resolve(library: Library) -> Result<Self, String> {
         Ok(resolve!(
             library,
+            optional {
+                reader_add_source_in = "kdlith_reader_add_source_in",
+            },
             abi_version = "kdlith_abi_version",
             version = "kdlith_version",
             last_error = "kdlith_last_error",

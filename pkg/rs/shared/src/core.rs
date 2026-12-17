@@ -10,7 +10,7 @@ use kdlith_typed::wire::{Batch, Cursor, WireSchema, kind};
 
 use crate::ffi::{
     ABI_VERSION, Api, CALLBACKS_VERSION, HostFn, KAnswer, KCallbacks, KPair, KReadOptions, KReader,
-    KSchema, KSchemaOptions, KStr,
+    KSchema, KSchemaOptions, KSourceOptions, KStr,
 };
 use crate::load::{self, Found, Library};
 
@@ -623,6 +623,41 @@ impl Reader<'_> {
                 text.len(),
             )
         };
+        self.schema.core.checked(status)
+    }
+
+    /// Add an entry document held in memory, shown as `name`, as a file
+    /// of `dir` (a relative path; empty for the root) of the named
+    /// source `source`, or of the local source (the reading's root, else
+    /// the process's directory) when `source` is empty: its relative
+    /// imports resolve there. A library without
+    /// `kdlith_reader_add_source_in` refuses it
+    /// (`status::UNSUPPORTED`).
+    pub fn add_source_in(
+        &mut self,
+        name: &str,
+        text: &str,
+        source: &str,
+        dir: &str,
+    ) -> Result<(), Error> {
+        let Some(add) = self.schema.core.api.reader_add_source_in else {
+            return Err(Error::new(
+                status::UNSUPPORTED,
+                "the core places no source held in memory: it predates \
+                 kdlith_reader_add_source_in",
+            ));
+        };
+        let options = KSourceOptions {
+            abi: ABI_VERSION,
+            size: u32::try_from(size_of::<KSourceOptions>()).unwrap_or(u32::MAX),
+            name: KStr::of(name),
+            text: KStr::of(text),
+            source: KStr::of(source),
+            dir: KStr::of(dir),
+        };
+        // SAFETY: a live reader; the options and their strings live for
+        // the call.
+        let status = unsafe { add(self.handle, &options) };
         self.schema.core.checked(status)
     }
 

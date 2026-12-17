@@ -232,7 +232,9 @@ opened with `OpenSchema()` or `OpenSchemaIn(core)` (or from
 of another digest is refused (`kdlith.DigestMismatch`, `StatusDigest`),
 as the core refuses texts that compile to another, so a package never
 types batches written under a schema it was not generated from. `Read(paths, each)` and
-`ReadSources(documents, each)` give each item in stream order: a
+`ReadSources(documents, each)` (a document with a `Place` added at it
+through `kdlith_reader_add_source_in`, so its relative imports
+resolve) give each item in stream order: a
 document starting, a `Record` (a record's or declaration's role, node
 and type names, identity, span, site, parent node and document, its
 value as the package's type or a `*MismatchError`, and, under

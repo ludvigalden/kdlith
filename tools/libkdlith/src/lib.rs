@@ -27,10 +27,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use kdlith_core::engine::Source;
+use kdlith_core::engine::{NormPath, Source, SourceHome};
 
 use crate::abi::{
-    ABI_VERSION, KAnswer, KCallbacks, KReadOptions, KSchemaOptions, bytes, list, text,
+    ABI_VERSION, KAnswer, KCallbacks, KReadOptions, KSchemaOptions, KSourceOptions, bytes, list,
+    text,
 };
 use crate::error::{ERR_ABI, ERR_ARGUMENT, ERR_INTERNAL, ERR_STATE, OK, clear, fail, fail_with};
 use crate::host::{Host, HostBacking};
@@ -457,6 +458,61 @@ pub unsafe extern "C" fn kdlith_reader_add_source(
                 reader.plan.texts.push(Source::new(name, body));
                 Ok(())
             })
+        };
+        added.map_or_else(refuse, |()| OK)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kdlith_reader_add_source_in(
+    reader: *mut KReader,
+    options: *const KSourceOptions,
+) -> i32 {
+    guarded(|| {
+        if options.is_null() {
+            return fail(
+                ERR_ARGUMENT,
+                "kdlith_reader_add_source_in needs the source's options",
+            );
+        }
+        // SAFETY: the host's handle and options, valid for the call; the
+        // options' first two words say how much follows.
+        let added = unsafe {
+            let head = std::ptr::read_unaligned(options.cast::<[u32; 2]>());
+            check_abi(head[0], head[1], size_of::<KSourceOptions>(), "source options")
+                .and_then(|()| ready(reader))
+                .and_then(|reader| {
+                    let options = &*options;
+                    let name = text(options.name, "the name")?;
+                    let body = text(options.text, "the text")?;
+                    let source = text(options.source, "the source")?;
+                    let dir = text(options.dir, "the directory")?;
+                    if !reader.plan.paths.is_empty() {
+                        return Err((
+                            ERR_STATE,
+                            "the reader reads paths, not sources held in memory".to_owned(),
+                        ));
+                    }
+                    if name.is_empty() {
+                        return Err((ERR_ARGUMENT, "the name is empty".to_owned()));
+                    }
+                    let dir = NormPath::parse(dir).map_err(|error| {
+                        (
+                            ERR_ARGUMENT,
+                            format!("the directory {dir:?} is not a relative path inside its source: {error}"),
+                        )
+                    })?;
+                    let home = if source.is_empty() {
+                        SourceHome::LocalAt { dir }
+                    } else {
+                        SourceHome::Named {
+                            source: source.to_owned(),
+                            dir,
+                        }
+                    };
+                    reader.plan.texts.push(Source::new(name, body).at(home));
+                    Ok(())
+                })
         };
         added.map_or_else(refuse, |()| OK)
     })

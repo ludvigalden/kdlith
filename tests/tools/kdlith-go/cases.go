@@ -91,7 +91,9 @@ func readTyped[T any](typed *kdlith.TypedReader[T], r *run) (*outcome, error) {
 			if readErr != nil {
 				return nil, readErr
 			}
-			docs = append(docs, kdlith.Document{Name: entry, Text: string(text)})
+			// Each entry placed as a file of its own directory, so an
+			// import beside it resolves as it does from the disk.
+			docs = append(docs, kdlith.Document{Name: entry, Text: string(text), Place: &kdlith.Place{Dir: filepath.Dir(entry)}})
 		}
 		out.failed, err = typed.ReadSources(docs, each)
 	} else {

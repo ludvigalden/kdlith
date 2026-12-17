@@ -12,6 +12,20 @@ import (
 type Document struct {
 	Name string
 	Text string
+	// Place, for an entry document, places it as a file of a directory,
+	// so its relative imports resolve there; nil leaves it belonging to
+	// no source, where only its $NAME/ locations resolve. A schema's
+	// texts take no place.
+	Place *Place
+}
+
+// Place is where an entry document held in memory lies: a file of Dir
+// (a relative path; empty for the root) in the named source Source, or,
+// with Source empty, in the local source (the reading's root, else the
+// process's directory). The file need not exist.
+type Place struct {
+	Source string
+	Dir    string
 }
 
 // NamedSource is a named source: the directory a `$NAME/` location

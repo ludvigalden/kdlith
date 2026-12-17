@@ -188,6 +188,16 @@ struct Outcome {
     end: Result<bool, (i32, String)>,
 }
 
+/// How a reading's entries are added: by path, held in memory with no
+/// place (`kdlith_reader_add_source`), or held in memory placed as a
+/// file of its own directory (`kdlith_reader_add_source_in`).
+#[derive(Clone, Copy)]
+enum Held {
+    Paths,
+    Sources,
+    Placed,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Form {
     Sync,
@@ -314,16 +324,24 @@ impl Run {
         options: &ReadOptions,
         form: Form,
         host: &mut DiskHost,
-        sources: bool,
+        held: Held,
     ) -> Result<Outcome, String> {
         let mut reader = schema.reader(options).map_err(|e| e.to_string())?;
         for entry in self.list("entries") {
-            let added = if sources {
-                let text =
-                    std::fs::read_to_string(&entry).map_err(|error| format!("{entry}: {error}"))?;
-                reader.add_source(&entry, &text)
-            } else {
-                reader.add_path(Path::new(&entry))
+            let text =
+                || std::fs::read_to_string(&entry).map_err(|error| format!("{entry}: {error}"));
+            let added = match held {
+                Held::Paths => reader.add_path(Path::new(&entry)),
+                Held::Sources => reader.add_source(&entry, &text()?),
+                // Placed as a file of its own directory in the local
+                // source, as `vet data --stdin-name ENTRY` places it.
+                Held::Placed => {
+                    let dir = Path::new(&entry)
+                        .parent()
+                        .map(|dir| dir.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    reader.add_source_in(&entry, &text()?, "", &dir)
+                }
             };
             added.map_err(|e| e.to_string())?;
         }
@@ -367,16 +385,19 @@ impl Run {
     }
 
     fn form(&self, schema: &Schema, name: &str, host: &mut DiskHost) -> Result<Outcome, String> {
-        let (form, host_fs, sources) = match name {
-            "sync" => (Form::Sync, false, false),
-            "step" => (Form::Step, false, false),
-            "sync-host-fs" => (Form::Sync, true, false),
-            "step-host-fs" => (Form::Step, true, false),
-            "sync-sources" => (Form::Sync, false, true),
-            "step-sources" => (Form::Step, false, true),
+        let (form, host_fs, held) = match name {
+            "sync" => (Form::Sync, false, Held::Paths),
+            "step" => (Form::Step, false, Held::Paths),
+            "sync-host-fs" => (Form::Sync, true, Held::Paths),
+            "step-host-fs" => (Form::Step, true, Held::Paths),
+            "sync-sources" => (Form::Sync, false, Held::Sources),
+            "step-sources" => (Form::Step, false, Held::Sources),
+            "sync-placed" => (Form::Sync, false, Held::Placed),
+            "step-placed" => (Form::Step, false, Held::Placed),
+            "sync-placed-host-fs" => (Form::Sync, true, Held::Placed),
             other => return Err(format!("unknown form {other}")),
         };
-        self.read(schema, &self.options(host_fs), form, host, sources)
+        self.read(schema, &self.options(host_fs), form, host, held)
     }
 
     /// Every form's batches are the golden's, byte for byte.
@@ -727,7 +748,7 @@ impl Run {
                 &self.options(false),
                 form,
                 &mut DiskHost::default(),
-                false,
+                Held::Paths,
             )?;
             same("after", &outcome.bytes, &golden)?;
         }
@@ -784,8 +805,20 @@ impl Run {
             return Err(format!("the texts compiled to {:016x}", by_text.digest()));
         }
         let mut host = DiskHost::default();
-        let one = self.read(&by_path, &self.options(false), Form::Sync, &mut host, false)?;
-        let other = self.read(&by_text, &self.options(false), Form::Step, &mut host, false)?;
+        let one = self.read(
+            &by_path,
+            &self.options(false),
+            Form::Sync,
+            &mut host,
+            Held::Paths,
+        )?;
+        let other = self.read(
+            &by_text,
+            &self.options(false),
+            Form::Step,
+            &mut host,
+            Held::Paths,
+        )?;
         if one.end != Ok(false) {
             return Err(format!("the reading ended {:?}", one.end));
         }

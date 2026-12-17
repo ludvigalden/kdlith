@@ -141,7 +141,7 @@ func (r *TypedReader[T]) CollectSources(sources []Document) (*Reading[T], error)
 	options.Links = true
 	failed, err := r.read(options, func(reader *Reader) error {
 		for _, source := range sources {
-			if err := reader.AddSource(source.Name, source.Text); err != nil {
+			if err := reader.addDocument(source); err != nil {
 				return err
 			}
 		}

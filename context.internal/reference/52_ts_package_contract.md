@@ -70,7 +70,9 @@ nothing else of kdlith.
   request as the reading's I/O failure, and a handler or value request
   with `Status.Host` and the reason, as `49_core_callbacks.md` says.
   The entries are paths, or documents held in memory, never both in
-  one reading.
+  one reading. A document with a `place` is added at it
+  (`kdlith_reader_add_source_in`, which a core that predates it lacks:
+  `Status.Unsupported`), so its relative imports resolve.
 - **Decoding.** `Cursor` and the batch splitter read `kdlith-wire/1`
   generically. `Decoder`, `Fields`, `List` and `Entries` read a
   record's field block by position, and every mismatch is a `Mismatch`

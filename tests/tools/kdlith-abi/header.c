@@ -12,6 +12,8 @@
 KDLITH_STATIC_ASSERT(KDLITH_ABI_VERSION == 1u, "kdlith-abi/1");
 KDLITH_STATIC_ASSERT(KDLITH_CALLBACKS_VERSION == 1u, "kdlith-callbacks/1");
 KDLITH_STATIC_ASSERT(sizeof(kdlith_str) == 2 * sizeof(void *), "a string is a pointer and a length");
+KDLITH_STATIC_ASSERT(sizeof(kdlith_source_options) == 8 + 4 * sizeof(kdlith_str),
+                     "the source options are their head and four strings");
 
 static int32_t answer_nothing(void *user, const uint8_t *payload, size_t len,
                               kdlith_answer *answer) {
@@ -43,6 +45,8 @@ int32_t (*reader_new)(const kdlith_schema *, const kdlith_read_options *,
 int32_t (*reader_add_path)(kdlith_reader *, const char *, size_t) = kdlith_reader_add_path;
 int32_t (*reader_add_source)(kdlith_reader *, const char *, size_t, const char *, size_t) =
     kdlith_reader_add_source;
+int32_t (*reader_add_source_in)(kdlith_reader *, const kdlith_source_options *) =
+    kdlith_reader_add_source_in;
 int32_t (*read)(kdlith_reader *, const kdlith_callbacks *, kdlith_batch_fn, void *) =
     kdlith_read;
 int32_t (*step)(kdlith_reader *, const uint8_t **, size_t *) = kdlith_step;

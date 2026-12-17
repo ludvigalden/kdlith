@@ -88,6 +88,20 @@ pub struct KReadOptions {
     pub sources_len: usize,
 }
 
+/// An entry document held in memory, and the place it takes: a file of
+/// `dir` in the named source `source`, or in the local source (the
+/// reading's root, else the process's directory) when `source` is
+/// empty.
+#[repr(C)]
+pub struct KSourceOptions {
+    pub abi: u32,
+    pub size: u32,
+    pub name: KStr,
+    pub text: KStr,
+    pub source: KStr,
+    pub dir: KStr,
+}
+
 /// A string the host passed, read as UTF-8; null with length 0 is
 /// empty.
 ///

@@ -24,6 +24,23 @@ export const ABI_VERSION = 1;
 export interface Document {
 	name: string;
 	text: string;
+	/**
+	 * Where an entry document lies, so its relative imports resolve
+	 * there as a file of its name would; absent, it belongs to no source
+	 * and only its `$NAME/` locations resolve. A schema's texts take none.
+	 */
+	place?: Place | undefined;
+}
+
+/**
+ * A place for an entry held in memory: a file of `dir` (a relative
+ * path; empty for the root) in the named source `source`, or, without
+ * one, in the local source (the reading's root, else the process's
+ * directory). The file need not exist.
+ */
+export interface Place {
+	source?: string | undefined;
+	dir: string;
 }
 
 /** A named source: the directory a `$NAME/` location addresses. */
@@ -125,6 +142,8 @@ interface Exports {
 	kdlith_reader_new(schema: number, options: number, out: number): number;
 	kdlith_reader_add_path(reader: number, ptr: number, n: number): number;
 	kdlith_reader_add_source(reader: number, name: number, nameLength: number, text: number, textLength: number): number;
+	/** Absent from a core that predates it. */
+	kdlith_reader_add_source_in?: (reader: number, options: number) => number;
 	kdlith_read(reader: number, callbacks: number, each: number, user: number): number | Promise<number>;
 	kdlith_reader_failed(reader: number): number;
 	kdlith_reader_free(reader: number): void;
@@ -152,6 +171,7 @@ const REQUIRED: readonly (keyof Exports)[] = [
 
 const SCHEMA_OPTIONS = 104;
 const READ_OPTIONS = 48;
+const SOURCE_OPTIONS = 40;
 const READ_HOST_FS = 1;
 const READ_HOST_VALUES = 2;
 
@@ -791,6 +811,22 @@ export class Schema {
 				if (typeof entry === "string") {
 					const [at, n] = scope.text(entry);
 					instance.checked(e.kdlith_reader_add_path(reader, at, n));
+				} else if (entry.place !== undefined) {
+					const add = e.kdlith_reader_add_source_in;
+					if (add === undefined) {
+						throw new KdlithError(
+							Status.Unsupported,
+							"the core places no source held in memory: it predates kdlith_reader_add_source_in",
+						);
+					}
+					const o = scope.alloc(SOURCE_OPTIONS);
+					scope.u32(o, ABI_VERSION);
+					scope.u32(o + 4, SOURCE_OPTIONS);
+					scope.str(o + 8, entry.name);
+					scope.str(o + 16, entry.text);
+					scope.str(o + 24, entry.place.source);
+					scope.str(o + 32, entry.place.dir);
+					instance.checked(add(reader, o));
 				} else {
 					const [name, nameLength] = scope.text(entry.name);
 					const [text, textLength] = scope.text(entry.text);
