@@ -1,0 +1,22 @@
+change host-link-escape {
+    summary "Imports through a link out of the tree are refused through host files"
+    category fixed
+    impact public
+    touches "context.internal" "input:fixtures" "pkg/es/core" "pkg/go" \
+            "pkg/rs/shared" "tests/tools/kdlith-abi" "tests/tools/kdlith-go" \
+            "tests/tools/kdlith-ts" "tools/libkdlith"
+    commit "508ed5b53366117df369fbec4b5688fe8142e133"
+    detail """
+        A reading whose files come through its host (KDLITH_READ_HOST_FS, the Go and \
+        TypeScript hosts) now confines them as a native reading does: the core LOCATEs \
+        each path under a tree before it reads it, and refuses one whose real path is \
+        not under the tree's real root with KDLITH-LOC002, then reads, states and \
+        identifies the file by its real path. A host whose files have a root of their \
+        own answers a link out of it with the new KDLITH_ANSWER_OUTSIDE status (3), \
+        the same refusal; the Go host does so for an fs.FS that implements \
+        fs.ReadLinkFS, such as os.DirFS. kdlith-callbacks/1 is unchanged otherwise: no \
+        request or encoding changed, and a core that predates the status reads it as a \
+        host's error. kdlith-shared adds answer::OUTSIDE and Answer::outside, and \
+        @kdlith/core AnswerStatus.Outside.
+        """
+}
