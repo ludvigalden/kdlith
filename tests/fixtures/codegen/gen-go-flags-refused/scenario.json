@@ -15,7 +15,7 @@
   "expect": {
     "exit": 2,
     "stderr-contains": [
-      "error[KDLITH-CLI001]: --crate applies to a Rust crate; --lang go takes --go-package and --out\n"
+      "error[KDLITH-CLI001]: --crate applies to a Rust crate; --lang go takes --go-package, --extern and --out\n"
     ],
     "absent": [
       "out"

@@ -1,7 +1,7 @@
 {
   "binary": "kdlith",
   "kind": "codegen-oracle",
-  "description": "The Go lane's committed packages are current: for each package under tests/tools/kdlith-go/gen (the shared binding schema; the catalog, which imports a second document and holds ref<T> fields; the constructs schema; a schema of two entry documents and a named source; the type-expression schema; the handler-effect schema, its copy-fields admitted by --handler; the scalar-union, asset and computed-default schemas), gen schema --lang go --check against the committed tree finds every generator-owned file as the generator writes it, so the packages the Go lane compiles and reads with are the generator's output, byte for byte. A multi-step run because the trees lie outside the suite, in the repository (KDLITH_FX_REPO)",
+  "description": "The Go lane's committed packages are current: for each package under tests/tools/kdlith-go/gen (the shared binding schema; the catalog, which imports a second document and holds ref<T> fields; the constructs schema; a schema of two entry documents and a named source; the type-expression schema; the handler-effect schema, its copy-fields admitted by --handler; the scalar-union, asset and computed-default schemas; and a schema reusing a used schema's types from the used schema's own package, generated once against the used schema and once against another version of it), gen schema --lang go --check against the committed tree finds every generator-owned file as the generator writes it, so the packages the Go lane compiles and reads with are the generator's output, byte for byte. A multi-step run because the trees lie outside the suite, in the repository (KDLITH_FX_REPO)",
   "form": "schema",
   "entrypoint": "{fx-suite}/processing/bind/schema.kdl",
   "crate": "bind",
@@ -119,6 +119,45 @@
         ],
         "stdout-contains": [
           "ok: schema package vault at ",
+          " is current (4 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/codegen/gen-schema-extern/inputs/foreign/probe.kdl\" --lang go --go-package probe --out \"$KDLITH_FX_REPO/tests/tools/kdlith-go/gen/probe\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema package probe at ",
+          " is current (4 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/processing/bind/extern/schema.kdl\" --source \"probe=$KDLITH_FX_SUITE/codegen/gen-schema-extern/inputs/foreign\" --extern probe=github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probe --lang go --go-package host --out \"$KDLITH_FX_REPO/tests/tools/kdlith-go/gen/host\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema package host at ",
+          " is current (4 owned files)\n"
+        ]
+      }
+    },
+    {
+      "exercise": {
+        "command": [
+          "sh",
+          "-c",
+          "exec \"$KDLITH_FX_KDLITH\" gen schema \"$KDLITH_FX_SUITE/processing/bind/extern/schema.kdl\" --source \"probe=$KDLITH_FX_SUITE/codegen/gen-schema-extern/inputs/foreign-changed\" --extern probe=github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probe --lang go --go-package hoststale --out \"$KDLITH_FX_REPO/tests/tools/kdlith-go/gen/hoststale\" --check"
+        ],
+        "stdout-contains": [
+          "ok: schema package hoststale at ",
           " is current (4 owned files)\n"
         ]
       }

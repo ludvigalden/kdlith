@@ -8,27 +8,27 @@ const planFields = ["tier", "start", "end", "owner", "contact"];
 
 const tierMembers: readonly Tier[] = ["basic", "premium"];
 
-function readDay(d: k.Decoder): Day {
+export function readDay(d: k.Decoder): Day {
 	return d.string();
 }
 
-function readLabel(d: k.Decoder): Label {
+export function readLabel(d: k.Decoder): Label {
 	return d.string();
 }
 
-function readTag(d: k.Decoder): Tag {
+export function readTag(d: k.Decoder): Tag {
 	return d.string();
 }
 
-function readTier(d: k.Decoder): Tier {
+export function readTier(d: k.Decoder): Tier {
 	return d.member(tierMembers);
 }
 
-function readLabels(d: k.Decoder): Labels {
+export function readLabels(d: k.Decoder): Labels {
 	return shape1(d);
 }
 
-function readPlan(d: k.Decoder): Plan {
+export function readPlan(d: k.Decoder): Plan {
 	const f = d.fields(planFields);
 	const out = fieldsPlan(f);
 	f.end();

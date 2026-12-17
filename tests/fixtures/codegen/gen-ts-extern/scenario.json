@@ -1,0 +1,29 @@
+{
+  "binary": "kdlith",
+  "description": "gen schema --lang ts reuses a used schema's types from the used schema's own TypeScript module, which --extern names by its module specifier: the module embeds the used schema's text as $probe/probe.kdl beside its own, imports the extern module as probe for its types and readers, its reader runs checkUses, which compares the extern module's SCHEMA_DIGEST with the used schema's, and it exports each declared type's reader (readCheck) for a module that uses this schema in turn",
+  "args": [
+    "gen",
+    "schema",
+    "{fx-suite}/processing/bind/extern/schema.kdl",
+    "--source",
+    "probe={fx-suite}/codegen/gen-schema-extern/inputs/foreign",
+    "--lang",
+    "ts",
+    "--extern",
+    "probe=../probe/index.ts",
+    "--out",
+    "out"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "ok: generated schema module checks-kdl at out (5 owned files)\n"
+    ],
+    "files": {
+      "out/index.ts": "golden/index.ts.golden",
+      "out/schema.ts": "golden/schema.ts.golden",
+      "out/reader.ts": "golden/reader.ts.golden",
+      "out/types.ts": "golden/types.ts.golden"
+    }
+  }
+}

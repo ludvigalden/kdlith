@@ -1,0 +1,8 @@
+{
+  "description": "A module generated against another version of the used schema than its extern module was generated from opens its schema, and its reader refuses up front, naming the use and the extern module's digest",
+  "case": "stale-use",
+  "module": "hoststale",
+  "expect": {
+    "message-contains": "kdlith: use probe: the module ../probe/index.ts was generated from a schema of digest 63241196d368cb2a"
+  }
+}

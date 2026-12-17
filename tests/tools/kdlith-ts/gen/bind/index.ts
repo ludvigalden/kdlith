@@ -5,5 +5,5 @@
 // types, and the batches the core writes are typed here by position.
 
 export * from "./types.ts";
-export { newReader } from "./reader.ts";
+export { newReader, readCode, readGroup, readImage, readItem, readKind, readLabel, readLocale, readMedia, readSection, readSetting, readVideo } from "./reader.ts";
 export { openSchema, SCHEMA_DIGEST, schemaSource } from "./schema.ts";

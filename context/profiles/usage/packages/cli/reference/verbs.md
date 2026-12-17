@@ -288,11 +288,14 @@ name with its letters and digits lowercased; `--go-package` without
 `--lang go` is a usage error (exit 2), and so is any flag that shapes a
 crate under it (`--crate`, `--backend`, `--kdlith-path`,
 `--kdlith-version`, `--kdlith-workspace`, `--crate-version`,
-`--record-digest`, `--extern`, `--extern-path`). `--dry-run`,
-`--check` (`KDLITH-GEN002`) and the unowned-overwrite refusal
-(`KDLITH-GEN001`) behave as for a crate, and `--root`, `--source` and
-`--handler` are read the same way. The meta-schema and a schema with a
-`use` are refused (exit 1, nothing written).
+`--record-digest`, `--extern-path`). `--dry-run`, `--check`
+(`KDLITH-GEN002`) and the unowned-overwrite refusal (`KDLITH-GEN001`)
+behave as for a crate, and `--root`, `--source` and `--handler` are
+read the same way. `--extern NAMESPACE=IMPORT` names the import path of
+the Go package generated from a used schema whose types the schema
+reuses (a typed use without one is `KDLITH-GEN012`); the used schema's
+text is embedded with the schema's own. The meta-schema and a schema
+with a use no type names are refused (exit 1, nothing written).
 
 `gen workspace --sources FILE [--root DIR] [--kdlith-source NAME]`
 checks a consuming cargo workspace against the kdlith source the

@@ -75,3 +75,15 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadStage reads v as the type Stage: for a package generated
+// from a schema that uses this one.
+func ReadStage(v kdlith.Value) Stage {
+	return readStage(v)
+}
+
+// ReadService reads v as the type Service: for a package generated
+// from a schema that uses this one.
+func ReadService(v kdlith.Value) Service {
+	return readService(v)
+}

@@ -185,3 +185,21 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadNumOrTemplate reads v as the type NumOrTemplate: for a package generated
+// from a schema that uses this one.
+func ReadNumOrTemplate(v kdlith.Value) NumOrTemplate {
+	return readNumOrTemplate(v)
+}
+
+// ReadNumOrText reads v as the type NumOrText: for a package generated
+// from a schema that uses this one.
+func ReadNumOrText(v kdlith.Value) NumOrText {
+	return readNumOrText(v)
+}
+
+// ReadTextOrTemplate reads v as the type TextOrTemplate: for a package generated
+// from a schema that uses this one.
+func ReadTextOrTemplate(v kdlith.Value) TextOrTemplate {
+	return readTextOrTemplate(v)
+}

@@ -312,3 +312,69 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[ItemKind], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadLocale reads v as the type Locale: for a package generated
+// from a schema that uses this one.
+func ReadLocale(v kdlith.Value) Locale {
+	return readLocale(v)
+}
+
+// ReadCode reads v as the type Code: for a package generated
+// from a schema that uses this one.
+func ReadCode(v kdlith.Value) Code {
+	return readCode(v)
+}
+
+// ReadKind reads v as the type Kind: for a package generated
+// from a schema that uses this one.
+func ReadKind(v kdlith.Value) Kind {
+	return readKind(v)
+}
+
+// ReadItem reads v as the type Item: for a package generated
+// from a schema that uses this one.
+func ReadItem(v kdlith.Value) Item {
+	return readItem(v)
+}
+
+// ReadMedia reads v as the type Media: for a package generated
+// from a schema that uses this one.
+func ReadMedia(v kdlith.Value) Media {
+	return readMedia(v)
+}
+
+// ReadImage reads v as the type Image: for a package generated
+// from a schema that uses this one.
+func ReadImage(v kdlith.Value) Image {
+	return readImage(v)
+}
+
+// ReadVideo reads v as the type Video: for a package generated
+// from a schema that uses this one.
+func ReadVideo(v kdlith.Value) Video {
+	return readVideo(v)
+}
+
+// ReadGroup reads v as the type Group: for a package generated
+// from a schema that uses this one.
+func ReadGroup(v kdlith.Value) Group {
+	return readGroup(v)
+}
+
+// ReadLabel reads v as the type Label: for a package generated
+// from a schema that uses this one.
+func ReadLabel(v kdlith.Value) Label {
+	return readLabel(v)
+}
+
+// ReadSection reads v as the type Section: for a package generated
+// from a schema that uses this one.
+func ReadSection(v kdlith.Value) Section {
+	return readSection(v)
+}
+
+// ReadSetting reads v as the type Setting: for a package generated
+// from a schema that uses this one.
+func ReadSetting(v kdlith.Value) Setting {
+	return readSetting(v)
+}

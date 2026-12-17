@@ -118,3 +118,33 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadLocale reads v as the type Locale: for a package generated
+// from a schema that uses this one.
+func ReadLocale(v kdlith.Value) Locale {
+	return readLocale(v)
+}
+
+// ReadEntry reads v as the type Entry: for a package generated
+// from a schema that uses this one.
+func ReadEntry(v kdlith.Value) Entry {
+	return readEntry(v)
+}
+
+// ReadGroup reads v as the type Group: for a package generated
+// from a schema that uses this one.
+func ReadGroup(v kdlith.Value) Group {
+	return readGroup(v)
+}
+
+// ReadGroupName reads v as the type GroupName: for a package generated
+// from a schema that uses this one.
+func ReadGroupName(v kdlith.Value) GroupName {
+	return readGroupName(v)
+}
+
+// ReadGroupRef reads v as the type GroupRef: for a package generated
+// from a schema that uses this one.
+func ReadGroupRef(v kdlith.Value) GroupRef {
+	return readGroupRef(v)
+}

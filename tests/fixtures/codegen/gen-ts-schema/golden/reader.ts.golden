@@ -6,7 +6,7 @@ import { SCHEMA_DIGEST } from "./schema.ts";
 
 const partFields = ["id", "count"];
 
-function readPart(d: k.Decoder): Part {
+export function readPart(d: k.Decoder): Part {
 	const f = d.fields(partFields);
 	const out = fieldsPart(f);
 	f.end();

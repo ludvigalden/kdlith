@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 
 use kdlith_engine::{Definition, DefinitionKind, ReferenceDecl, Sym, TypeDecl, TypeExpr, TypeKind};
 
-use crate::foreign::{Backend, Embedded, Settings};
+use crate::foreign::{Backend, Embedded, ForeignPackage, Settings};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Emission, ItemNode};
 use crate::render::{enum_variant, pascal};
@@ -276,6 +276,9 @@ struct TsEmission<'e, 'd> {
     /// The helpers reading lists and maps, by the shape they read: each
     /// one's name and its function's text, in the order first asked for.
     helpers: RefCell<Vec<(String, String, String)>>,
+    /// The modules the module reuses used schemas' types from, by
+    /// namespace: the name it imports each under, and the module.
+    packages: BTreeMap<String, (String, &'e ForeignPackage)>,
 }
 
 fn unspellable(what: &'static str, owner: &str, name: &str, reason: &'static str) -> Error {
@@ -322,6 +325,7 @@ impl<'e, 'd> TsEmission<'e, 'd> {
             unions: BTreeMap::new(),
             item: String::new(),
             helpers: RefCell::new(Vec::new()),
+            packages: BTreeMap::new(),
         };
         let module = em.name.clone();
         let mut taken: BTreeSet<String> = RESERVED.iter().map(|name| (*name).to_owned()).collect();
@@ -348,6 +352,43 @@ impl<'e, 'd> TsEmission<'e, 'd> {
             for union in &doc.unions {
                 take(&mut taken, "inline union", &union.owner, &union.name)?;
             }
+        }
+        // Each extern module is imported under its namespace, its `-`
+        // dropped; a module-level name of the module's own is lowercase
+        // and spelled from a type's, so only these few could clash.
+        for package in &em.plan.packages {
+            let alias: String = package.namespace.chars().filter(|c| *c != '-').collect();
+            let private = [
+                "k",
+                "processor",
+                "schemaName",
+                "schemaText",
+                "schemaImports",
+                "schemaEntries",
+                "schemaHandlers",
+            ];
+            let clash = private.contains(&alias.as_str())
+                || alias.starts_with("read")
+                || alias.starts_with("shape")
+                || this.packages.values().any(|(other, _)| *other == alias);
+            if !identifier(&alias) {
+                return Err(unspellable(
+                    "extern module",
+                    &package.namespace,
+                    &alias,
+                    NOT_TS,
+                ));
+            }
+            if clash {
+                return Err(unspellable(
+                    "extern module",
+                    &package.namespace,
+                    &alias,
+                    TAKEN_TS,
+                ));
+            }
+            this.packages
+                .insert(package.namespace.clone(), (alias, package));
         }
         let item = if taken.contains("Item") {
             "ItemKind"
@@ -486,8 +527,42 @@ impl<'e, 'd> TsEmission<'e, 'd> {
                     key: None,
                 }
             }
+            TypeExpr::Foreign(namespace, name) => {
+                let (alias, package) = self
+                    .packages
+                    .get(names.resolve(*namespace))
+                    .ok_or_else(unsupported)?;
+                let name = names.resolve(*name);
+                let decl = package.declared(name).ok_or_else(unsupported)?;
+                // A reused codec reads as its output, which the used
+                // schema's names spell: not followed here.
+                let key = match &decl.kind {
+                    TypeKind::String(_) => Some(Order::Text),
+                    TypeKind::Codec(_) => return Err(unsupported()),
+                    _ => None,
+                };
+                let ts = ts_type_name(name);
+                Shape::Declared {
+                    ts: format!("{alias}.{ts}"),
+                    read: format!("{alias}.read{ts}"),
+                    key,
+                }
+            }
             _ => return Err(unsupported()),
         })
+    }
+
+    /// The import of each extern module `body` names, `import type` when
+    /// it names only types.
+    fn extern_imports(&self, body: &str, types_only: bool) -> Vec<String> {
+        let kind = if types_only { "import type" } else { "import" };
+        self.packages
+            .values()
+            .filter(|(alias, _)| body.contains(&format!("{alias}.")))
+            .map(|(alias, package)| {
+                format!("{kind} * as {alias} from {};", quoted(&package.import))
+            })
+            .collect()
     }
 
     fn named(&self, sym: Sym) -> Result<Shape, Error> {
@@ -966,6 +1041,9 @@ impl<'e, 'd> TsEmission<'e, 'd> {
         out.line(1, "if (schema.digest !== SCHEMA_DIGEST) {");
         out.line(2, "throw k.digestMismatch(schema.digest, SCHEMA_DIGEST);");
         out.line(1, "}");
+        if !self.packages.is_empty() {
+            out.line(1, "checkUses();");
+        }
         out.line(1, "return new k.TypedReader(schema, processor);");
         out.line(0, "}");
         for (_, _, text) in self.helpers.borrow().iter() {
@@ -1180,6 +1258,57 @@ impl<'e, 'd> TsEmission<'e, 'd> {
         out.line(1, "};");
         out.line(0, "}");
         out.blank();
+        if !self.packages.is_empty() {
+            out.line(0, "/**");
+            out.line(
+                0,
+                " * Check that each module this one reuses a used schema's types from was",
+            );
+            out.line(
+                0,
+                " * generated from that schema as this module compiles it, by the schema",
+            );
+            out.line(
+                0,
+                " * digest it exports, and check that module's own uses the same way.",
+            );
+            out.line(0, " */");
+            out.line(0, "export function checkUses(): void {");
+            for (namespace, (alias, package)) in &self.packages {
+                out.line(
+                    1,
+                    &format!(
+                        "if (({alias}.SCHEMA_DIGEST as bigint) !== 0x{:016x}n) {{",
+                        package.digest
+                    ),
+                );
+                out.line(2, "throw new Error(");
+                out.line(
+                    3,
+                    &format!(
+                        "`kdlith: use {namespace}: the module {} was generated from a schema of digest ${{{alias}.SCHEMA_DIGEST.toString(16).padStart(16, \"0\")}}, and this module reads the used schema as {:016x}`,",
+                        package.import.replace('`', "\\`").replace("${", "\\${"),
+                        package.digest
+                    ),
+                );
+                out.line(2, ");");
+                out.line(1, "}");
+                if package.checks_uses {
+                    out.line(1, "try {");
+                    out.line(2, &format!("{alias}.checkUses();"));
+                    out.line(1, "} catch (error) {");
+                    out.line(
+                        2,
+                        &format!(
+                            "throw new Error(`kdlith: use {namespace}: ${{(error as Error).message}}`, {{ cause: error }});"
+                        ),
+                    );
+                    out.line(1, "}");
+                }
+            }
+            out.line(0, "}");
+            out.blank();
+        }
         out.doc(0, "Open the schema in `core`.");
         out.line(0, "export function openSchema(core: k.Core): k.Schema {");
         out.line(1, "return core.openSchema(schemaSource());");
@@ -1190,7 +1319,30 @@ impl<'e, 'd> TsEmission<'e, 'd> {
     fn emit(&self) -> Result<Vec<(String, String)>, Error> {
         let runtime = quoted(&self.options.runtime);
         let types = self.types_ts()?;
-        let reader = self.reader_ts()?;
+        let mut reader = self.reader_ts()?;
+        // Each declared type's reader is exported, so a module generated
+        // from a schema that uses this one reads its types.
+        let mut readers: Vec<String> = Vec::new();
+        let declared: Vec<String> = self
+            .em
+            .documents
+            .iter()
+            .flat_map(|doc| doc.types.iter())
+            .map(|decl| self.types[self.em.names.resolve(decl.name)].ts.clone())
+            .chain(self.references.keys().cloned())
+            .collect();
+        for ts in declared {
+            let plain = format!("\nfunction read{ts}(d: k.Decoder)");
+            if reader.contains(&plain) {
+                reader =
+                    reader.replace(&plain, &format!("\nexport function read{ts}(d: k.Decoder)"));
+                readers.push(format!("read{ts}"));
+            } else if reader.starts_with(&plain[1..]) {
+                reader = format!("export {reader}");
+                readers.push(format!("read{ts}"));
+            }
+        }
+        readers.sort();
         let mut type_names: Vec<String> = self.types.values().map(|ty| ty.ts.clone()).collect();
         type_names.extend(self.references.keys().cloned());
         type_names.extend(self.objects().into_iter().map(|object| object.ts));
@@ -1210,32 +1362,44 @@ impl<'e, 'd> TsEmission<'e, 'd> {
                 used.join(", ")
             ));
         }
-        reader_imports.push("import { SCHEMA_DIGEST } from \"./schema.ts\";".to_owned());
-        let type_imports = if types.contains("k.") {
+        reader_imports.extend(self.extern_imports(&reader, false));
+        if self.packages.is_empty() {
+            reader_imports.push("import { SCHEMA_DIGEST } from \"./schema.ts\";".to_owned());
+        } else {
+            reader_imports
+                .push("import { checkUses, SCHEMA_DIGEST } from \"./schema.ts\";".to_owned());
+        }
+        let mut type_imports = if types.contains("k.") {
             vec![format!("import type * as k from {runtime};")]
         } else {
             Vec::new()
         };
+        type_imports.extend(self.extern_imports(&types, true));
+        let schema = self.schema_ts();
+        let mut schema_imports = vec![format!("import type * as k from {runtime};")];
+        schema_imports.extend(self.extern_imports(&schema, false));
         let doc = format!(
             "// Reads documents written in the schema {} {}, through the kdlith core\n\
              // compiled to WebAssembly: the module embeds the schema and declares its\n\
              // types, and the batches the core writes are typed here by position.\n",
             self.em.name, self.em.version
         );
+        let mut from_reader = vec!["newReader".to_owned()];
+        from_reader.extend(readers);
+        let check = if self.packages.is_empty() {
+            ""
+        } else {
+            "checkUses, "
+        };
         let index = format!(
-            "{doc}\nexport * from \"./types.ts\";\nexport {{ newReader }} from \"./reader.ts\";\n\
-             export {{ openSchema, SCHEMA_DIGEST, schemaSource }} from \"./schema.ts\";\n"
+            "{doc}\nexport * from \"./types.ts\";\nexport {{ {} }} from \"./reader.ts\";\n\
+             export {{ {check}openSchema, SCHEMA_DIGEST, schemaSource }} from \"./schema.ts\";\n",
+            from_reader.join(", ")
         );
         Ok(vec![
             ("index.ts".to_owned(), ts_file(&[], &index)),
             ("reader.ts".to_owned(), ts_file(&reader_imports, &reader)),
-            (
-                "schema.ts".to_owned(),
-                ts_file(
-                    &[format!("import type * as k from {runtime};")],
-                    &self.schema_ts(),
-                ),
-            ),
+            ("schema.ts".to_owned(), ts_file(&schema_imports, &schema)),
             ("types.ts".to_owned(), ts_file(&type_imports, &types)),
         ])
     }
@@ -1267,15 +1431,13 @@ pub(crate) fn generate_ts(
     settings.backend = Backend::Shared;
     let packaging = Packaging::Workspace;
     let plan =
-        crate::foreign::resolve(definition, &packaging, &settings).map_err(
-            |error| match error {
-                Error::UnsupportedBackend { reason, .. } => Error::UnsupportedBackend {
-                    backend: "ts",
-                    reason: reason.replace("a shared crate", "a TypeScript module"),
-                },
-                other => other,
+        crate::foreign::resolve_packages(definition, &settings).map_err(|error| match error {
+            Error::UnsupportedBackend { reason, .. } => Error::UnsupportedBackend {
+                backend: "ts",
+                reason: reason.replace("a shared crate", "a TypeScript module"),
             },
-        )?;
+            other => other,
+        })?;
     let warnings = plan.warnings.clone();
     let module = crate::default_crate_name(definition);
     let module = if crate::valid_package_name(&module) {

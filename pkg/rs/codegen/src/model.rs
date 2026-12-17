@@ -327,6 +327,16 @@ impl<'d> Emission<'d> {
                 instances.insert(ty.qualified.clone(), ty.alias.clone());
             }
         }
+        // A Go package or TypeScript module spells a reused type itself;
+        // the Rust spelling only stands in for it.
+        for package in &plan.packages {
+            for name in &package.types {
+                instances.insert(
+                    format!("{}.{name}", package.namespace),
+                    format!("{}{name}", pascal(&package.namespace)),
+                );
+            }
+        }
         let mut items = Vec::new();
         let mut contributions: Vec<String> = Vec::new();
         let mut contributes = false;

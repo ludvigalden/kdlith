@@ -51,3 +51,15 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadLocale reads v as the type Locale: for a package generated
+// from a schema that uses this one.
+func ReadLocale(v kdlith.Value) Locale {
+	return readLocale(v)
+}
+
+// ReadStamp reads v as the type Stamp: for a package generated
+// from a schema that uses this one.
+func ReadStamp(v kdlith.Value) Stamp {
+	return readStamp(v)
+}

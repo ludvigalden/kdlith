@@ -9,6 +9,9 @@ import * as constructs from "./gen/constructs/index.ts";
 import * as entries from "./gen/entries/index.ts";
 import * as expressions from "./gen/expressions/index.ts";
 import * as handler from "./gen/handler/index.ts";
+import * as host from "./gen/host/index.ts";
+import * as hoststale from "./gen/hoststale/index.ts";
+import * as probe from "./gen/probe/index.ts";
 import * as probes from "./gen/probes/index.ts";
 import * as shelfasset from "./gen/shelfasset/index.ts";
 import * as vault from "./gen/vault/index.ts";
@@ -44,6 +47,9 @@ export const modules: Readonly<Record<string, Module>> = {
 	entries: entry(entries),
 	expressions: entry(expressions),
 	handler: entry(handler),
+	host: entry(host),
+	hoststale: entry(hoststale),
+	probe: entry(probe),
 	probes: entry(probes),
 	shelfasset: entry(shelfasset),
 	vault: entry(vault),

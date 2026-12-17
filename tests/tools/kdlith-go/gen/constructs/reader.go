@@ -95,3 +95,39 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadDay reads v as the type Day: for a package generated
+// from a schema that uses this one.
+func ReadDay(v kdlith.Value) Day {
+	return readDay(v)
+}
+
+// ReadLabel reads v as the type Label: for a package generated
+// from a schema that uses this one.
+func ReadLabel(v kdlith.Value) Label {
+	return readLabel(v)
+}
+
+// ReadTag reads v as the type Tag: for a package generated
+// from a schema that uses this one.
+func ReadTag(v kdlith.Value) Tag {
+	return readTag(v)
+}
+
+// ReadTier reads v as the type Tier: for a package generated
+// from a schema that uses this one.
+func ReadTier(v kdlith.Value) Tier {
+	return readTier(v)
+}
+
+// ReadLabels reads v as the type Labels: for a package generated
+// from a schema that uses this one.
+func ReadLabels(v kdlith.Value) Labels {
+	return readLabels(v)
+}
+
+// ReadPlan reads v as the type Plan: for a package generated
+// from a schema that uses this one.
+func ReadPlan(v kdlith.Value) Plan {
+	return readPlan(v)
+}

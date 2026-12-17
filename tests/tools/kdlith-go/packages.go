@@ -8,6 +8,9 @@ import (
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/entries"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/expressions"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/handler"
+	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/host"
+	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/hoststale"
+	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probe"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probes"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/shelfasset"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/vault"
@@ -62,6 +65,9 @@ var packages = map[string]pkg{
 	"entries":     entry(entries.SchemaDigest, entries.SchemaSource, entries.OpenSchema, entries.NewReader),
 	"expressions": entry(expressions.SchemaDigest, expressions.SchemaSource, expressions.OpenSchema, expressions.NewReader),
 	"handler":     entry(handler.SchemaDigest, handler.SchemaSource, handler.OpenSchema, handler.NewReader),
+	"host":        entry(host.SchemaDigest, host.SchemaSource, host.OpenSchema, host.NewReader),
+	"hoststale":   entry(hoststale.SchemaDigest, hoststale.SchemaSource, hoststale.OpenSchema, hoststale.NewReader),
+	"probe":       entry(probe.SchemaDigest, probe.SchemaSource, probe.OpenSchema, probe.NewReader),
 	"probes":      entry(probes.SchemaDigest, probes.SchemaSource, probes.OpenSchema, probes.NewReader),
 	"shelfasset":  entry(shelfasset.SchemaDigest, shelfasset.SchemaSource, shelfasset.OpenSchema, shelfasset.NewReader),
 	"vault":       entry(vault.SchemaDigest, vault.SchemaSource, vault.OpenSchema, vault.NewReader),

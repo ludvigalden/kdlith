@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "A schema that uses another schema is refused under --lang ts, as the shared Rust backend and the Go package refuse it: a TypeScript module embeds no used schema. The refusal names the used schema, and nothing is written",
+  "description": "A schema whose use no type names (it keeps the used schema's nodes as raw text) is refused under --lang ts: an untyped use is not resolved when the schema compiles, so a TypeScript module has no text of the used schema to embed. The refusal names the use, and nothing is written",
   "args": [
     "gen",
     "schema",
@@ -13,7 +13,7 @@
   "expect": {
     "exit": 1,
     "stderr-contains": [
-      "kdlith: gen schema: the ts backend cannot generate this module: the schema uses $probe/probe.kdl, and a TypeScript module embeds no used schema\n"
+      "kdlith: gen schema: the ts backend cannot generate this module: the schema uses $probe/probe.kdl, which no type of the schema names, so it was not resolved and a TypeScript module embeds no used schema it did not resolve\n"
     ],
     "absent": [
       "out"

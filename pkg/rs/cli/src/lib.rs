@@ -208,7 +208,9 @@ struct GenSchemaArgs {
     /// Reuse a used schema's types from its generated crate, written
     /// NAMESPACE=CRATE (repeatable): the crate re-exports them and
     /// depends on CRATE, a member of the --kdlith-workspace workspace
-    /// beside --out or the crate at --extern-path
+    /// beside --out or the crate at --extern-path; under --lang go or
+    /// ts, CRATE is the import path of the used schema's Go package or
+    /// the module specifier of its TypeScript module
     #[arg(long = "extern", value_name = "NS=CRATE", value_parser = handlers::parse_extern)]
     externs: Vec<(String, String)>,
     /// The directory of an --extern crate, written verbatim into its path

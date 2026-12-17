@@ -1,0 +1,8 @@
+{
+  "description": "A package generated against another version of the used schema than its extern package was generated from opens its schema, and its reader refuses up front, naming the use and the extern package's digest",
+  "case": "stale-use",
+  "package": "hoststale",
+  "expect": {
+    "message-contains": "kdlith: use probe: the package github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probe was generated from a schema of digest 63241196d368cb2a"
+  }
+}

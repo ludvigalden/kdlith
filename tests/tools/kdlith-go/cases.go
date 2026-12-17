@@ -463,3 +463,21 @@ func must(err error) {
 		panic(err)
 	}
 }
+
+// staleUseCase: a package generated against one version of a used
+// schema, whose extern package was generated from another, opens its
+// schema, and its reader refuses it, naming the use.
+func (r *run) staleUseCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	schema, err := p.open()
+	if err != nil {
+		return fmt.Errorf("open: %w", err)
+	}
+	defer schema.Close()
+	r.form = "disk"
+	_, err = p.typed(schema, r)
+	return r.expectError(err)
+}

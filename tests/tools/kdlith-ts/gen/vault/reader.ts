@@ -8,7 +8,7 @@ const stageFields = ["name"];
 
 const serviceFields = ["name", "region", "token"];
 
-function readStage(d: k.Decoder): Stage {
+export function readStage(d: k.Decoder): Stage {
 	const f = d.fields(stageFields);
 	const out = fieldsStage(f);
 	f.end();
@@ -22,7 +22,7 @@ function fieldsStage(f: k.Fields): Stage {
 	};
 }
 
-function readService(d: k.Decoder): Service {
+export function readService(d: k.Decoder): Service {
 	const f = d.fields(serviceFields);
 	const out = fieldsService(f);
 	f.end();

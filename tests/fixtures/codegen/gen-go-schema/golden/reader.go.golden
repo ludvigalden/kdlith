@@ -51,3 +51,9 @@ func NewReader(schema *kdlith.Schema) (*kdlith.TypedReader[Item], error) {
 	}
 	return kdlith.NewTypedReader(schema, &processor), nil
 }
+
+// ReadPart reads v as the type Part: for a package generated
+// from a schema that uses this one.
+func ReadPart(v kdlith.Value) Part {
+	return readPart(v)
+}

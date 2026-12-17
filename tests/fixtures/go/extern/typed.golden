@@ -1,0 +1,2 @@
+record check Check {"name":"home","viewport":"mobile","size":{"width":390,"height":844}}
+record check Check {"name":"docs","viewport":"desktop"}

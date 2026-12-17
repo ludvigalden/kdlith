@@ -25,7 +25,7 @@ const textOrTemplateVariants: k.UnionVariant[] = [
 	{ discriminator: "template", prefix: "${" },
 ];
 
-function readNumOrTemplate(d: k.Decoder): NumOrTemplate {
+export function readNumOrTemplate(d: k.Decoder): NumOrTemplate {
 	const clean = d.clean();
 	const at = d.variant(numOrTemplateVariants);
 	let out: NumOrTemplate;
@@ -47,7 +47,7 @@ function acceptNumOrTemplate0(d: k.Decoder): void {
 	d.u64();
 }
 
-function readNumOrText(d: k.Decoder): NumOrText {
+export function readNumOrText(d: k.Decoder): NumOrText {
 	const clean = d.clean();
 	const at = d.variant(numOrTextVariants);
 	let out: NumOrText;
@@ -73,7 +73,7 @@ function acceptNumOrText1(d: k.Decoder): void {
 	d.string();
 }
 
-function readTextOrTemplate(d: k.Decoder): TextOrTemplate {
+export function readTextOrTemplate(d: k.Decoder): TextOrTemplate {
 	const clean = d.clean();
 	const at = d.variant(textOrTemplateVariants);
 	let out: TextOrTemplate;

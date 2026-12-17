@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 
 use kdlith_engine::{Definition, DefinitionKind, ReferenceDecl, Sym, TypeDecl, TypeExpr, TypeKind};
 
-use crate::foreign::{Backend, Embedded, Settings};
+use crate::foreign::{Backend, Embedded, ForeignPackage, Settings};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Emission, ItemNode};
 use crate::render::{enum_variant, pascal};
@@ -70,6 +70,7 @@ const RESERVED: &[&str] = &[
     "OpenSchema",
     "OpenSchemaIn",
     "NewReader",
+    "CheckUses",
 ];
 
 /// Whether `name` is a Go package name a generated package can take:
@@ -233,16 +234,26 @@ fn go_file(package: &str, doc: &[String], imports: &[&str], body: &str) -> Strin
     out.doc(0, doc);
     out.line(0, &format!("package {package}"));
     out.blank();
-    match imports {
+    // An import is its path, or `ALIAS PATH`; they are written in
+    // path order, as gofmt keeps them.
+    let mut specs: Vec<(&str, String)> = imports
+        .iter()
+        .map(|import| match import.split_once(' ') {
+            Some((alias, path)) => (path, format!("{alias} {}", go_quoted(path))),
+            None => (*import, go_quoted(import)),
+        })
+        .collect();
+    specs.sort();
+    match specs.as_slice() {
         [] => {}
-        [one] => {
-            out.line(0, &format!("import \"{one}\""));
+        [(_, one)] => {
+            out.line(0, &format!("import {one}"));
             out.blank();
         }
         many => {
             out.line(0, "import (");
-            for import in many {
-                out.line(1, &format!("\"{import}\""));
+            for (_, spec) in many {
+                out.line(1, spec);
             }
             out.line(0, ")");
             out.blank();
@@ -379,6 +390,9 @@ struct GoEmission<'e, 'd> {
     /// Every package-level Go name the package declares.
     taken: BTreeSet<String>,
     item: String,
+    /// The packages the package reuses used schemas' types from, by
+    /// namespace: the name it imports each under, and the package.
+    packages: BTreeMap<String, (String, &'e ForeignPackage)>,
 }
 
 fn unspellable(what: &'static str, owner: &str, name: &str, reason: &'static str) -> Error {
@@ -404,6 +418,7 @@ impl<'e, 'd> GoEmission<'e, 'd> {
             unions: BTreeMap::new(),
             taken: RESERVED.iter().map(|name| (*name).to_owned()).collect(),
             item: String::new(),
+            packages: BTreeMap::new(),
         };
         let take = |taken: &mut BTreeSet<String>, what, owner: &str, go: &str| {
             if !exported(go) {
@@ -433,6 +448,51 @@ impl<'e, 'd> GoEmission<'e, 'd> {
             for union in &doc.unions {
                 take(&mut this.taken, "inline union", &union.owner, &union.name)?;
             }
+        }
+        // Each declared type's reader is exported as Read<T>, so a package
+        // generated from a schema that uses this one reads its types.
+        let readers: Vec<String> = this
+            .types
+            .values()
+            .map(|ty| ty.go.clone())
+            .chain(this.references.keys().cloned())
+            .collect();
+        for go in readers {
+            take(
+                &mut this.taken,
+                "type reader",
+                &this.package,
+                &format!("Read{go}"),
+            )?;
+        }
+        // Each extern package is imported under its namespace, its `-`
+        // dropped.
+        for package in &em.plan.packages {
+            let alias: String = package.namespace.chars().filter(|c| *c != '-').collect();
+            let private = [
+                "kdlith",
+                "fmt",
+                "processor",
+                "schemaName",
+                "schemaText",
+                "schemaImports",
+                "schemaEntries",
+                "schemaHandlers",
+            ];
+            let clash = private.contains(&alias.as_str())
+                || !valid_go_package(&alias)
+                || this.packages.values().any(|(other, _)| *other == alias)
+                || GO_KEYWORDS.contains(&alias.as_str());
+            if clash {
+                return Err(unspellable(
+                    "extern package",
+                    &package.namespace,
+                    &alias,
+                    TAKEN_GO,
+                ));
+            }
+            this.packages
+                .insert(package.namespace.clone(), (alias, package));
         }
         this.item = if this.taken.contains("Item") {
             "ItemKind".to_owned()
@@ -588,9 +648,50 @@ impl<'e, 'd> GoEmission<'e, 'd> {
                     keyable: false,
                 }
             }
-            TypeExpr::Foreign(..) | TypeExpr::Instantiation(..) => return Err(unsupported()),
+            TypeExpr::Foreign(namespace, name) => {
+                let (alias, package) = self
+                    .packages
+                    .get(names.resolve(*namespace))
+                    .ok_or_else(unsupported)?;
+                let name = names.resolve(*name);
+                let decl = package.declared(name).ok_or_else(unsupported)?;
+                // A reused codec reads as its output, which the used
+                // schema's names spell: not followed here.
+                let (nilable, keyable) = match &decl.kind {
+                    TypeKind::Map(_) => (true, false),
+                    TypeKind::Codec(_) => return Err(unsupported()),
+                    TypeKind::String(_) | TypeKind::Enum(_) => (false, true),
+                    _ => (false, false),
+                };
+                let go = go_type_name(name);
+                Shape::Declared {
+                    go: format!("{alias}.{go}"),
+                    read: format!("{alias}.Read{go}"),
+                    nilable,
+                    keyable,
+                }
+            }
+            TypeExpr::Instantiation(..) => return Err(unsupported()),
             _ => return Err(unsupported()),
         })
+    }
+
+    /// The imports `body` needs: the runtime's, and each extern
+    /// package's it names.
+    fn imports(&self, body: &str) -> Vec<String> {
+        let mut imports = Vec::new();
+        if body.contains("kdlith.") {
+            imports.push(GO_RUNTIME.to_owned());
+        }
+        if body.contains("fmt.") {
+            imports.push("fmt".to_owned());
+        }
+        for (alias, package) in self.packages.values() {
+            if body.contains(&format!("{alias}.")) {
+                imports.push(format!("{alias} {}", package.import));
+            }
+        }
+        imports
     }
 
     fn named(&self, sym: Sym) -> Result<Shape, Error> {
@@ -1251,8 +1352,46 @@ impl<'e, 'd> GoEmission<'e, 'd> {
             "return nil, kdlith.DigestMismatch(schema.Digest(), SchemaDigest)",
         );
         out.line(1, "}");
+        if !self.packages.is_empty() {
+            out.line(1, "if err := CheckUses(); err != nil {");
+            out.line(2, "return nil, err");
+            out.line(1, "}");
+        }
         out.line(1, "return kdlith.NewTypedReader(schema, &processor), nil");
         out.line(0, "}");
+        // The exported readers, for a package generated from a schema
+        // that uses this one.
+        let mut readers: Vec<(String, String)> = self
+            .em
+            .documents
+            .iter()
+            .flat_map(|doc| doc.types.iter())
+            .map(|decl| {
+                let go = self.types[names.resolve(decl.name)].go.clone();
+                (go, names.resolve(decl.name).to_owned())
+            })
+            .collect();
+        readers.extend(
+            self.references
+                .keys()
+                .map(|name| (name.clone(), name.clone())),
+        );
+        for (go, logical) in readers {
+            if !out.text.contains(&format!("func read{go}(v kdlith.Value)")) {
+                continue;
+            }
+            out.blank();
+            out.doc(
+                0,
+                &[
+                    format!("Read{go} reads v as the type {logical}: for a package generated"),
+                    "from a schema that uses this one.".to_owned(),
+                ],
+            );
+            out.line(0, &format!("func Read{go}(v kdlith.Value) {go} {{"));
+            out.line(1, &format!("return read{go}(v)"));
+            out.line(0, "}");
+        }
         Ok(out.text)
     }
 
@@ -1516,6 +1655,44 @@ impl<'e, 'd> GoEmission<'e, 'd> {
         out.line(1, "}");
         out.line(0, "}");
         out.blank();
+        if !self.packages.is_empty() {
+            out.doc(
+                0,
+                &[
+                    "CheckUses reports whether each package this one reuses a used".to_owned(),
+                    "schema's types from was generated from that schema as this package".to_owned(),
+                    "compiles it, by the schema digest it exports, and checks that".to_owned(),
+                    "package's own uses the same way.".to_owned(),
+                ],
+            );
+            out.line(0, "func CheckUses() error {");
+            for (namespace, (alias, package)) in &self.packages {
+                out.line(
+                    1,
+                    &format!("if {alias}.SchemaDigest != 0x{:016x} {{", package.digest),
+                );
+                out.line(
+                    2,
+                    &format!(
+                        "return fmt.Errorf(\"kdlith: use {namespace}: the package %s was generated from a schema of digest %016x, and this package reads the used schema as %016x\", {}, {alias}.SchemaDigest, uint64(0x{:016x}))",
+                        go_quoted(&package.import),
+                        package.digest
+                    ),
+                );
+                out.line(1, "}");
+                if package.checks_uses {
+                    out.line(1, &format!("if err := {alias}.CheckUses(); err != nil {{"));
+                    out.line(
+                        2,
+                        &format!("return fmt.Errorf(\"kdlith: use {namespace}: %w\", err)"),
+                    );
+                    out.line(1, "}");
+                }
+            }
+            out.line(1, "return nil");
+            out.line(0, "}");
+            out.blank();
+        }
         out.doc(
             0,
             &[
@@ -1552,24 +1729,15 @@ impl<'e, 'd> GoEmission<'e, 'd> {
             "declares its types, and the batches the core writes are typed here by".to_owned(),
             "position.".to_owned(),
         ];
+        let file = |doc: &[String], body: String| {
+            let imports = self.imports(&body);
+            let imports: Vec<&str> = imports.iter().map(String::as_str).collect();
+            go_file(package, doc, &imports, &body)
+        };
         Ok(vec![
-            (
-                "reader.go".to_owned(),
-                go_file(package, &[], &[GO_RUNTIME], &self.reader_go()?),
-            ),
-            (
-                "schema.go".to_owned(),
-                go_file(package, &doc, &[GO_RUNTIME], &self.schema_go()),
-            ),
-            ("types.go".to_owned(), {
-                let body = self.types_go()?;
-                let imports: &[&str] = if body.contains("kdlith.") {
-                    &[GO_RUNTIME]
-                } else {
-                    &[]
-                };
-                go_file(package, &[], imports, &body)
-            }),
+            ("reader.go".to_owned(), file(&[], self.reader_go()?)),
+            ("schema.go".to_owned(), file(&doc, self.schema_go())),
+            ("types.go".to_owned(), file(&[], self.types_go()?)),
         ])
     }
 }
@@ -1597,15 +1765,13 @@ pub(crate) fn generate_go(
     settings.backend = Backend::Shared;
     let packaging = Packaging::Workspace;
     let plan =
-        crate::foreign::resolve(definition, &packaging, &settings).map_err(
-            |error| match error {
-                Error::UnsupportedBackend { reason, .. } => Error::UnsupportedBackend {
-                    backend: "go",
-                    reason: reason.replace("a shared crate", "a Go package"),
-                },
-                other => other,
+        crate::foreign::resolve_packages(definition, &settings).map_err(|error| match error {
+            Error::UnsupportedBackend { reason, .. } => Error::UnsupportedBackend {
+                backend: "go",
+                reason: reason.replace("a shared crate", "a Go package"),
             },
-        )?;
+            other => other,
+        })?;
     let warnings = plan.warnings.clone();
     let crate_name = crate::default_crate_name(definition);
     let crate_name = if crate::valid_package_name(&crate_name) {

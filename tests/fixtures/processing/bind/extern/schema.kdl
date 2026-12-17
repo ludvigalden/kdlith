@@ -1,0 +1,23 @@
+// A schema reusing a used schema's enum and object types: the object
+// read from a child node the used schema's type types, so generated
+// readers read both through the used schema's own package or module.
+schema checks version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    types {
+        object Check {
+            field name String
+            field viewport "probe.Viewport"
+            field size "optional<probe.Size>"
+        }
+    }
+    node check role=record type=Check {
+        field name arg=0
+        field viewport property=viewport
+        field size child=size
+        children size max-occurs=1
+    }
+    node size parent=check {
+        field width U64 arg=0
+        field height U64 arg=1
+    }
+}
