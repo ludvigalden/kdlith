@@ -64,7 +64,7 @@ against.
 ```ts
 import { loadCore } from "@kdlith/core/node";
 
-const core = loadCore(); // the file KDLITH_CORE_WASM names, or loadCore(path)
+const core = loadCore(); // KDLITH_CORE_WASM's file, else the package's own core; or loadCore(path)
 ```
 
 In a browser, or anywhere without `node:fs`:

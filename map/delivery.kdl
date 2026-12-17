@@ -30,4 +30,34 @@ repo kdlith {
         build kdlith.core-wasm capture="core"
         to github
     }
+
+    // @kdlith/core on npm: the TypeScript runtime compiled to JavaScript,
+    // with the release's kdlith-core.wasm inside (pkg/es/core/pack.sh).
+    // Not published yet: the artifact goes to no target, so no release
+    // builds or publishes it. To publish, once the owner has set up the
+    // @kdlith scope and trusted publishing on npmjs.com, add `to npm`
+    // below and name kdlith.release-build as the workflow's
+    // release-build (.github/workflows/relmap.yml).
+    target npm kind=npm-registry access=public {
+        channel-tag stable "latest"
+    }
+    artifact kdlith-core-npm component="pkg/es/core" kind=npm-tarball {
+        name "kdlith-core-{version}.tgz"
+        checksum sha256
+    }
+
+    // The release build once @kdlith/core is published: relmap's own
+    // (the archives and the WebAssembly core), then, on the runner that
+    // builds the files of no platform, the npm tarball packed around the
+    // core it just built.
+    action release-build kind=build tool=core.sh {
+        about """
+            Builds this runner's release files, the npm tarball included, into RELEASE_DIR
+            """
+        on repo
+        timeout "2h"
+        run "sh" ".github/release/build.sh"
+        network #true
+        needs-tool node.node node.pnpm
+    }
 }

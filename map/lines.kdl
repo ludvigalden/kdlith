@@ -2,11 +2,13 @@ repo kdlith {
     // One version for the whole Cargo workspace: the CLI, the reading
     // core as a library (tools/libkdlith, a cdylib, which the CLI's
     // archive packs and whose WebAssembly build is a release file of its
-    // own) and the crates. The fixture harness and the ABI test tool stay
+    // own), the crates, and @kdlith/core, the TypeScript runtime that
+    // carries that WebAssembly core and so shares its version. The fixture harness and the ABI test tool stay
     // outside it and are never released.
     line kdlith {
-        components "tools/kdlith" "tools/libkdlith" "pkg/rs/*"
+        components "tools/kdlith" "tools/libkdlith" "pkg/rs/*" "pkg/es/core"
         version-file "Cargo.toml" toml="workspace.package.version"
+        version-file "pkg/es/core/package.json" json="/version"
         tag "v{version}"
         channels stable
     }
