@@ -22,6 +22,9 @@ export interface Fs {
 	statSync(path: string): Stats;
 	mkdtempSync(prefix: string): string;
 	rmSync(path: string, options: { recursive: true; force: true }): void;
+	cpSync(source: string, destination: string, options: { recursive: true }): void;
+	symlinkSync(target: string, path: string): void;
+	realpathSync(path: string): string;
 }
 
 export interface SpawnResult {

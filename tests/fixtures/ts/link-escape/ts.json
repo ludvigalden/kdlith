@@ -1,0 +1,16 @@
+{
+  "description": "An import through a symbolic link that leaves the reading's tree (other.kdl, planted in a scratch copy of the tree, pointing at a file beside it): read from the operating system's files through node:fs, at once and as promises under JSPI and under replay, every form refuses the import with KDLITH-LOC002, reads the same items, and fails",
+  "case": "link-escape",
+  "module": "bind",
+  "dir": "processing/bind/link-escape/tree",
+  "entries": [
+    "input.kdl"
+  ],
+  "links": {
+    "other.kdl": "processing/bind/link-escape/outside.kdl"
+  },
+  "expect": {
+    "failed": true,
+    "diagnostic-contains": "KDLITH-LOC002"
+  }
+}

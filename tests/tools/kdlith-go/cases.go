@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/ludvigalden/kdlith/pkg/go/kdlith"
@@ -390,6 +391,47 @@ func (r *run) hostErrorCase() error {
 		}
 	}
 	return fmt.Errorf("no diagnostic contains %q: %v", r.Expect.DiagnosticContains, out.lines)
+}
+
+// linkEscapeCase reads entries that import through a link leaving the
+// scenario's tree, from the core's own files and through the host's,
+// from the operating system and from an fs.FS: every form reads what
+// the core's own files read, the import refused with the diagnostic the
+// scenario names and the reading failed.
+func (r *run) linkEscapeCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	schema, err := p.open()
+	if err != nil {
+		return err
+	}
+	defer schema.Close()
+	forms := r.Forms
+	if len(forms) == 0 {
+		forms = []string{"disk", "host-os", "host-fs"}
+	}
+	var first *outcome
+	for _, form := range forms {
+		r.form = form
+		out, err := p.typed(schema, r)
+		if err != nil {
+			return fmt.Errorf("%s: read: %w", form, err)
+		}
+		if !out.failed {
+			return fmt.Errorf("%s: the reading did not fail: %v", form, out.lines)
+		}
+		if !slices.Contains(out.lines, "diagnostic "+r.Expect.DiagnosticContains) {
+			return fmt.Errorf("%s: no diagnostic %s: %v", form, r.Expect.DiagnosticContains, out.lines)
+		}
+		if first == nil {
+			first = out
+		} else if !slices.Equal(out.lines, first.lines) {
+			return fmt.Errorf("%s read %v, %s read %v", form, out.lines, forms[0], first.lines)
+		}
+	}
+	return nil
 }
 
 // handlerErrorCase answers a HANDLER request with an error: the reading

@@ -22,7 +22,7 @@ export const Request = {
 } as const;
 
 /** The kdlith-callbacks/1 answer statuses. */
-export const AnswerStatus = { OK: 0, NotFound: 1, Error: 2 } as const;
+export const AnswerStatus = { OK: 0, NotFound: 1, Error: 2, Outside: 3 } as const;
 
 /** A value now, or one to come: what a host's answer may be. */
 export type Maybe<T> = T | PromiseLike<T>;

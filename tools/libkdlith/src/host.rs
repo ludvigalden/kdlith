@@ -3,6 +3,7 @@
 //! engine's hooks built over it: a filesystem backing, context handlers,
 //! a value resolver and a contribution resolver.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -13,7 +14,7 @@ use kdlith_core::runtime::{
     HandlerCall, HandlerEffect, HandlerFn, Handlers, HostFs, NormPath, SourceFs,
 };
 
-use crate::proto::{self, ANSWER_NOT_FOUND, ANSWER_OK, Answer};
+use crate::proto::{self, ANSWER_NOT_FOUND, ANSWER_OK, ANSWER_OUTSIDE, Answer};
 
 /// Whoever answers the core's requests: the synchronous callback table,
 /// the WebAssembly host's imports, or the pause/resume channel.
@@ -44,10 +45,10 @@ impl Fault {
 }
 
 fn fs_error(answer: &Answer, path: &Path) -> FsError {
-    if answer.status == ANSWER_NOT_FOUND {
-        FsError::not_found(format!("{}: not found", path.display()))
-    } else {
-        FsError::other(format!("{}: {}", path.display(), answer.reason()))
+    match answer.status {
+        ANSWER_NOT_FOUND => FsError::not_found(format!("{}: not found", path.display())),
+        ANSWER_OUTSIDE => FsError::outside(format!("{}: {}", path.display(), answer.reason())),
+        _ => FsError::other(format!("{}: {}", path.display(), answer.reason())),
     }
 }
 
@@ -130,6 +131,7 @@ impl HostFs for HostBacking {
         Arc::new(HostTree {
             backing: HostBacking::new(Arc::clone(&self.host)),
             root: located.to_path_buf(),
+            located: Mutex::new(HashMap::new()),
         })
     }
 
@@ -153,37 +155,73 @@ impl HostFs for HostBacking {
 }
 
 /// One directory the host located, as a tree: every path under it is
-/// asked of the host joined to its root. Confinement against a link
-/// leaving the tree is the host's: STAT follows links, and a host
-/// answers NOT_FOUND or an error for one that leaves.
+/// asked of the host joined to its root. A path is confined as a native
+/// reading confines it: LOCATE gives its real path (its links resolved),
+/// which must lie under the root, else it leaves the tree through a
+/// link ([`FsErrorKind::Outside`], `KDLITH-LOC002`), and the file is
+/// then read, stated and identified by that real path. A host whose
+/// files have a root of their own answers a link leading out of it with
+/// `KDLITH_ANSWER_OUTSIDE`, the same refusal.
+///
+/// [`FsErrorKind::Outside`]: kdlith_core::runtime::FsErrorKind::Outside
 struct HostTree {
     backing: HostBacking,
     root: PathBuf,
+    /// The real path of each path asked, so a document costs one LOCATE.
+    located: Mutex<HashMap<NormPath, PathBuf>>,
 }
 
 impl HostTree {
     fn path(&self, relative: &NormPath) -> PathBuf {
         relative.under(&self.root)
     }
+
+    /// The real path of `relative`, refused when it leaves the tree.
+    fn real(&self, relative: &NormPath) -> Result<PathBuf, FsError> {
+        let known = self
+            .located
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(relative)
+            .cloned();
+        if let Some(real) = known {
+            return Ok(real);
+        }
+        let path = self.path(relative);
+        let real = self.backing.locate(&path)?;
+        if !real.starts_with(&self.root) {
+            return Err(FsError::outside(format!(
+                "{}: a link leads to {}, out of {}",
+                path.display(),
+                real.display(),
+                self.root.display()
+            )));
+        }
+        self.located
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(relative.clone(), real.clone());
+        Ok(real)
+    }
 }
 
 impl SourceFs for HostTree {
     fn read(&self, relative: &NormPath) -> Result<Vec<u8>, FsError> {
-        self.backing.read(&self.path(relative), 0)
+        self.backing.read(&self.real(relative)?, 0)
     }
 
     fn kind(&self, relative: &NormPath) -> Result<EntryKind, FsError> {
         self.backing
-            .stat(&self.path(relative))
+            .stat(&self.real(relative)?)
             .map(|(kind, _)| kind)
     }
 
     fn list(&self, relative: &NormPath) -> Result<Vec<DirEntry>, FsError> {
-        self.backing.list(&self.path(relative))
+        self.backing.list(&self.real(relative)?)
     }
 
     fn identity(&self, relative: &NormPath) -> Result<PathBuf, FsError> {
-        Ok(self.path(relative))
+        self.real(relative)
     }
 
     fn display(&self, relative: &NormPath) -> Option<PathBuf> {
@@ -191,10 +229,8 @@ impl SourceFs for HostTree {
     }
 
     fn size(&self, relative: &NormPath) -> Option<u64> {
-        self.backing
-            .stat(&self.path(relative))
-            .ok()
-            .and_then(|(_, size)| size)
+        let real = self.real(relative).ok()?;
+        self.backing.stat(&real).ok().and_then(|(_, size)| size)
     }
 }
 

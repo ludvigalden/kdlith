@@ -128,19 +128,50 @@ fn scenario(flags: &Flags, name: &str) -> Result<(), String> {
         suite: flags.suite.clone(),
         manifest,
     };
-    if let Some(dir) = run.text("dir") {
-        std::env::set_current_dir(run.suite.join(dir))
-            .map_err(|error| format!("{dir}: {error}"))?;
-    }
+    let _scratch = match run.text("dir") {
+        Some(dir) if run.manifest.get("links").is_some() => Some(run.plant(dir)?),
+        Some(dir) => {
+            std::env::set_current_dir(run.suite.join(dir))
+                .map_err(|error| format!("{dir}: {error}"))?;
+            None
+        }
+        None => None,
+    };
     match run.text("case") {
         Some("golden") => run.golden_case(),
-        Some("host-error") => run.host_error(),
+        // An import through a link out of the tree: refused alike in
+        // every form, as a host's error is.
+        Some("host-error" | "link-escape") => run.host_error(),
         Some("abi-version") => run.abi_version(),
         Some("digest") => run.digest(),
         Some("free") => run.free(),
         Some("schema-texts") => run.schema_texts(),
         other => Err(format!("abi.json names no known case: {other:?}")),
     }
+}
+
+/// A scratch directory, removed when dropped.
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Copy the files and directories under `from` to `to`.
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 struct Run {
@@ -179,6 +210,29 @@ impl Run {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// Copy `dir` (under the suite) to a scratch directory, plant the
+    /// scenario's `links` in the copy (each name pointing to the
+    /// absolute path of a file under the suite, since the corpus holds
+    /// no links) and move there. The directory is removed when the
+    /// returned guard drops.
+    fn plant(&self, dir: &str) -> Result<Scratch, String> {
+        let scratch = std::env::temp_dir().join(format!("kdlith-abi-links-{}", std::process::id()));
+        let tree = scratch.join("tree");
+        copy_tree(&self.suite.join(dir), &tree).map_err(|error| format!("{dir}: {error}"))?;
+        let links = self.manifest.get("links").and_then(Json::as_object);
+        for (name, target) in links.into_iter().flatten() {
+            let target = target
+                .as_str()
+                .ok_or_else(|| format!("links.{name} is not a path"))?;
+            let target = std::fs::canonicalize(self.suite.join(target))
+                .map_err(|error| format!("{target}: {error}"))?;
+            std::os::unix::fs::symlink(&target, tree.join(name))
+                .map_err(|error| format!("{name}: {error}"))?;
+        }
+        std::env::set_current_dir(&tree).map_err(|error| format!("{}: {error}", tree.display()))?;
+        Ok(Scratch(scratch))
     }
 
     fn suite_path(&self, key: &str) -> Result<PathBuf, String> {

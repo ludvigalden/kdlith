@@ -50,6 +50,10 @@ pub mod answer {
     pub const OK: i32 = 0;
     pub const NOT_FOUND: i32 = 1;
     pub const ERROR: i32 = 2;
+    /// A host whose files have a root of their own: a link leads out of
+    /// it (LOCATE, READ, STAT, LIST); the reading refuses the path as
+    /// leaving its tree.
+    pub const OUTSIDE: i32 = 3;
 }
 
 /// Why a call into the core failed: its status, its message and, for a
@@ -475,6 +479,14 @@ impl Answer {
         Self {
             status: answer::NOT_FOUND,
             body: Vec::new(),
+        }
+    }
+
+    /// A link leads out of the host's files; the reason as UTF-8 text.
+    pub fn outside(reason: &str) -> Self {
+        Self {
+            status: answer::OUTSIDE,
+            body: reason.as_bytes().to_vec(),
         }
     }
 

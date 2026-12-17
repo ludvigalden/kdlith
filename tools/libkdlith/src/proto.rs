@@ -29,6 +29,7 @@ pub(crate) const CONTRIBUTIONS: u32 = 7;
 pub(crate) const ANSWER_OK: i32 = 0;
 pub(crate) const ANSWER_NOT_FOUND: i32 = 1;
 pub(crate) const ANSWER_ERROR: i32 = 2;
+pub(crate) const ANSWER_OUTSIDE: i32 = 3;
 
 /// The host's answer to one request: its status and its bytes.
 #[derive(Debug, Default)]
@@ -51,6 +52,7 @@ impl Answer {
         match self.status {
             ANSWER_ERROR => String::from_utf8_lossy(&self.body).into_owned(),
             ANSWER_NOT_FOUND => "the host found nothing there".to_owned(),
+            ANSWER_OUTSIDE => "a link leads out of the host's files".to_owned(),
             other => format!("the host answered status {other}"),
         }
     }

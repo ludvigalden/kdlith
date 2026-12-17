@@ -96,7 +96,7 @@ pairs.
 
 | Kind | Request          | When                                                                                            | Payload                                                                                                                                                                                                                                 | Answer (`KDLITH_ANSWER_OK`)                                                                                                     |
 | ---- | ---------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | `LOCATE`         | an entry or import path is made real (`KDLITH_READ_HOST_FS`, or a schema read through the host) | the path                                                                                                                                                                                                                                | the real path (absolute, its links resolved), as a string                                                                       |
+| 1    | `LOCATE`         | an entry, a tree's root or a path under it is made real (`KDLITH_READ_HOST_FS`, or a schema read through the host) | the path                                                                                                                                                                                                                                | the real path (absolute, its links resolved), as a string                                                                       |
 | 2    | `READ`           | a file is read                                                                                  | the path, then at most how many bytes (`0`: all)                                                                                                                                                                                        | the file's bytes                                                                                                                 |
 | 3    | `STAT`           | a file's kind or size is needed                                                                 | the path                                                                                                                                                                                                                                | the kind (`1` file, `2` directory, `3` other) as a byte, then the size plus one (`0`: unknown)                                   |
 | 4    | `LIST`           | a directory is listed (a match, an expansion)                                                   | the path                                                                                                                                                                                                                                | the count, then each entry's name and kind byte (`1` file, `2` directory, `3` link, `4` other)                                   |
@@ -106,7 +106,9 @@ pairs.
 
 `KDLITH_ANSWER_NOT_FOUND` says the path names nothing (LOCATE, READ,
 STAT, LIST): the reading reports it as a missing file, the diagnostic
-a native reading gives. `KDLITH_ANSWER_ERROR` says the host failed, its
+a native reading gives. `KDLITH_ANSWER_OUTSIDE` (3) says a link leads
+out of the host's files (below, "Confinement"): the reading refuses the
+path as leaving its tree, `KDLITH-LOC002`. `KDLITH_ANSWER_ERROR` says the host failed, its
 bytes the reason as UTF-8: a file request becomes the reading's I/O
 failure, a handler, value or contribution request ends the reading
 with `KDLITH_ERR_HOST` and the reason. Malformed answer bytes are
@@ -114,6 +116,40 @@ with `KDLITH_ERR_HOST` and the reason. Malformed answer bytes are
 given (lexically), and a document read under a relative path then
 carries no place: the place is the real path, as a native reading
 gives it.
+
+## Confinement
+
+A native reading confines every location to its tree: a `..` that
+leaves the root is refused lexically, and a link inside the tree whose
+target lies outside it is refused by the backing, which compares real
+paths (`KDLITH-LOC002`). A reading through the host's files confines
+them the same way. Each directory the reading treats as a tree (the
+project root, a named source) is LOCATEd once, and each path under it
+is LOCATEd too before it is stated, read or listed: the answer is its
+real path, which must lie under the tree's real root, or the path
+leaves the tree through a link and is refused. The file is then
+stated, read and identified by that real path, as a native reading
+identifies it, so two spellings of one file through a link inside the
+tree are one document. A path's real path is asked once per reading.
+
+A host whose files have a root of their own, which no real path can
+leave (an `fs.FS`, files held in memory), cannot say where a link out
+of it leads: it answers `KDLITH_ANSWER_OUTSIDE` for such a path, the
+same refusal. A host without links needs neither: its LOCATE answers
+the path as given, and a null LOCATE member does the same.
+
+This stays `kdlith-callbacks/1`: no request, payload or answer
+encoding changed. LOCATE already answered "the real path, its links
+resolved" for whatever path it was given; the core now also asks it
+for the paths under a tree. The one addition, the `OUTSIDE` status, is
+one only a host that knows of it answers, and a core that does not
+know it reads it as a host's error, which refuses the path too: a
+host and a core of either age never read through a link out of the
+tree. The scenarios `abi/link-escape`, `go/link-escape` and
+`ts/link-escape` read an import through a link planted out of the tree
+in every form, from the core's own files and through each host's
+(the operating system's, an `fs.FS`, `node:fs`, at once and as
+promises), each refused with `KDLITH-LOC002`.
 
 ## Speed
 
