@@ -13,6 +13,7 @@ export {
 	type Entry,
 	HAS_JSPI,
 	type NamedSource,
+	type Place,
 	type ReadOptions,
 	type ReadResult,
 	Schema,

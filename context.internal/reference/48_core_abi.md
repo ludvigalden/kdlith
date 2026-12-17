@@ -37,6 +37,7 @@ kdlith line, so the library and the module carry the CLI's version. It links `kd
 | `kdlith_reader_new`         | A reader under a schema, with its options: wire flags, scope, host flags, batch size, profiles, root, named sources.                                                 |
 | `kdlith_reader_add_path`    | Add an entry document by path.                                                                                                                                       |
 | `kdlith_reader_add_source`  | Add an entry document held in memory, under a shown name; it belongs to no source, so it has no place and a relative import inside it fails closed.                    |
+| `kdlith_reader_add_source_in` | Add an entry document held in memory at a place (`kdlith_source_options`): a file of a directory of the local source or of a named source, its relative imports resolving there. A later minor addition (below). |
 | `kdlith_read`               | The synchronous form: read every entry on the calling thread, each batch to a function, each request to the callback table.                                          |
 | `kdlith_step`               | The pause/resume form: run the reading to its next step (BATCH, NEED, DONE or ERROR) and hand out its bytes.                                                         |
 | `kdlith_reader_answer`      | Answer the request the last NEED step returned.                                                                                                                      |
@@ -142,6 +143,24 @@ Types and nodes are listed by their `kdlith-wire/1` index
 (`47_wire_contract.md`, "Indices"). The layout's digest equals
 `kdlith_schema_digest`; `kdlith-shared` refuses a layout whose digest
 differs.
+
+A function is added the same way: `kdlith_reader_add_source_in` came
+after kdlith 0.8.0 under `kdlith-abi/1`, so the version did not move.
+A host looks it up as optional (Go, the Rust shared backend and the
+WebAssembly runtime do) and refuses a placed document with
+`KDLITH_ERR_UNSUPPORTED` where the library lacks it; nothing a host
+built earlier calls changed. It takes a versioned options structure,
+`kdlith_source_options` (the ABI version, its size, the name, the
+text, the named source and the directory), rather than more
+arguments, so a later place (a document's identity, its digest) can be
+appended to it as the read options take members. The place is the
+engine's `SourceHome`: an empty `source` is `LocalAt { dir }`, the
+reading's root or else the process's directory, and a named one is
+`Named { source, dir }`, a named source of the reading (the Rust
+shared backend's `Reader::add_source_in` passes both); the document is anchored exactly as `vet data --stdin-name`
+anchors standard input, so the batches of an entry placed as a file of
+its own directory are those of the file read from disk, byte for byte
+(`abi/placed`).
 
 ## Reading
 

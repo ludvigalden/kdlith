@@ -1,5 +1,5 @@
 {
-  "description": "The shared binding schema's stream read through its generated TypeScript module from the operating system's files, from the scenario held in memory, and with every answer of the host a promise in both asynchronous forms (JSPI and replay): each record and declaration equal to the Go lane's golden, and every value's site, list elements and map entries included, as kdlith inspect wire decodes the same batches. The entry imports a document beside it, which an entry held in memory cannot",
+  "description": "The shared binding schema's stream read through its generated TypeScript module from the operating system's files, from the scenario held in memory, from the entry held in memory placed as a file of its own directory (Document.place, kdlith_reader_add_source_in), and with every answer of the host a promise in both asynchronous forms (JSPI and replay): each record and declaration equal to the Go lane's golden, and every value's site, list elements and map entries included, as kdlith inspect wire decodes the same batches. The entry imports a document beside it, which resolves in every form",
   "case": "typed",
   "module": "bind",
   "dir": "processing/bind/stream",
@@ -11,6 +11,7 @@
   "forms": [
     "node",
     "memory",
+    "documents",
     "promise-jspi",
     "promise-replay"
   ],

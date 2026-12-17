@@ -312,7 +312,9 @@ each form it names, the synchronous callback table and the pause/resume
 steps, from disk (`sync`, `step`), through the host's files
 (`sync-host-fs`, `step-host-fs`: every LOCATE, READ, STAT and LIST answered
 by the tool from the real filesystem) or as entries held in memory
-(`sync-sources`, `step-sources`), and every form's batches must be the
+(`sync-sources`, `step-sources`; `sync-placed`, `step-placed` and
+`sync-placed-host-fs` place each as a file of its own directory, through
+`kdlith_reader_add_source_in`), and every form's batches must be the
 golden `vet data --format wire` wrote for the same documents, byte for
 byte; `processing/wire/handler` and `processing/wire/stdin` hold the
 goldens of a reading with a context handler and of an unanchored entry
@@ -346,7 +348,8 @@ host loads it, and each scenario runs in its own process, in the
 directory it names. A `typed` case reads its entries through a generated
 package in each form it names (`disk`: the core's own files; `host-os` and
 `host-fs`: every file through the Go host, from the operating system and
-from an `fs.FS`; `memory`: entries held in memory) and writes one line
+from an `fs.FS`; `memory`: entries held in memory, each placed as a file
+of its own directory) and writes one line
 per record (role, node, type and the value's JSON), mismatch and
 diagnostic code, which must equal its `typed.golden` in every form; with
 `sites`, the sites of every record and of each of its values must equal
@@ -385,7 +388,7 @@ gen schema --lang ts` wrote under `tests/tools/kdlith-ts/gen`
 lane's, with its goldens: a `typed` case reads in each form it names
 (`node`: the operating system's files through `node:fs`; `memory`: the
 scenario's directory held in memory; `documents`: the entries held in
-memory; `promise-jspi` and `promise-replay`: the directory held in
+memory, each placed as a file of its own directory; `promise-jspi` and `promise-replay`: the directory held in
 memory, every answer of the host a promise, read in the asynchronous form
 named), and `stop` stops a reading after its first record. The core
 cases load it from `KDLITH_CORE_WASM` (`env`), from a streamed

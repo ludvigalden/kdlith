@@ -118,7 +118,12 @@ its items). What ends a reading otherwise is thrown as a
   `hostValues`.
 - **In memory.** Entries may be documents held in memory
   (`reader.read([{ name, text }], each)`), and a host's files may be
-  too (`k.memoryFileSystem({ "/library.kdl": text })`).
+  too (`k.memoryFileSystem({ "/library.kdl": text })`). A document
+  belongs to no source, so an import inside it other than a `$NAME/`
+  location fails (`KDLITH-LOC001`), unless `place` places it as a file
+  of a directory: `{ name, text, place: { dir: "docs" } }` in the
+  reading's root (else the process's directory), or
+  `place: { source: "lib", dir: "" }` in a named source.
 - **The host.** `reader.withHost({ files, handlers, value })` answers
   the core's requests. `files` serves every file a reading reads (from
   `loadCore`, the operating system's files are the default). `handlers`

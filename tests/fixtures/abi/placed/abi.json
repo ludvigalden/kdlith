@@ -1,0 +1,9 @@
+{
+  "description": "An entry held in memory placed as a file of its own directory in the local source (kdlith_reader_add_source_in), read through the C ABI in both callback forms and through the host's files: its relative import resolves beside it as a file's would, and its batches are the ones vet data --format wire wrote for the same document read from disk, byte for byte (which vet data --stdin-name input.kdl also writes for it from standard input)",
+  "case": "golden",
+  "schema": "processing/bind/schema.kdl",
+  "dir": "processing/wire/stream",
+  "entries": ["input.kdl"],
+  "forms": ["sync-placed", "step-placed", "sync-placed-host-fs"],
+  "golden": "processing/wire/stream/stdout.golden"
+}

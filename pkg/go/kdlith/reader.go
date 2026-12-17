@@ -133,6 +133,40 @@ func (r *Reader) AddSource(name, text string) error {
 	})
 }
 
+// AddSourceIn adds an entry document held in memory, shown as name, at
+// place: its relative imports resolve there, as a file of its name in
+// that directory would. A core that predates
+// kdlith_reader_add_source_in refuses it (StatusUnsupported).
+func (r *Reader) AddSourceIn(name, text string, place Place) error {
+	c := r.schema.core
+	if c.api.readerAddSourceIn == 0 {
+		return &Error{Status: StatusUnsupported, Message: "the core places no source held in memory: it predates kdlith_reader_add_source_in"}
+	}
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	o := &cSourceOptions{
+		abi:    ABIVersion,
+		size:   sizeSourceOptions,
+		name:   strOf(&pin, name),
+		text:   strOf(&pin, text),
+		source: strOf(&pin, place.Source),
+		dir:    strOf(&pin, place.Dir),
+	}
+	pin.Pin(o)
+	return c.checked(func() int32 {
+		return int32(call(c.api.readerAddSourceIn, r.handle.address, uintptr(unsafe.Pointer(o))))
+	})
+}
+
+// addDocument adds an entry document held in memory, at its place when
+// it has one.
+func (r *Reader) addDocument(document Document) error {
+	if document.Place != nil {
+		return r.AddSourceIn(document.Name, document.Text, *document.Place)
+	}
+	return r.AddSource(document.Name, document.Text)
+}
+
 // StepKind is what a step of a reading yields.
 type StepKind int
 

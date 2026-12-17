@@ -50,7 +50,8 @@ type scenario struct {
 	// Forms are the ways the typed case reads: disk (the core's own
 	// files), host-os (every file through the host, from the operating
 	// system), host-fs (through the host, from an fs.FS of the scenario
-	// directory) and memory (the entries held in memory). All four when
+	// directory) and memory (the entries held in memory, each placed as a
+	// file of its own directory). All four when
 	// empty.
 	Forms []string `json:"forms"`
 	// Golden is the file, under the suite, the case's lines must equal.

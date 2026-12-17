@@ -251,6 +251,23 @@ typedef struct kdlith_read_options {
     size_t sources_len;
 } kdlith_read_options;
 
+/* An entry document held in memory, and the place it takes: a file of
+ * `dir` (a relative path; empty: the source's root) in the named source
+ * `source`, or, when `source` is empty, in the local source (the
+ * reading's root, else the process's directory). Its relative imports
+ * resolve there, as a file of its name in that directory would; the
+ * file need not exist. Added after kdlith 0.8.0, under kdlith-abi/1: a host
+ * looks kdlith_reader_add_source_in up as optional, and a library
+ * without it places no source in memory. */
+typedef struct kdlith_source_options {
+    uint32_t abi;  /* KDLITH_ABI_VERSION */
+    uint32_t size; /* sizeof(kdlith_source_options) */
+    kdlith_str name;
+    kdlith_str text;
+    kdlith_str source;
+    kdlith_str dir;
+} kdlith_source_options;
+
 /* ---- the library ----------------------------------------------------- */
 
 /* The kdlith-abi version the library implements (KDLITH_ABI_VERSION). */
@@ -296,9 +313,15 @@ int32_t kdlith_reader_new(const kdlith_schema *schema, const kdlith_read_options
  * added. A reader reads either paths or in-memory sources. */
 int32_t kdlith_reader_add_path(kdlith_reader *reader, const char *path, size_t len);
 
-/* Add an entry document held in memory, shown as `name`. */
+/* Add an entry document held in memory, shown as `name`. It belongs to
+ * no source: only its $NAME/ locations resolve, and any other import
+ * inside it fails closed (KDLITH-LOC001). */
 int32_t kdlith_reader_add_source(kdlith_reader *reader, const char *name, size_t name_len,
                                  const char *text, size_t text_len);
+
+/* Add an entry document held in memory at the place `options` names
+ * (kdlith_source_options), shown as its name. */
+int32_t kdlith_reader_add_source_in(kdlith_reader *reader, const kdlith_source_options *options);
 
 /* Called with each batch, borrowed for the call; return 0 to go on,
  * nonzero to stop the reading (KDLITH_ERR_CANCELLED). */

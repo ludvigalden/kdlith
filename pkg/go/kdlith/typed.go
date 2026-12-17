@@ -217,11 +217,12 @@ func (r *TypedReader[T]) Read(paths []string, each func(Item[T]) error) (bool, e
 	}, each)
 }
 
-// ReadSources reads documents held in memory, each shown as its name.
+// ReadSources reads documents held in memory, each shown as its name
+// and placed at its Place when it has one.
 func (r *TypedReader[T]) ReadSources(sources []Document, each func(Item[T]) error) (bool, error) {
 	return r.read(r.options, func(reader *Reader) error {
 		for _, source := range sources {
-			if err := reader.AddSource(source.Name, source.Text); err != nil {
+			if err := reader.addDocument(source); err != nil {
 				return err
 			}
 		}

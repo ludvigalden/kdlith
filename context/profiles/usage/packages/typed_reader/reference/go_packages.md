@@ -129,7 +129,13 @@ returns it (`kdlith.ErrStop` to stop quietly).
   `Root`, `Sources` (named sources a `$NAME/` location addresses),
   `HostFS`, `HostValues`.
 - **In memory.** `reader.ReadSources([]kdlith.Document{{Name, Text}},
-  each)` reads entry documents held in memory.
+  each)` reads entry documents held in memory. A document belongs to no
+  source, so an import inside it other than a `$NAME/` location fails
+  (`KDLITH-LOC001`), unless `Place` places it as a file of a directory:
+  `&kdlith.Place{Dir: "docs"}` in the reading's root (else the
+  process's directory), `&kdlith.Place{Source: "lib"}` at a named
+  source's root. A core before `kdlith_reader_add_source_in` refuses a
+  placed document (`StatusUnsupported`).
 - **The host.** `reader.WithHost(&kdlith.Host{…})` answers the core's
   requests: `FS` (an `fs.FS`; a leading slash is its root) serves every
   file under `ReadOptions.HostFS` (nil: the operating system's files
