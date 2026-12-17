@@ -1,0 +1,17 @@
+change es-core-npm-ready {
+    summary "@kdlith/core is prepared for npm and finds the core it carries"
+    category added
+    impact public
+    touches "context" "context.internal" "pkg/es/core"
+    commit "ac9f98fbdf548384be0497766577c797b81a836f"
+    detail """
+        @kdlith/core joins the kdlith line, its package.json version kept in step with \
+        the workspace's, and pkg/es/core/pack.sh packs it as npm would publish it: the \
+        sources compiled to dist/ with declarations, and the release's WebAssembly \
+        core as kdlith-core.wasm at the package's root. loadCore() with no path and no \
+        KDLITH_CORE_WASM now loads that bundled core. The npm target and the \
+        kdlith-core-npm artifact are declared, but the artifact goes to no target, so \
+        no release publishes it yet; kdlith.release-build is the release build that \
+        will pack it once it is delivered.
+        """
+}
