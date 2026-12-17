@@ -1,0 +1,22 @@
+change placed-memory-sources {
+    summary "Entries held in memory can be placed so their relative imports resolve"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/es/core" "pkg/go" \
+            "pkg/rs/shared" "tests/tools/kdlith-abi" "tests/tools/kdlith-go" \
+            "tests/tools/kdlith-ts" "tools/libkdlith"
+    commit "8ffbdfa7dc7584e87f74fc0f1e0ff43e9dbc0460"
+    detail """
+        libkdlith adds kdlith_reader_add_source_in, which adds an entry document held \
+        in memory at a place given by kdlith_source_options: a file of a directory of \
+        the local source (the reading's root, else the process's directory) or of a \
+        named source. Its relative imports then resolve there, as vet data \
+        --stdin-name anchors standard input, where an entry added by \
+        kdlith_reader_add_source belongs to no source and fails such an import with \
+        KDLITH-LOC001. The function is a minor addition under kdlith-abi/1: hosts look \
+        it up as optional and refuse a placed entry with an unsupported status where \
+        the core lacks it. The Go runtime adds Document.Place, Place and \
+        Reader.AddSourceIn; @kdlith/core adds Document.place and Place; kdlith-shared \
+        adds Reader::add_source_in.
+        """
+}
