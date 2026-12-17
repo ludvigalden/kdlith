@@ -89,7 +89,13 @@ Go dependency.
   schema whose contributions a host resolver settles ends its reading
   with `StatusHost`. A host's error ends a file request as the
   reading's I/O failure and a handler or value request with
-  `StatusHost` and the reason, as `49_core_callbacks.md` says.
+  `StatusHost` and the reason, as `49_core_callbacks.md` says. LOCATE
+  answers the real path: the operating system's through
+  `filepath.EvalSymlinks`, and an `fs.FS`'s with its links resolved
+  where it implements `fs.ReadLinkFS` (`os.DirFS` does), a link out of
+  it answered `OUTSIDE`; an import through a link out of the tree is
+  then refused with `KDLITH-LOC002`, as the CLI refuses it
+  (`49_core_callbacks.md`, "Confinement").
 - **Decoding.** `SplitBatch`, `Batch.Items` and `Cursor` read
   `kdlith-wire/1` generically; `Decoder`, `Value`, `Fields`, `List` and
   `Entries` read a record's field block by position, with every
@@ -230,7 +236,8 @@ The fixture suite is the test (`tests/fixtures/README.md`):
   golden; sites and links equal to what `kdlith inspect wire` decodes
   from the same batches; references resolved; a Go handler and a Go
   value function answering; and the refusals (another digest, no core,
-  a missing file, another ABI version, a host's error). The `gc` case
+  a missing file, another ABI version, a host's error, an import
+  through a link out of the tree in every form). The `gc` case
   (`gc-handler`, `gc-entries`, `gc-asset`) reads a typed scenario a few
   hundred times, each round from a fresh goroutine driven a little
   deeper into its stack, with the collector running without pause and

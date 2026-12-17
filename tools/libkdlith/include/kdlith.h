@@ -126,6 +126,10 @@ extern "C" {
 #define KDLITH_ANSWER_NOT_FOUND 1
 /* The host failed: the answer's bytes are the reason, as UTF-8. */
 #define KDLITH_ANSWER_ERROR 2
+/* A link leads out of the host's files, which have a root of their own
+ * (LOCATE, READ, STAT, LIST): the reading refuses the path as leaving
+ * its tree (KDLITH-LOC002). The answer's bytes are the reason. */
+#define KDLITH_ANSWER_OUTSIDE 3
 
 /* ---- types --------------------------------------------------------- */
 
@@ -158,7 +162,12 @@ typedef int32_t (*kdlith_host_fn)(void *user, const uint8_t *payload, size_t len
  * kind and the user pointer each receives. LOCATE answers the real path
  * of the path it is given (absolute, its links resolved), as the native
  * host locates one; a null LOCATE keeps the path as given, and a
- * document read under a relative one then carries no place. READ, STAT
+ * document read under a relative one then carries no place. The core
+ * LOCATEs each path under a tree (the project root, a named source)
+ * before it reads it, and refuses one whose real path is not under the
+ * tree's real root (KDLITH-LOC002): it then reads, states and lists
+ * by the real path. A host whose files have a root of their own
+ * answers a link out of it with KDLITH_ANSWER_OUTSIDE. READ, STAT
  * and LIST are needed only with KDLITH_READ_HOST_FS or a schema read
  * through the host, and fail when null; HANDLER, VALUE and
  * CONTRIBUTIONS are needed when the schema or the options name them. */

@@ -318,7 +318,11 @@ byte; `processing/wire/handler` and `processing/wire/stdin` hold the
 goldens of a reading with a context handler and of an unanchored entry
 for it. The other cases pin the refusals and the edges: another ABI or
 callbacks version (`abi-version`), another digest (`digest`), a host
-answering an error (`host-error`, `handler-error`), a reading freed or
+answering an error (`host-error`, `handler-error`), an import through a
+link out of the tree (`link-escape`: the tree copied to a scratch
+directory and the scenario's `links` planted in it, since the corpus
+holds no links; every form refuses it with `KDLITH-LOC002` and writes
+the same batches), a reading freed or
 stopped midway (`free`), a schema opened from its texts (`schema-texts`),
 and one of two entry documents and a named source, opened from its texts
 and by its paths (`schema-entries`).
@@ -353,7 +357,11 @@ through `Reading.Resolve` and holds the links to `inspect wire`'s;
 the other cases pin the refusals: another digest (`digest`), the core's
 lookup (`core-path`, `core-missing`, `core-absent`) and another ABI
 version (`core-abi`, a stub library the lane compiles with `zig cc`), a
-host's file error (`host-error`) and a handler's (`handler-error`).
+host's file error (`host-error`) and a handler's (`handler-error`), and
+an import through a link out of the tree (`link-escape`, planted in a
+scratch copy as the ABI lane's is), refused with `KDLITH-LOC002` alike
+from the core's own files, the operating system's through the host and
+an `fs.FS`.
 A `gc` case reads a typed scenario's entries a few hundred times, each
 round from a fresh goroutine driven deeper into its stack, while the
 collector runs without pause and each host request is served after a
@@ -380,7 +388,9 @@ named), and `stop` stops a reading after its first record. The core
 cases load it from `KDLITH_CORE_WASM` (`env`), from a streamed
 `application/wasm` response (`streaming`), and refuse none (`missing`),
 an absent file (`absent`) and a module of another ABI version (`abi`, a
-stub the lane holds as bytes). `KDLITH_TS_BLESS=1` rewrites the goldens.
+stub the lane holds as bytes); `link-escape` reads an import through a
+planted link out of the tree through `node:fs`, at once and as promises,
+refused with `KDLITH-LOC002` in every form. `KDLITH_TS_BLESS=1` rewrites the goldens.
 The lane is `relmap run kdlith.ts --with wasi`.
 
 `processing/sources/` holds the sources-manifest scenarios over the shared

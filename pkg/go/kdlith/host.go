@@ -28,6 +28,7 @@ const (
 	answerOK       = 0
 	answerNotFound = 1
 	answerError    = 2
+	answerOutside  = 3
 )
 
 // Host answers what a reading asks of its host: the files it reads,
@@ -41,7 +42,9 @@ const (
 type Host struct {
 	// FS is where file requests are answered from. Paths are slash
 	// separated; a leading slash is the root of FS. Nil: the operating
-	// system's files.
+	// system's files. Where FS implements fs.ReadLinkFS (os.DirFS
+	// does), its links are resolved as the operating system's are, and
+	// an import through a link out of FS is refused (KDLITH-LOC002).
 	FS fs.FS
 	// Handlers are the context handlers the host answers, by name; a
 	// schema opened for the host names them in SchemaSource.Handlers.
@@ -274,6 +277,57 @@ func fsName(name string) (string, bool) {
 	return name, fs.ValidPath(name)
 }
 
+// errOutside is a link of an fs.FS leading out of it.
+var errOutside = errors.New("a link leads out of the file system")
+
+// realFS is name with every link of fsys resolved, as LOCATE answers
+// the operating system's real path: a link whose target is absolute
+// or climbs above the root of fsys leads out of it (errOutside), so a
+// reading confines its imports to an fs.FS as it does to a directory.
+func realFS(fsys fs.ReadLinkFS, name string) (string, error) {
+	var real []string
+	pending := strings.Split(name, "/")
+	for hops := 0; len(pending) > 0; {
+		segment := pending[0]
+		pending = pending[1:]
+		switch segment {
+		case "", ".":
+			continue
+		case "..":
+			if len(real) == 0 {
+				return "", fmt.Errorf("%s: %w", name, errOutside)
+			}
+			real = real[:len(real)-1]
+			continue
+		}
+		candidate := path.Join(append(real, segment)...)
+		info, err := fsys.Lstat(candidate)
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&fs.ModeSymlink == 0 {
+			real = append(real, segment)
+			continue
+		}
+		if hops++; hops > 40 {
+			return "", fmt.Errorf("%s: too many links", name)
+		}
+		target, err := fsys.ReadLink(candidate)
+		if err != nil {
+			return "", err
+		}
+		target = filepath.ToSlash(target)
+		if path.IsAbs(target) {
+			return "", fmt.Errorf("%s: %w", name, errOutside)
+		}
+		pending = append(strings.Split(target, "/"), pending...)
+	}
+	if len(real) == 0 {
+		return ".", nil
+	}
+	return path.Join(real...), nil
+}
+
 // fsAnswer answers a file request from fsys: a path is relative to its
 // root, and LOCATE answers the path cleaned, from the root.
 func fsAnswer(fsys fs.FS, kind uint64, payload []byte) answer {
@@ -292,6 +346,16 @@ func fsAnswer(fsys fs.FS, kind uint64, payload []byte) answer {
 	}
 	switch kind {
 	case RequestLocate:
+		if links, ok := fsys.(fs.ReadLinkFS); ok {
+			real, err := realFS(links, name)
+			if err != nil {
+				if errors.Is(err, errOutside) {
+					return answer{status: answerOutside, body: []byte(err.Error())}
+				}
+				return missing(err)
+			}
+			name = real
+		}
 		if _, err := fs.Stat(fsys, name); err != nil {
 			return missing(err)
 		}

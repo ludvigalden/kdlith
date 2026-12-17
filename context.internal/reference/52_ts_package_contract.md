@@ -256,7 +256,9 @@ The fixture suite is the test (`tests/fixtures/README.md`):
   from its callback; loading from `KDLITH_CORE_WASM` and from a
   streamed response; and the refusals (another digest, no core, an
   absent file, another ABI version, a host's error, a handler's
-  error).
+  error, an import through a link out of the tree, which `node:fs`
+  answers at once and as promises and the core refuses with
+  `KDLITH-LOC002`).
 - The goldens are the Go lane's, which `codegen/gen-go-oracle` (heavy)
   holds to each schema's static Rust crate, so the TypeScript, Go and
   Rust readings agree through them.
@@ -273,7 +275,8 @@ data`:
 
 - webprobe: 956 documents agree but three, each an import through a
   symbolic link out of the tree, which the CLI refuses
-  (`KDLITH-LOC002`) and a host's files cannot (see "Not yet").
+  (`KDLITH-LOC002`) and a host's files then read; a host's files now
+  refuse them alike (`49_core_callbacks.md`, "Confinement").
 - uiforge: 372 documents, all agree.
 
 ## Measurements
@@ -332,12 +335,5 @@ every answer a promise, JSPI read in 268 ms and replay in 264 ms.
   not answered, and a contribution's value is not typed.
 - A schema with a `use` is refused: the used schemas' documents are not
   embedded.
-- An import through a symbolic link that leaves the reading's tree
-  reads through a host's files, where the CLI refuses it
-  (`KDLITH-LOC002`): STAT follows links, and `kdlith-callbacks/1` has
-  no answer for a link's target, so no host (Go, C or TypeScript) can
-  report one. It is a gap in the callbacks, not in this runtime.
-- The package is not published, and its `typescript` and `@types/node`
-  development dependencies are not pinned in the repository: `relmap
-  check` type-checks with the host's `tsc`.
+- The package is not published.
 - `kdlith_step` is not offered from WebAssembly (above).

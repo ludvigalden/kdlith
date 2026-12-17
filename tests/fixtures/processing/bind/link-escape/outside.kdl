@@ -1,0 +1,4 @@
+locale sv-se
+group outside {
+    label o "Outside"
+}

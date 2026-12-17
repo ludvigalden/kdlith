@@ -21,14 +21,20 @@ type scenario struct {
 	// gc (the typed case read again and again while the collector runs
 	// and the stack moves around every call into the core), collect
 	// (references resolved across the reading), values (absent computed
-	// defaults answered by the host), digest, core, host-error or
-	// handler-error.
+	// defaults answered by the host), digest, core, host-error,
+	// handler-error or link-escape (an import through a link out of the
+	// tree, refused alike in every form).
 	Case    string `json:"case"`
 	Package string `json:"package"`
 	// Dir is the directory, under the suite, the entries are named from
 	// and the scenario runs in.
 	Dir     string   `json:"dir"`
 	Entries []string `json:"entries"`
+	// Links are links planted in a scratch copy of Dir, which the
+	// scenario then runs in: each name in the copy points to the
+	// absolute path of a file under the suite (the corpus holds no
+	// links).
+	Links map[string]string `json:"links"`
 	// Sources are NAME=DIR named sources, DIR under the suite.
 	Sources []string `json:"sources"`
 	// Schema is the schema's entry document under the suite, and
@@ -74,6 +80,8 @@ type run struct {
 	form    string
 	// wrapFS wraps the host-fs form's fs.FS, when set.
 	wrapFS func(fs.FS) fs.FS
+	// scratch is the copy of Dir the links are planted in, when any.
+	scratch string
 	// blessed is set once the golden is written, so the forms after the
 	// first are judged against it.
 	blessed bool
@@ -106,6 +114,11 @@ func child(args []string) int {
 		return 1
 	}
 	r.scenario = s
+	defer func() {
+		if r.scratch != "" {
+			_ = os.RemoveAll(r.scratch)
+		}
+	}()
 	if err := r.prepare(); err != nil {
 		fmt.Println(err)
 		return 1
@@ -120,7 +133,11 @@ func child(args []string) int {
 // prepare points the process at the core the case wants, and moves to
 // the scenario's directory.
 func (r *run) prepare() error {
-	if r.Dir != "" {
+	if len(r.Links) > 0 {
+		if err := r.plant(); err != nil {
+			return err
+		}
+	} else if r.Dir != "" {
 		if err := os.Chdir(filepath.Join(r.suite, r.Dir)); err != nil {
 			return err
 		}
@@ -141,6 +158,30 @@ func (r *run) prepare() error {
 		return err
 	}
 	return os.Setenv(kdlith.CoreEnv, lib)
+}
+
+// plant copies Dir to a scratch directory, plants the scenario's links
+// in it and moves there.
+func (r *run) plant() error {
+	scratch, err := os.MkdirTemp("", "kdlith-go-links-")
+	if err != nil {
+		return err
+	}
+	r.scratch = scratch
+	root := filepath.Join(scratch, "tree")
+	if err := os.CopyFS(root, os.DirFS(filepath.Join(r.suite, r.Dir))); err != nil {
+		return err
+	}
+	for name, target := range r.Links {
+		target, err := filepath.Abs(filepath.Join(r.suite, target))
+		if err != nil {
+			return err
+		}
+		if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
+			return err
+		}
+	}
+	return os.Chdir(root)
 }
 
 func corePath(kdlithBin string) (string, error) {
@@ -180,6 +221,8 @@ func (r *run) dispatch() error {
 		return r.hostErrorCase()
 	case "handler-error":
 		return r.handlerErrorCase()
+	case "link-escape":
+		return r.linkEscapeCase()
 	}
 	return fmt.Errorf("unknown case %q", r.Case)
 }

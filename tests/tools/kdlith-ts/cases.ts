@@ -14,13 +14,21 @@ export interface Scenario {
 	 * typed (records compared with a golden in every form), collect
 	 * (references resolved across the reading), values (absent computed
 	 * defaults answered by the host), stop (the reading stopped after its
-	 * first record), digest, core, host-error or handler-error.
+	 * first record), digest, core, host-error, handler-error or
+	 * link-escape (an import through a link out of the tree, refused
+	 * alike in every form).
 	 */
 	case: string;
 	module?: string;
 	/** The directory, under the suite, the entries are named from and the scenario runs in. */
 	dir?: string;
 	entries?: string[];
+	/**
+	 * Links planted in a scratch copy of dir, which the scenario then
+	 * runs in: each name in the copy points to the absolute path of a
+	 * file under the suite (the corpus holds no links).
+	 */
+	links?: Record<string, string>;
 	/** NAME=DIR named sources, DIR under the suite. */
 	sources?: string[];
 	/** The schema's entry document under the suite, for the CLI the sites and links are judged against. */
@@ -59,6 +67,7 @@ const KEYS = new Set([
 	"module",
 	"dir",
 	"entries",
+	"links",
 	"sources",
 	"schema",
 	"handlers",
@@ -79,13 +88,26 @@ export class Run {
 	readonly s: Scenario;
 	/** The scenario's directory. */
 	readonly dir: string;
+	/** The scratch directory the links are planted in, when any. */
+	readonly scratch: string | undefined;
 	private readonly schemas = new Map<string, k.Schema>();
 
 	constructor(lane: Lane, name: string, s: Scenario) {
 		this.lane = lane;
 		this.name = name;
 		this.s = s;
-		this.dir = s.dir === undefined ? lane.suite : `${lane.suite}/${s.dir}`;
+		const dir = s.dir === undefined ? lane.suite : `${lane.suite}/${s.dir}`;
+		const links = Object.entries(s.links ?? {});
+		if (links.length === 0) {
+			this.dir = dir;
+			return;
+		}
+		this.scratch = fs.mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/kdlith-ts-links-`);
+		this.dir = `${fs.realpathSync(this.scratch)}/tree`;
+		fs.cpSync(dir, this.dir, { recursive: true });
+		for (const [name, target] of links) {
+			fs.symlinkSync(fs.realpathSync(`${lane.suite}/${target}`), `${this.dir}/${name}`);
+		}
 	}
 
 	get entries(): string[] {
@@ -128,6 +150,7 @@ export class Run {
 
 	close(): void {
 		for (const schema of this.schemas.values()) schema.close();
+		if (this.scratch !== undefined) fs.rmSync(this.scratch, { recursive: true, force: true });
 	}
 
 	/** The handlers the scenario names, each answering after `wrap`. */
@@ -377,6 +400,8 @@ export async function runScenario(lane: Lane, name: string): Promise<void> {
 				return await hostErrorCase(run);
 			case "handler-error":
 				return await handlerErrorCase(run);
+			case "link-escape":
+				return await linkEscapeCase(run);
 		}
 		throw new Error(`unknown case ${JSON.stringify(run.s.case)}`);
 	} finally {
@@ -657,6 +682,31 @@ async function hostErrorCase(run: Run): Promise<void> {
 		const contains = expect["diagnostic-contains"] ?? "";
 		if (!out.diagnostics.some((diagnostic) => diagnostic.text.includes(contains))) {
 			throw new Error(`${form}: no diagnostic contains ${JSON.stringify(contains)}: ${JSON.stringify(out.lines)}`);
+		}
+	}
+}
+
+/**
+ * Read entries that import through a link leaving the scenario's tree,
+ * from the operating system's files through node:fs, at once and as
+ * promises under JSPI and under replay: every form refuses the import
+ * with the diagnostic the scenario names, reads the same items, and
+ * fails.
+ */
+async function linkEscapeCase(run: Run): Promise<void> {
+	const expect = run.s.expect ?? {};
+	const code = expect["diagnostic-contains"] ?? "";
+	let first: Outcome | undefined;
+	for (const form of run.forms(["node", "promise-jspi", "promise-replay"])) {
+		const host = form.startsWith("promise-") ? { files: promised(nodeFileSystem) } : {};
+		const out = await readTyped(run, form, {}, host);
+		if (!out.failed) throw new Error(`${form}: the reading did not fail: ${JSON.stringify(out.lines)}`);
+		if (!out.lines.includes(`diagnostic ${code}`)) {
+			throw new Error(`${form}: no diagnostic ${code}: ${JSON.stringify(out.lines)}`);
+		}
+		first ??= out;
+		if (out.lines.join("\n") !== first.lines.join("\n")) {
+			throw new Error(`${form} read ${JSON.stringify(out.lines)}, the first form ${JSON.stringify(first.lines)}`);
 		}
 	}
 }
