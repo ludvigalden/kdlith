@@ -117,7 +117,9 @@ export class Run {
 			const module = this.module();
 			schema = module.open(this.core(core));
 			if (schema.digest !== module.digest) {
-				throw new Error(`the schema opened to ${k.hex(schema.digest)}, the module was generated against ${k.hex(module.digest)}`);
+				throw new Error(
+					`the schema opened to ${k.hex(schema.digest)}, the module was generated against ${k.hex(module.digest)}`,
+				);
 			}
 			this.schemas.set(core, schema);
 		}
@@ -155,7 +157,13 @@ export class Run {
 			});
 		switch (form) {
 			case "node":
-				return { async: false, entries: this.entries, options: { ...options, sources: named(false) }, host: { handlers: this.handlers(now), ...host }, core: "sync" };
+				return {
+					async: false,
+					entries: this.entries,
+					options: { ...options, sources: named(false) },
+					host: { handlers: this.handlers(now), ...host },
+					core: "sync",
+				};
 			case "memory":
 				return {
 					async: false,
@@ -265,10 +273,22 @@ function tree(dir: string): Map<string, Uint8Array> {
 /** `files` answering every request as a promise. */
 function promised(files: k.FileSystem): k.FileSystem {
 	return {
-		locate: async (path) => (await later(0), files.locate(path)),
-		read: async (path, max) => (await later(0), files.read(path, max)),
-		stat: async (path) => (await later(0), files.stat(path)),
-		list: async (path) => (await later(0), files.list(path)),
+		locate: async (path) => {
+			await later(0);
+			return files.locate(path);
+		},
+		read: async (path, max) => {
+			await later(0);
+			return files.read(path, max);
+		},
+		stat: async (path) => {
+			await later(0);
+			return files.stat(path);
+		},
+		list: async (path) => {
+			await later(0);
+			return files.list(path);
+		},
 	};
 }
 
@@ -302,7 +322,13 @@ function line(record: k.TypedRecord<k.ItemValue>): string {
 }
 
 /** Read the scenario's entries in `form`, at most `limit` records. */
-async function readTyped(run: Run, form: string, options: k.ReadOptions = {}, host: k.Host = {}, limit = Infinity): Promise<Outcome> {
+async function readTyped(
+	run: Run,
+	form: string,
+	options: k.ReadOptions = {},
+	host: k.Host = {},
+	limit = Infinity,
+): Promise<Outcome> {
 	const f = run.form(form, { sites: run.s.sites, ...options }, host);
 	const reader = run.module().reader(run.schema(form)).withOptions(f.options).withHost(f.host);
 	const out: Outcome = { lines: [], sites: [], failed: false, stopped: false, diagnostics: [] };
@@ -389,7 +415,9 @@ async function stopCase(run: Run): Promise<void> {
 		if (!out.stopped) throw new Error(`${form}: the reading did not stop`);
 		const expected = want.slice(0, firstRecord + 1);
 		if (out.lines.join("\n") !== expected.join("\n")) {
-			throw new Error(`${form}: the stopped reading read ${JSON.stringify(out.lines)}, not ${JSON.stringify(expected)}`);
+			throw new Error(
+				`${form}: the stopped reading read ${JSON.stringify(out.lines)}, not ${JSON.stringify(expected)}`,
+			);
 		}
 		const again = await readTyped(run, form);
 		run.golden(`${form} after the stop`, again.lines);
@@ -482,7 +510,12 @@ async function valuesCase(run: Run): Promise<void> {
 			return value;
 		};
 		const async = form.startsWith("promise-");
-		const out = await readTyped(run, form, { hostValues: true }, { value: async ? (request) => later(answer(request)) : answer });
+		const out = await readTyped(
+			run,
+			form,
+			{ hostValues: true },
+			{ value: async ? (request) => later(answer(request)) : answer },
+		);
 		for (const diagnostic of out.diagnostics) lines.push(`message ${diagnostic.code} ${diagnostic.text}`);
 		lines.push(...out.lines);
 		if (fs.existsSync("provider-executed")) lines.push("provider command executed");

@@ -94,18 +94,20 @@ export const nodeFileSystem: FileSystem = {
 	},
 	list(path) {
 		try {
-			return fs().readdirSync(path, { withFileTypes: true }).map(
-				(entry): DirEntry => ({
-					name: entry.name,
-					kind: entry.isSymbolicLink()
-						? "link"
-						: entry.isFile()
-							? "file"
-							: entry.isDirectory()
-								? "directory"
-								: "other",
-				}),
-			);
+			return fs()
+				.readdirSync(path, { withFileTypes: true })
+				.map(
+					(entry): DirEntry => ({
+						name: entry.name,
+						kind: entry.isSymbolicLink()
+							? "link"
+							: entry.isFile()
+								? "file"
+								: entry.isDirectory()
+									? "directory"
+									: "other",
+					}),
+				);
 		} catch (error) {
 			if (missing(error)) return undefined;
 			throw error;
