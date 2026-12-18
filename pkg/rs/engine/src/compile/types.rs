@@ -531,12 +531,26 @@ fn constraint_list(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode, out: &mut Vec
                     });
                 }
             }
-            "at-most-one" | "exactly-one-field" => {
+            "length" => {
+                let field = part.string_arg(cx, 0, "field");
+                let min = part.u64_prop(cx, "min");
+                let max = part.u64_prop(cx, "max");
+                part.finish_leaf(cx);
+                if let Some(field) = field {
+                    out.push(Constraint::Length {
+                        field: cx.names.intern(&field),
+                        min,
+                        max,
+                    });
+                }
+            }
+            "at-most-one" | "exactly-one-field" | "at-least-one-field" => {
                 let names = part.rest_strings(cx, 0, "field name");
                 part.finish_leaf(cx);
                 let fields = names.iter().map(|n| cx.names.intern(n)).collect();
                 out.push(match child.name.as_str() {
                     "at-most-one" => Constraint::AtMostOne(fields),
+                    "at-least-one-field" => Constraint::AtLeastOneField(fields),
                     _ => Constraint::ExactlyOneField(fields),
                 });
             }
@@ -918,8 +932,13 @@ fn check_constraints(
         let (kind, list) = match constraint {
             Constraint::AtMostOne(list) => ("at-most-one", list),
             Constraint::ExactlyOneField(list) => ("exactly-one-field", list),
+            Constraint::AtLeastOneField(list) => ("at-least-one-field", list),
             Constraint::Bound { field, min, max } => {
                 check_bound(cx, site, label, fields, *field, (*min, *max));
+                continue;
+            }
+            Constraint::Length { field, min, max } => {
+                check_length(cx, site, label, fields, *field, (*min, *max));
                 continue;
             }
             _ => continue,
@@ -960,6 +979,40 @@ fn check_bound(
     };
     if let Err(why) = bounded_type(cx, &def.ty) {
         let reason = format!("bound {spelled} names a field that {why}");
+        cx.malformed(site, label, &reason);
+    }
+}
+
+/// A `length` bounds the elements of a list field: it declares an end,
+/// the ends do not cross, and the field is declared as a list.
+fn check_length(
+    cx: &mut Cx<'_>,
+    site: Site,
+    label: &str,
+    fields: &[FieldDef],
+    field: Sym,
+    (min, max): (Option<u64>, Option<u64>),
+) {
+    let spelled = cx.names.resolve(field).to_owned();
+    if min.is_none() && max.is_none() {
+        let reason = format!("length {spelled} declares neither min nor max");
+        cx.malformed(site, label, &reason);
+    }
+    if let (Some(min), Some(max)) = (min, max)
+        && min > max
+    {
+        let reason = format!("length {spelled} has min {min} above max {max}");
+        cx.malformed(site, label, &reason);
+    }
+    let Some(def) = fields.iter().find(|f| f.name == field) else {
+        return;
+    };
+    let mut ty = &def.ty;
+    while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+        ty = inner;
+    }
+    if !matches!(ty, TypeExpr::List(_)) {
+        let reason = format!("length {spelled} names a field that is not a list");
         cx.malformed(site, label, &reason);
     }
 }

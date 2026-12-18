@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A list field holding more elements than a length allows is rejected with the bound code",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

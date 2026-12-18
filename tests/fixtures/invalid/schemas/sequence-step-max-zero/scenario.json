@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "A sequence step whose max-occurs is 0 permits no occurrence of the node it names, however its min-occurs reads (KDLITH-SCH005)",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

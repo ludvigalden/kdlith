@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A sequence step written with min-occurs=0 may be skipped: box holds only the thing step's child and the scope completes green, where an absent minimum would require mid",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "{\"item\":\"scope-complete\",\"data\":{\"source\":0,\"scope\":{\"source\":0,\"index\":0}}}\n{\"item\":\"scope-complete\",\"data\":{\"source\":0,\"scope\":null}}\n"
+    ]
+  }
+}

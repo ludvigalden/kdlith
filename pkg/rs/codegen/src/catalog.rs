@@ -24,6 +24,10 @@ pub(crate) fn type_doc(name: &str) -> Option<&'static [&'static str]> {
             "An inclusive range over a numeric field's value; either end may be",
             "absent. A list field is bounded per element.",
         ],
+        "Length" => &[
+            "An inclusive bound on how many elements a list field holds; either",
+            "end may be absent.",
+        ],
         "Role" => &["What the processing session does with a node's bound result."],
         "DependentBinding" => &[
             "A dependent payload binding: how a node's remaining payload binds",

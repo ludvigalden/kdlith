@@ -1,0 +1,16 @@
+schema s version="1" {
+    types {
+        object Entry {
+            field id String
+        }
+    }
+    node entry role=record type=Entry parent=box {
+        field id arg=0
+    }
+    node box role=container {
+        children entry
+        sequence {
+            step entry min-occurs=0 max-occurs=0
+        }
+    }
+}

@@ -723,7 +723,8 @@ fn wrapped(name: &str, schema: Json) -> Json {
 /// The object constraints as JSON Schema keywords: a bound on the
 /// field's number (or on each element of a list), `dependentRequired`
 /// for `requires` and `all-or-none`, and `allOf` entries over
-/// `required` for `at-most-one` and `exactly-one-field`.
+/// `required` for `at-most-one`, `exactly-one-field` and
+/// `at-least-one-field`.
 fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Json>) {
     let name = |sym: &Sym| scope.def.names.resolve(*sym).to_owned();
     let mut dependent: Map<String, Json> = Map::new();
@@ -786,6 +787,44 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
                     .map(|field| json!({"required": [name(field)]}))
                     .collect();
                 all_of.push(json!({"oneOf": ones}));
+            }
+            Constraint::Length { field, min, max } => {
+                let Some(Json::Object(property)) = schema
+                    .get_mut("properties")
+                    .and_then(Json::as_object_mut)
+                    .and_then(|properties| properties.get_mut(scope.def.names.resolve(*field)))
+                else {
+                    continue;
+                };
+                // A nullable list holds its array in an `anyOf` arm.
+                let target = if property.get("items").is_some() {
+                    property
+                } else if let Some(Json::Array(arms)) = property.get_mut("anyOf")
+                    && let Some(Json::Object(list)) =
+                        arms.iter_mut().find(|arm| arm.get("items").is_some())
+                {
+                    list
+                } else {
+                    continue;
+                };
+                if let Some(min) = min {
+                    let held = target.get("minItems").and_then(Json::as_u64).unwrap_or(0);
+                    target.insert("minItems".to_owned(), json!(held.max(*min)));
+                }
+                if let Some(max) = max {
+                    let held = target
+                        .get("maxItems")
+                        .and_then(Json::as_u64)
+                        .unwrap_or(u64::MAX);
+                    target.insert("maxItems".to_owned(), json!(held.min(*max)));
+                }
+            }
+            Constraint::AtLeastOneField(fields) => {
+                let ones: Vec<Json> = fields
+                    .iter()
+                    .map(|field| json!({"required": [name(field)]}))
+                    .collect();
+                all_of.push(json!({"anyOf": ones}));
             }
             Constraint::Bound { field, min, max } => {
                 let Some(Json::Object(property)) = schema

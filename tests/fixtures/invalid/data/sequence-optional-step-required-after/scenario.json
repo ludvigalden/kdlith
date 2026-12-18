@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A sequence step with min-occurs=0 is optional, but the step after it keeps its minimum: a scope that ends after the optional step alone is an occurrence violation of the declaring scope",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

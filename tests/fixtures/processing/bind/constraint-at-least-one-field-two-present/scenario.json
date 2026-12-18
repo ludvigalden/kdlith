@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Under at-least-one-field a node holding more than one listed field binds valid, where at-most-one would refuse it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

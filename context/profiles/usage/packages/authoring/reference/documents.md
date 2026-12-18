@@ -10,7 +10,10 @@ nodes permitted after the first. Inside a node declaration,
 completion. Descendant rules bound a named node anywhere in the
 declaring node's subtree, never crossing an import boundary. An
 ordered `sequence` of steps and alternatives compiles into the same
-per-scope checks; repetition stays with occurrence bounds.
+per-scope checks; repetition stays with occurrence bounds. A step's
+absent bounds mean exactly once; `min-occurs=0` makes it optional (with
+no `max-occurs`, at most once), and `max-occurs=0` is refused
+(`KDLITH-SCH005`), since the step would admit nothing.
 
 ## Imports
 

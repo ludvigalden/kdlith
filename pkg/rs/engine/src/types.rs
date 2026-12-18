@@ -704,6 +704,14 @@ pub enum Constraint {
     AtMostOne(Vec<Sym>),
     /// Exactly one of the listed fields holds a value.
     ExactlyOneField(Vec<Sym>),
+    /// At least one of the listed fields holds a value.
+    AtLeastOneField(Vec<Sym>),
+    /// An inclusive bound on how many elements a list field holds.
+    Length {
+        field: Sym,
+        min: Option<u64>,
+        max: Option<u64>,
+    },
 }
 
 impl Constraint {
@@ -712,9 +720,10 @@ impl Constraint {
         match self {
             Constraint::AllOrNone(list)
             | Constraint::AtMostOne(list)
-            | Constraint::ExactlyOneField(list) => list.clone(),
+            | Constraint::ExactlyOneField(list)
+            | Constraint::AtLeastOneField(list) => list.clone(),
             Constraint::Requires { field, required } => vec![*field, *required],
-            Constraint::Bound { field, .. } => vec![*field],
+            Constraint::Bound { field, .. } | Constraint::Length { field, .. } => vec![*field],
         }
     }
 }

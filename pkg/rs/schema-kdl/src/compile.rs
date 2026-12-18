@@ -833,6 +833,11 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             min: bound.min,
             max: bound.max,
         },
+        Constraint::Length(length) => ConstraintInput::Length {
+            field: length.field.as_str().to_owned(),
+            min: length.min,
+            max: length.max,
+        },
         Constraint::AtMostOne(at_most_one) => ConstraintInput::AtMostOne {
             fields: at_most_one
                 .fields
@@ -842,6 +847,13 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
         },
         Constraint::ExactlyOneField(exactly_one_field) => ConstraintInput::ExactlyOneField {
             fields: exactly_one_field
+                .fields
+                .iter()
+                .map(|field| field.as_str().to_owned())
+                .collect(),
+        },
+        Constraint::AtLeastOneField(at_least_one_field) => ConstraintInput::AtLeastOneField {
+            fields: at_least_one_field
                 .fields
                 .iter()
                 .map(|field| field.as_str().to_owned())

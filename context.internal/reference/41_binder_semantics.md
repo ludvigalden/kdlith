@@ -64,7 +64,7 @@ and an empty list are supplied. Numeric `bound`s compare the number's
 exact value, never a float (`0x1388`, `5000`, and `5e3` all equal
 5000), each offender `KDLITH-BND012`, with absent or `#null` fields
 unchecked and ends unsigned at this version. Exclusivity lists
-(`at-most-one`, `exactly-one-field`) fail per broken list
+(`at-most-one`, `exactly-one-field`, `at-least-one-field`) fail per broken list
 (`KDLITH-BND013`), fields named never valued; a literal fallback or a
 resolved computed default counts as present, an `include`-spliced
 field counts like a declared one, and layered contributions apply
