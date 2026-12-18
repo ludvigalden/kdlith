@@ -205,7 +205,9 @@ schema schema version="0" {
 
         // One step of an ordered sequence: either a node name or an
         // alternatives group, with occurrence bounds. Absent bounds mean
-        // exactly once.
+        // exactly once; min-occurs=0 makes the step optional (with no
+        // max-occurs it then admits one occurrence), and a max-occurs of
+        // 0 is refused, as the step would admit nothing.
         object SequenceStep {
             field name "optional<NodeName>"
             field alternatives "optional<AlternativesRule>"

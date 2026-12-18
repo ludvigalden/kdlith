@@ -896,8 +896,15 @@ fn sequence_decl(
             cx.diags.error(INVALID_BINDING, site, &[owner, reason]);
             continue;
         }
-        let min = step.min.unwrap_or(1).max(1);
+        // Absent bounds mean exactly once; `min-occurs=0` makes the step
+        // optional, and an absent maximum then admits it once.
+        let min = step.min.unwrap_or(1);
         let max = step.max.unwrap_or_else(|| min.max(1));
+        if max == 0 {
+            let reason = "a sequence step permits no occurrence (max-occurs 0)";
+            cx.diags.error(INVALID_BINDING, site, &[owner, reason]);
+            continue;
+        }
         if min > max {
             let reason = format!("a sequence step has min-occurs {min} above max-occurs {max}");
             cx.diags.error(INVALID_BINDING, site, &[owner, &reason]);
