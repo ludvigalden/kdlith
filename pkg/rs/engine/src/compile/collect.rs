@@ -500,6 +500,14 @@ fn constraint(cx: &mut Cx<'_>, constraint: &ConstraintInput) -> Constraint {
         ConstraintInput::ExactlyOneField { fields } => {
             Constraint::ExactlyOneField(fields.iter().map(|f| cx.names.intern(f)).collect())
         }
+        ConstraintInput::Length { field, min, max } => Constraint::Length {
+            field: cx.names.intern(field),
+            min: *min,
+            max: *max,
+        },
+        ConstraintInput::AtLeastOneField { fields } => {
+            Constraint::AtLeastOneField(fields.iter().map(|f| cx.names.intern(f)).collect())
+        }
     }
 }
 

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A node holding none of an at-least-one-field list is rejected with the exclusivity code",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

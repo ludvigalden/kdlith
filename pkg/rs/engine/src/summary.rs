@@ -278,9 +278,19 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
                         let (min, max) = (end("min", min), end("max", max));
                         format!("bound {}{min}{max}", n.resolve(*field))
                     }
+                    Constraint::Length { field, min, max } => {
+                        let end = |key: &str, end: &Option<u64>| {
+                            end.map(|end| format!(" {key} {end}")).unwrap_or_default()
+                        };
+                        let (min, max) = (end("min", min), end("max", max));
+                        format!("length {}{min}{max}", n.resolve(*field))
+                    }
                     Constraint::AtMostOne(fields) => format!("at-most-one{}", list(n, fields)),
                     Constraint::ExactlyOneField(fields) => {
                         format!("exactly-one-field{}", list(n, fields))
+                    }
+                    Constraint::AtLeastOneField(fields) => {
+                        format!("at-least-one-field{}", list(n, fields))
                     }
                 })
                 .collect();

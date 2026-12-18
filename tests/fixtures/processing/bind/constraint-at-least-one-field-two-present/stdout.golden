@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Target","fields":[{"name":"url","value":{"kind":"string","value":"https://example.com"},"origin":0},{"name":"text","value":{"kind":"string","value":"Sign in"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:dfa7270637028b315a598da1620660ea46072cce0ce3c28022798ea200e4685d","overridden":false}]}}

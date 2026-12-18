@@ -1,0 +1,13 @@
+schema s version="1" {
+    types {
+        object Row {
+            field cells "list<String>"
+            constraints {
+                length cells
+            }
+        }
+    }
+    node row role=record type=Row {
+        field cells { from { args } }
+    }
+}

@@ -852,6 +852,8 @@ enums! {
         2 Bound { field, min, max },
         3 AtMostOne(a),
         4 ExactlyOneField(a),
+        5 AtLeastOneField(a),
+        6 Length { field, min, max },
     }
     Role { 0 Record, 1 Declaration, 2 Contribution, 3 ContextControl, 4 SourceImport, 5 Container }
     Placement { 0 Root, 1 Under(a), 2 RootAndUnder(a) }

@@ -33,6 +33,12 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("exactly-one-field")
         .under(&["constraints"])
         .ty("ExactlyOneField"),
+    NodeShape::new("at-least-one-field")
+        .under(&["constraints"])
+        .ty("AtLeastOneField"),
+    NodeShape::new("length")
+        .under(&["constraints"])
+        .ty("Length"),
     NodeShape::new("union")
         .under(&["types"])
         .declaration()

@@ -280,6 +280,8 @@ union_type! {
         "bound" => Bound(Bound),
         "at-most-one" => AtMostOne(AtMostOne),
         "exactly-one-field" => ExactlyOneField(ExactlyOneField),
+        "at-least-one-field" => AtLeastOneField(AtLeastOneField),
+        "length" => Length(Length),
     }
 }
 
@@ -318,6 +320,22 @@ object_type! {
     }
 }
 
+object_type! {
+    pub struct AtLeastOneField {
+        "fields" => fields: Vec<FieldName>,
+    }
+}
+
+object_type! {
+    /// An inclusive bound on how many elements a list field holds; either
+    /// end may be absent.
+    pub struct Length {
+        "field" => field: FieldName,
+        "min" => min: Option<u64>,
+        "max" => max: Option<u64>,
+    }
+}
+
 /// The shapes of this document's types, in declaration order.
 pub(crate) const TYPES: &[TypeShape] = &[
     TypeName::SHAPE,
@@ -353,4 +371,6 @@ pub(crate) const TYPES: &[TypeShape] = &[
     Bound::SHAPE,
     AtMostOne::SHAPE,
     ExactlyOneField::SHAPE,
+    AtLeastOneField::SHAPE,
+    Length::SHAPE,
 ];

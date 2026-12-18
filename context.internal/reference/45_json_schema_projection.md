@@ -63,8 +63,8 @@ a property, a child) never show; only the type does.
   an existing pattern through `allOf`.
 - **Constraints.** `bound` is `minimum`/`maximum` on the field (on
   `items` for a list), merged with a built-in's own range;
-  `requires` and `all-or-none` are `dependentRequired`, without the fields that have a fallback; a bound on a nullable list reaches `items` inside its `anyOf`; `exactly-one-field`
-  and `at-most-one` are `allOf` entries over `required`. `U64` has
+  `requires` and `all-or-none` are `dependentRequired`, without the fields that have a fallback; a bound on a nullable list reaches `items` inside its `anyOf`; `length` is `minItems`/`maxItems` on the array; `exactly-one-field`,
+  `at-least-one-field` (an `anyOf`) and `at-most-one` are `allOf` entries over `required`. `U64` has
   `maximum: 18446744073709551615`. `Integer` accepts `1.0` in 2020-12, a
   known limit.
 - **Map keys.** `propertyNames` is the key type's `$ref` for an enum,

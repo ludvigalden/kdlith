@@ -285,6 +285,8 @@ schema schema version="0" {
             variant bound Bound
             variant at-most-one AtMostOne
             variant exactly-one-field ExactlyOneField
+            variant at-least-one-field AtLeastOneField
+            variant length Length
         }
 
         object AllOrNone {
@@ -313,6 +315,20 @@ schema schema version="0" {
         // Exactly one of the listed fields holds a value.
         object ExactlyOneField {
             field fields "list<FieldName>"
+        }
+
+        // At least one of the listed fields holds a value.
+        object AtLeastOneField {
+            field fields "list<FieldName>"
+        }
+
+        // An inclusive bound on how many elements a list field holds,
+        // whether the list came from arguments, a child or a property;
+        // either end may be absent.
+        object Length {
+            field field FieldName
+            field min "optional<U64>"
+            field max "optional<U64>"
         }
     }
 
@@ -416,6 +432,8 @@ schema schema version="0" {
                     children bound
                     children at-most-one
                     children exactly-one-field
+                    children at-least-one-field
+                    children length
                 }
             }
         }
@@ -464,6 +482,8 @@ schema schema version="0" {
         children bound
         children at-most-one
         children exactly-one-field
+        children at-least-one-field
+        children length
     }
 
     node all-or-none type=AllOrNone parent=constraints {
@@ -494,6 +514,20 @@ schema schema version="0" {
     }
 
     node exactly-one-field type=ExactlyOneField parent=constraints {
+        field fields {
+            from {
+                args
+            }
+        }
+    }
+
+    node length type=Length parent=constraints {
+        field field arg=0
+        field min property=min
+        field max property=max
+    }
+
+    node at-least-one-field type=AtLeastOneField parent=constraints {
         field fields {
             from {
                 args

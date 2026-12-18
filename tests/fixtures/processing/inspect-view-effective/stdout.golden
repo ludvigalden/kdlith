@@ -10,6 +10,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"AssetBase","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AssetKind","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AssetType","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"AtLeastOneField","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AtMostOne","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"BindingCodec","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"Bound","parameters":[],"kind":"object"}}}
@@ -64,6 +65,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"LayerName","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"LayoutOrder","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"LayoutRule","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"Length","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"LiteralDefault","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"LocationsRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"MapType","parameters":[],"kind":"object"}}}
@@ -147,6 +149,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"args","parents":["child","children","from"],"role":null,"type":"ArgsSource","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"argument","parents":["child","children","from"],"role":null,"type":"ArgumentSource","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"asset","parents":["types"],"role":"declaration","type":"AssetType","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"at-least-one-field","parents":["constraints"],"role":null,"type":"AtLeastOneField","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"at-most-one","parents":["constraints"],"role":null,"type":"AtMostOne","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"bound","parents":["constraints"],"role":null,"type":"Bound","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"capture","parents":["codec"],"role":null,"type":"Capture","profile":null}}}
@@ -186,6 +189,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"include","parents":["codec","enum","object","union"],"role":null,"type":"IncludeRef","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"layout","parents":["node"],"role":null,"type":"LayoutRule","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"layout","parents":["schema"],"role":"record","type":"LayoutRule","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"length","parents":["constraints"],"role":null,"type":"Length","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"locations","parents":["profile"],"role":null,"type":"LocationsRule","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"locations","parents":["schema"],"role":"record","type":"LocationsRule","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"map","parents":["types"],"role":"declaration","type":"MapType","profile":null}}}

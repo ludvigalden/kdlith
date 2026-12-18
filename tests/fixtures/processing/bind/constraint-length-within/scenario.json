@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A list field whose element count lies within its length binds valid, the ends being inclusive",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

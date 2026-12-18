@@ -1795,7 +1795,7 @@ impl<'d, 's> Binder<'d, 's> {
     /// Enforce the object constraints of the node's declared and
     /// case-selected types: `requires`, `all-or-none` (`KDLITH-BND011`),
     /// `bound` (`KDLITH-BND012`), and the held counts of `at-most-one`
-    /// and `exactly-one-field` (`KDLITH-BND013`).
+    /// `exactly-one-field` and `at-least-one-field` (`KDLITH-BND013`).
     fn constraints(
         &mut self,
         cx: &mut Cx<'_>,
@@ -1817,11 +1817,20 @@ impl<'d, 's> Binder<'d, 's> {
                     self.bound(cx, frame, values, ty, *field, (*min, *max));
                     continue;
                 }
-                if let Constraint::AtMostOne(fields) | Constraint::ExactlyOneField(fields) =
-                    constraint
+                if let Constraint::Length { field, min, max } = constraint {
+                    self.length(cx, frame, values, ty, *field, (*min, *max));
+                    continue;
+                }
+                if let Constraint::AtMostOne(fields)
+                | Constraint::ExactlyOneField(fields)
+                | Constraint::AtLeastOneField(fields) = constraint
                 {
-                    let exactly = matches!(constraint, Constraint::ExactlyOneField(_));
-                    self.exclusive(cx, frame, values, ty, fields, exactly);
+                    let kind = match constraint {
+                        Constraint::AtMostOne(_) => "at-most-one",
+                        Constraint::ExactlyOneField(_) => "exactly-one-field",
+                        _ => "at-least-one-field",
+                    };
+                    self.exclusive(cx, frame, values, ty, fields, kind);
                     continue;
                 }
                 let (spelled, unmet) = match constraint {
@@ -1923,9 +1932,53 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
-    /// Report an exclusivity list whose held fields number more than one,
-    /// or, for `exactly-one-field`, none. Presence is a held value, so a
-    /// default, a context value, and `#null` all count.
+    /// Report a list field whose element count lies outside the inclusive
+    /// range of a `length` (`KDLITH-BND012`). A field holding no list, as
+    /// an absent or `#null` one, is not checked.
+    fn length(
+        &mut self,
+        cx: &mut Cx<'_>,
+        frame: &BindFrame,
+        values: &[Option<Value>],
+        ty: Sym,
+        field: Sym,
+        (min, max): (Option<u64>, Option<u64>),
+    ) {
+        let owner = frame.owner;
+        let Some(at) = self.tables.decls[owner.index()]
+            .fields
+            .iter()
+            .position(|info| info.name == field)
+        else {
+            return;
+        };
+        let Some(Value::List(items)) = values.get(at).and_then(Option::as_ref) else {
+            return;
+        };
+        let count = items.len() as u64;
+        let below = min.is_some_and(|min| count < min);
+        let above = max.is_some_and(|max| count > max);
+        if !below && !above {
+            return;
+        }
+        let range = match (min, max) {
+            (Some(min), Some(max)) => format!("min {min} max {max}"),
+            (Some(min), None) => format!("min {min}"),
+            (None, Some(max)) => format!("max {max}"),
+            (None, None) => String::new(),
+        };
+        let field_name = self.name(field);
+        let constraint = format!("length {field_name} {range} of {}", self.name(ty));
+        let node = self.name(frame.name);
+        let found = format!("{count} elements");
+        let values = [node, constraint.as_str(), field_name, found.as_str()];
+        self.diagnose(cx, OUT_OF_BOUND, frame.span, &values);
+    }
+
+    /// Report an exclusivity list whose held fields number more than one
+    /// (`at-most-one`, `exactly-one-field`), or none (`exactly-one-field`,
+    /// `at-least-one-field`). Presence is a held value, so a default, a
+    /// context value, and `#null` all count.
     fn exclusive(
         &mut self,
         cx: &mut Cx<'_>,
@@ -1933,21 +1986,21 @@ impl<'d, 's> Binder<'d, 's> {
         values: &[Option<Value>],
         ty: Sym,
         fields: &[Sym],
-        exactly: bool,
+        kind: &str,
     ) {
         let held: Vec<&str> = fields
             .iter()
             .filter(|field| self.held(frame, values, **field))
             .map(|field| self.name(*field))
             .collect();
-        if held.len() == 1 || (held.is_empty() && !exactly) {
+        let satisfied = match kind {
+            "at-most-one" => held.len() <= 1,
+            "at-least-one-field" => !held.is_empty(),
+            _ => held.len() == 1,
+        };
+        if satisfied {
             return;
         }
-        let kind = if exactly {
-            "exactly-one-field"
-        } else {
-            "at-most-one"
-        };
         let names: Vec<&str> = fields.iter().map(|f| self.name(*f)).collect();
         let constraint = format!("{kind} {} of {}", names.join(" "), self.name(ty));
         let found = if held.is_empty() {

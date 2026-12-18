@@ -204,10 +204,14 @@ fallback.
 ## Constraints and sensitivity
 
 An object type may declare explicit policies — `all-or-none`,
-`requires`, `at-most-one`, `exactly-one-field` — enforced by the
+`requires`, `at-most-one`, `exactly-one-field`, `at-least-one-field` — enforced by the
 binder (`KDLITH-BND011`, `KDLITH-BND013`); `bound F min=N max=M`
 declares an inclusive numeric range (`KDLITH-BND012`, compared on the
-exact value: `0x1388`, `5000`, and `5e3` all equal 5000). A field
+exact value: `0x1388`, `5000`, and `5e3` all equal 5000);
+`length F min=N max=M` bounds how many elements a list field holds,
+inclusively, whether the list came from arguments, children or a property
+(`KDLITH-BND012` too; a field that is not a list, or a `length` with
+neither end, is `KDLITH-DLC005`). A field
 holds a value once anything binds it — written, from context, a
 literal fallback, or `#null`; only a field holding none is absent.
 

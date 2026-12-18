@@ -18,8 +18,8 @@ on every reading path: when a processor binds it (the item stream
 | A value-resolution decline at an absent computed-default field                                      | `KDLITH-BND009` |
 | A map key its key type decodes to a value no map key holds                                          | `KDLITH-BND010` |
 | A node breaking a `requires` or `all-or-none` constraint of a type it binds as                      | `KDLITH-BND011` |
-| A number outside the inclusive range of a `bound`                                                   | `KDLITH-BND012` |
-| A node breaking an `at-most-one` or `exactly-one-field` list                                        | `KDLITH-BND013` |
+| A number outside the inclusive range of a `bound`, or a list outside its `length`                                                | `KDLITH-BND012` |
+| A node breaking an `at-most-one`, `exactly-one-field` or `at-least-one-field` list                                     | `KDLITH-BND013` |
 | A node holding a field the object type its case selects does not declare                            | `KDLITH-BND014` |
 | A type expression that breaks the type-expression grammar                                           | `KDLITH-DLC007` |
 | Two fields bound to the same argument, property, or rest arguments                                  | `KDLITH-SCH003` |

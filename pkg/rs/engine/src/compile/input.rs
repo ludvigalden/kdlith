@@ -256,6 +256,14 @@ pub enum ConstraintInput {
     ExactlyOneField {
         fields: Vec<String>,
     },
+    AtLeastOneField {
+        fields: Vec<String>,
+    },
+    Length {
+        field: String,
+        min: Option<u64>,
+        max: Option<u64>,
+    },
 }
 
 /// A node declaration: its first name and the alias spellings after it
