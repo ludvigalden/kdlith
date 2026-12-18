@@ -1,0 +1,13 @@
+change sequence-step-optional {
+    summary "A sequence step with min-occurs 0 is optional instead of raised to 1"
+    category fixed
+    impact public
+    touches "context" "input:fixtures" "input:meta-schema" "pkg/rs/engine"
+    commit "db1210b19f44d45595912c612131d7cdc3915fee"
+    detail """
+        A step of a sequence given min-occurs=0 was silently compiled as min-occurs=1, \
+        so a document that left the step out was refused with KDLITH-BND002. The step \
+        is now optional, and an absent maximum then admits it once. A step with \
+        max-occurs=0 permits no occurrence and is refused with KDLITH-SCH005.
+        """
+}

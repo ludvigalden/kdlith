@@ -1,0 +1,18 @@
+change list-constraints {
+    summary "Object constraints at-least-one-field and a list length bound"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/schema-kdl"
+    commit "06714d9db76ed795338f5a377fbfb81ca7b08b7b"
+    detail """
+        Two object constraints join the meta-schema. at-least-one-field F G ... holds \
+        when at least one of the listed fields holds a value; none is KDLITH-BND013, \
+        as for exactly-one-field. length F min=N max=M bounds how many elements a list \
+        field holds, inclusively, whether the list came from arguments, children or a \
+        property; a count outside it is KDLITH-BND012, and a length on a field that is \
+        not a list or with neither end is KDLITH-DLC005. Both appear in the JSON \
+        Schema export (anyOf over required, minItems and maxItems) and in the schema \
+        image, as tags 5 and 6 of the constraint union.
+        """
+}
