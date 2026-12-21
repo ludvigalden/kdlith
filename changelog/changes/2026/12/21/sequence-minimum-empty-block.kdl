@@ -1,0 +1,17 @@
+change sequence-minimum-empty-block {
+    summary "A skipped sequence step and an empty block on a leaf are refused"
+    category fixed
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/diagnostic" \
+            "pkg/rs/engine"
+    commit "d446ccc3e23f6bfc548d57c79958daa5f6ebbb81"
+    detail """
+        Two kinds of document that broke their schema read without a word and are now \
+        refused. A child that leaves a sequence step before its minimum is met, the \
+        first step included, is KDLITH-BND002 where it stands; before, a required \
+        first step could be left out. A broken order is reported once per scope. A \
+        children block on a node that admits no child, empty or with every child \
+        commented out, is KDLITH-BND005. A schema whose step names a child only one \
+        case admits gives that step min-occurs=0.
+        """
+}

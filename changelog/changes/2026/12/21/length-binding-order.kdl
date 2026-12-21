@@ -1,0 +1,7 @@
+change length-binding-order {
+    summary "The bundled schema crate is again exactly what the generator writes"
+    category fixed
+    impact internal
+    touches "pkg/rs/schema-kdl"
+    commit "121eeade31f97d581e4e65a56182ac4822018914"
+}
