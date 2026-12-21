@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A step that has matched, but fewer times than its min-occurs, cannot be left for the next step: one mid of the two required, then thing",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

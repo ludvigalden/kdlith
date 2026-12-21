@@ -3640,6 +3640,32 @@ impl<'d, 's> Binder<'d, 's> {
             .is_some_and(|scope| scope.admits_compact(name))
     }
 
+    /// Whether `frame`'s node may carry a children block at all: some
+    /// child is admitted in it, by the node or by the case it matched, its
+    /// text or payload is bound, or the node is a container, which holds
+    /// nothing but its block.
+    fn admits_block(&self, frame: &BindFrame) -> bool {
+        if let Kind::Declared { decl, .. } = frame.kind {
+            let info = &self.tables.decls[decl.index()];
+            let role = self.def.bindings.get(decl).and_then(|decl| decl.role);
+            if info.raw.is_some() || info.path_value.is_some() || role == Some(Role::Container) {
+                return true;
+            }
+        }
+        frame
+            .scope
+            .and_then(|scope| self.def.bindings.scope(scope))
+            .is_some_and(|scope| {
+                !scope.plans.is_empty()
+                    || self.frame_case(frame).is_some_and(|at| {
+                        scope
+                            .case_plans
+                            .values()
+                            .any(|cases| cases.contains_key(&at))
+                    })
+            })
+    }
+
     /// Bind a compact property as the child it spells: a `name` child
     /// carrying `value` as its one argument, opened and closed at the
     /// property's position, so it binds exactly as the block form does.
@@ -3705,6 +3731,10 @@ impl<'s> Processor for Binder<'_, 's> {
             .is_some_and(|frame| frame.raw_open.is_some())
         {
             return Disposition::Pass;
+        }
+        // A node inside a leaf's block answers for itself.
+        if let Some(frame) = parent.as_deref_mut() {
+            frame.leaf_block = None;
         }
         let span = cx.span();
         let mark = self.errors;
@@ -4028,6 +4058,9 @@ impl<'s> Processor for Binder<'_, 's> {
         has_children: bool,
         children: &mut HeaderEffects<'_>,
     ) {
+        if has_children && !self.admits_block(frame) {
+            frame.leaf_block = Some(cx.span());
+        }
         let Kind::Declared { decl, .. } = frame.kind else {
             return;
         };
@@ -4059,6 +4092,10 @@ impl<'s> Processor for Binder<'_, 's> {
     ) -> Completion {
         if let Some(open) = frame.raw_open.take() {
             self.raw(cx, &mut frame, open);
+        }
+        if let Some(block) = frame.leaf_block.take() {
+            let node = self.name(frame.name);
+            self.diagnose(cx, UNBOUND_ENTRY, block, &["the children block", node]);
         }
         self.close_frame(cx, parent, frame, Some(following))
     }

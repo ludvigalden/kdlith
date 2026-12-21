@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "A schema definition is data of its meta-schema, so an empty block on a construct that admits no child is refused there too",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

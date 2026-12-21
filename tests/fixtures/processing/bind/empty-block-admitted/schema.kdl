@@ -1,0 +1,44 @@
+schema demo version="1" {
+    types {
+        object Point {
+            field text String
+        }
+        object Figure {
+            field name String
+            field kind "optional<String>"
+        }
+        object Card {
+            field title String
+            field note "optional<String>"
+        }
+    }
+    node card role=record type=Card {
+        field title child=title
+        field note child=note
+        children title min-occurs=1 max-occurs=1
+        children note max-occurs=1
+        children point
+        children divider
+        children group
+        children fig
+    }
+    node group role=record type=Point parent=card {
+        field text arg=0
+        children point
+    }
+    node point role=record type=Point {
+        parents card group fig
+        field text arg=0
+    }
+    node fig role=record type=Figure parent=card {
+        field name arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=open type=Figure {
+                children point
+            }
+            otherwise type=Figure
+        }
+    }
+    node divider role=container parent=card
+}

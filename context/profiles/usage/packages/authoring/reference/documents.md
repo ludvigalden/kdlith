@@ -13,7 +13,23 @@ ordered `sequence` of steps and alternatives compiles into the same
 per-scope checks; repetition stays with occurrence bounds. A step's
 absent bounds mean exactly once; `min-occurs=0` makes it optional (with
 no `max-occurs`, at most once), and `max-occurs=0` is refused
-(`KDLITH-SCH005`), since the step would admit nothing.
+(`KDLITH-SCH005`), since the step would admit nothing. A child that
+leaves a step before its minimum is met is refused where it stands
+(`KDLITH-BND002`), the first step included, and the sequence is not
+judged further in that scope: a broken order is one diagnostic.
+
+Two things follow for the author. A child is counted for the earliest
+step that still admits it, so of two steps in a row naming the same
+node the first takes all it can: write one step with the summed bounds
+instead. And a step counts for every node of the declaration: where
+only one case, or one `when` branch, admits its child, give the step
+`min-occurs=0`, or no node of the other cases can be complete.
+
+A node that admits no child takes no children block: `name "x" {}`
+and a block whose children are all commented out are `KDLITH-BND005`.
+A node that admits children (through a case, only where the node
+matched it), a container, and a node whose payload is bound raw or by
+`value-from-path` may have an empty one.
 
 ## Imports
 

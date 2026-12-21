@@ -1,0 +1,7 @@
+card {
+    title "a" /-{}
+    point "p" /-{ extra "x" }
+    divider {}
+    group "g" {}
+    fig "f" kind=open {}
+}

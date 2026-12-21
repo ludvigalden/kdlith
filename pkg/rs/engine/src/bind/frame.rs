@@ -113,6 +113,9 @@ pub struct BindFrame {
     /// A raw-bound node's open children block: the offset just after
     /// its `{`, where the raw text starts.
     pub(crate) raw_open: Option<u32>,
+    /// The children block of a node that admits no child, while no node
+    /// has opened inside it: reported when the node closes.
+    pub(crate) leaf_block: Option<ByteSpan>,
 }
 
 /// What a new frame is made of.
@@ -160,6 +163,7 @@ impl BindFrame {
             traces: Vec::new(),
             last_child: None,
             raw_open: None,
+            leaf_block: None,
         }
     }
 

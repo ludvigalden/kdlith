@@ -1,0 +1,4 @@
+card {
+    title "a"
+    fig "f" kind=closed {}
+}

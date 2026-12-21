@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "An empty children block on a node that admits no child is not bound: a block whose only node is slashdashed holds none",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

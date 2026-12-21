@@ -61,6 +61,9 @@ pub struct ScopeState {
     /// matched so far.
     step: usize,
     step_count: u64,
+    /// A child broke the sequence. That child is reported, and the
+    /// sequence is not judged further: what follows would only repeat it.
+    sequence_broken: bool,
     /// Occurrences seen anywhere below this scope, by name: this scope's
     /// own children plus everything its closed child scopes bubbled up.
     subtree: BTreeMap<Sym, u64>,
@@ -104,8 +107,8 @@ pub enum Violation {
     /// The scope completed without the node the order rule requires.
     FirstMissing,
     /// A child the ordered sequence names arrived where the compiled
-    /// sequence does not admit it: its step is exhausted or the child
-    /// belongs to a later step only.
+    /// sequence does not admit it: its step is exhausted, or the child
+    /// belongs to a later step and one before it has not met its minimum.
     SequenceRejected {
         child: Sym,
         step: usize,
@@ -212,12 +215,14 @@ impl ScopeRules {
             admitted: 0,
             step: 0,
             step_count: 0,
+            sequence_broken: false,
             subtree: BTreeMap::new(),
         }
     }
 
     /// Count one arriving child. The first violation it causes is
-    /// returned; the child is not counted then.
+    /// returned; the child is not counted then, unless it only stands out
+    /// of the sequence's order, as it is there all the same.
     pub fn admit(&self, state: &mut ScopeState, child: Sym) -> Result<(), Violation> {
         if let Some(order) = &self.order {
             if state.admitted == 0 {
@@ -233,6 +238,7 @@ impl ScopeRules {
             }
         }
         if let Some(steps) = &self.sequence
+            && !state.sequence_broken
             && steps.iter().any(|step| step.alternatives.contains(&child))
         {
             match sequence_position(steps, state, child) {
@@ -244,6 +250,10 @@ impl ScopeRules {
                     state.step_count = 1;
                 }
                 None => {
+                    state.sequence_broken = true;
+                    if let Some(&at) = self.by_name.get(&child) {
+                        state.counts[at] = state.counts[at].saturating_add(1);
+                    }
                     return Err(Violation::SequenceRejected {
                         child,
                         step: state.step,
@@ -296,7 +306,9 @@ impl ScopeRules {
                 violations.push(Violation::GroupMissing { group });
             }
         }
-        if let Some(steps) = &self.sequence {
+        if let Some(steps) = &self.sequence
+            && !state.sequence_broken
+        {
             // Walk the remaining steps from the current position: each
             // must have met its minimum, and none with a minimum may be
             // left unvisited.
@@ -402,12 +414,16 @@ fn holds<'v>(condition: &Condition, held: &impl Fn(Sym) -> Option<&'v Value>) ->
 }
 
 /// The step a sequenced child continues from: the current step while it
-/// still admits the child, otherwise the next step that names it, leaving
-/// satisfied or exhausted steps behind.
+/// still admits the child, otherwise the next step that names it. Every
+/// step left behind must have met its minimum: the current one by what it
+/// has matched, the ones between by admitting nothing.
 fn sequence_position(steps: &[SequenceStep], state: &ScopeState, child: Sym) -> Option<usize> {
     let current = steps.get(state.step)?;
     if current.alternatives.contains(&child) && state.step_count < current.max {
         return Some(state.step);
+    }
+    if state.step_count < current.min {
+        return None;
     }
     let mut at = state.step + 1;
     loop {
