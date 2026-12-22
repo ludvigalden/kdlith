@@ -1,0 +1,17 @@
+schema u version="1" {
+    types {
+        string Channel {
+            pattern "#[a-z]+"
+        }
+        union Target {
+            variant channel Channel prefix="#"
+            variant n U64
+        }
+        object N {
+            field to Target
+        }
+    }
+    node notify role=record type=N {
+        field to arg=0
+    }
+}

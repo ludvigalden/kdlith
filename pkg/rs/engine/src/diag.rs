@@ -6,7 +6,7 @@ use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label};
 use kdlith_parse::locate;
 
 use crate::definition::DefinitionKind;
-use crate::syntax::ParsedDocument;
+use crate::syntax::{ParsedDocument, SyntaxNode};
 
 pub(crate) const DUPLICATE_CONSTRUCT: &str = "KDLITH-DLC002";
 pub(crate) const ROOT_MISMATCH: &str = "KDLITH-DLC004";
@@ -109,6 +109,64 @@ impl<'d> Diagnostics<'d> {
             records: Vec::new(),
             notes: Vec::new(),
         }
+    }
+
+    /// The node written at `site`: the last to begin there or before, at
+    /// each depth.
+    fn written(&self, site: Site) -> Option<&'d SyntaxNode> {
+        let mut nodes = self.documents.get(site.document)?.nodes();
+        loop {
+            let after = nodes.partition_point(|node| node.span.start <= site.span.start);
+            let node = nodes.get(after.checked_sub(1)?)?;
+            if node.span == site.span {
+                return Some(node);
+            }
+            nodes = &node.children;
+        }
+    }
+
+    /// The child `kind KEY` of the declaration at `site`, where an error
+    /// about that part of it belongs; the declaration where it holds none.
+    pub(crate) fn part(&self, site: Site, kind: &str, key: &str) -> Site {
+        let node = self.written(site);
+        let mut children = node.iter().flat_map(|node| &node.children);
+        let part = children.find(|child| child.name == kind && child.names(key));
+        part.map_or(site, |part| Site::new(site.document, part.span))
+    }
+
+    /// [`Self::part`] of the declaration of the type `name`. A type an
+    /// instantiation or an `include` made has parts written elsewhere.
+    pub(crate) fn type_part(&self, site: Site, name: &str, kind: &str, key: &str) -> Site {
+        match self.written(site) {
+            Some(node) if node.names(name) => self.part(site, kind, key),
+            _ => site,
+        }
+    }
+
+    /// The child `at` of the `total`, of the node `kind` where one is
+    /// given, that the blocks `block` of the declaration at `site` hold.
+    pub(crate) fn nth(
+        &self,
+        site: Site,
+        (block, kind): (&str, Option<&str>),
+        (at, total): (usize, usize),
+    ) -> Site {
+        let node = self.written(site);
+        let blocks = node.iter().flat_map(|node| &node.children);
+        let held = blocks.filter(|child| child.name == block);
+        let held = held.flat_map(|block| &block.children);
+        let held: Vec<&SyntaxNode> = held
+            .filter(|child| kind.is_none_or(|kind| child.name == kind))
+            .collect();
+        match held.get(at) {
+            Some(part) if held.len() == total => Site::new(site.document, part.span),
+            _ => site,
+        }
+    }
+
+    /// The `otherwise` of the node declaration at `site`.
+    pub(crate) fn otherwise(&self, site: Site) -> Site {
+        self.nth(site, ("cases", Some("otherwise")), (0, 1))
     }
 
     pub(crate) fn error(&mut self, code: &'static str, site: Site, values: &[&str]) {

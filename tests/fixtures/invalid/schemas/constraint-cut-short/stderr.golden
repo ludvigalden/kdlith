@@ -1,0 +1,11 @@
+error[KDLITH-BND001]: unknown node at-least-one under constraints
+  --> input.kdl:6:17
+  note: did you mean at-least-one-field? (input.kdl:6:17)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: requires is missing required required (argument 2)
+  --> input.kdl:7:17
+  help: Add the required field
+error[KDLITH-BND001]: unknown node reference under types
+  --> input.kdl:10:9
+  note: reference goes inside a `schema` block (input.kdl:10:9)
+  help: Remove the node or use one the schema binds here

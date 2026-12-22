@@ -1,0 +1,5 @@
+change lock-entry-path {
+    summary "A registered source is read at its lock entry's path"
+    touches "context" "input:fixtures" "pkg/rs/engine"
+    commit "8dd5f973b6e6ac840b0ac552c47942800cc210f1"
+}

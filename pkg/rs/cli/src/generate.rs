@@ -10,7 +10,7 @@ use kdlith_diagnostic::{DiagnosticRecord, ExitStatus, Severity};
 use kdlith_engine::{DeclaredSource, Extensions, ReadOptions};
 
 use crate::handlers::registry;
-use crate::report::report_all;
+use crate::report::{report_all, say};
 use crate::usage;
 use crate::vet::definition_extensions;
 use crate::{GenCommand, GenWorkspaceArgs};
@@ -242,7 +242,7 @@ fn workspace(args: &GenWorkspaceArgs) -> ExitStatus {
     let lines = codegen::workspace_dependencies(&source);
     if args.dry_run {
         print_dependencies(&root, name, &lines);
-        println!("plan: {} ({patched}, dry run)", config.display());
+        say!("plan: {} ({patched}, dry run)", config.display());
         return report_all(&records);
     }
     match codegen::check_workspace(&root, &source) {
@@ -259,7 +259,7 @@ fn workspace(args: &GenWorkspaceArgs) -> ExitStatus {
             Err(error) => return failed("workspace", &error),
         }
         if !records.iter().any(|r| r.severity == Severity::Error) {
-            println!(
+            say!(
                 "ok: workspace {} is current for source {name} ({} dependencies, {patched})",
                 shown_root(&root),
                 lines.len()
@@ -270,15 +270,15 @@ fn workspace(args: &GenWorkspaceArgs) -> ExitStatus {
     print_dependencies(&root, name, &lines);
     match codegen::write_patch(&root, &patch) {
         Ok(()) => {
-            println!("ok: wrote {} ({patched})", config.display());
+            say!("ok: wrote {} ({patched})", config.display());
             if checkout.is_some() {
-                println!(
+                say!(
                     "note: cargo applies the patch only when asked: cargo --config {} build",
                     config.display()
                 );
             }
             let seed_from = checkout.map_or_else(|| PathBuf::from("<checkout>"), Path::to_path_buf);
-            println!(
+            say!(
                 "note: with an empty cargo git cache and an unreachable origin, seed it once from a local checkout: {}",
                 codegen::seed_recipe(&source, &seed_from)
             );
@@ -307,12 +307,12 @@ fn shown_root(root: &Path) -> String {
 
 /// The expected root dependency lines, each ready to paste.
 fn print_dependencies(root: &Path, name: &str, lines: &[String]) {
-    println!(
+    say!(
         "[workspace.dependencies] of {} for source {name}:",
         root.join("Cargo.toml").display()
     );
     for line in lines {
-        println!("{line}");
+        say!("{line}");
     }
 }
 
@@ -411,19 +411,19 @@ pub fn generate(
     }
     match mode {
         GenMode::DryRun => {
-            println!(
+            say!(
                 "plan: {form} {unit} {crate_name} -> {} ({} owned files, dry run)",
                 out.display(),
                 tree.file_count()
             );
             for path in tree.paths() {
-                println!("  {path}");
+                say!("  {path}");
             }
             ExitStatus::Success
         }
         GenMode::Check => match codegen::check(&tree, out) {
             Ok(findings) if findings.is_empty() => {
-                println!(
+                say!(
                     "ok: {form} {unit} {crate_name} at {} is current ({} owned files)",
                     out.display(),
                     tree.file_count()
@@ -435,7 +435,7 @@ pub fn generate(
         },
         GenMode::Write => match codegen::write(&tree, out) {
             Ok(()) => {
-                println!(
+                say!(
                     "ok: generated {form} {unit} {crate_name} at {} ({} owned files)",
                     out.display(),
                     tree.file_count()

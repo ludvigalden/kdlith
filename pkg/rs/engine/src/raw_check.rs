@@ -4,7 +4,7 @@
 //! nested reading found at host positions.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label, Severity};
 use kdlith_model::{DocumentPlace, Field, Item, RawSubtree, RawValidated, SourceId, Value};
@@ -46,6 +46,38 @@ pub(crate) enum RawUse {
         shown: Option<String>,
     },
     Unavailable(Vec<DiagnosticRecord>),
+}
+
+/// The raw text of the fields a reading's output withholds, left by the
+/// binder at the node that holds each: checked as any other, and quoted
+/// by nothing.
+#[derive(Clone, Default)]
+pub(crate) struct WithheldRaw(Arc<Mutex<BTreeMap<(String, u32), Withheld>>>);
+
+/// A node's withheld raw fields, by name.
+type Withheld = BTreeMap<String, RawSubtree>;
+
+impl WithheldRaw {
+    pub(crate) fn keep(&self, path: &str, node: ByteSpan, field: &str, raw: &RawSubtree) {
+        if let Ok(mut kept) = self.0.lock() {
+            let fields = kept.entry((path.to_owned(), node.start)).or_default();
+            fields.insert(field.to_owned(), raw.clone());
+        }
+    }
+
+    /// What the node opening at `node` in the document `path` left.
+    fn of(&self, path: &str, node: ByteSpan) -> Withheld {
+        let kept = self.0.lock().ok();
+        let kept = kept.and_then(|kept| kept.get(&(path.to_owned(), node.start)).cloned());
+        kept.unwrap_or_default()
+    }
+}
+
+/// The texts are secret, so a dump of the options names none.
+impl std::fmt::Debug for WithheldRaw {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WithheldRaw")
+    }
 }
 
 /// The used schema one namespace's subtrees are read with.
@@ -102,17 +134,23 @@ pub(crate) struct RawCheck<'o> {
     /// file of when it is one.
     documents: BTreeMap<SourceId, (String, Option<DocumentPlace>)>,
     schemas: BTreeMap<String, Result<Foreign, Vec<DiagnosticRecord>>>,
+    withheld: Option<WithheldRaw>,
     /// Whether an error record was delivered.
     pub(crate) failed: bool,
 }
 
 impl<'o> RawCheck<'o> {
-    pub(crate) fn new(host: &'o Definition, options: &'o ReadOptions) -> Self {
+    pub(crate) fn new(
+        host: &'o Definition,
+        options: &'o ReadOptions,
+        withheld: Option<WithheldRaw>,
+    ) -> Self {
         Self {
             host,
             options,
             documents: BTreeMap::new(),
             schemas: BTreeMap::new(),
+            withheld,
             failed: false,
         }
     }
@@ -128,9 +166,17 @@ impl<'o> RawCheck<'o> {
                 );
                 Vec::new()
             }
-            Item::Record(record) => self.fields(&record.node_name, &mut record.fields),
+            Item::Record(record) => {
+                let mut found = self.fields(&record.node_name, &mut record.fields);
+                let at = (record.node.source, record.span);
+                found.extend(self.withheld(&record.node_name, at));
+                found
+            }
             Item::Declaration(declaration) => {
-                self.fields(&declaration.node_name, &mut declaration.fields)
+                let mut found = self.fields(&declaration.node_name, &mut declaration.fields);
+                let at = (declaration.node.source, declaration.span);
+                found.extend(self.withheld(&declaration.node_name, at));
+                found
             }
             _ => Vec::new(),
         };
@@ -147,15 +193,69 @@ impl<'o> RawCheck<'o> {
             if let Value::Raw(raw) = &mut field.value
                 && raw.schema.is_some()
             {
-                found.extend(self.validate(node, &field.name, raw));
+                found.extend(match self.validate(node, &field.name, raw) {
+                    Ok(records) => records,
+                    Err(record) => vec![*record],
+                });
             }
         }
         found
     }
 
-    fn validate(&mut self, node: &str, field: &str, raw: &mut RawSubtree) -> Vec<DiagnosticRecord> {
-        let Some(namespace) = raw.schema.clone() else {
+    /// The withheld raw fields of the node at `at`: each fault keeps its
+    /// code and its place, and says what is wrong without a word of the
+    /// text.
+    fn withheld(&mut self, node: &str, at: (SourceId, ByteSpan)) -> Vec<DiagnosticRecord> {
+        let (source, span) = at;
+        let path = self.documents.get(&source).map(|(path, _)| path.clone());
+        let (Some(path), Some(withheld)) = (path, &self.withheld) else {
             return Vec::new();
+        };
+        let held = withheld.of(&path, span);
+        let mut found = Vec::new();
+        for (field, mut raw) in held {
+            raw.source = source;
+            let namespace = raw.schema.clone().unwrap_or_default();
+            let records = match self.validate(node, &field, &mut raw) {
+                Ok(records) => records,
+                Err(record) => {
+                    found.push(*record);
+                    continue;
+                }
+            };
+            for record in records {
+                // The text names the documents it imports, so a fault in
+                // one stands at the field.
+                let record = if record.source_path.as_deref() == Some(path.as_str()) {
+                    record
+                } else {
+                    record.with_source(path.as_str()).with_span(
+                        ByteSpan::new(raw.span.start.offset, raw.span.end.offset),
+                        Some(raw.span.start.line),
+                        Some(raw.span.start.column),
+                    )
+                };
+                let mut told = record.with_message(format!(
+                    "the raw text of field {field} of node {node} breaks its schema {namespace} \
+                     here; the field is secret, so the text is not quoted"
+                ));
+                told.labels.clear();
+                found.push(told);
+            }
+        }
+        found
+    }
+
+    /// Read `raw` with its used schema. The records of that reading may
+    /// quote the text; one that says why there was no reading does not.
+    fn validate(
+        &mut self,
+        node: &str,
+        field: &str,
+        raw: &mut RawSubtree,
+    ) -> Result<Vec<DiagnosticRecord>, Box<DiagnosticRecord>> {
+        let Some(namespace) = raw.schema.clone() else {
+            return Ok(Vec::new());
         };
         let (host, place) = self
             .documents
@@ -169,7 +269,8 @@ impl<'o> RawCheck<'o> {
         let foreign = match &self.schemas[&namespace] {
             Ok(foreign) => foreign,
             Err(failures) => {
-                return vec![self.unavailable(node, field, &namespace, raw, &host, failures)];
+                let told = self.unavailable(node, field, &namespace, raw, &host, failures);
+                return Err(Box::new(told));
             }
         };
         // Each subtree names its own profile: one the used schema lacks
@@ -182,7 +283,7 @@ impl<'o> RawCheck<'o> {
                 .any(|decl| used.names.resolve(decl.name) == profile);
             if !declared {
                 let name = format!("{profile} of used schema {namespace}");
-                return vec![
+                return Err(Box::new(
                     record(UNRESOLVED_SCHEMA, &["profile", &name], ORIGIN)
                         .with_source(host.as_str())
                         .with_span(
@@ -190,14 +291,14 @@ impl<'o> RawCheck<'o> {
                             Some(raw.span.start.line),
                             Some(raw.span.start.column),
                         ),
-                ];
+                ));
             }
         }
         let definition = Arc::clone(&foreign.definition);
         let shown = foreign.shown.clone();
         let mut typed = match RawKdl::from_value(&Value::Raw(Box::new(raw.clone()))) {
             Ok(typed) => typed,
-            Err(_) => return Vec::new(),
+            Err(_) => return Ok(Vec::new()),
         };
         typed.origin.path = host.clone();
         let source = crate::typed::raw_source(&typed, place.as_ref().and_then(home));
@@ -218,7 +319,8 @@ impl<'o> RawCheck<'o> {
                 let failure = DiagnosticRecord::from_code(RAW_UNAVAILABLE)
                     .expect("engine diagnostic codes are registered")
                     .with_message(error.to_string());
-                return vec![self.unavailable(node, field, &namespace, raw, &host, &[failure])];
+                let told = self.unavailable(node, field, &namespace, raw, &host, &[failure]);
+                return Ok(vec![told]);
             }
         }
         let mut note = format!(
@@ -247,7 +349,7 @@ impl<'o> RawCheck<'o> {
                 definition.digest(),
             ));
         }
-        kept
+        Ok(kept)
     }
 
     /// The used schema `namespace` names: the host definition's own

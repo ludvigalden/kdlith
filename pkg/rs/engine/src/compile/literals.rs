@@ -10,7 +10,7 @@ use crate::decode::{self, Decoder};
 use crate::definition::DefinitionKind;
 use crate::diag::{MALFORMED, META_SCHEMA_LITERAL, SCHEMA_LITERAL, Site};
 use crate::summary;
-use crate::types::{TypeExpr, TypeKind};
+use crate::types::{StringType, TypeExpr, TypeKind};
 
 pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     let (decoder, bad) = Decoder::new(&cx.types);
@@ -20,6 +20,14 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
         };
         let (Some(site), name) = (decl.site, cx.names.resolve(decl.name).to_owned()) else {
             continue;
+        };
+        let site = match &decl.kind {
+            TypeKind::String(StringType {
+                pattern: Some(text),
+                ..
+            }) => cx.diags.type_part(site, &name, "pattern", text),
+            TypeKind::Codec(codec) => cx.diags.type_part(site, &name, "match", &codec.pattern),
+            _ => site,
         };
         let reason = format!("pattern does not compile: {}", pattern.reason);
         cx.diags
@@ -32,7 +40,9 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
         };
         let owner = cx.names.resolve(decl.name);
         for field in &object.fields {
-            let label = format!("field {owner}.{}", cx.names.resolve(field.name));
+            let name = cx.names.resolve(field.name);
+            let site = cx.diags.type_part(site, owner, "field", name);
+            let label = format!("field {owner}.{name}");
             if let Some(literal) = &field.documented_default {
                 found.push((site, label.clone(), field.ty.clone(), literal.clone()));
             }

@@ -1,9 +1,9 @@
 error[KDLITH-SCH020]: node service: field ports fed by child ports expects list<U64>, but the child binds Ports
-  --> schema.kdl:14:5
+  --> schema.kdl:16:9
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources
 error[KDLITH-SCH020]: node service: field first fed by child first expects nullable<U64>, but the child binds Ports
-  --> schema.kdl:14:5
+  --> schema.kdl:21:9
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources
 error[KDLITH-SCH020]: node service: field either fed by child either expects union<U64, String>, but the child binds Ports
-  --> schema.kdl:14:5
+  --> schema.kdl:26:9
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources

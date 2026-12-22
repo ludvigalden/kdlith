@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "Without --schema, a data document is read as a schema definition; the failed run ends with a hint that says so",
+  "args": [
+    "vet",
+    "data",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

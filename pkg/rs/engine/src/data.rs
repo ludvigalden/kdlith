@@ -25,7 +25,7 @@ use crate::locations::{
     DeclaredLocations, Home, Importer, LocalRoot, Opened, Place, SourceTree, Sources, Target,
 };
 use crate::names::Sym;
-use crate::raw_check::{RawCheck, RawPolicy, RawUse, binds_raw};
+use crate::raw_check::{RawCheck, RawPolicy, RawUse, WithheldRaw, binds_raw};
 use crate::resolution::{SharedContributionResolver, failure_record, resolve};
 use crate::snapshot_store::{SnapshotLoad, load_snapshot};
 use crate::snapshots::{
@@ -64,6 +64,8 @@ pub struct ReadOptions {
     overrides: Vec<(String, PathBuf)>,
     store: Option<PathBuf>,
     output_policy: Option<OutputPolicy>,
+    /// Where the raw text of a withheld field is left for its check.
+    withheld_raw: Option<WithheldRaw>,
     max_invocations: Option<usize>,
     threads: Option<usize>,
     demand: Option<Vec<String>>,
@@ -279,6 +281,7 @@ impl ReadOptions {
             overrides: self.overrides.clone(),
             store: self.store.clone(),
             output_policy: None,
+            withheld_raw: None,
             max_invocations: self.max_invocations,
             threads: None,
             demand: None,
@@ -669,6 +672,45 @@ pub struct BoundResult {
     pub sources: Option<String>,
 }
 
+/// The entry documents an invocation has entered, as it spelled them.
+#[derive(Clone, Debug, Default)]
+struct Lineage {
+    /// Each entry while they are few, and then the last alone.
+    entries: Vec<String>,
+    count: usize,
+    /// The digest of the entries before the last: each of the digest
+    /// before it and one entry, so a run's entries are read once.
+    before: String,
+}
+
+impl Lineage {
+    /// The most entries told one by one. Each entry document keeps its
+    /// lineage, so telling them all grows with the square of their number.
+    const TOLD: usize = 8;
+
+    fn enter(&mut self, shown: String) {
+        if let Some(last) = self.entries.last() {
+            self.before =
+                crate::digest::bytes_digest(format!("{}\0{last}", self.before).as_bytes());
+        }
+        self.count += 1;
+        if self.count > Self::TOLD {
+            self.entries.clear();
+        }
+        self.entries.push(shown);
+    }
+
+    fn spelled(&self) -> Vec<String> {
+        if self.count <= Self::TOLD {
+            return self.entries.clone();
+        }
+        let before = format!("{} entries {}", self.count - 1, self.before);
+        std::iter::once(before)
+            .chain(self.entries.iter().cloned())
+            .collect()
+    }
+}
+
 /// The context an entry document's root invocation left once its
 /// document was read: every slot's value in slot-id order, `None` where
 /// the slot is unset. Imported documents run under projections of their
@@ -680,6 +722,8 @@ pub struct EntryContext {
     pub entry: String,
     /// The invocation's entry documents as it spelled them, up to and
     /// including this one: the lineage its snapshots are restored under.
+    /// Past eight entries, one text stands for those before this one,
+    /// with their number and their digest.
     pub lineage: Vec<String>,
     pub values: Vec<Option<SlotValue>>,
     /// The entry document's source revision.
@@ -989,8 +1033,12 @@ impl<'d> DataReader<'d> {
         let Ok((sources, _)) = Sources::admit(&options.source_inputs(), ORIGIN) else {
             return Ok(Restored::Miss);
         };
-        let chain: Vec<String> = named.iter().map(EntrySource::shown).collect();
-        let shown = chain.last().cloned().unwrap_or_default();
+        let mut lineage = Lineage::default();
+        for entry in &named {
+            lineage.enter(entry.shown());
+        }
+        let chain = lineage.spelled();
+        let shown = document.shown();
         let Some((text, key, selection, anchored)) =
             self.scanned(document, &shown, options, &sources)
         else {
@@ -1058,6 +1106,7 @@ impl<'d> DataReader<'d> {
             (record.node, scope, enclosing),
         )
         .under_policy(options.output_policy)
+        .leaving_raw(options.withheld_raw.clone())
         .keeping_sites(options.value_sites)
         .with_resolver(self.resolver.clone());
         let mut failed = before.failed;
@@ -1179,7 +1228,11 @@ impl<'d> DataReader<'d> {
         if options.raw_policy == RawPolicy::Off || !binds_raw(self.def) {
             return self.read_threaded(entries, options, sink, sides, mode);
         }
-        let mut check = RawCheck::new(self.def, options);
+        let options = &ReadOptions {
+            withheld_raw: Some(WithheldRaw::default()),
+            ..options.clone()
+        };
+        let mut check = RawCheck::new(self.def, options, options.withheld_raw.clone());
         let outcome = {
             let mut deliver = |item: Item| check.deliver(item, sink);
             self.read_threaded(entries, options, &mut deliver, sides, mode)
@@ -1384,10 +1437,11 @@ impl<'d> DataReader<'d> {
             left: HashMap::new(),
             records: Vec::new(),
             consulted: false,
-            chain: Vec::new(),
+            chain: Lineage::default(),
             contexts: Vec::new(),
             handlers: self.handlers.clone(),
             output_policy: options.output_policy,
+            withheld_raw: options.withheld_raw.clone(),
             sink: &mut tap,
             failed: false,
             broken: None,
@@ -1399,7 +1453,7 @@ impl<'d> DataReader<'d> {
             // root-relative source path — never from its content. The
             // documents its imports reach bind under this selection.
             let shown = entry.shown();
-            reading.chain.push(shown.clone());
+            reading.chain.enter(shown.clone());
             reading.selection = match &anchored {
                 Some((place, _)) if matches!(place.home, Home::Local(_)) => {
                     options.selection_relative(def, &place.relative)
@@ -1613,6 +1667,8 @@ struct Prebinding<'a> {
     context: Option<Context>,
     selection: ProfileSelection,
     output_policy: Option<OutputPolicy>,
+    /// Where the raw text of a withheld field is left for its check.
+    withheld_raw: Option<WithheldRaw>,
     skips: Option<Arc<[bool]>>,
     /// Whether the site of every value within an item is kept.
     value_sites: bool,
@@ -1640,6 +1696,7 @@ impl Prebinding<'_> {
             Handlers::new(),
         )
         .under_policy(self.output_policy)
+        .leaving_raw(self.withheld_raw.clone())
         .keeping_sites(self.value_sites)
         .skipping(self.skips);
         let mut items = Vec::new();
@@ -1875,7 +1932,7 @@ struct Reading<'r, 'd> {
     records: Vec<RecordContext>,
     consulted: bool,
     /// The entry documents entered so far, as the invocation spelled them.
-    chain: Vec<String>,
+    chain: Lineage,
     /// The context each entry document's root invocation left, in
     /// entry order.
     contexts: Vec<EntryContext>,
@@ -1884,6 +1941,8 @@ struct Reading<'r, 'd> {
     handlers: Handlers,
     /// The explicit output policy every binding session applies.
     output_policy: Option<OutputPolicy>,
+    /// Where the raw text of a withheld field is left for its check.
+    withheld_raw: Option<WithheldRaw>,
     sink: &'r mut dyn FnMut(Item),
     failed: bool,
     broken: Option<ReadError>,
@@ -2101,6 +2160,7 @@ impl Reading<'_, '_> {
             self.handlers.clone(),
         )
         .under_policy(self.output_policy)
+        .leaving_raw(self.withheld_raw.clone())
         .keeping_sites(self.mode.value_sites)
         .with_resolver(self.reader.resolver.clone())
         .skipping(self.skips.clone());
@@ -2345,7 +2405,7 @@ impl Reading<'_, '_> {
                 (invocation.revision.unwrap_or_default(), invocation.profiles);
             self.contexts.push(EntryContext {
                 entry: shown.to_owned(),
-                lineage: self.chain.clone(),
+                lineage: self.chain.spelled(),
                 values,
                 revision,
                 profiles,
@@ -2463,6 +2523,7 @@ impl Reading<'_, '_> {
                             context: context.project(&self.slots).ok(),
                             selection: self.selection.clone(),
                             output_policy: self.output_policy,
+                            withheld_raw: self.withheld_raw.clone(),
                             skips: self.skips.clone(),
                             value_sites: self.mode.value_sites,
                             records: self.mode.records,

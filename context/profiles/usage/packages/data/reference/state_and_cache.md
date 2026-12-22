@@ -7,7 +7,9 @@ state directory holding two owned classes: cached bound results, and
 one `<key>.kdlith-snapshot` per error-free entry document. The
 snapshot key is the entry as spelled, its revision, and its profile
 selection; the metadata line carries the schema fingerprint and the
-lineage (the entry chain as spelled), both checked at restore. The
+lineage (the entry chain as spelled), both checked at restore. Past
+eight entries the lineage tells the entries before its own by their
+number and digest (`9 entries sha256:…`). The
 snapshot indexes every record the entry's reading bound, each with
 the context it bound under.
 
@@ -18,6 +20,8 @@ source name keys two entries, and the refresh that follows a change
 to a source removes the old one as stale. A snapshot's metadata line
 lists each named source with the identity of the tree it read. A
 reading that used no named source keys exactly as before.
+
+An entry whose bytes would not change is not written again.
 
 A reading that consulted the value resolver writes no snapshot, so
 no resolved secret reaches the store; a document for which a secret

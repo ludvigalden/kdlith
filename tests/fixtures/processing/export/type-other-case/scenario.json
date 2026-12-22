@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "An export of a type written in another case suggests the type",
+  "args": [
+    "export",
+    "--format",
+    "ndjson",
+    "--schema",
+    "schema.kdl",
+    "--emit",
+    "step",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

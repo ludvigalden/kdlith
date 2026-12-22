@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "An error about a constraint points at its line, not at the object that holds it",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

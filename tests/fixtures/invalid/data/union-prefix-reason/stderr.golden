@@ -1,0 +1,8 @@
+error[KDLITH-BND003]: notify.to expects Target, found string "#Ab"
+  --> data.kdl:1:8
+  note: its prefix makes it the variant channel: the pattern is #[a-z]+, which must match the whole value (data.kdl:1:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: notify.to expects Target, found string "xx"
+  --> data.kdl:2:8
+  note: its variants are channel, which starts with "#"; n, a U64 (data.kdl:2:8)
+  help: Supply a value of the declared type

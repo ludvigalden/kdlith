@@ -1,0 +1,6 @@
+step s kind=shel {
+    run "x"
+}
+step t kind=shell url="u" {
+    run "x"
+}

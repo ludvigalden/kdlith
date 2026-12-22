@@ -1,3 +1,3 @@
 error[KDLITH-SCH020]: node item: a case selects probe.Page, whose field x is C, but the node binds it as optional<String>
-  --> schema.kdl:6:2
+  --> schema.kdl:9:11
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources

@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "An export of a type that cases bind as others says which types those records have",
+  "args": [
+    "export",
+    "--format",
+    "ndjson",
+    "--schema",
+    "schema.kdl",
+    "--emit",
+    "Step",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

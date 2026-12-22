@@ -1,0 +1,2 @@
+error[KDLITH-EXP003]: cannot emit step: no type step in the schema; did you mean Step?
+  help: Name the type of a record or a declaration, or select roots

@@ -162,7 +162,8 @@ fn selected(cx: &Cx<'_>, node: &NodeDecl, found: &mut Found) {
     }
     let cases = (node.cases.iter())
         .map(|case| (&case.ty, Some(case.property), &case.fields[..], case.site));
-    let otherwise = (node.otherwise.iter()).map(|ty| (ty, None, &[][..], node.site));
+    let otherwise =
+        (node.otherwise.iter()).map(|ty| (ty, None, &[][..], cx.diags.otherwise(node.site)));
     for (ty, on, cased, site) in cases.chain(otherwise) {
         if let TypeExpr::Foreign(namespace, name) = ty {
             undecoded(cx, node, (*namespace, *name), (cased, site), found);

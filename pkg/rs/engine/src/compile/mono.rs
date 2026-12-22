@@ -39,7 +39,7 @@ pub(crate) fn run(cx: &mut Cx<'_>) {
             continue;
         };
         pass.open.push(decl.name);
-        walk_kind(cx, &mut pass, site, &mut decl.kind);
+        walk_kind(cx, &mut pass, (site, decl.name), &mut decl.kind);
         pass.open.pop();
         cx.types.put_decl(id, decl);
     }
@@ -54,7 +54,7 @@ pub(crate) fn run(cx: &mut Cx<'_>) {
             pass.expr(cx, case.site, &mut case.ty);
         }
         if let Some(ty) = &mut node.otherwise {
-            pass.expr(cx, node.site, ty);
+            pass.expr(cx, cx.diags.otherwise(node.site), ty);
         }
     }
     cx.nodes = nodes;
@@ -66,7 +66,16 @@ pub(crate) fn run(cx: &mut Cx<'_>) {
 }
 
 /// Rewrite every type expression one declared kind holds.
-fn walk_kind(cx: &mut Cx<'_>, pass: &mut Pass, site: Site, kind: &mut TypeKind) {
+fn walk_kind(
+    cx: &mut Cx<'_>,
+    pass: &mut Pass,
+    (site, name): (Site, crate::names::Sym),
+    kind: &mut TypeKind,
+) {
+    let part = |cx: &Cx<'_>, kind: &str, key: &str| {
+        let name = cx.names.resolve(name);
+        cx.diags.type_part(site, name, kind, key)
+    };
     match kind {
         TypeKind::Builtin(_)
         | TypeKind::String(_)
@@ -75,12 +84,14 @@ fn walk_kind(cx: &mut Cx<'_>, pass: &mut Pass, site: Site, kind: &mut TypeKind) 
         | TypeKind::RawKdl => {}
         TypeKind::Object(object) => {
             for field in &mut object.fields {
-                pass.expr(cx, site, &mut field.ty);
+                let at = part(cx, "field", cx.names.resolve(field.name));
+                pass.expr(cx, at, &mut field.ty);
             }
         }
         TypeKind::Union(union) => {
             for variant in &mut union.variants {
-                pass.expr(cx, site, &mut variant.ty);
+                let at = part(cx, "variant", cx.names.resolve(variant.discriminator));
+                pass.expr(cx, at, &mut variant.ty);
             }
         }
         TypeKind::Map(map) => {
@@ -90,7 +101,8 @@ fn walk_kind(cx: &mut Cx<'_>, pass: &mut Pass, site: Site, kind: &mut TypeKind) 
         TypeKind::Codec(codec) => {
             pass.expr(cx, site, &mut codec.output);
             for capture in &mut codec.captures {
-                pass.expr(cx, site, &mut capture.ty);
+                let at = part(cx, "capture", &capture.name);
+                pass.expr(cx, at, &mut capture.ty);
             }
         }
     }
@@ -201,7 +213,7 @@ impl Pass {
                     && let Some(mut decl) = cx.types.take_decl(id)
                 {
                     self.open.push(head);
-                    walk_kind(cx, self, site, &mut decl.kind);
+                    walk_kind(cx, self, (site, decl.name), &mut decl.kind);
                     self.open.pop();
                     cx.types.put_decl(id, decl);
                 }

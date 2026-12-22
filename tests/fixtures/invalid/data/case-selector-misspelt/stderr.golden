@@ -1,0 +1,7 @@
+error[KDLITH-BND008]: step.kind expects a member of Kind, found string "shel"
+  --> data.kdl:1:8
+  note: did you mean shell? (data.kdl:1:8)
+  help: Use one of the enum's members
+error[KDLITH-BND014]: step binds url, which Shell does not declare
+  --> data.kdl:4:19
+  help: Remove the field, or spell the case the type belongs under

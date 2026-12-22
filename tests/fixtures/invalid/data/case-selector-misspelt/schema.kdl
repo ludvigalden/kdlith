@@ -1,0 +1,35 @@
+schema c version="1" {
+    types {
+        enum Kind {
+            member shell
+            member http
+        }
+        object Step {
+            field id String
+            field kind Kind
+            field run "optional<String>"
+            field url "optional<String>"
+        }
+        object Shell {
+            field id String
+            field kind Kind
+            field run String
+        }
+        object Http {
+            field id String
+            field kind Kind
+            field url String
+        }
+    }
+    node step role=record type=Step {
+        field id arg=0
+        field kind property=kind
+        field url property=url
+        cases {
+            case property=kind equals=shell type=Shell {
+                field run child=run
+            }
+            case property=kind equals=http type=Http
+        }
+    }
+}

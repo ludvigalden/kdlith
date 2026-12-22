@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A pattern that does not compile is reported at its own line",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

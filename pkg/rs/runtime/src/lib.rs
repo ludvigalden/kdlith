@@ -24,7 +24,7 @@ pub use context::{
     Context, ContextEffect, ContextError, ContextLayout, ContextTarget, FollowingEffects,
     HeaderEffects, NamespaceId, Scope, SlotId, SlotValue, stable_hash, stable_hash_step,
 };
-pub use export::{Delivery, ExportWriter, write_ndjson};
+pub use export::{Delivery, ExportWriter, reader_closed, write_ndjson};
 pub use fs::{
     DirEntry, EntryKind, FsError, FsErrorKind, HostFs, MemFs, NormPath, PathError, PreopenFs,
     PreopenHost, SourceFs, StdFs, StdHost, default_host, default_host_at, platform_host,

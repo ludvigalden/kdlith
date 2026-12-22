@@ -123,7 +123,7 @@ fn export_with(
     );
     let status = report_all(&outcome.records);
     print_notes(&outcome.ungated);
-    if outcome.rejected.is_some() {
+    if outcome.rejected.is_some() || outcome.closed {
         return ExitStatus::Failure;
     }
     if let Some(broken) = &outcome.broken {
@@ -135,7 +135,13 @@ fn export_with(
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "stdout".to_owned());
         eprintln!("kdlith: exported {} items to {dest}", outcome.emitted);
-        if outcome.emitted == 0 {
+        if let (Emit::Type(name), [_, ..]) = (emit, &*outcome.cased) {
+            eprintln!(
+                "  note: nodes of type {name} that a case binds as another type are not among \
+                 them; name that type with --emit: {}",
+                outcome.cased.join(", ")
+            );
+        } else if outcome.emitted == 0 {
             eprintln!("  note: {}", nothing(emit));
         }
     }

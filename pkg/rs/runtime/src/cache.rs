@@ -842,6 +842,16 @@ pub fn write_state(
         let part = dir.join(class.part_name(key));
         let dest = dir.join(&name);
         let label = dest.display().to_string();
+        // An entry that is there already is left as it stands.
+        if fs::symlink_metadata(&dest).is_ok_and(|held| {
+            held.is_file()
+                && held.len() == encoded.bytes.len() as u64
+                && fs::read(&dest).is_ok_and(|held| held == encoded.bytes)
+        }) {
+            outcome.written.push(name.clone());
+            kept.insert(name);
+            continue;
+        }
         let staged = fs::File::create(&part).and_then(|mut file| {
             file.write_all(&encoded.bytes)?;
             file.sync_all()

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "An unknown type is reported at the field, the union variant or the codec capture that names it",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

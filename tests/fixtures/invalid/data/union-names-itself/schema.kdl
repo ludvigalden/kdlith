@@ -1,0 +1,12 @@
+schema u version="1" {
+    types {
+        union U {
+            variant num U64
+            variant again U prefix="x"
+        }
+        object Step { field v U }
+    }
+    node step role=record type=Step {
+        field v arg=0
+    }
+}

@@ -1,0 +1,6 @@
+error[KDLITH-SCH006]: the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted
+  --> data.kdl:2:5
+  help: Declare it in a contributing document, or fix the reference
+error[KDLITH-BND003]: the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted
+  --> data.kdl:1:13
+  help: Supply a value of the declared type

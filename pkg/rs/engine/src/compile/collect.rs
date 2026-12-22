@@ -238,7 +238,8 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
         } => {
             let mut built = Vec::new();
             for field in fields {
-                if let Some(field) = field_def(cx, site, field) {
+                let at = cx.diags.type_part(site, name, "field", &field.name);
+                if let Some(field) = field_def(cx, at, field) {
                     built.push(field);
                 }
             }
@@ -266,7 +267,9 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
                 variants: variants
                     .iter()
                     .filter_map(|variant| {
-                        let ty = cx.type_expr(site, &variant.ty)?;
+                        let key = &variant.discriminator;
+                        let at = cx.diags.type_part(site, name, "variant", key);
+                        let ty = cx.type_expr(at, &variant.ty)?;
                         Some(Variant {
                             discriminator: cx.names.intern(&variant.discriminator),
                             ty,
@@ -306,7 +309,8 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
             };
             let mut built: Vec<CaptureDef> = Vec::new();
             for capture in captures {
-                let Some(ty) = cx.type_expr(site, &capture.ty) else {
+                let at = cx.diags.type_part(site, name, "capture", &capture.name);
+                let Some(ty) = cx.type_expr(at, &capture.ty) else {
                     continue;
                 };
                 built.push(CaptureDef {
@@ -549,14 +553,16 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
 
     let mut fields = Vec::new();
     for field in &input.fields {
-        if let Some(field) = field_binding(cx, site, field, &name, typed) {
+        let at = cx.diags.part(site, "field", &field.name);
+        if let Some(field) = field_binding(cx, at, field, &name, typed) {
             fields.push(field);
         }
     }
     raw_conflicts(cx, site, input, &name);
     let mut children = Vec::new();
     for rule in &input.children {
-        if let Some(rule) = child_rule(cx, site, rule, &name) {
+        let at = cx.diags.part(site, "children", &rule.name);
+        if let Some(rule) = child_rule(cx, at, rule, &name) {
             children.push(rule);
         }
     }
@@ -687,7 +693,10 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
         })
     });
     let mut cases = Vec::new();
-    for case in &input.cases {
+    let declared = site;
+    let total = input.cases.len();
+    for (at, case) in input.cases.iter().enumerate() {
+        let site = cx.diags.nth(declared, ("cases", Some("case")), (at, total));
         if !field_name(&case.property) {
             let spelled = found(&Value::String(case.property.clone()));
             cx.mistyped(site, "the property of case", "FieldName", &spelled);
@@ -707,7 +716,8 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
                 );
                 continue;
             }
-            let Some(field) = field_binding(cx, site, field, &label, typed) else {
+            let at = cx.diags.part(site, "field", &field.name);
+            let Some(field) = field_binding(cx, at, field, &label, typed) else {
                 continue;
             };
             if case_fields
@@ -726,7 +736,8 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
         }
         let mut case_children = Vec::new();
         for rule in &case.children {
-            let Some(rule) = child_rule(cx, site, rule, &label) else {
+            let at = cx.diags.part(site, "children", &rule.name);
+            let Some(rule) = child_rule(cx, at, rule, &label) else {
                 continue;
             };
             if case_children
@@ -765,7 +776,7 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
     let otherwise = input
         .otherwise
         .as_deref()
-        .and_then(|ty| cx.type_expr(site, ty));
+        .and_then(|ty| cx.type_expr(cx.diags.otherwise(site), ty));
     let annotations: Vec<NodeAnnotation> = input
         .annotations
         .iter()

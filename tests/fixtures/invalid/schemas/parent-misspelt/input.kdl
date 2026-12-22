@@ -1,0 +1,13 @@
+schema s version="1" {
+    types {
+        object D {
+            field id String
+        }
+    }
+    node catalog {
+        children deck
+    }
+    node deck role=record type=D parent=catalogue {
+        field id arg=0
+    }
+}

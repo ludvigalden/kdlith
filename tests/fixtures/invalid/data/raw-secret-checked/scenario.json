@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "The raw text of a secret field is checked against its used schema as any other; each error keeps its code and place, and quotes nothing of the text",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

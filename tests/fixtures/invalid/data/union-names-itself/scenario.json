@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A union with a prefixed variant that is the union itself refuses a text no variant reads, without following itself",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

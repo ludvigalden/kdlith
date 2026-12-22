@@ -1,0 +1,6 @@
+check home {
+    use "fine.kdl" {
+        project "s3cr3t-SLOT"
+    }
+    use "hunter2-TOKEN.kdl"
+}

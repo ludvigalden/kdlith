@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND003","severity":"error","source_path":"data.kdl","span":{"start":5,"end":10},"line":1,"col":6,"origin":"data-document","labels":[],"related":[],"correction":"Supply a value of the declared type","message":"step.v expects U, found string \"xyz\""}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:756efa3595f80919918b25eef7ef88eba3bf61e003e685b0aaacacffb5a0dce4","overridden":false}]}}

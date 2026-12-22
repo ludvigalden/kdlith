@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Check","fields":[{"name":"name","value":{"kind":"string","value":"home"},"origin":0},{"name":"flow","value":{"kind":"string","value":"[redacted]"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND003","severity":"error","source_path":"data.kdl","span":{"start":18,"end":24},"line":1,"col":19,"origin":"data-document","labels":[],"related":[],"correction":"Supply a value of the declared type","message":"the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":29,"end":32},"line":2,"col":5,"origin":"data-document","labels":[],"related":[],"correction":"Remove the node or use one the schema binds here","message":"the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:30f49b487663db92acd24a92dec1db9ffede4645570cae4c0ad09a5612c4f53c","overridden":false}]}}

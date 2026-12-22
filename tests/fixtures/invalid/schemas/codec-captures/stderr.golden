@@ -1,5 +1,5 @@
 error[KDLITH-DLC005]: malformed object Entry: all-or-none names at least two fields
-  --> input.kdl:20:9
+  --> input.kdl:23:17
   help: Spell the construct as the meta-schema declares it
 error[KDLITH-DLC005]: malformed codec Stamp: capture day names no group of its match, whose groups are year, month
   --> input.kdl:4:9

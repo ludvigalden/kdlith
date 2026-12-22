@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"message":"the one node admitted here is schema"}],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node note under the document root"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"error","source_path":"data.kdl","span":{"start":6,"end":7},"line":1,"col":7,"origin":"data-document","labels":[],"related":[],"correction":"Adjust the occurrences to the declared cardinality","message":"the first node of the document root occurs 0 times; expected exactly 1"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:b33562f79ae1d17bdf1040fbdd80a3ccde5da4bb91e78c86d71b277e10c60183","overridden":false}]}}

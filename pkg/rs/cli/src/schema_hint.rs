@@ -9,7 +9,8 @@ use kdlith_parse::{Event, Parser};
 /// Print the hint when the run failed, no schema was given, and one of
 /// `entries` opens with a root node named `schema`: bound as data
 /// against the governing meta-schema, a schema definition fails for the
-/// wrong reason. `status` returns unchanged.
+/// wrong reason, and so does a data document, for which the hint says how
+/// it was read. `status` returns unchanged.
 pub(crate) fn on_failure(
     schema: Option<&Path>,
     entries: &[&Path],
@@ -24,20 +25,52 @@ pub(crate) fn on_failure(
             path.display(),
             path.display()
         );
+    } else if let Some((path, _)) = data_document(entries) {
+        eprintln!(
+            "hint: without --schema, {} is read as a schema definition; to read it as data, \
+             pass the schema it follows as --schema FILE",
+            path.display()
+        );
     }
     status
 }
 
-/// Whether `path`'s first root node is named `schema`. The document is
-/// only sniffed: an unreadable or unparseable file, or one with no
-/// nodes, admits no hint, so the real failure output stands alone.
+/// Print the hint when a run that reads `entries` as a schema definition
+/// failed, and one of them opens with a node no definition opens with.
+pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> ExitStatus {
+    if status != ExitStatus::Success
+        && let Some((path, name)) = data_document(entries)
+    {
+        eprintln!(
+            "hint: {} opens with a node {name}, not schema; to check it as data, run \
+             kdlith vet data --schema FILE {}",
+            path.display(),
+            path.display()
+        );
+    }
+    status
+}
+
+/// The first of `entries` that opens with another node than a definition
+/// does, with the node's name.
+fn data_document<'p>(entries: &[&'p Path]) -> Option<(&'p Path, String)> {
+    entries.iter().find_map(|path| {
+        let name = first_node(path)?;
+        let definition = ["schema", "meta-schema"].contains(&name.as_str());
+        (!definition).then_some((*path, name))
+    })
+}
+
 fn opens_with_schema(path: &Path) -> bool {
-    let Ok(bytes) = kdlith_engine::default_host().read_file(path) else {
-        return false;
-    };
-    let Ok(source) = std::str::from_utf8(&bytes) else {
-        return false;
-    };
+    first_node(path).is_some_and(|name| name == "schema")
+}
+
+/// The name of `path`'s first root node. The document is only sniffed: an
+/// unreadable or unparseable file, or one with no nodes, admits no hint,
+/// so the real failure output stands alone.
+fn first_node(path: &Path) -> Option<String> {
+    let bytes = kdlith_engine::default_host().read_file(path).ok()?;
+    let source = std::str::from_utf8(&bytes).ok()?;
     let mut parser = Parser::new(source);
     loop {
         match parser.next_event() {
@@ -45,10 +78,10 @@ fn opens_with_schema(path: &Path) -> bool {
             // first Node event is the document's first root node.
             Ok(Some(event)) => {
                 if let Event::Node { name, .. } = event.item {
-                    return name == "schema";
+                    return Some(name.into_owned());
                 }
             }
-            Ok(None) | Err(_) => return false,
+            Ok(None) | Err(_) => return None,
         }
     }
 }

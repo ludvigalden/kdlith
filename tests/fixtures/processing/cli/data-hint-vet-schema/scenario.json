@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "vet schema on a data document ends with a hint that names its first node and the verb that reads data",
+  "args": [
+    "vet",
+    "schema",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
