@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.10.0 (2026-12-22)
+
+Readers keep secrets apart and check references
+
+Generated readers give a secret a type that prints as [redacted], and the Go and
+TypeScript readers check references by default. No message or link quotes a
+secret. Schemas that would show one, or whose rules can never hold, are refused.
+
+### Breaking
+
+- Readers give a secret its own type and check references
+- A schema that would show a secret or cannot resolve is refused
+
+### Migration
+
+- Regenerate, and update the Go or TypeScript package and the core together: an
+  older core withholds every secret. Remove Complete: true (complete: true),
+  which is now the default; set Local: true (local: true) to read a file whose
+  references are declared elsewhere. Read a secret with Secrets: true (secrets:
+  true) and Value() (value). Bytes() (bytes()) gives the bytes of an item's
+  Payload (payload). inspect schema names the second field of a requires
+  constraint other-field, not required.
+- Run kdlith vet schema: each refusal names the field. Give a field that takes a
+  secret sensitivity=secret too; name items by a field that is not secret; type
+  a secret reference as text; declare the domain a reference names; and type a
+  list that may be absent as optional<list<T>>.
+
 ## 0.9.1 (2026-12-22)
 
 Secrets hold tighter and errors name the fault
@@ -67,12 +94,6 @@ others.
 ## 0.8.0 (2026-12-16)
 
 A shared core with Go and TypeScript readers
-
-libkdlith, a C ABI over the reading core, ships beside kdlith, and
-kdlith-core.wasm beside it for JavaScript. kdlith gen schema writes Rust crates,
-Go packages and TypeScript modules that read through it.
-
-### Added
 
 - libkdlith reads documents through a C ABI, natively and as WebAssembly
 - gen schema --lang go writes Go packages that read through libkdlith
@@ -142,15 +163,9 @@ Sources through host filesystems, stdin and WASI
 - Note only unpinned origin sources as unpinned, never a dir source
 - Write the local kdlith patch to an opt-in cargo config
 
-## 0.3.2 (2026-11-13)
-
-Schemas can no longer take the meta-schema's name
-
-- Refuse a schema definition named `schema` with `KDLITH-SCH024`, naming the
-  file and the reserved word, instead of reading it as the meta-schema
-
 ## Older releases
 
+- 0.3.2 (2026-11-13): Schemas can no longer take the meta-schema's name
 - 0.3.1 (2026-11-12): Generated enum variants follow Rust camel case
 - 0.3.0 (2026-11-12): The meta-schema is a schema named schema
 - 0.2.0 (2026-11-12): Readings that scale with the tree

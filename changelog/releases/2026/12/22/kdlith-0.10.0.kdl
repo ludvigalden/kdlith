@@ -1,0 +1,11 @@
+release kdlith version="0.10.0" channel=stable {
+    summary "Readers keep secrets apart and check references"
+    paragraph """
+        Generated readers give a secret a type that prints as [redacted], and the Go \
+        and TypeScript readers check references by default. No message or link quotes \
+        a secret. Schemas that would show one, or whose rules can never hold, are \
+        refused.
+        """
+    includes readers-secret-type secrets-stay-secret
+    sealed at="48403711efbfe3f6b7eabee74612dd87d2840be4"
+}
