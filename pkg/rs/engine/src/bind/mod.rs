@@ -835,35 +835,36 @@ impl<'d, 's> Binder<'d, 's> {
         } else {
             decode::found(value)
         };
+        // The rules are the schema's, so a concealed value is told all of
+        // them, and never which one it breaks.
+        let rules = |told: Option<String>| {
+            if conceal {
+                decode::asked(def, ty)
+            } else {
+                told
+            }
+        };
         match decode::mismatch(def, ty, value) {
             Mismatch::Value => {
                 let expected = summary::expr(&def.names, ty);
-                self.diagnose(cx, VALUE_TYPE, span, &[what, &expected, &found]);
+                let notes = self.rule_label(span, rules(None));
+                self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::Member { ty: member_of } => {
-                let note = match (value, conceal) {
-                    (Value::String(text), false) => {
-                        let members = enum_members(def, ty);
+                let members = enum_members(def, ty);
+                let near = match value {
+                    Value::String(text) if !conceal => {
                         self.near_miss_label(span, text, members.iter().copied())
-                            .or_else(|| self.members_label(span, &members))
                     }
                     _ => None,
                 };
+                let note = near.or_else(|| self.members_label(span, &members));
                 let notes = note.into_iter().collect();
                 self.diagnose_labeled(cx, UNKNOWN_MEMBER, span, &[what, &member_of, &found], notes);
             }
             Mismatch::Format { reason } => {
                 let expected = summary::expr(&def.names, ty);
-                // The rule quotes the value, which a concealed one never shows.
-                let notes = if conceal {
-                    Vec::new()
-                } else {
-                    let at = self.locator.locate(span).start;
-                    vec![
-                        Label::new(Some(self.path.clone()), span, reason)
-                            .with_position(at.line, at.column),
-                    ]
-                };
+                let notes = self.rule_label(span, rules(Some(reason)));
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::TypeExpression { reason } => {
@@ -875,6 +876,15 @@ impl<'d, 's> Binder<'d, 's> {
                 self.diagnose(cx, TYPE_EXPRESSION, span, &[text, &reason]);
             }
         }
+    }
+
+    /// The rule a value of `span` breaks, as a diagnostic's note.
+    fn rule_label(&self, span: ByteSpan, rule: Option<String>) -> Vec<Label> {
+        let at = self.locator.locate(span).start;
+        let label = |rule| {
+            Label::new(Some(self.path.clone()), span, rule).with_position(at.line, at.column)
+        };
+        rule.map(label).into_iter().collect()
     }
 
     /// What a diagnostic says it found: `value`, unless the node now read

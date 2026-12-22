@@ -102,7 +102,11 @@ failed, err := reader.Read([]string{"library.kdl"}, func(item kdlith.Item[shelf.
 			fmt.Println(book.Title)
 		}
 	case item.Diagnostic != nil:
-		fmt.Fprintln(os.Stderr, item.Diagnostic.Code, item.Diagnostic.Text())
+		d := item.Diagnostic
+		if d.SourcePath != nil && d.Line != nil {
+			fmt.Fprintf(os.Stderr, "%s:%d: ", *d.SourcePath, *d.Line)
+		}
+		fmt.Fprintln(os.Stderr, d.Code, d.Text())
 	}
 	return nil
 })

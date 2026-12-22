@@ -1,3 +1,4 @@
 error[KDLITH-BND003]: para.text expects SourceRef, found string "Not good"
   --> data.kdl:3:33
+  note: the codec's match is (?<id>[a-z][a-z0-9-]*), which must match the whole value (data.kdl:3:33)
   help: Supply a value of the declared type

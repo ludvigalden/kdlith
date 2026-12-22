@@ -95,7 +95,9 @@ const failed = reader.read(["library.kdl"], (item) => {
 		if (item.record.error) throw item.record.error; // a k.MismatchError: the value did not fit
 		if (item.record.typeName === "Book") console.log(item.record.value.title);
 	} else if (item.kind === "diagnostic") {
-		console.error(item.diagnostic.code, item.diagnostic.message);
+		const d = item.diagnostic;
+		const place = d.sourcePath === null || d.line === null ? "" : `${d.sourcePath}:${d.line}: `;
+		console.error(`${place}${d.code} ${d.text}`);
 	}
 });
 ```

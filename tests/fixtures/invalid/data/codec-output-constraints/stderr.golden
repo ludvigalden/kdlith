@@ -12,6 +12,7 @@ error[KDLITH-BND003]: r.a expects PairText, found string "@h"
   help: Supply a value of the declared type
 error[KDLITH-BND003]: r.pin expects PairText, found a withheld sensitive value
   --> data.kdl:7:3
+  note: the codec's match is (p(?<port>[0-9]+))?(l(?<low>[0-9]+))?(@(?<host>[a-z]+))?, which must match the whole value (data.kdl:7:3)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: r.a expects PairText, found string "zz"
   --> data.kdl:8:3
