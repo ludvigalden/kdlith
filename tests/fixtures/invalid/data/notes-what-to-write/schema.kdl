@@ -1,0 +1,46 @@
+schema demo version="1" {
+    types {
+        string Code {
+            pattern "[A-Z]{3}"
+        }
+        string Slug {
+            format kebab-case
+        }
+        string Digits {
+            format zero-padded width=4
+        }
+        string Title {
+            min-length 3
+        }
+        codec Pair output=PairFields {
+            match "(?<key>[a-z]+)=(?<value>[a-z]+)"
+            capture key String
+            capture value String
+        }
+        object PairFields {
+            field key String
+            field value String
+        }
+        object Book {
+            field title Title
+            field code "optional<Code>"
+            field slug "optional<Slug>"
+            field number "optional<Digits>"
+            field pair "optional<Pair>"
+        }
+    }
+    node shelf role=container {
+        children book
+        children tag
+    }
+    node book role=record type=Book parent=shelf {
+        field title arg=0
+        field code property=code
+        field slug property=slug
+        field number property=number
+        field pair property=pair
+    }
+    node tag role=record type=Book parent=shelf {
+        field title arg=0
+    }
+}

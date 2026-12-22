@@ -1,0 +1,11 @@
+error[KDLITH-BND001]: unknown node pages under book
+  --> data.kdl:2:5
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node pages under the document root
+  --> data.kdl:4:1
+  note: pages goes inside one of these: book, mag (data.kdl:4:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node cover under the document root
+  --> data.kdl:5:1
+  note: cover goes inside a `pages` block (data.kdl:5:1)
+  help: Remove the node or use one the schema binds here

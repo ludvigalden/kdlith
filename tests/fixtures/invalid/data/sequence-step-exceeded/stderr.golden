@@ -1,0 +1,3 @@
+error[KDLITH-BND002]: a under seq occurs 3 times; expected at most 2
+  --> data.kdl:4:5
+  help: Adjust the occurrences to the declared cardinality

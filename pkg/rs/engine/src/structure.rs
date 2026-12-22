@@ -8,7 +8,7 @@ use kdlith_diagnostic::Severity;
 use kdlith_model::Value;
 
 use crate::bindings::{ChildGroup, Condition, GroupKind, SequenceStep, WhenBranch};
-use crate::names::Sym;
+use crate::names::{Names, Sym};
 
 /// Occurrence bounds for one child name; `max: None` is unbounded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +116,7 @@ pub enum Violation {
     /// No member of an exactly-one group appeared.
     GroupMissing {
         group: usize,
+        members: Vec<Sym>,
         severity: Severity,
     },
     /// No member of an at-least-one group appeared.
@@ -139,11 +140,16 @@ pub enum Violation {
     SequenceRejected {
         child: Sym,
         step: usize,
+        /// The nodes the step the sequence stands at takes.
+        alternatives: Vec<Sym>,
     },
     /// The scope completed before the ordered sequence satisfied step
     /// `step`.
     SequenceIncomplete {
         step: usize,
+        alternatives: Vec<Sym>,
+        count: u64,
+        min: u64,
     },
 }
 
@@ -156,6 +162,84 @@ impl Violation {
             | Violation::NotFollowing { .. } => "KDLITH-BND001",
             _ => "KDLITH-BND002",
         }
+    }
+
+    /// What a cardinality breach says under `owner`: what occurs, how
+    /// often, and how often it should; `None` for a node the scope does
+    /// not take, which is reported as unknown there.
+    pub(crate) fn counted(&self, names: &Names, owner: &str) -> Option<[String; 3]> {
+        let under = |child: &Sym| format!("{} under {owner}", names.resolve(*child));
+        let listed = |of: &[Sym], between: &str| {
+            let of: Vec<&str> = of.iter().map(|name| names.resolve(*name)).collect();
+            of.join(between)
+        };
+        let step = |step: &usize, of: &[Sym]| {
+            format!("step {} ({}) of the sequence", step + 1, listed(of, " or "))
+        };
+        let (what, count, expected) = match self {
+            Violation::NotPermitted { .. }
+            | Violation::FirstNotAllowed { .. }
+            | Violation::NotFollowing { .. } => return None,
+            Violation::TooMany { child, count, max } => {
+                (under(child), *count, format!("at most {max}"))
+            }
+            Violation::TooFew { child, count, min } => {
+                (under(child), *count, format!("at least {min}"))
+            }
+            Violation::GroupRepeated { child, count, .. } => (
+                format!("the exactly-one group of {}", under(child)),
+                *count,
+                "exactly 1".to_owned(),
+            ),
+            Violation::GroupEmpty { members, .. } if members.len() == 1 => {
+                (under(&members[0]), 0, "at least 1".to_owned())
+            }
+            Violation::GroupEmpty { members, .. } => (
+                format!(
+                    "the at-least-one group of {} under {owner}",
+                    listed(members, ", ")
+                ),
+                0,
+                "at least 1".to_owned(),
+            ),
+            Violation::GroupMissing { members, .. } => (
+                format!(
+                    "the exactly-one group of {} under {owner}",
+                    listed(members, ", ")
+                ),
+                0,
+                "exactly 1".to_owned(),
+            ),
+            Violation::FirstMissing => (
+                format!("the first node of {owner}"),
+                0,
+                "exactly 1".to_owned(),
+            ),
+            Violation::SequenceRejected {
+                child,
+                step: at,
+                alternatives,
+            } => (
+                format!(
+                    "{}, out of order at {},",
+                    under(child),
+                    step(at, alternatives)
+                ),
+                1,
+                "none there".to_owned(),
+            ),
+            Violation::SequenceIncomplete {
+                step: at,
+                alternatives,
+                count,
+                min,
+            } => (
+                format!("{} under {owner}", step(at, alternatives)),
+                *count,
+                format!("at least {min}"),
+            ),
+        };
+        Some([what, count.to_string(), expected])
     }
 
     /// The severity it is reported with: a warning only where a group
@@ -296,9 +380,26 @@ impl ScopeRules {
                     if let Some(&at) = self.by_name.get(&child) {
                         state.counts[at] = state.counts[at].saturating_add(1);
                     }
+                    // One more of a step's own node than it takes stands
+                    // in order: it is one too many, where no other step
+                    // takes the node.
+                    let takers = steps
+                        .iter()
+                        .filter(|step| step.alternatives.contains(&child));
+                    if let Some(here) = steps.get(state.step)
+                        && here.alternatives == [child]
+                        && let Some(max) = here.max.filter(|max| state.step_count >= *max)
+                        && takers.count() == 1
+                    {
+                        let count = state.step_count.saturating_add(1);
+                        return Err(Violation::TooMany { child, count, max });
+                    }
                     return Err(Violation::SequenceRejected {
                         child,
                         step: state.step,
+                        alternatives: steps
+                            .get(state.step)
+                            .map_or_else(Vec::new, |step| step.alternatives.clone()),
                     });
                 }
             }
@@ -353,6 +454,7 @@ impl ScopeRules {
         }
         for (group, rule) in self.groups.iter().enumerate() {
             let severity = rule.severity;
+            let members = || rule.members.iter().map(|m| self.counters[*m].name);
             let held = |m: &&usize| state.counts[**m] > 0;
             let count = rule
                 .members
@@ -360,7 +462,11 @@ impl ScopeRules {
                 .fold(0u64, |sum, m| sum.saturating_add(state.counts[*m]));
             match (rule.kind, rule.members.iter().rfind(held)) {
                 (GroupKind::ExactlyOne, None) => {
-                    violations.push(Violation::GroupMissing { group, severity });
+                    violations.push(Violation::GroupMissing {
+                        group,
+                        members: members().collect(),
+                        severity,
+                    });
                 }
                 (GroupKind::ExactlyOne, Some(&last)) if count > 1 => {
                     violations.push(Violation::GroupRepeated {
@@ -371,11 +477,7 @@ impl ScopeRules {
                     });
                 }
                 (GroupKind::AtLeastOne, None) => violations.push(Violation::GroupEmpty {
-                    members: rule
-                        .members
-                        .iter()
-                        .map(|m| self.counters[*m].name)
-                        .collect(),
+                    members: members().collect(),
                     severity,
                 }),
                 _ => {}
@@ -387,16 +489,21 @@ impl ScopeRules {
             // Walk the remaining steps from the current position: each
             // must have met its minimum, and none with a minimum may be
             // left unvisited.
-            let mut at = state.step;
-            if state.step_count < steps.get(at).map_or(0, |step| step.min) {
-                violations.push(Violation::SequenceIncomplete { step: at });
-            }
-            at += 1;
-            while at < steps.len() {
-                if steps[at].min > 0 {
-                    violations.push(Violation::SequenceIncomplete { step: at });
+            let steps = steps.iter().enumerate().skip(state.step);
+            for (at, step) in steps {
+                let count = if at == state.step {
+                    state.step_count
+                } else {
+                    0
+                };
+                if count < step.min {
+                    violations.push(Violation::SequenceIncomplete {
+                        step: at,
+                        alternatives: step.alternatives.clone(),
+                        count,
+                        min: step.min,
+                    });
                 }
-                at += 1;
             }
         }
         for occurs in &self.descendants {

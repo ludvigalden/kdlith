@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "The note on an unknown node names no node the active profile does not admit",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--profile",
+    "alpha",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

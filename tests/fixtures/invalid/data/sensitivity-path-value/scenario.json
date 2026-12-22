@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A value-from-path payload is the value of the field its path names: a secret field's is redacted, alone or within an object, and one that does not fit is not named",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

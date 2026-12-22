@@ -1,0 +1,6 @@
+rec one pair="Ann:HIDDEN-a" either="Ann#HIDDEN-b"
+rec two {
+    knob kind=hidden value=HIDDEN-c
+    knob kind=hidden n=77777
+}
+rec three pair=77777

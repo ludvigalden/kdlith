@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "An unresolved reference names the declarations of its domain and target type spelled nearly alike; a name no letter of which would stay is not near",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

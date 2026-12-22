@@ -315,7 +315,10 @@ fn field_binding(
         Some(text) => Some(cx.type_expr(site, &text)?),
         None if typed_owner => None,
         None => {
-            let reason = format!("field {name} needs a type because the node has no type=");
+            let reason = format!(
+                "field {name} needs a type because the node has no type=: write it after the \
+                 name, as in `field {name} String`"
+            );
             cx.diags.error(INVALID_BINDING, site, &[owner, &reason]);
             return None;
         }

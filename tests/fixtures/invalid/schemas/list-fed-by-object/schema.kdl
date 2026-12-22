@@ -1,0 +1,65 @@
+schema demo version="1" {
+    types {
+        object Ports {
+            field ports "list<U64>"
+        }
+        object Service {
+            field name String
+            field ports "list<U64>"
+            field first "nullable<U64>"
+            field either "optional<union<U64, String>>"
+            field whole "optional<union<Ports, String>>"
+        }
+    }
+    node service role=record type=Service {
+        field name arg=0
+        field ports {
+            from {
+                child ports
+            }
+        }
+        field first {
+            from {
+                child first
+            }
+        }
+        field either {
+            from {
+                child either
+            }
+        }
+        field whole {
+            from {
+                child whole
+            }
+        }
+    }
+    node ports parent=service type=Ports {
+        field ports {
+            from {
+                args
+            }
+        }
+    }
+    node first parent=service type=Ports {
+        field ports {
+            from {
+                args
+            }
+        }
+    }
+    node either parent=service type=Ports {
+        field ports {
+            from {
+                args
+            }
+        }
+    }
+    node whole parent=service type=Ports {
+        field ports {
+            from {
+                args
+            }
+        }
+    }
+}

@@ -1,0 +1,34 @@
+schema demo version="1" {
+    types {
+        // A capture of no group.
+        codec Stamp output=String {
+            match "(?<year>[0-9]+)-(?<month>[0-9]+)"
+            capture year String
+            capture month String
+            capture day String
+        }
+        // No group is named at all.
+        codec Bare output=String {
+            match "([a-z]+)"
+            capture name String
+        }
+        // A group no capture types.
+        codec Pair output=String {
+            match "(?<key>[a-z]+)=(?<value>[a-z]+)"
+            capture key String
+        }
+        object Entry {
+            field name String
+            constraints {
+                all-or-none name
+            }
+        }
+    }
+    node entry role=record type=Entry {
+        field name arg=0
+    }
+    // A scalar type binds no node.
+    node tag role=record type=String {
+        field text arg=0
+    }
+}

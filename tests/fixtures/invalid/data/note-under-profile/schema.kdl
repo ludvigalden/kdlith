@@ -1,0 +1,9 @@
+schema demo version="1" {
+    profile alpha
+    profile beta
+    node plain role=container root=#true
+    node boxy role=container root=#true profile=beta {
+        children part
+    }
+    node part role=container parent=boxy
+}

@@ -12,7 +12,7 @@ schema demo version="1" {
         children columns
         children row
         children note
-        at-least-one row
+        at-least-one
         at-least-one row row
         at-least-one row footer
     }

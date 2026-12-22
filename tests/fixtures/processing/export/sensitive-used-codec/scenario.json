@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "A union variant that is a codec of a used schema withholds the secret its text spells, though the value has the shape of another variant",
+  "args": [
+    "export",
+    "--source",
+    "x=.",
+    "--schema",
+    "s.kdl",
+    "--emit",
+    "roots",
+    "--format",
+    "ndjson",
+    "d.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

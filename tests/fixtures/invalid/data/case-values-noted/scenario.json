@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A refused case dispatch names the values its cases take, unless the field is secret, a property of another case the value that binds it, and a missing field the property a document writes it as",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

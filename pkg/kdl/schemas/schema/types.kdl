@@ -167,7 +167,8 @@ schema schema version="0" {
 
         // A reference written inside a text: every match of `match` in a
         // value is a reference of the named reference type, spelled by the
-        // pattern's first group, or by the whole match when it has none.
+        // pattern's first group, or by the whole match when it has none; a
+        // match the group took no part in is no reference.
         object TextReference {
             field type TypeName
             field match String

@@ -1105,7 +1105,7 @@ struct ExportArgs {
     #[arg(long, value_name = "FILE", required = true)]
     schema: PathBuf,
     /// What to emit: `roots` for the entry documents' top-level nodes,
-    /// or the name of a record type
+    /// or the name of the type of a record or a declaration
     #[arg(long, value_name = "TYPE|roots", required = true)]
     emit: String,
     /// The output format; only ndjson exists

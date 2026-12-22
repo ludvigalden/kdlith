@@ -1,0 +1,29 @@
+schema demo version="1" {
+    types {
+        object Health {
+            field kind "nullable<String>"
+            field path "optional<String>"
+            field box_name String
+        }
+        object Door {
+            field code String sensitivity=secret
+        }
+    }
+    node health role=record type=Health {
+        field kind property=type
+        field box_name property=box-name
+        cases {
+            case property=kind equals=http type=Health {
+                field path property=path
+            }
+            case property=kind equals="on call" type=Health
+            case property=kind equals=#null type=Health
+        }
+    }
+    node door role=record type=Door {
+        field code property=code
+        cases {
+            case property=code equals=sesame type=Door
+        }
+    }
+}

@@ -124,10 +124,17 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                     });
                     continue;
                 }
-                let Some(TypeExpr::Named(name)) = expected else {
+                let Some(expected) = expected else {
                     continue;
                 };
-                if conforms(cx, name, feeding) {
+                // Collected values may be a list anywhere within the
+                // field's type, so the whole of it is asked.
+                let whole =
+                    field_type(cx, owner, field).filter(|_| matches!(collects, Collects::Append));
+                if match &whole {
+                    Some(ty) => takes(cx, ty, feeding, true),
+                    None => takes(cx, &expected, feeding, false),
+                } {
                     continue;
                 }
                 found.push(Defect {
@@ -136,7 +143,7 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                     field: cx.names.resolve(field.name).to_owned(),
                     kind,
                     child: cx.names.resolve(child).to_owned(),
-                    expected: spelling(cx, &TypeExpr::Named(name)),
+                    expected: spelling(cx, &expected),
                     types: item_types(cx, feeding).join(" or "),
                 });
             }
@@ -172,6 +179,25 @@ fn child_decl<'b>(
         .iter()
         .map(|(_, decl)| decl)
         .find(|decl| decl.name == child && decl.placement.parents().contains(&owner.name))
+}
+
+/// Whether a value the child binds, an object, decodes as `ty`, or, with
+/// `collected`, as an element of the list `ty` is. A map is one spelling
+/// of an object; a list never is.
+fn takes(cx: &Cx<'_>, ty: &TypeExpr, child: &NodeDecl, collected: bool) -> bool {
+    match ty {
+        TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) => takes(cx, inner, child, collected),
+        TypeExpr::Union(members) => {
+            (members.iter()).any(|member| takes(cx, member, child, collected))
+        }
+        TypeExpr::Named(name) => {
+            let declared = cx.types.lookup(*name).and_then(|id| cx.types.get(id));
+            matches!(declared.map(|decl| &decl.kind), Some(TypeKind::Map(_)))
+                || conforms(cx, *name, child)
+        }
+        TypeExpr::List(inner) => collected && takes(cx, inner, child, false),
+        _ => true,
+    }
 }
 
 /// Whether a value the child binds decodes as the named type: the name

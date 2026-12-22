@@ -1,0 +1,7 @@
+brief one {
+    paragraph #"See [^used], not `[^code]` nor \[^escaped]."#
+    footnote used
+    footnote unused
+    source also-unused
+}
+brief two

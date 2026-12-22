@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A child that binds an object feeds no list, scalar or union without that object, however the field's type is spelled; a union that holds the object takes it",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

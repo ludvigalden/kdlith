@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A codec's captures name exactly the named groups of its match, an all-or-none constraint names two fields, and a node's type is an object type",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

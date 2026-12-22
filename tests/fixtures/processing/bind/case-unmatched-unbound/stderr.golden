@@ -1,3 +1,4 @@
-error[KDLITH-BND001]: unknown node g under no case of its cases block matches and it has no otherwise
+error[KDLITH-BND001]: unknown node g under its cases: none of them matches, and it has no otherwise
   --> data.kdl:1:1
+  note: a case takes shape circle or square (data.kdl:1:1)
   help: Remove the node or use one the schema binds here

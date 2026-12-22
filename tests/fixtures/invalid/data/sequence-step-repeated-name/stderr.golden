@@ -1,0 +1,4 @@
+error[KDLITH-BND002]: a under seq, out of order at step 3 (a) of the sequence, occurs 1 times; expected none there
+  --> data.kdl:5:5
+  note: the sequence is a, then b, then a (data.kdl:5:5)
+  help: Adjust the occurrences to the declared cardinality

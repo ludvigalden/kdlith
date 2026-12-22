@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use kdlith_diagnostic::ExitStatus;
 use kdlith_engine::{Delivery, Emit, OutputPolicy, export_read};
 
-use crate::report::{mirror_diagnostics_as_json, print_notes, report_all};
+use crate::report::{mirror_diagnostics_as_json, print_notes, report_all, warnings_fail};
 use crate::vet::{DataOptions, scope_of};
 use crate::{DeliveryArg, DiagnosticsArg, ExportArgs, SensitiveArg};
 
@@ -104,6 +104,7 @@ fn export_with(
         Ok(read_options) => read_options,
         Err(status) => return status,
     };
+    read_options = read_options.failing_on_warnings(warnings_fail());
     if let Some(policy) = policy {
         read_options = read_options.with_output_policy(policy);
     }
@@ -134,6 +135,22 @@ fn export_with(
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "stdout".to_owned());
         eprintln!("kdlith: exported {} items to {dest}", outcome.emitted);
+        if outcome.emitted == 0 {
+            eprintln!("  note: {}", nothing(emit));
+        }
     }
     status
+}
+
+/// Why an export that succeeded may hold nothing.
+fn nothing(emit: &Emit) -> String {
+    match emit {
+        Emit::Type(name) => format!(
+            "no node here gives a record or a declaration of type {name}; \
+             `kdlith list items` lists what the documents give"
+        ),
+        _ => "no top-level node here gives a record or a declaration, as a \
+              role=container node does not; name the type of the nodes within with --emit TYPE"
+            .to_owned(),
+    }
 }

@@ -1,0 +1,3 @@
+error[KDLITH-BND005]: property loud of paragraph is not bound
+  --> data.kdl:2:30
+  help: Remove it, or bind it in the schema

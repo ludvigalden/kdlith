@@ -5,7 +5,7 @@ schema demo version="1" {
             field name String
         }
         codec ThingRef output=Thing {
-            match "^([a-z]+):([a-z-]+)$"
+            match "(?<ns>[a-z]+):(?<name>[a-z-]+)"
             capture ns String
             capture name String
         }

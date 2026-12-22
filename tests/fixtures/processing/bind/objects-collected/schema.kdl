@@ -1,0 +1,65 @@
+schema demo version="1" {
+    types {
+        object Port {
+            field number U64
+        }
+        map Ports {
+            key-type String
+            value-type U64
+        }
+        union Named {
+            variant b Port
+        }
+        object Service {
+            field name String
+            field a "nullable<list<Port>>"
+            field b "optional<nullable<list<Named>>>"
+            field c "nullable<Ports>"
+            field d "union<list<Port>, String>"
+            field e "list<nullable<Ports>>"
+        }
+    }
+    node service role=record type=Service {
+        field name arg=0
+        field a {
+            from {
+                children a
+            }
+        }
+        field b {
+            from {
+                children b
+            }
+        }
+        field c {
+            from {
+                child c
+            }
+        }
+        field d {
+            from {
+                children d
+            }
+        }
+        field e {
+            from {
+                children e
+            }
+        }
+    }
+    node a parent=service type=Port {
+        field number arg=0
+    }
+    node b parent=service type=Port {
+        field number arg=0
+    }
+    node c parent=service type=Port {
+        field number arg=0
+    }
+    node d parent=service type=Port {
+        field number arg=0
+    }
+    node e parent=service type=Port {
+        field number arg=0
+    }
+}

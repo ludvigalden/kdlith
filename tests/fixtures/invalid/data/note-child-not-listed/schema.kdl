@@ -1,0 +1,11 @@
+schema demo version="1" {
+    node import role=source-import parent=shelf {
+        field location String arg=0
+    }
+    node shelf role=container {
+        children book
+    }
+    node book parent=shelf role=record {
+        field title String arg=0
+    }
+}

@@ -32,7 +32,7 @@ pub(crate) struct Decoder {
     /// and the pattern finding it.
     texts: BTreeMap<TypeId, Vec<(Sym, Regex)>>,
     /// The other types a node that binds as a type may bind as.
-    cased: BTreeMap<Sym, Vec<TypeExpr>>,
+    cased: Vec<(TypeExpr, Vec<TypeExpr>)>,
     /// Each qualified type name the definition writes, by its namespace
     /// and name symbols, to the used definition and its own symbol for
     /// the type: a foreign value decodes through that definition's
@@ -245,19 +245,26 @@ impl Decoder {
                 .chain(node.otherwise.clone())
                 .collect();
             for ty in &bound {
-                if let TypeExpr::Named(name) = ty {
-                    let held = self.cased.entry(*name).or_default();
-                    held.extend(bound.iter().filter(|other| *other != ty).cloned());
+                let others = bound.iter().filter(|other| *other != ty).cloned();
+                match self.cased.iter_mut().find(|(held, _)| held == ty) {
+                    Some((_, held)) => held.extend(others),
+                    None => self.cased.push((ty.clone(), others.collect())),
                 }
             }
         }
         self
     }
 
+    /// The other types a value typed `object` may have bound as.
+    pub(crate) fn bound_with(&self, object: &TypeExpr) -> &[TypeExpr] {
+        let held = self.cased.iter().find(|(held, _)| held == object);
+        held.map_or(&[], |(_, others)| others.as_slice())
+    }
+
     /// Whether every type a value typed `object` may have bound as reads
     /// the texts of `field` as `object` does, and withholds none.
     fn read_alike(&self, within: &Texts<'_>, object: Sym, field: &FieldDef) -> bool {
-        let mut selected = self.cased.get(&object).into_iter().flatten();
+        let mut selected = self.bound_with(&TypeExpr::Named(object)).iter();
         selected.all(|ty| {
             let TypeExpr::Named(name) = ty else {
                 return false;
@@ -656,7 +663,9 @@ impl Decoder {
         let first = out.len();
         for (reference, regex) in self.texts.get(&id).into_iter().flatten() {
             for captures in regex.captures_iter(text) {
-                let Some(found) = captures.get(1).or_else(|| captures.get(0)) else {
+                // A match whose group took no part is none of a
+                // reference: how a pattern passes over what looks like one.
+                let Some(found) = captures.get(usize::from(captures.len() > 1)) else {
                     continue;
                 };
                 if !found.is_empty() {
@@ -889,7 +898,7 @@ pub(crate) enum Mismatch {
     Member { ty: String },
     /// A string the type-expression validator rejects.
     TypeExpression { reason: String },
-    /// A string a semantic format's grammar rejects, with the rule it
+    /// A string a format, a pattern or a length rejects, with the rule it
     /// breaks. The value is still not of the type: the code is the one
     /// every format uses, and the rule is its note.
     Format { reason: String },
@@ -944,9 +953,28 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
             .format
             .as_ref()
             .and_then(|rule| rule.violation(text))
+            .or_else(|| unmatched("the pattern", string.pattern.as_ref()?, text))
+            .or_else(|| {
+                let min = string.min_length?;
+                let short = (text.chars().count() as u64) < min;
+                short.then(|| format!("it holds fewer than {min} characters"))
+            })
+            .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
+        TypeKind::Codec(codec) => unmatched("the codec's match", &codec.pattern, text)
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         _ => Mismatch::Value,
     }
+}
+
+/// The longest pattern a note quotes.
+const QUOTED_PATTERN: usize = 120;
+
+/// What to say of a text `pattern` does not match whole: the pattern,
+/// where it is short enough to read.
+fn unmatched(what: &str, pattern: &str, text: &str) -> Option<String> {
+    let misses = !anchored(pattern).ok()?.is_match(text);
+    (misses && pattern.chars().count() <= QUOTED_PATTERN)
+        .then(|| format!("{what} is {pattern}, which must match the whole value"))
 }
 
 /// The numeric builtin a type expression names, if any: a codec capture

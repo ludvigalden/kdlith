@@ -15,7 +15,7 @@ use kdlith_model::{
 use crate::bindings::{BindingCodec, DomainScope, NodeDecl};
 use crate::decode::{Decoder, found};
 use crate::definition::{Definition, OpenWorldDecl, Qualification, ReferenceDecl};
-use crate::diag::record;
+use crate::diag::{near_miss_note, nearest_names, record};
 use crate::names::Sym;
 use crate::summary;
 use crate::types::{Builtin, ObjectType, TypeExpr, TypeKind};
@@ -52,6 +52,9 @@ pub struct LinkInputs<'d> {
     /// Each record or declaration holding a bound reference in a field.
     holders: Vec<Holder>,
     pending: Vec<PendingBinding>,
+    /// Whether the reading reported an error: a node it refused may have
+    /// held references nobody sees.
+    refused: bool,
     /// Each document's path as the reading shows it.
     pub documents: BTreeMap<SourceId, String>,
     /// The namespace of each document a namespaced import loaded.
@@ -78,8 +81,8 @@ struct Plan<'d> {
     /// The domains whose names reach no further than their document.
     documentary: HashSet<&'d str>,
     /// The severity a declaration no reference resolves to reports, by
-    /// the domain that demands one.
-    referenced: HashMap<&'d str, Severity>,
+    /// the domain and the type that demand one; no type is any.
+    referenced: HashMap<(&'d str, Option<Sym>), Severity>,
 }
 
 impl<'d> Plan<'d> {
@@ -125,7 +128,13 @@ impl<'d> Plan<'d> {
                 documentary.insert(domain);
             }
             if let Some(severity) = identity.referenced {
-                referenced.insert(domain, severity);
+                let types = node.bound_types();
+                if types.is_empty() {
+                    referenced.insert((domain, None), severity);
+                }
+                for ty in types {
+                    referenced.insert((domain, Some(ty)), severity);
+                }
             }
         }
         Self {
@@ -178,6 +187,7 @@ impl<'d> LinkInputs<'d> {
             references: Vec::new(),
             holders: Vec::new(),
             pending: Vec::new(),
+            refused: false,
             documents: BTreeMap::new(),
             namespaces: BTreeMap::new(),
             imports: ImportNamespaces::default(),
@@ -229,6 +239,7 @@ impl<'d> LinkInputs<'d> {
                 self.bind_texts(contribution.within.as_deref());
             }
             Item::PendingBinding(pending) => self.pending.push(pending.clone()),
+            Item::Diagnostic(record) => self.refused |= record.severity == Severity::Error,
             _ => {}
         }
     }
@@ -1365,14 +1376,14 @@ impl<'a, 'd> Linking<'a, 'd> {
                 links: Vec::new(),
             })
             .collect();
-        let mut diagnostics: Vec<DiagnosticRecord> = index
-            .duplicates()
-            .iter()
-            .map(|duplicate| duplicate_record(duplicate, documents))
+        let mut diagnostics: Vec<DiagnosticRecord> = as_written(index.duplicates())
+            .into_iter()
+            .map(|(declaration, first)| duplicate_record(declaration, first, documents))
             .collect();
         // Each pending payload's reference, by its site: the first link
         // made for it decides what the payload is validated against.
         let mut awaited: HashMap<Location, Vec<usize>> = HashMap::new();
+        let mut compared = 0;
         for (at, pending) in inputs.pending.iter().enumerate() {
             if pending.codec != PATH_VALUE_CODEC {
                 awaited.entry(pending.against.site).or_default().push(at);
@@ -1441,7 +1452,8 @@ impl<'a, 'd> Linking<'a, 'd> {
                     attempt: sibling.and_then(|fill| fill.attempt.clone()),
                     outcome,
                 };
-                diagnostics.extend(link_records(&link, documents));
+                let near = self.near(at, &link, &mut compared);
+                diagnostics.extend(link_records(&link, &near, documents));
                 types[bound.declared].links.push(link);
             }
             if keep {
@@ -1458,14 +1470,49 @@ impl<'a, 'd> Linking<'a, 'd> {
         }
     }
 
+    /// The declared names nearest to one a reference does not find, of the
+    /// types it may name, while `compared` leaves room for all of them:
+    /// many wrong references into a large domain would cost more than
+    /// their notes are worth.
+    fn near(&self, at: usize, link: &Link, compared: &mut usize) -> Vec<String> {
+        let reference = &link.reference;
+        if link.outcome != LinkOutcome::Unresolved {
+            return Vec::new();
+        }
+        let index = &self.inputs.index;
+        let Some(domain) = index.reached(&reference.domain, reference.site.source) else {
+            return Vec::new();
+        };
+        if *compared + domain.members.len() > COMPARED {
+            return Vec::new();
+        }
+        *compared += domain.members.len();
+        let declared = self.declared(at);
+        let named = |ty: Sym| ty == declared.target || declared.also_targets.contains(&ty);
+        let names: Vec<String> = (domain.members.iter())
+            .map(|at| &index.declarations[*at as usize])
+            .filter(|held| held.namespace.is_none() && held.ty.is_none_or(named))
+            .map(|held| spelled(None, &held.identity.name))
+            .collect();
+        let given = spelled(None, &reference.name);
+        nearest_names(&given, names.iter().map(String::as_str))
+    }
+
     /// Report each declaration no reference reaches, of the domains that
-    /// demand one, in stream order.
+    /// demand one, in stream order. A reading with an error says nothing:
+    /// the reference may stand in a node it refused.
     fn unreferenced(&self, diagnostics: &mut Vec<DiagnosticRecord>) {
+        if self.inputs.refused {
+            return;
+        }
         let declarations = &self.inputs.index.declarations;
         for (declaration, reached) in declarations.iter().zip(&self.reached) {
             let domain = declaration.identity.domain.as_str();
-            let Some(severity) = self.inputs.plan.referenced.get(domain).filter(|_| !reached)
-            else {
+            let demanded = &self.inputs.plan.referenced;
+            let severity = demanded
+                .get(&(domain, declaration.ty))
+                .or_else(|| demanded.get(&(domain, None)));
+            let Some(severity) = severity.filter(|_| !reached) else {
                 continue;
             };
             let name = format!(
@@ -1509,13 +1556,12 @@ impl<'a, 'd> Linking<'a, 'd> {
     /// its own. The dropped types are kept for the refusal to name.
     fn retain_target(&self, at: usize, found: &mut Found) {
         let declared = self.declared(at);
-        let (target, also) = (declared.target, &declared.also_targets);
         let declarations = &self.inputs.index.declarations;
         let mut mistyped = BTreeSet::new();
         found
             .candidates
             .retain(|entry| match declarations[*entry as usize].ty {
-                Some(ty) if ty != target && !also.contains(&ty) => {
+                Some(ty) if ty != declared.target && !declared.also_targets.contains(&ty) => {
                     mistyped.insert(self.definition.names.resolve(ty).to_owned());
                     false
                 }
@@ -2088,11 +2134,47 @@ fn spelled(namespace: Option<&str>, name: &QualifiedName) -> String {
         .join(".")
 }
 
+/// Each duplicate with the declaration that stands: the one written
+/// first in its document, which a nested one binds before.
+fn as_written(
+    duplicates: &[DuplicateDeclaration],
+) -> Vec<(&IndexedDeclaration, &IndexedDeclaration)> {
+    let start = |held: &IndexedDeclaration| held.site.map(|at| (at.source, at.span.start.offset));
+    let mut standing: HashMap<*const IndexedDeclaration, &IndexedDeclaration> = HashMap::new();
+    for duplicate in duplicates {
+        let held = standing
+            .entry(Arc::as_ptr(&duplicate.first))
+            .or_insert(&duplicate.first);
+        if let (Some((source, at)), Some((other, before))) =
+            (start(&duplicate.declaration), start(held))
+            && source == other
+            && at < before
+        {
+            *held = &duplicate.declaration;
+        }
+    }
+    let written = |duplicate: &'_ DuplicateDeclaration| standing[&Arc::as_ptr(&duplicate.first)];
+    duplicates
+        .iter()
+        .map(|duplicate| {
+            let first = written(duplicate);
+            // The one bound first is the duplicate in the place of the one
+            // that stands.
+            let declaration: &IndexedDeclaration = &duplicate.declaration;
+            if std::ptr::eq(first, declaration) {
+                (duplicate.first.as_ref(), first)
+            } else {
+                (declaration, first)
+            }
+        })
+        .collect()
+}
+
 fn duplicate_record(
-    duplicate: &DuplicateDeclaration,
+    declaration: &IndexedDeclaration,
+    first: &IndexedDeclaration,
     documents: &BTreeMap<SourceId, String>,
 ) -> DiagnosticRecord {
-    let declaration = &duplicate.declaration;
     let name = format!(
         "{} {}",
         declaration.identity.domain,
@@ -2103,7 +2185,7 @@ fn duplicate_record(
         declaration.site,
         documents,
     );
-    match duplicate.first.site {
+    match first.site {
         Some(first) => {
             let start = first.span.start;
             let label = Label::new(
@@ -2118,7 +2200,15 @@ fn duplicate_record(
     }
 }
 
-fn link_records(link: &Link, documents: &BTreeMap<SourceId, String>) -> Vec<DiagnosticRecord> {
+/// The most declared names compared to the references of one reading that
+/// find nothing.
+const COMPARED: usize = 100_000;
+
+fn link_records(
+    link: &Link,
+    near: &[String],
+    documents: &BTreeMap<SourceId, String>,
+) -> Vec<DiagnosticRecord> {
     let reference = &link.reference;
     let at = Some(reference.site);
     // The site every failed outcome names the reference by: a map-key
@@ -2156,7 +2246,15 @@ fn link_records(link: &Link, documents: &BTreeMap<SourceId, String>) -> Vec<Diag
                     mistyped.join(", ")
                 ),
             };
-            vec![located(record(UNRESOLVED, &[&name], ORIGIN), at, documents)]
+            let mut unresolved = record(UNRESOLVED, &[&name], ORIGIN);
+            if let Some(note) = near_miss_note(near) {
+                let start = reference.site.span.start;
+                let path = documents.get(&reference.site.source).cloned();
+                let label = Label::new(path, reference.site.span.byte_span(), note)
+                    .with_position(start.line, start.column);
+                unresolved = unresolved.with_label(label);
+            }
+            vec![located(unresolved, at, documents)]
         }
         LinkOutcome::Ambiguous => {
             let candidates = link

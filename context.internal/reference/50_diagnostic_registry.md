@@ -61,7 +61,7 @@ admits the name as a child, and the node starts at a strictly greater
 column; KDL indentation is not structure. Unknown nodes
 (`BND001`), unbound properties (`BND005`), and unknown enum values
 (`BND008`) carry a `did you mean` note for candidates within an edit
-distance of 2 (Unicode scalars; distance, then name — deterministic),
+distance of 2 that is shorter than the name (Unicode scalars; distance, then name — deterministic),
 and an unbound property whose name the node admits as a child first
 carries a note saying to write it as that child. Every record-rendered
 diagnostic ends with a `help:` line carrying its code's registered
@@ -100,7 +100,8 @@ with conditional bounds (minted once per offending rule at compile).
 diagnostic per disagreeing qualifier window); its declaration-time
 misuses reuse `DLC005`.
 `REF007` joins with `referenced` in an identity block: a declaration no
-reference resolves to.
+reference resolves to. A reading that reported an error reports none, as
+the reference may stand in a node it refused.
 
 A code's severity is what its breach reports unless the schema says
 otherwise: `severity=warning` on an object constraint (`BND011` to

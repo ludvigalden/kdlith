@@ -1,5 +1,6 @@
 error[KDLITH-BND001]: unknown node part under the document root
   --> data.kdl:1:1
+  note: the one node admitted here is gadget (data.kdl:1:1)
   help: Remove the node or use one the schema binds here
 error[KDLITH-BND001]: unknown node widget under the document root
   --> data.kdl:2:1

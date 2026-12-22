@@ -1,0 +1,43 @@
+schema tree version="1" {
+    types {
+        object A {
+            field kind String
+            field pw "optional<String>"
+            field kids "optional<list<A>>"
+        }
+        object B {
+            field kind String
+            field pw "optional<String>" sensitivity=secret
+            field kids "optional<list<A>>"
+        }
+        object C {
+            field kind String
+            field pw "optional<String>"
+            field kids "optional<list<A>>"
+        }
+    }
+    node top role=record type=A root=#true {
+        field kids {
+            from {
+                children group
+            }
+        }
+        field kind property=kind
+    }
+    node group type=A {
+        parents top group
+        field kind property=kind
+        field pw property=pw
+        field kids {
+            from {
+                children group
+            }
+        }
+        cases {
+            case property=kind equals=b type=B
+            case property=kind equals=c type=C
+            otherwise type=A
+        }
+        children group
+    }
+}

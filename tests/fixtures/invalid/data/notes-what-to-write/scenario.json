@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A value a pattern, a lexical format, a length or a codec's match rejects says what the rule asks for, and an unknown node says what is admitted where it stands, or what it goes inside",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,8 @@
+brief one {
+    paragraph text
+    section outer {
+        section outer {
+            section outer
+        }
+    }
+}

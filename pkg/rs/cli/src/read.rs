@@ -200,6 +200,10 @@ impl<'a> Found<'a> {
                     args.id,
                     args.file.display()
                 );
+                eprintln!(
+                    "  note: the identity of a record is the value of its `id` field; a \
+                     role=declaration node is no record: `kdlith export --emit TYPE` prints those"
+                );
                 ExitStatus::Failure
             }
         }

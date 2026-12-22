@@ -1,0 +1,31 @@
+schema demo version="1" {
+    types {
+        object Book {
+            field id String
+            field after "optional<BookRef>"
+        }
+        object Film {
+            field id String
+        }
+        codec BookName output=String {
+            match "(?<id>[a-z-]+)"
+            capture id String
+        }
+    }
+    reference BookRef target=Book codec=BookName lookup=books qualification=explicit
+    node book role=declaration type=Book {
+        field id arg=0
+        field after property=after
+        identity {
+            domain books
+            compose qualified-name id
+        }
+    }
+    node film role=declaration type=Film {
+        field id arg=0
+        identity {
+            domain books
+            compose qualified-name id
+        }
+    }
+}

@@ -1,3 +1,4 @@
-error[KDLITH-BND002]: thing under box occurs step 1 times; expected a position the ordered sequence admits
+error[KDLITH-BND002]: thing under box, out of order at step 1 (mid) of the sequence, occurs 1 times; expected none there
   --> data.kdl:2:5
+  note: the sequence is mid (1 to 2), then thing (1 to 5) (data.kdl:2:5)
   help: Adjust the occurrences to the declared cardinality

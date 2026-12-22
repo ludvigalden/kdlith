@@ -284,77 +284,16 @@ impl Walk<'_> {
     /// A scope rule the children broke, as the binder reports it.
     fn violation(&self, span: ByteSpan, owner: &str, violation: &Violation) -> Finding {
         let names = &self.meta_schema.names;
-        let under = |child| format!("{} under {owner}", names.resolve(child));
-        match violation {
-            Violation::NotPermitted { child } => {
-                Finding::new(span, UNKNOWN_NODE, &[names.resolve(*child), owner])
-            }
-            Violation::FirstNotAllowed { child } => {
-                let place = format!("{owner} as its first node");
-                Finding::new(span, UNKNOWN_NODE, &[names.resolve(*child), &place])
-            }
-            Violation::NotFollowing { child } => {
-                let place = format!("{owner} after its first node");
-                Finding::new(span, UNKNOWN_NODE, &[names.resolve(*child), &place])
-            }
-            Violation::TooMany { child, count, max } => {
-                let count = count.to_string();
-                let what = under(*child);
-                Finding::new(
-                    span,
-                    CARDINALITY,
-                    &[&what, &count, &format!("at most {max}")],
-                )
-            }
-            Violation::TooFew { child, count, min } => {
-                let what = under(*child);
-                let expected = format!("at least {min}");
-                Finding::new(span, CARDINALITY, &[&what, &count.to_string(), &expected])
-            }
-            Violation::GroupRepeated { child, count, .. } => {
-                let what = format!("the exactly-one group of {}", under(*child));
-                Finding::new(span, CARDINALITY, &[&what, &count.to_string(), "exactly 1"])
-            }
-            Violation::GroupEmpty { members, .. } => {
-                let members: Vec<&str> = members.iter().map(|m| names.resolve(*m)).collect();
-                let what = format!(
-                    "the at-least-one group of {} under {owner}",
-                    members.join(", ")
-                );
-                Finding::new(span, CARDINALITY, &[&what, "0", "at least 1"])
-            }
-            Violation::GroupMissing { group, .. } => {
-                let what = format!("exactly-one group {} under {owner}", group + 1);
-                Finding::new(span, CARDINALITY, &[&what, "0", "exactly 1"])
-            }
-            Violation::FirstMissing => {
-                let what = format!("the first node of {owner}");
-                Finding::new(span, CARDINALITY, &[&what, "0", "exactly 1"])
-            }
-            Violation::SequenceRejected { child, step } => {
-                let what = format!("{} under {owner}", names.resolve(*child));
-                Finding::new(
-                    span,
-                    CARDINALITY,
-                    &[
-                        &what,
-                        &format!("step {}", step + 1),
-                        "a position the ordered sequence admits",
-                    ],
-                )
-            }
-            Violation::SequenceIncomplete { step } => {
-                let what = format!("the ordered sequence under {owner}");
-                Finding::new(
-                    span,
-                    CARDINALITY,
-                    &[
-                        &what,
-                        &format!("stopped at step {}", step + 1),
-                        "every step within its bounds",
-                    ],
-                )
-            }
+        if let Some(counted) = violation.counted(names, owner) {
+            let values = counted.each_ref().map(String::as_str);
+            return Finding::new(span, CARDINALITY, &values);
         }
+        let (child, place) = match violation {
+            Violation::FirstNotAllowed { child } => (child, format!("{owner} as its first node")),
+            Violation::NotFollowing { child } => (child, format!("{owner} after its first node")),
+            Violation::NotPermitted { child } => (child, owner.to_owned()),
+            _ => return Finding::new(span, UNKNOWN_NODE, &["a node", owner]),
+        };
+        Finding::new(span, UNKNOWN_NODE, &[names.resolve(*child), &place])
     }
 }

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use kdlith_diagnostic::registry::{lookup, render};
-use kdlith_diagnostic::{ByteSpan, DiagnosticRecord};
+use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Severity};
 use kdlith_model::{Item, SourceId};
 use kdlith_parse::{Event, Parser};
 use kdlith_runtime::{Delivery, ExportWriter, SourceRevisions, export_line};
@@ -227,6 +227,14 @@ pub fn export_read(
             true
         }
     };
+    // A warning the caller counts as a failure publishes no more than an
+    // error does.
+    let processing_failed = processing_failed
+        || (options.fails_on_warnings()
+            && outcome
+                .records
+                .iter()
+                .any(|record| record.severity == Severity::Warning));
     if write_failed || processing_failed {
         writer.discard();
         if processing_failed && delivery == Delivery::Provisional && outcome.emitted > 0 {
@@ -273,7 +281,12 @@ impl Selection<'_> {
                 _ => false,
             },
             Emit::Type(name) => {
-                matches!(item, Item::Record(record) if record.type_name == name.as_str())
+                let type_name = match item {
+                    Item::Record(record) => &record.type_name,
+                    Item::Declaration(declaration) => &declaration.type_name,
+                    _ => return false,
+                };
+                type_name == name
             }
         }
     }

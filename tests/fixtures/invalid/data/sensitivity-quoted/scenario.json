@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "No diagnostic quotes a text whose codec yields a secret field, nor a value only the case-selected type calls secret, whether it fails its type or a bound",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/bind/sensitivity-texts/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

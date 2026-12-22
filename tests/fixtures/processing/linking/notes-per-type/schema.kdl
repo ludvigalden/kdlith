@@ -1,0 +1,75 @@
+schema brief version="1" {
+    types {
+        // The first alternatives take what looks like a reference and is
+        // none: an escape and a code span hold no first group.
+        string Prose {
+            references NoteRef match=#"\\.|`[^`]*`|\[\^([^\]]*)\]"#
+        }
+        string Id {
+            format kebab-case
+        }
+        codec NoteName output=String {
+            match "(?<id>[a-z-]+)"
+            capture id String
+        }
+        object Paragraph {
+            field text Prose
+        }
+        object Section {
+            field id Id
+        }
+        object Footnote {
+            field id Id
+        }
+        object Source {
+            field id Id
+        }
+        object Brief {
+            field title String
+            field text "list<Paragraph>"
+        }
+    }
+    reference NoteRef target=Footnote also-target="Source Section" codec=NoteName lookup=notes \
+            qualification=explicit
+    node brief role=record type=Brief root=#true {
+        field title arg=0
+        field text {
+            from {
+                children paragraph
+            }
+        }
+        children footnote
+        children source
+        children section
+        // One name: a child that ought to be there.
+        at-least-one paragraph severity=warning
+    }
+    node paragraph type=Paragraph parent=brief {
+        field text arg=0
+    }
+    // One domain; only a footnote must be referenced.
+    node footnote role=declaration type=Footnote parent=brief {
+        field id arg=0
+        identity {
+            domain notes scope=document
+            compose qualified-name id
+            referenced severity=warning
+        }
+    }
+    node source role=declaration type=Source parent=brief {
+        field id arg=0
+        identity {
+            domain notes scope=document
+            compose qualified-name id
+        }
+    }
+    node section role=declaration type=Section {
+        parents brief section
+        field id arg=0
+        identity {
+            domain notes scope=document
+            compose qualified-name id
+        }
+        children section
+    }
+}

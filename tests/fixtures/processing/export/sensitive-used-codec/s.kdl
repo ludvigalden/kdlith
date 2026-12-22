@@ -1,0 +1,9 @@
+schema s version="1" {
+    use "$x/u.kdl" as=u version="1"
+    types {
+        object Tok { field user String; field token String; }
+        union Mix { variant outer "u.Outer"; variant tok Tok; }
+        object R { field a "optional<Mix>"; field f "optional<u.Outer>"; }
+    }
+    node r role=record type=R { field a property=a; field f property=f; }
+}

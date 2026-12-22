@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A secret field is redacted wherever the object holding it stands: in a node within the item, listed, keyed, or a union's variant, in what a codec decodes, and where only the case-selected type calls the field secret; a field beside it stays",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

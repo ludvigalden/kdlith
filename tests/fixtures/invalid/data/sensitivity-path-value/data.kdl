@@ -1,0 +1,9 @@
+amend "A1" {
+    changes {
+        set kind=module "validity.from" 20240101
+        set kind=module "validity" {
+            validity from=20240102 to=20241231
+        }
+        set kind=module "validity.from" "a secret"
+    }
+}
