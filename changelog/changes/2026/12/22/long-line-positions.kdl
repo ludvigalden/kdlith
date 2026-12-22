@@ -1,0 +1,9 @@
+change long-line-positions {
+    summary """
+        Reading a document with a very long line no longer slows with its length
+        """
+    category performance
+    impact public
+    touches "pkg/rs/parse"
+    commit "2b8732aa67bdc4baeba019974340745bea0a1303"
+}

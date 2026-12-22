@@ -1,0 +1,7 @@
+change brace-comments {
+    summary "fmt keeps every comment around a brace and wraps long texts fast"
+    category fixed
+    impact public
+    touches "input:fixtures" "pkg/rs/format"
+    commit "01f00ec7e186c1b21bb4dd6713be16928ce59d19"
+}
