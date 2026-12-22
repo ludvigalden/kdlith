@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.9.0 (2026-12-22)
+
+Stricter schemas and nested secrets withheld
+
+Every value is held to its declared type, and a schema no document can satisfy
+is refused. What a secret holds is withheld at any depth. New: list and field
+rules, date and url formats, and Go and TypeScript readers for schemas that use
+others.
+
+### Added
+
+- format date reads calendar dates, and format url names its schemes
+- A schema can say which names within items and texts must be declared
+- --include value-sites says where each value inside a value stands
+- A rule can be a warning, ask for at least one child, or be unbounded
+- Object constraints at-least-one-field and a list length bound
+- @kdlith/core is prepared for npm and finds the core it carries
+- Go packages and TypeScript modules reuse a used schema's types
+- Entries held in memory can be placed so their relative imports resolve
+- Wire document items can carry the document's text
+
+### Changed
+
+- vet schema refuses rules that can never hold and says what it wants
+
+### Fixed
+
+- fmt keeps every comment around a brace and wraps long texts fast
+- Every bound value is held to the type its schema declares for it
+- Messages quote nothing within a secret, and ordinals count every key
+- A sensitive field inside a value is withheld at any depth
+- A misspelled identity field is refused, and exported patterns are plain
+- A union value lands under the variant its case selected
+- A skipped sequence step and an empty block on a leaf are refused
+- A sequence step with min-occurs 0 is optional instead of raised to 1
+- Imports through a link out of the tree are refused through host files
+
+### Performance
+
+- Reading a document with a very long line no longer slows with its length
+
 ## 0.8.0 (2026-12-16)
 
 A shared core with Go and TypeScript readers
@@ -33,12 +74,6 @@ KDLITH-REF001.
 ## 0.6.2 (2026-12-11)
 
 Optional identity parts, typed reference targets
-
-An absent optional field an identity composes is left out of the name instead of
-refused as missing. A reference resolves only to a declaration of its target=
-type; a name held only as another type is KDLITH-REF001, which names that type.
-
-### Fixed
 
 - An absent optional identity component is left out of the name
 - A reference resolves only to a declaration of its target type
@@ -106,20 +141,9 @@ Generated enum variants follow Rust camel case
   at underscores and dashes, so `not_assessed` reads as `NotAssessed` while
   parsing and serialization keep the exact value strings
 
-## 0.3.0 (2026-11-12)
-
-The meta-schema is a schema named schema
-
-- Replace the kdlith dialect with the schema meta-schema: `dialect kdlith`
-  documents become `schema schema`, `gen|vet|inspect dialect` become
-  `gen|vet|inspect schema`, and `--dialect` becomes `--meta-schema`
-- Rename `kdlith-superproc` to `kdlith-schema-kdl`, which reads the canonical
-  documents from its kdlith checkout at build time and so builds only as a git
-  or path dependency
-- Name a generated crate `<schema>-kdl` when `--crate` is not given
-
 ## Older releases
 
+- 0.3.0 (2026-11-12): The meta-schema is a schema named schema
 - 0.2.0 (2026-11-12): Readings that scale with the tree
 - 0.1.1 (2026-11-10): Generator provenance moves into the manifest
 - 0.1.0 (2026-11-07): Baseline of the first kdlith development line
