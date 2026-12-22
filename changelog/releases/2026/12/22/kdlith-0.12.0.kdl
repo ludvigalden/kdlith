@@ -6,4 +6,5 @@ release kdlith version="0.12.0" channel=stable {
         where compact=#true says so.
         """
     includes case-compact-child case-type-fallback
+    sealed at="a10412ffc6ac059912339a5418ddeec64c1ab29a"
 }
