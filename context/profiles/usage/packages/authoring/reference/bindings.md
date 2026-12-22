@@ -59,6 +59,48 @@ equal values — there is no implicit precedence.
 collects repeated children in order. An `entries NODE
 key="arg(0)" value=TYPE` envelope consumes the selected argument as
 the map key exactly once, the rest of the node binding as the value.
+The entry node is declared like any child, and binds the object type
+`value=` names:
+
+```kdl
+object EnvVar {
+    field value String
+}
+node service role=record type=Service {
+    // In the type: field env "map<String, EnvVar>"
+    field env {
+        from {
+            entries env key="arg(0)" value=EnvVar
+        }
+    }
+}
+node env type=EnvVar parent=service {
+    field value arg=1
+}
+```
+
+A map from a name to a bare scalar has no such spelling: the value is an
+object with one field.
+
+A child that only carries values needs no declaration of its own: a
+source nested in `child` or `children` takes the values from it. So
+`ports 80 443` fills a list:
+
+```kdl
+node service role=record type=Service {
+    // In the type: field ports "list<U64>"
+    field ports {
+        from {
+            child ports {
+                args
+            }
+        }
+    }
+}
+```
+
+A `node ports parent=service` instead binds an object, which a list
+field can't take (`KDLITH-SCH020`).
 
 A `children-group GROUP` or `child-group GROUP` source in a `from`
 block admits every member of a declared node group as a source
@@ -135,7 +177,7 @@ selected type declares rides the record with its fallback value —
 while another case's or `otherwise` instance gets neither.
 
 A case body may also carry `field` and `children` binding
-declarations, adding to the node's common ones exactly while that
+declarations, of fields the node's own `type=` declares, adding to the node's common ones exactly while that
 case matches:
 
 ```kdl
@@ -157,9 +199,12 @@ node figure role=record type=Figure {
 }
 ```
 
+A node whose value no case names binds as `otherwise` says; without an
+`otherwise` it is refused (`KDLITH-BND001`).
+
 The common bindings always bind, for every case. A matched case's
-bindings add to them; under any other case — or `otherwise`, or no
-match at all — they contribute nothing: another case's child is an
+bindings add to them; under any other case, or `otherwise`, they
+contribute nothing: another case's child is an
 unknown node (`KDLITH-BND001`) and another case's property an unbound
 entry (`KDLITH-BND005`). A case-level children rule enforces its
 bounds only under its own case, composing with the rule's `when`

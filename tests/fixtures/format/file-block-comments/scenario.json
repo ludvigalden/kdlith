@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "Several line comments around a block's `{` each keep a line of their own: the first stays on the `{` line, the rest open the block",
+  "args": ["fmt", "file", "--stdout", "input.kdl"],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "files": {
+      "input.kdl": "input.kdl"
+    }
+  }
+}

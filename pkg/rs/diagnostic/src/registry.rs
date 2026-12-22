@@ -673,7 +673,7 @@ pub const CODES: &[CodeDefinition] = &[
         severity: Severity::Error,
         exit_class: 1,
         trigger: "a schema that declares profiles is invoked with no profile named, no declared match rule matching the source path, and no default profile; with a profile set no member's rules match and no member is the default; or with a name none of its profiles declares; selection reads invocation context, never document content",
-        message_template: "invocation profile <profile> is not one of the profiles schema <schema> declares",
+        message_template: "invocation <profile> is not one of the profiles schema <schema> declares",
         correction: "Name one of the schema's declared profiles at invocation, or declare a match rule or a default profile that selects one",
         retired: false,
     },
@@ -1037,7 +1037,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "a bound node holds values for more than one field an at-most-one or exactly-one-field constraint of a type it binds as lists, or for none of an exactly-one-field or at-least-one-field list; presence is judged after defaults, context, and resolved values fill the node, and #null is a value",
         message_template: "<node> violates <constraint>: fields holding a value: <found>",
-        correction: "Supply exactly the permitted number of the listed fields",
+        correction: "Give a value to as many of the listed fields as the constraint asks for",
         retired: false,
     },
     CodeDefinition {
@@ -1371,7 +1371,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "an export selects a type the schema does not declare, or one that is not a record type",
         message_template: "cannot emit <type>: <reason>",
-        correction: "Name a record type the schema declares, or select roots",
+        correction: "Name the type of a record or a declaration, or select roots",
         retired: false,
     },
     CodeDefinition {

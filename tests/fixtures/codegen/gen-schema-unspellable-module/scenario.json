@@ -5,7 +5,7 @@
   "expect": {
     "exit": 1,
     "stderr-contains": [
-      "has no Rust spelling in a generated crate: it is no Rust identifier",
+      "has no Rust spelling in a generated crate: it is named after the file, whose name must be letters, digits and _ only",
       "the module `my-schema_kdl` of `"
     ],
     "scratch-check": {

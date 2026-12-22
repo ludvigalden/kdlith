@@ -1,0 +1,28 @@
+error[KDLITH-BND003]: book.title expects Title, found string "ab"
+  --> data.kdl:2:10
+  note: it holds fewer than 3 characters (data.kdl:2:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: book.code expects Code, found string "abc"
+  --> data.kdl:2:13
+  note: the pattern is [A-Z]{3}, which must match the whole value (data.kdl:2:13)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: book.slug expects Slug, found string "Two_Words"
+  --> data.kdl:2:22
+  note: kebab-case is lowercase words joined by -, as in two-words (data.kdl:2:22)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: book.number expects Digits, found string "12"
+  --> data.kdl:2:37
+  note: zero-padded here is exactly 4 digits (data.kdl:2:37)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: book.pair expects Pair, found string "a:b"
+  --> data.kdl:2:49
+  note: the codec's match is (?<key>[a-z]+)=(?<value>[a-z]+), which must match the whole value (data.kdl:2:49)
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node chapter under shelf
+  --> data.kdl:3:5
+  note: the nodes admitted here are book, tag (data.kdl:3:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node book under the document root
+  --> data.kdl:5:1
+  note: book goes inside a `shelf` block here (data.kdl:5:1)
+  help: Remove the node or use one the schema binds here

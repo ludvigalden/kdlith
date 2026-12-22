@@ -632,7 +632,7 @@ impl<'d> Emission<'d> {
                     "module",
                     &doc.path,
                     &doc.module,
-                    "it is no Rust identifier",
+                    "it is named after the file, whose name must be letters, digits and _ only",
                 ));
             }
             for decl in &doc.types {

@@ -20,7 +20,7 @@ workspace checkout, else the store's `origin/<key>`) and warns
 `KDLITH-USE005` where it differs from the `kdlith.lock` pin;
 `--warnings-as-errors` makes that exit 1.
 
-`kdlith list types|nodes SCHEMA` prints a definition's types or node
+`kdlith list types|nodes --schema SCHEMA` prints a definition's types or node
 declarations. `kdlith list items` lists the items a data reading
 yields.
 
@@ -32,9 +32,9 @@ documents:
 ```sh
 kdlith vet data --schema shop.kdl orders.kdl
 kdlith inspect data --schema shop.kdl --view bound orders.kdl
-kdlith read data --schema shop.kdl --entry catalog.kdl orders.kdl
+kdlith read data --schema shop.kdl --entry catalog.kdl orders.kdl order-1
 kdlith cache refresh --state .kdlith --schema shop.kdl orders.kdl
-kdlith export --schema shop.kdl --emit roots --format ndjson orders.kdl
+kdlith export --schema shop.kdl --emit Card --format ndjson orders.kdl
 ```
 
 `export --lazy` binds only the nodes the emitted type can come from
@@ -50,9 +50,14 @@ A used schema that cannot be resolved is `KDLITH-RAW003`;
 `--allow-unvalidated-raw` makes it the note `KDLITH-RAW004`, and
 `--scope local` validates nothing. No other verb validates raw subtrees.
 
-`read data` reads the last entry document and prints one record
-identified by `--record`; earlier entries bind so imports and
-numbering match. `--state DIR` restores the record from a snapshot
+`export --emit TYPE` writes the records and declarations of a type;
+`--emit roots` writes those of the entry documents' top-level nodes, which
+is nothing where they are `role=container`.
+
+`read data FILE ID` prints the record of FILE whose `id` field is ID; a
+`role=declaration` node is no record.
+The `--entry` documents bind first, so their declarations are visible to
+it and imports and numbering match. `--state DIR` restores the record from a snapshot
 `cache refresh` wrote instead of replaying. `--scope local|complete|NAME`
 (default `complete`) selects the partition the lookup consults: every
 `(target, scope)` partition the resolver settled under `complete`, the
@@ -217,7 +222,9 @@ Nothing is fetched.
 
 ## gen
 
-`gen schema` requires `--out DIR` before the definition documents;
+`gen schema` requires `--out DIR` before the definition documents, each
+of which generates a module named after its file: letters, digits and `_`
+only before the `.kdl`;
 `--crate NAME` names the published package and defaults to the
 schema's name with the `-kdl` suffix. `--dry-run` prints the
 plan and writes nothing; `--check` compares the generated tree

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Objects children bind are collected into a list wherever the field's type holds one, and a named map takes an object as an inline map does",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "--emit",
+    "roots",
+    "--format",
+    "ndjson",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

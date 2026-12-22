@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "export --sensitive emit writes the secret fields of nested objects as they are",
+  "args": [
+    "export",
+    "--schema",
+    "{fx-suite}/processing/bind/sensitivity-nested/schema.kdl",
+    "--emit",
+    "Account",
+    "--format",
+    "ndjson",
+    "--sensitive",
+    "emit",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

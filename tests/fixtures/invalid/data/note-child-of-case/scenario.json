@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A note on where a child goes names a parent that admits it under a case, and none beside it when the node it stands in is one of that name",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

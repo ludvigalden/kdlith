@@ -67,6 +67,7 @@ pub struct ReadOptions {
     max_invocations: Option<usize>,
     threads: Option<usize>,
     demand: Option<Vec<String>>,
+    warnings_fail: bool,
     host: Option<Backing>,
     stdin: Option<Source>,
     lock: Option<PathBuf>,
@@ -281,6 +282,7 @@ impl ReadOptions {
             max_invocations: self.max_invocations,
             threads: None,
             demand: None,
+            warnings_fail: false,
             host: self.host.clone(),
             stdin: None,
             lock: self.lock.clone(),
@@ -480,6 +482,19 @@ impl ReadOptions {
             Some(stdin) if path == Path::new(STDIN_ENTRY) => EntrySource::of(stdin),
             _ => EntrySource::Path(path),
         }
+    }
+
+    /// Count a warning as a failure of an export, which then publishes
+    /// nothing under atomic delivery.
+    #[must_use]
+    pub fn failing_on_warnings(mut self, on: bool) -> Self {
+        self.warnings_fail = on;
+        self
+    }
+
+    /// Whether a warning fails an export.
+    pub(crate) fn fails_on_warnings(&self) -> bool {
+        self.warnings_fail
     }
 
     /// Whether these options demand some record types alone.

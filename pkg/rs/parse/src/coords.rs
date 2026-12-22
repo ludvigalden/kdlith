@@ -19,15 +19,18 @@ pub fn locate(source: &str, span: ByteSpan) -> Span {
 
 /// [`locate`] for many spans of one source: the source's line starts
 /// are indexed once, on the first lookup, so each later lookup is a
-/// binary search and a count over one line's prefix, and a lookup on
-/// the line of the one before it is the count alone. Results never
-/// depend on call order.
+/// binary search and a count over at most [`BLOCK`] bytes at each end of
+/// the line's prefix, however long the line. Results never depend on
+/// call order.
 #[derive(Clone, Debug)]
 pub struct Locator<'s> {
     source: &'s str,
     /// The byte offset each line after the first starts at, ascending;
     /// unset until the first lookup.
     lines: OnceCell<Vec<u32>>,
+    /// The Unicode scalars before each multiple of [`BLOCK`] bytes; unset
+    /// until a lookup lies further than that into its line.
+    blocks: OnceCell<Vec<u32>>,
     /// The latest lookup.
     last: Cell<Last>,
 }
@@ -41,8 +44,7 @@ struct Last {
     start: usize,
     end: usize,
     /// The offset and its column: a later lookup further along the
-    /// line counts on from here, so a source of one very long line
-    /// still resolves in one pass.
+    /// line counts on from here.
     offset: usize,
     column: u32,
 }
@@ -52,6 +54,7 @@ impl<'s> Locator<'s> {
         Self {
             source,
             lines: OnceCell::new(),
+            blocks: OnceCell::new(),
             last: Cell::new(Last {
                 before: 0,
                 start: 0,
@@ -94,7 +97,7 @@ impl<'s> Locator<'s> {
         } else {
             (origin, 1)
         };
-        let column = column.saturating_add(scalars(&bytes[from..at]));
+        let column = column.saturating_add(self.scalars(from, at));
         self.last.set(Last {
             before,
             start,
@@ -106,6 +109,32 @@ impl<'s> Locator<'s> {
         Position::new(offset(at), line, column)
     }
 }
+
+impl Locator<'_> {
+    /// The scalars between two character boundaries, the whole blocks
+    /// between them counted once per source.
+    fn scalars(&self, from: usize, at: usize) -> u32 {
+        let bytes = self.source.as_bytes();
+        if at - from <= 2 * BLOCK {
+            return scalars(&bytes[from..at]);
+        }
+        let blocks = self.blocks.get_or_init(|| {
+            let mut before = 0_u32;
+            let counted = bytes.chunks(BLOCK).map(|block| {
+                before = before.saturating_add(scalars(block));
+                before
+            });
+            std::iter::once(0).chain(counted).collect()
+        });
+        let (first, last) = (from.div_ceil(BLOCK), at / BLOCK);
+        scalars(&bytes[from..first * BLOCK])
+            .saturating_add(blocks[last] - blocks[first])
+            .saturating_add(scalars(&bytes[last * BLOCK..at]))
+    }
+}
+
+/// How many bytes lie between two counts a [`Locator`] keeps.
+const BLOCK: usize = 1024;
 
 /// The number of Unicode scalars a UTF-8 slice between two character
 /// boundaries holds: every byte that is not a continuation byte.

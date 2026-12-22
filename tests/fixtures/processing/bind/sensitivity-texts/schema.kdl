@@ -1,0 +1,107 @@
+// Texts that codecs decode to an object with a secret field, alone and
+// in unions, and fields only a case-selected type calls secret.
+schema credentials version="1" {
+    types {
+        object Rec {
+            field name String
+            field cred "optional<Cred>"
+            field either "optional<Either>"
+            field pair "optional<Pair>"
+            field creds "optional<list<Cred>>"
+            field knobs "optional<list<Setting>>"
+            field expr "optional<Expr>"
+            field mix "optional<Mix>"
+        }
+        object Login {
+            field user String
+            field token String sensitivity=secret
+        }
+        codec Pair output=Login {
+            match "(?<user>[a-z]+):(?<token>[a-z-]+)"
+            capture user String
+            capture token String
+        }
+        union Cred {
+            variant pair Pair prefix="ann"
+            variant plain String
+        }
+        codec NumPair output=NumLogin {
+            match "(?<user>[a-z]+)#(?<token>[a-z0-9-]+)"
+            capture user String
+            capture token U64
+        }
+        object NumLogin {
+            field user String
+            field token U64 sensitivity=secret
+        }
+        union Either {
+            variant num NumPair
+            variant pair Pair
+        }
+        // A union that holds itself.
+        union Expr {
+            variant lit String
+            variant many "list<Expr>"
+        }
+        // The codec's one field is named like the other variant.
+        codec Outer output=OuterFields {
+            match "o=(?<tok>.+)"
+            capture tok Pair
+        }
+        object OuterFields {
+            field tok Login
+        }
+        object Tok {
+            field user String
+            field token String
+        }
+        union Mix {
+            variant outer Outer prefix="o="
+            variant tok Tok
+        }
+        object Setting {
+            field kind String
+            field value "optional<Word>"
+            field n "optional<U64>"
+        }
+        string Word {
+            pattern "[a-z-]+"
+        }
+        object HiddenSetting {
+            field kind String
+            field value "optional<Word>" sensitivity=secret
+            field n "optional<U64>" sensitivity=secret
+            constraints {
+                bound n max=100
+            }
+        }
+    }
+    node rec role=record type=Rec {
+        field name arg=0
+        field cred property=cred
+        field either property=either
+        field pair property=pair
+        field expr property=expr
+        field mix property=mix
+        field creds {
+            from {
+                args
+            }
+        }
+        field knobs {
+            from {
+                children knob
+            }
+        }
+    }
+    node knob type=Setting {
+        parents rec
+        field kind property=kind
+        field value property=value
+        field n property=n
+        cases {
+            case property=kind equals=hidden type=HiddenSetting
+            otherwise type=Setting
+        }
+    }
+}

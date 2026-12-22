@@ -92,7 +92,7 @@ import { newReader, openSchema } from "./shelf/index.ts";
 const reader = newReader(openSchema(core));
 const failed = reader.read(["library.kdl"], (item) => {
 	if (item.kind === "record") {
-		if (item.record.error) return; // a k.MismatchError: the value did not fit
+		if (item.record.error) throw item.record.error; // a k.MismatchError: the value did not fit
 		if (item.record.typeName === "Book") console.log(item.record.value.title);
 	} else if (item.kind === "diagnostic") {
 		console.error(item.diagnostic.code, item.diagnostic.message);
@@ -104,6 +104,19 @@ const failed = reader.read(["library.kdl"], (item) => {
 its items). What ends a reading otherwise is thrown as a
 `k.KdlithError` with a `status` and, where the core wrote them, its
 `diagnostics`. Returning `false` from the callback stops the reading.
+
+**What a reading checks by itself.** `read` binds and checks each item, as
+`kdlith vet data --scope local` does. A reference that finds nothing
+(`KDLITH-REF001`), a name declared twice (`KDLITH-REF002`) and a
+declaration nothing references (`KDLITH-REF007`) are found by linking,
+which it does only under `withOptions({ complete: true })`; without it a file `vet data` refuses can
+read as a success. Set it unless the files are vetted elsewhere.
+
+**Secrets.** A field with `sensitivity=secret` arrives withheld, as the
+text `[redacted]`; no option of the reader hands over the value. A secret
+whose type does not take that text (a number, a pattern) makes the whole
+value unreadable, and the record comes with `error`: give such a field a
+plain `String` type, and report that error rather than skip it.
 
 - **Items.** Each item is one of: a document starting, a `record` (a
   record or a declaration: role, node and type names, a declaration's

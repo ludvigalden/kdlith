@@ -1,0 +1,112 @@
+schema accounts version="1" {
+    types {
+        object Account {
+            field name String
+            field logins "optional<list<Login>>"
+            field hosts "optional<map<String, Login>>"
+            field proofs "optional<list<Proof>>"
+            field pair "optional<Pair>"
+            field knobs "optional<list<Setting>>"
+            field dials "optional<list<Dial>>"
+        }
+        object Login {
+            field user String
+            field token String sensitivity=secret
+        }
+        codec Pair output=Login {
+            match "(?<user>[a-z]+):(?<token>[a-z-]+)"
+            capture user String
+            capture token String
+        }
+        object Pin {
+            field code String sensitivity=secret
+        }
+        union Proof {
+            variant pin Pin
+        }
+        object Setting {
+            field kind String
+            field value String
+        }
+        object HiddenSetting {
+            field kind String
+            field value String sensitivity=secret
+            field seal "optional<String>" sensitivity=secret {
+                fallback hidden-i
+            }
+        }
+        union Dial {
+            variant open Setting
+            variant hidden HiddenSetting
+        }
+    }
+    node account role=record type=Account {
+        field name arg=0
+        field logins {
+            from {
+                children login
+            }
+        }
+        field hosts {
+            from {
+                entries host key="arg(0)" value=Login
+            }
+        }
+        field proofs {
+            from {
+                children pin
+            }
+        }
+        field pair property=pair
+        field knobs {
+            from {
+                children knob
+            }
+        }
+        field dials {
+            from {
+                children dial
+            }
+        }
+    }
+    node login type=Login {
+        parents account
+        field user arg=0
+        field token arg=1
+    }
+    node host type=Login {
+        parents account
+        field user property=user
+        field token property=token
+    }
+    node pin type=Pin {
+        parents account
+        field code arg=0
+    }
+    node knob type=Setting {
+        parents account
+        field kind property=kind
+        field value property=value
+        cases {
+            case property=kind equals=hidden type=HiddenSetting
+            otherwise type=Setting
+        }
+    }
+    node dial type=Setting {
+        parents account
+        field kind property=kind
+        field value property=value
+        cases {
+            case property=kind equals=hidden type=HiddenSetting
+            otherwise type=Setting
+        }
+    }
+    node setting role=record type=Setting {
+        field kind property=kind
+        field value property=value
+        cases {
+            case property=kind equals=hidden type=HiddenSetting
+            otherwise type=Setting
+        }
+    }
+}

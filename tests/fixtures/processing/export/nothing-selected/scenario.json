@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "An export that selects nothing succeeds and says why: a container at the top gives no item",
+  "args": [
+    "export",
+    "--schema",
+    "{fx-suite}/processing/export/declaration-type/schema.kdl",
+    "--format",
+    "ndjson",
+    "--emit",
+    "roots",
+    "{fx-suite}/processing/export/declaration-type/data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

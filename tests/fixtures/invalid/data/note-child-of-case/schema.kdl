@@ -1,0 +1,25 @@
+schema demo version="1" {
+    types {
+        object Book {
+            field kind String
+        }
+    }
+    node head role=container root=#true
+    node book role=record root=#true type=Book {
+        field kind property=kind
+        cases {
+            case property=kind equals=paper type=Book {
+                children pages
+            }
+            otherwise type=Book
+        }
+    }
+    node mag role=container root=#true {
+        children pages
+    }
+    node pages role=container {
+        children cover
+        parents book mag
+    }
+    node cover role=container parent=pages
+}

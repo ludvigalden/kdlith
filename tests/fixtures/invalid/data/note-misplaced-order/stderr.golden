@@ -1,0 +1,3 @@
+error[KDLITH-BND001]: unknown node chapter under the document root as its first node
+  --> data.kdl:1:1
+  help: Remove the node or use one the schema binds here

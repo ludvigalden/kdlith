@@ -246,16 +246,19 @@ pub(crate) fn sibling_note(sibling: &str, child: &str) -> String {
 
 /// The admitted names nearest to `given`, for a note naming what was
 /// probably meant: Unicode-scalar edit distance within 2, ties broken by
-/// the sorted name, never the name itself.
+/// the sorted name, never the name itself. A name every letter of which
+/// would change is no slip of the hand, so `to` is not near `op`.
 pub(crate) fn nearest_names<'a>(
     given: &str,
     admitted: impl IntoIterator<Item = &'a str>,
 ) -> Vec<String> {
+    let given: Vec<char> = given.chars().collect();
+    let within = given.len().saturating_sub(1);
     let mut found: Vec<(usize, String)> = admitted
         .into_iter()
         .filter_map(|name| {
-            let distance = levenshtein(given, name);
-            (distance > 0 && distance <= 2).then(|| (distance, name.to_owned()))
+            let distance = distance(&given, name)?;
+            (distance > 0 && distance <= within).then(|| (distance, name.to_owned()))
         })
         .collect();
     found.sort();
@@ -272,23 +275,52 @@ pub(crate) fn near_miss_note(candidates: &[String]) -> Option<String> {
     }
 }
 
-/// Levenshtein distance over Unicode scalars.
-fn levenshtein(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    if a.is_empty() {
-        return b.len();
+/// The most changes a name may be away and still be near.
+const NEAR: usize = 2;
+
+/// The Levenshtein distance of two names over Unicode scalars, when it is
+/// at most [`NEAR`]. Only the cells that can stay within it are computed,
+/// so the time grows with a name's length, not with its square.
+fn distance(a: &[char], b: &str) -> Option<usize> {
+    if b.len() + NEAR < a.len() {
+        return None;
     }
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut next = vec![i + 1];
-        for (j, cb) in b.iter().enumerate() {
-            let cost = usize::from(ca != cb);
-            next.push((row[j] + cost).min(row[j + 1] + 1).min(next[j] + 1));
+    let b: Vec<char> = b.chars().take(a.len() + NEAR + 1).collect();
+    if a.len().abs_diff(b.len()) > NEAR {
+        return None;
+    }
+    // `row[at]` is the distance of the first `i` letters of `a` to the
+    // first `i + at - NEAR` letters of `b`.
+    const WIDTH: usize = 2 * NEAR + 1;
+    let far = NEAR + 1;
+    let mut row = [far; WIDTH];
+    for (at, cell) in row.iter_mut().enumerate().skip(NEAR) {
+        *cell = at - NEAR;
+    }
+    for (i, letter) in a.iter().enumerate() {
+        let mut next = [far; WIDTH];
+        for at in 0..WIDTH {
+            let Some(j) = (i + 1 + at).checked_sub(NEAR).filter(|j| *j <= b.len()) else {
+                continue;
+            };
+            let removed = row.get(at + 1).map_or(far, |cell| cell + 1);
+            let changed = match j.checked_sub(1) {
+                Some(before) => row[at] + usize::from(b[before] != *letter),
+                None => far,
+            };
+            let added = match at.checked_sub(1) {
+                Some(before) => next[before] + 1,
+                None => far,
+            };
+            next[at] = removed.min(changed).min(added).min(far);
+        }
+        if next.iter().all(|cell| *cell >= far) {
+            return None;
         }
         row = next;
     }
-    row[b.len()]
+    let last = row[b.len() + NEAR - a.len()];
+    (last <= NEAR).then_some(last)
 }
 
 /// A record placed at a span of a parsed document.

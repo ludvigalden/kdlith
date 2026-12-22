@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "Under --warnings-as-errors a link warning fails an atomic export before anything is published: standard output stays empty",
+  "args": [
+    "export",
+    "--schema",
+    "{fx-suite}/processing/linking/texts.kdl",
+    "--emit",
+    "roots",
+    "--format",
+    "ndjson",
+    "--warnings-as-errors",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,6 +1,7 @@
-error[KDLITH-BND002]: row under table occurs step 3 times; expected a position the ordered sequence admits
+error[KDLITH-BND002]: row under table, out of order at step 3 (note) of the sequence, occurs 1 times; expected none there
   --> data.kdl:5:5
+  note: the sequence is columns, then row (any number), then note (2 or more) (data.kdl:5:5)
   help: Adjust the occurrences to the declared cardinality
-error[KDLITH-BND002]: the ordered sequence under table occurs stopped at step 3 times; expected every step within its bounds
+error[KDLITH-BND002]: step 3 (note) of the sequence under table occurs 1 times; expected at least 2
   --> data.kdl:7:1
   help: Adjust the occurrences to the declared cardinality

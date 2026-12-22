@@ -19,6 +19,11 @@ pub(crate) fn fail_on_warnings(on: bool) {
     WARNINGS_AS_ERRORS.store(on, Ordering::Relaxed);
 }
 
+/// Whether a warning fails the run this command decides.
+pub(crate) fn warnings_fail() -> bool {
+    WARNINGS_AS_ERRORS.load(Ordering::Relaxed)
+}
+
 /// Arm or disarm the stdout JSON mirror of every printed diagnostic.
 pub(crate) fn mirror_diagnostics_as_json(on: bool) {
     DIAGNOSTICS_JSON.store(on, Ordering::Relaxed);
@@ -32,7 +37,7 @@ pub(crate) fn report(record: &DiagnosticRecord) -> ExitStatus {
 /// Print every record in order and map them to one exit stratum.
 pub(crate) fn report_all(records: &[DiagnosticRecord]) -> ExitStatus {
     print_notes(records);
-    let strict = WARNINGS_AS_ERRORS.load(Ordering::Relaxed);
+    let strict = warnings_fail();
     ExitStatus::from_diagnostics(
         records.iter().map(|r| (r.code.as_str(), r.severity)),
         strict,

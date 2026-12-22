@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "An at-least-one group names at least two children, each once, all of them permitted in the node",
+  "description": "An at-least-one group names at least one child, each once, all of them permitted in the node",
   "args": [
     "vet",
     "schema",

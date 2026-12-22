@@ -20,7 +20,7 @@ use kdlith_model::{
     PendingBinding, QualifiedName, Reference, Repeated, ScopeCompletion, SourceId, Trace,
     ValidationState, Value,
 };
-use kdlith_parse::{Event, Locator, Parser};
+use kdlith_parse::{Event, Locator, Parser, write_name};
 use kdlith_runtime::{
     Completion, Context, ContextEffect, ContextTarget, Cx, Disposition, FollowingEffects,
     HandlerCall, HandlerEffect, Handlers, HeaderEffects, Processor, ResolvedStream, Session,
@@ -28,7 +28,8 @@ use kdlith_runtime::{
 };
 
 use crate::bindings::{
-    BindingCodec, ChildPlan, ContextPolicy, DependentBinding, NodeDeclId, Role, ScopeId, SetFrom,
+    BindingCodec, CaseRule, ChildPlan, ContextPolicy, DependentBinding, NodeDeclId, Role, ScopeId,
+    SequenceStep, SetFrom, Source,
 };
 use crate::decode::{self, At, BadPattern, Decoded, Decoder, Mismatch, Texts};
 use crate::definition::{
@@ -40,7 +41,7 @@ use crate::diag::{
     UNBOUND_ENTRY, UNKNOWN_MEMBER, UNKNOWN_NODE, UNRESOLVED_PATH_VALUE, VALUE_TYPE, near_miss_note,
     nearest_names, sibling_note,
 };
-use crate::names::Sym;
+use crate::names::{Names, Sym};
 use crate::overlap;
 use crate::plan::{EffectStep, EffectSteps};
 use crate::structure::{ScopeRules, ScopeState, Violation};
@@ -49,6 +50,7 @@ use crate::types::{
     Constraint, FieldDef, ObjectType, OutputPolicy, Sensitivity, TypeExpr, TypeKind, Variant,
 };
 use crate::value_resolver::{ResolutionCall, SharedResolver};
+use crate::withhold::withhold;
 
 pub use frame::BindFrame;
 pub use source::ParseEvents;
@@ -502,7 +504,20 @@ impl<'d, 's> Binder<'d, 's> {
             .into_iter()
             .collect();
         let candidates = self.admitted_children(scope);
-        notes.extend(self.near_miss_label(span, node, candidates));
+        let unlisted = self.unlisted(owner, node);
+        if unlisted.is_none() {
+            notes.extend(self.near_miss_label(span, node, candidates.iter().copied()));
+        }
+        if notes.is_empty() {
+            let note = unlisted
+                .or_else(|| self.deeper(scope, node))
+                .or_else(|| self.placed(owner, node))
+                .or_else(|| admitted_note(&candidates));
+            notes.extend(note.map(|message| {
+                let at = self.locator.locate(span).start;
+                Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
+            }));
+        }
         self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[node, owner], notes);
     }
 
@@ -515,23 +530,150 @@ impl<'d, 's> Binder<'d, 's> {
         let Some(scope) = def.bindings.scope(id) else {
             return Vec::new();
         };
-        let at_root = self.window.is_none() && id == def.bindings.root_scope();
         scope
             .plans
             .iter()
             .filter(|(_, plan)| match plan {
-                ChildPlan::Declared { decl, .. } => def.bindings.get(*decl).is_some_and(|d| {
-                    d.profile.is_none_or(|p| self.profile_chain.contains(&p))
-                        && (!at_root
-                            || self
-                                .profile_roots
-                                .as_ref()
-                                .is_none_or(|roots| d.ty.is_some_and(|ty| roots.contains(&ty))))
-                }),
+                ChildPlan::Declared { decl, .. } => self.admits(id, *decl),
                 _ => true,
             })
             .map(|(sym, _)| def.names.resolve(*sym))
             .collect()
+    }
+
+    /// Whether the active profiles admit a node of `decl` in `scope`.
+    fn admits(&self, scope: ScopeId, decl: NodeDeclId) -> bool {
+        let at_root = self.window.is_none() && scope == self.def.bindings.root_scope();
+        self.def.bindings.get(decl).is_some_and(|d| {
+            d.profile.is_none_or(|p| self.profile_chain.contains(&p))
+                && (!at_root
+                    || self
+                        .profile_roots
+                        .as_ref()
+                        .is_none_or(|roots| d.ty.is_some_and(|ty| roots.contains(&ty))))
+        })
+    }
+
+    /// A note naming the nodes admitted in `scope` that a node of this
+    /// name may be written inside.
+    fn deeper(&self, scope: Option<ScopeId>, node: &str) -> Option<String> {
+        let def = self.def;
+        let sym = def.names.get(node)?;
+        let scope = scope?;
+        let holders: Vec<&str> = def
+            .bindings
+            .scope(scope)?
+            .plans
+            .iter()
+            .filter_map(|(name, plan)| match plan {
+                ChildPlan::Declared { decl, .. } if self.admits(scope, *decl) => {
+                    let within = def.bindings.decl_scope(*decl)?;
+                    let admitted = self.admitted_children(Some(within));
+                    let cased = || {
+                        let cases = def.bindings.get(*decl).map_or(0, |decl| decl.cases.len());
+                        let within = def.bindings.scope(within);
+                        within.is_some_and(|held| {
+                            (0..cases).any(|at| held.case_child(sym, at).is_some())
+                        })
+                    };
+                    let takes = admitted.contains(&def.names.resolve(sym)) || cased();
+                    takes.then(|| def.names.resolve(*name))
+                }
+                _ => None,
+            })
+            .collect();
+        match holders.as_slice() {
+            [] => None,
+            [one] => Some(format!("{node} goes inside a `{one}` block here")),
+            some if some.len() <= LISTED => Some(format!(
+                "{node} goes inside one of these: {}",
+                some.join(", ")
+            )),
+            _ => None,
+        }
+    }
+
+    /// A node the scope's order refuses where it stands, with a note when
+    /// it goes inside a node admitted there and never beside it.
+    fn misplaced(
+        &mut self,
+        cx: &mut Cx<'_>,
+        code: &'static str,
+        span: ByteSpan,
+        values: &[&str; 2],
+        scope: Option<ScopeId>,
+    ) {
+        let beside = self.admitted_children(scope).contains(&values[0]);
+        let deeper = (!beside).then(|| self.deeper(scope, values[0])).flatten();
+        let note = deeper.map(|message| {
+            let at = self.locator.locate(span).start;
+            Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
+        });
+        self.diagnose_labeled(cx, code, span, values, note.into_iter().collect());
+    }
+
+    /// A note naming the nodes that a node of this name, unknown under
+    /// `owner`, may be written inside, under the active profiles.
+    fn placed(&self, owner: &str, node: &str) -> Option<String> {
+        let names = &self.def.names;
+        let bindings = &self.def.bindings;
+        let sym = names.get(node)?;
+        let mut holders: Vec<&str> = bindings
+            .iter()
+            .filter(|(id, decl)| match decl.placement.parents() {
+                [] => self.admits(bindings.root_scope(), *id),
+                _ => decl.profile.is_none_or(|p| self.profile_chain.contains(&p)),
+            })
+            .filter(|(id, decl)| self.takes_child(*id, decl.cases.len(), sym))
+            .map(|(_, decl)| names.resolve(decl.name))
+            .collect();
+        if holders.contains(&owner) {
+            // One of that name admits it, not the one it stands in.
+            return None;
+        }
+        holders.sort_unstable();
+        holders.dedup();
+        match holders.as_slice() {
+            [] => None,
+            [one] => Some(format!("{node} goes inside a `{one}` block")),
+            some if some.len() <= LISTED => Some(format!(
+                "{node} goes inside one of these: {}",
+                some.join(", ")
+            )),
+            _ => None,
+        }
+    }
+
+    /// Whether a declaration of this many cases admits a child of the
+    /// name, on its own or under a case.
+    fn takes_child(&self, decl: NodeDeclId, cases: usize, child: Sym) -> bool {
+        let bindings = &self.def.bindings;
+        let scope = bindings.decl_scope(decl).and_then(|at| bindings.scope(at));
+        scope.is_some_and(|scope| {
+            scope.child(child).is_some()
+                || (0..cases).any(|at| scope.case_child(child, at).is_some())
+        })
+    }
+
+    /// A note for a node whose declaration names `owner` as its parent
+    /// while the parent's declaration lists no such child.
+    fn unlisted(&self, owner: &str, node: &str) -> Option<String> {
+        let names = &self.def.names;
+        let (owner, sym) = (names.get(owner)?, names.get(node)?);
+        let bindings = &self.def.bindings;
+        let active = |held: &Option<Sym>| held.is_none_or(|p| self.profile_chain.contains(&p));
+        let placed = bindings.iter().any(|(_, decl)| {
+            decl.name == sym && active(&decl.profile) && decl.placement.parents().contains(&owner)
+        });
+        let mut parents = bindings.iter().filter(|(_, decl)| decl.name == owner);
+        let listed = parents.any(|(id, decl)| self.takes_child(id, decl.cases.len(), sym));
+        (placed && !listed).then(|| {
+            let owner = names.resolve(owner);
+            format!(
+                "the schema declares {node} under {owner}, but {owner} admits it only with a \
+                 `children {node}` of its own"
+            )
+        })
     }
 
     /// A note at the diagnostic's own position naming the admitted names
@@ -615,6 +757,12 @@ impl<'d, 's> Binder<'d, 's> {
             What::Named(what) => Cow::Borrowed(what),
         };
         let what: &str = &what;
+        // A text a type decodes to an object may spell a secret of it, and
+        // one written without quotes reads as a number.
+        let conceal = conceal
+            || self.tables.sensitive
+                && matches!(value, Value::String(_) | Value::Number(_))
+                && crate::withhold::holds(def, ty, &self.concealing());
         let found = if conceal {
             CONCEALED.to_owned()
         } else {
@@ -736,74 +884,37 @@ impl<'d, 's> Binder<'d, 's> {
         scope: Option<ScopeId>,
     ) {
         let code = violation.code();
-        let (what, count, expected) = match violation {
+        if let Some(counted) = violation.counted(&self.def.names, owner) {
+            let values = counted.each_ref().map(String::as_str);
+            let sequence = scope
+                .filter(|_| matches!(violation, Violation::SequenceRejected { .. }))
+                .and_then(|scope| self.def.bindings.scope(scope)?.rules.sequence());
+            if let Some(steps) = sequence {
+                let message = format!("the sequence is {}", ordered(&self.def.names, steps));
+                let at = self.locator.locate(span).start;
+                let note = Label::new(Some(self.path.clone()), span, message)
+                    .with_position(at.line, at.column);
+                self.diagnose_labeled(cx, code, span, &values, vec![note]);
+                return;
+            }
+            self.breach(cx, code, violation.severity(), span, &values);
+            return;
+        }
+        match violation {
             Violation::NotPermitted { child } => {
                 let child = self.name(*child);
                 self.unknown(cx, span, child, owner, previous, scope);
-                return;
             }
-            Violation::FirstNotAllowed { child } | Violation::NotFollowing { child } => {
-                let child = self.name(*child);
-                let place = match violation {
-                    Violation::FirstNotAllowed { .. } => format!("{owner} as its first node"),
-                    Violation::NotFollowing { .. } => format!("{owner} after its first node"),
-                    _ => owner.to_owned(),
-                };
-                self.diagnose(cx, code, span, &[child, &place]);
-                return;
+            Violation::FirstNotAllowed { child } => {
+                let place = format!("{owner} as its first node");
+                self.misplaced(cx, code, span, &[self.name(*child), &place], scope);
             }
-            Violation::TooMany { child, count, max } => (
-                format!("{} under {owner}", self.name(*child)),
-                count.to_string(),
-                format!("at most {max}"),
-            ),
-            Violation::TooFew { child, count, min } => (
-                format!("{} under {owner}", self.name(*child)),
-                count.to_string(),
-                format!("at least {min}"),
-            ),
-            Violation::GroupRepeated { child, count, .. } => (
-                format!(
-                    "the exactly-one group of {} under {owner}",
-                    self.name(*child)
-                ),
-                count.to_string(),
-                "exactly 1".to_owned(),
-            ),
-            Violation::GroupEmpty { members, .. } => {
-                let members: Vec<&str> = members.iter().map(|m| self.name(*m)).collect();
-                (
-                    format!(
-                        "the at-least-one group of {} under {owner}",
-                        members.join(", ")
-                    ),
-                    "0".to_owned(),
-                    "at least 1".to_owned(),
-                )
+            Violation::NotFollowing { child } => {
+                let place = format!("{owner} after its first node");
+                self.misplaced(cx, code, span, &[self.name(*child), &place], scope);
             }
-            Violation::GroupMissing { group, .. } => (
-                format!("exactly-one group {} under {owner}", group + 1),
-                "0".to_owned(),
-                "exactly 1".to_owned(),
-            ),
-            Violation::FirstMissing => (
-                format!("the first node of {owner}"),
-                "0".to_owned(),
-                "exactly 1".to_owned(),
-            ),
-            Violation::SequenceRejected { child, step } => (
-                format!("{} under {owner}", self.name(*child)),
-                format!("step {}", step + 1),
-                "a position the ordered sequence admits".to_owned(),
-            ),
-            Violation::SequenceIncomplete { step } => (
-                format!("the ordered sequence under {owner}"),
-                format!("stopped at step {}", step + 1),
-                "every step within its bounds".to_owned(),
-            ),
-        };
-        let values = [what.as_str(), &count, &expected];
-        self.breach(cx, code, violation.severity(), span, &values);
+            _ => {}
+        }
     }
 
     /// The type one supplied item decodes as: the field's type, or its
@@ -884,6 +995,23 @@ impl<'d, 's> Binder<'d, 's> {
         .collect()
     }
 
+    /// Check a payload value, whose mismatch names no concealed value.
+    fn check_payload(
+        &mut self,
+        cx: &mut Cx<'_>,
+        ty: &TypeExpr,
+        what: &str,
+        value: Value,
+        span: ByteSpan,
+        conceal: bool,
+    ) -> Option<Value> {
+        let how = CheckAs {
+            conceal,
+            ..CheckAs::PLAIN
+        };
+        self.check_as(cx, Some(ty), What::Named(what), value, span, how)
+    }
+
     /// Check a scalar against `ty`; a concealed value's mismatch never
     /// names the value.
     fn check_as(
@@ -940,6 +1068,13 @@ impl<'d, 's> Binder<'d, 's> {
             .is_some_and(|sensitivity| self.policy_for(sensitivity) != OutputPolicy::Emit)
     }
 
+    /// Whether no diagnostic may quote a field's value: the policy
+    /// withholds it under the node's type or under one a case selects.
+    fn unquotable(&self, owner: NodeDeclId, field: usize) -> bool {
+        let info = &self.tables.decls[owner.index()].fields[field];
+        self.conceals(owner, field) || info.cased.iter().any(|held| self.concealing()(*held))
+    }
+
     /// Decode a context- or fallback-fed value against field `at`'s own
     /// type, as an explicit supply is; a `list<T>` field fed one `T`
     /// holds it as its one element.
@@ -957,7 +1092,7 @@ impl<'d, 's> Binder<'d, 's> {
         };
         let what = What::Field(owner, at);
         let how = CheckAs {
-            conceal: self.conceals(owner, at),
+            conceal: self.unquotable(owner, at),
             qualify: info.qualify,
         };
         let mut bare = ty;
@@ -1012,7 +1147,7 @@ impl<'d, 's> Binder<'d, 's> {
         let owner = frame.owner;
         let ty = self.item_type(owner, bind);
         let what = What::Field(owner, bind.field);
-        let conceal = self.conceals(owner, bind.field);
+        let conceal = self.unquotable(owner, bind.field);
         let qualify = self.tables.decls[owner.index()].fields[bind.field].qualify;
         let how = CheckAs { conceal, qualify };
         match self.check_as(cx, ty, what, value, span, how) {
@@ -1426,7 +1561,7 @@ impl<'d, 's> Binder<'d, 's> {
                         && held.value != supplied.value
                     {
                         let field = self.field_label(owner, at);
-                        let (ours, theirs) = if self.conceals(owner, at) {
+                        let (ours, theirs) = if self.unquotable(owner, at) {
                             (CONCEALED.to_owned(), CONCEALED.to_owned())
                         } else {
                             (decode::found(&supplied.value), decode::found(&held.value))
@@ -1487,7 +1622,7 @@ impl<'d, 's> Binder<'d, 's> {
                     let candidate = self.derive_value(cx, parent, frame, spec.clone(), ordinal);
                     if let Some((candidate, how)) = candidate {
                         let how_to_check = CheckAs {
-                            conceal: self.conceals(owner, at),
+                            conceal: self.unquotable(owner, at),
                             qualify: info.qualify,
                         };
                         match self.check_as(
@@ -1573,8 +1708,8 @@ impl<'d, 's> Binder<'d, 's> {
             });
             if value.is_none() && info.required && !frame.rejected.contains(&at) {
                 let node = self.name(frame.name);
-                let field = self.name(info.name);
-                self.diagnose(cx, MISSING_FIELD, frame.span, &[node, field]);
+                let field = self.written(owner, info.name);
+                self.diagnose(cx, MISSING_FIELD, frame.span, &[node, &field]);
             }
             values.push(value);
         }
@@ -1630,7 +1765,7 @@ impl<'d, 's> Binder<'d, 's> {
         let label = What::Field(frame.owner, at);
         match outcome {
             Ok(value) => {
-                let conceal = self.conceals(frame.owner, at);
+                let conceal = self.unquotable(frame.owner, at);
                 let how = CheckAs {
                     conceal,
                     qualify: info.qualify,
@@ -1949,15 +2084,16 @@ impl<'d, 's> Binder<'d, 's> {
     /// rest name no binding that is in effect, exactly as a supply no
     /// binding admits at all.
     fn resolve_parked(&mut self, cx: &mut Cx<'_>, frame: &mut BindFrame, matched: Option<usize>) {
+        let cases = &self.tables.decls[frame.owner.index()].cases;
         for (bind, value, span, what) in std::mem::take(&mut frame.parked) {
-            if self
-                .gated(frame, bind)
-                .is_some_and(|case| Some(case) == matched)
-            {
+            let gate = self.gated(frame, bind);
+            if gate.is_some() && gate == matched {
                 self.take(cx, frame, bind, value, span);
             } else {
                 let node = self.name(frame.name);
-                self.diagnose(cx, UNBOUND_ENTRY, span, &[&what, node]);
+                let gate = gate.and_then(|at| cases.get(at..=at)).unwrap_or_default();
+                let notes = self.selecting(span, "the case that binds it takes", frame.owner, gate);
+                self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
             }
         }
     }
@@ -2007,11 +2143,53 @@ impl<'d, 's> Binder<'d, 's> {
             },
             None => {
                 let node = self.name(frame.name);
-                let place = "no case of its cases block matches and it has no otherwise";
-                self.diagnose(cx, UNKNOWN_NODE, frame.span, &[node, place]);
+                let place = "its cases: none of them matches, and it has no otherwise";
+                let notes = self.selecting(frame.span, "a case takes", frame.owner, &info.cases);
+                self.diagnose_labeled(cx, UNKNOWN_NODE, frame.span, &[node, place], notes);
                 CaseSelection::Unmatched
             }
         }
+    }
+
+    /// What a node of `owner` must hold for one of `cases` to match: each
+    /// case property as a document writes it, with the values a case
+    /// takes, in the schema's order, after the words `lead`. The values of
+    /// a secret field stay unsaid.
+    fn selecting(
+        &mut self,
+        span: ByteSpan,
+        lead: &str,
+        owner: NodeDeclId,
+        cases: &[CaseRule],
+    ) -> Vec<Label> {
+        let fields = &self.tables.decls[owner.index()].fields;
+        let mut taken: Vec<(Sym, Vec<String>)> = Vec::new();
+        for case in cases {
+            let at = fields.iter().position(|field| field.name == case.property);
+            if at.is_none_or(|at| self.unquotable(owner, at)) {
+                continue;
+            }
+            let mut value = String::new();
+            match &case.equals {
+                Value::Null => value.push_str("#null"),
+                Value::Bool(held) => value = format!("#{held}"),
+                Value::Number(number) => value.push_str(number),
+                Value::String(text) => write_name(&mut value, text),
+                _ => continue,
+            }
+            match taken.iter_mut().find(|(held, _)| *held == case.property) {
+                Some((_, values)) => values.push(value),
+                None => taken.push((case.property, vec![value])),
+            }
+        }
+        let at = self.locator.locate(span).start;
+        taken.retain(|(_, values)| values.len() <= LISTED);
+        let labels = taken.iter().map(|(property, values)| {
+            let field = self.written(owner, *property);
+            let text = format!("{lead} {field} {}", values.join(" or "));
+            Label::new(Some(self.path.clone()), span, text).with_position(at.line, at.column)
+        });
+        labels.collect()
     }
 
     /// The object type `name` declares, when it declares one.
@@ -2029,6 +2207,7 @@ impl<'d, 's> Binder<'d, 's> {
     /// only the selected type declares returns as a payload extra.
     fn apply_selected_fallbacks(
         &mut self,
+        cx: &Cx<'_>,
         frame: &mut BindFrame,
         values: &mut [Option<Value>],
         typed_as: Option<Sym>,
@@ -2046,6 +2225,17 @@ impl<'d, 's> Binder<'d, 's> {
             let Some(fallback) = field.fallback.as_ref().and_then(|d| d.literal().cloned()) else {
                 continue;
             };
+            // Decoded as the node's own fallbacks are; the compiler
+            // checked that it fits.
+            let fed = At {
+                site: &|| site,
+                context: self.qualifier(cx, CheckAs::PLAIN),
+            };
+            let (types, names) = (&self.def.types, &self.def.names);
+            let fallback = match self.decoder.check(types, names, &field.ty, &fallback, fed) {
+                Some(Decoded::Changed(decoded)) => decoded,
+                _ => fallback,
+            };
             let at = self.tables.decls[frame.owner.index()]
                 .fields
                 .iter()
@@ -2062,6 +2252,27 @@ impl<'d, 's> Binder<'d, 's> {
             }
         }
         extras
+    }
+
+    /// The field `name` of a declaration as a message names it: with how a
+    /// document writes it, where the one source that supplies it is
+    /// spelled otherwise.
+    fn written(&self, owner: NodeDeclId, name: Sym) -> String {
+        let field = self.name(name);
+        let decl = self.def.bindings.get(owner);
+        let mut bound = decl.iter().flat_map(|decl| &decl.fields);
+        let sources = (bound.find(|held| held.name == name)).map(|held| &*held.sources);
+        let (kind, spelled) = match sources {
+            Some([Source::Property(spelled)]) => ("property", *spelled),
+            Some(
+                [Source::Child { name, sources, .. } | Source::Children { name, sources, .. }],
+            ) if sources.is_empty() => ("child", *name),
+            _ => return field.to_owned(),
+        };
+        if spelled == name {
+            return field.to_owned();
+        }
+        format!("{field} ({kind} {})", self.name(spelled))
     }
 
     /// A case-selected type's required fields, checked as the node's
@@ -2275,7 +2486,7 @@ impl<'d, 's> Binder<'d, 's> {
         let field_name = self.name(field);
         let constraint = format!("bound {field_name} {range} of {}", self.name(ty));
         let node = self.name(frame.name);
-        let conceal = self.conceals(owner, at);
+        let conceal = self.unquotable(owner, at);
         for text in outside {
             let found = if conceal { CONCEALED } else { text.as_str() };
             let values = [node, constraint.as_str(), field_name, found];
@@ -2410,6 +2621,7 @@ impl<'d, 's> Binder<'d, 's> {
             .iter()
             .find(|field| field.name == dep.member)?;
         let expected = field.ty.clone();
+        let conceal = field.sensitivity.is_some_and(self.concealing());
         if dep.codec != BindingCodec::ArgumentTail {
             return Some(self.pending(cx, frame, &dep, reference));
         }
@@ -2419,14 +2631,14 @@ impl<'d, 's> Binder<'d, 's> {
         match &expected {
             TypeExpr::List(inner) => {
                 for (value, span) in payload {
-                    self.check(cx, Some(inner), &what, value, span);
+                    self.check_payload(cx, inner, &what, value, span, conceal);
                 }
             }
             _ => match payload.len() {
                 0 => {}
                 1 => {
                     let (value, span) = payload.into_iter().next().expect("one payload value");
-                    self.check(cx, Some(&expected), &what, value, span);
+                    self.check_payload(cx, &expected, &what, value, span, conceal);
                 }
                 count => {
                     let expected = summary::expr(&self.def.names, &expected);
@@ -2513,7 +2725,7 @@ impl<'d, 's> Binder<'d, 's> {
             // No subject type: the payload is preserved raw, pending.
             return Some(self.path_item(cx, frame, binding.field, raw, None, &path));
         };
-        let expected = match self.resolve_path_value(subject, &path) {
+        let (expected, withheld) = match self.resolve_path_value(subject, &path) {
             Ok(expected) => expected,
             Err(what) => {
                 self.diagnose(
@@ -2525,7 +2737,24 @@ impl<'d, 's> Binder<'d, 's> {
                 return None;
             }
         };
-        let decoded = self.path_payload_value(cx, frame, &expected, structured, payload, &path)?;
+        let conceal = withheld.is_some();
+        let decoded =
+            self.path_payload_value(cx, frame, (&expected, conceal), structured, payload, &path)?;
+        // The payload is the value of the field its path names: that
+        // field's policy, and those of the fields within, decide it.
+        let decoded = match withheld {
+            Some(policy) => policy.apply(decoded)?,
+            None if self.tables.sensitive => {
+                let policy = |held| self.policy_for(held);
+                match (list_of(&expected), decoded) {
+                    (Some(inner), decoded) if !matches!(decoded, Value::List(_)) => {
+                        withhold(self.def, inner, decoded, &policy)
+                    }
+                    (_, decoded) => withhold(self.def, &expected, decoded, &policy),
+                }
+            }
+            None => decoded,
+        };
         Some(self.path_item(cx, frame, binding.field, decoded, Some(subject), &path))
     }
 
@@ -2587,13 +2816,19 @@ impl<'d, 's> Binder<'d, 's> {
     /// Resolve a dotted path against a subject type's object fields:
     /// each segment names a field, an intermediate segment's field must
     /// name an object type, and the final field's declared type is the
-    /// payload's expected type.
-    fn resolve_path_value(&self, subject: Sym, path: &str) -> Result<TypeExpr, String> {
+    /// payload's expected type, with the policy withholding it where a
+    /// field on the path is sensitive.
+    fn resolve_path_value(
+        &self,
+        subject: Sym,
+        path: &str,
+    ) -> Result<(TypeExpr, Option<OutputPolicy>), String> {
         let segments: Vec<&str> = path.split('.').collect();
         if segments.iter().any(|segment| segment.is_empty()) {
             return Err(format!("its path {path:?} spells an empty segment"));
         }
         let mut ty = TypeExpr::Named(subject);
+        let mut withheld = None;
         for (at, segment) in segments.iter().enumerate() {
             let last = at + 1 == segments.len();
             let TypeExpr::Named(name) = &ty else {
@@ -2617,6 +2852,8 @@ impl<'d, 's> Binder<'d, 's> {
                     "its path {path:?} names no field {segment} of {spelled}"
                 ));
             };
+            let policy = field.sensitivity.map(|held| self.policy_for(held));
+            withheld = withheld.or(policy.filter(|policy| *policy != OutputPolicy::Emit));
             ty = field.ty.clone();
             while let TypeExpr::Optional(inner) = &ty {
                 ty = (**inner).clone();
@@ -2627,7 +2864,7 @@ impl<'d, 's> Binder<'d, 's> {
                 ));
             }
         }
-        Ok(ty)
+        Ok((ty, withheld))
     }
 
     /// Check a resolved path's payload: the structured form composes the
@@ -2637,7 +2874,7 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        expected: &TypeExpr,
+        (expected, conceal): (&TypeExpr, bool),
         structured: Vec<(String, Value, ByteSpan)>,
         payload: Vec<(Value, ByteSpan)>,
         path: &str,
@@ -2647,17 +2884,32 @@ impl<'d, 's> Binder<'d, 's> {
         if structured.is_empty() {
             return match expected {
                 TypeExpr::List(inner) => {
-                    let raw = Self::raw_path_payload(&[], &payload);
+                    // One value stays one: a scalar is no list.
+                    let one = payload.len() == 1;
+                    let mut held: Vec<Value> = Vec::with_capacity(payload.len());
                     for (value, span) in payload {
-                        self.check(cx, Some(inner), &what, value, span);
+                        // What fails its type stays as written, unless
+                        // no diagnostic may quote it either.
+                        let quotable = !conceal
+                            && !(self.tables.sensitive
+                                && crate::withhold::holds(self.def, inner, &self.concealing()));
+                        let written = quotable.then(|| value.clone());
+                        let checked = self.check_payload(cx, inner, &what, value, span, conceal);
+                        held.extend(checked.or(written));
                     }
-                    Some(raw)
+                    Some(match held.pop() {
+                        Some(only) if one => only,
+                        last => {
+                            held.extend(last);
+                            Value::List(held)
+                        }
+                    })
                 }
                 _ => match payload.len() {
                     0 => Some(Value::Null),
                     1 => {
                         let (value, span) = payload.into_iter().next().expect("one payload value");
-                        self.check(cx, Some(expected), &what, value, span)
+                        self.check_payload(cx, expected, &what, value, span, conceal)
                     }
                     count => {
                         let spelled = summary::expr(&self.def.names, expected);
@@ -2680,18 +2932,13 @@ impl<'d, 's> Binder<'d, 's> {
         // as the resolved object's fields.
         let object = self.object_of_expr(expected);
         let Some(object) = object else {
-            return self.check(
-                cx,
-                Some(expected),
-                &what,
-                Self::raw_path_payload(&structured, &[]),
-                frame.span,
-            );
+            let raw = Self::raw_path_payload(&structured, &[]);
+            return self.check_payload(cx, expected, &what, raw, frame.span, conceal);
         };
         // Any argument tail beside the structured payload is checked
         // against the resolved object type, where it cannot fit.
         for (value, span) in payload {
-            self.check(cx, Some(expected), &what, value, span);
+            self.check_payload(cx, expected, &what, value, span, conceal);
         }
         let mut entries: Vec<Entry> = Vec::new();
         // Every name the payload supplied, whatever became of its value:
@@ -2719,7 +2966,9 @@ impl<'d, 's> Binder<'d, 's> {
                 continue;
             }
             supplied.push(name.clone());
-            if let Some(decoded) = self.check(cx, Some(&field.ty), &what, value, span) {
+            let conceal = conceal || field.sensitivity.is_some_and(self.concealing());
+            let decoded = self.check_payload(cx, &field.ty, &what, value, span, conceal);
+            if let Some(decoded) = decoded {
                 entries.push(Entry::new(name, decoded));
             }
         }
@@ -3366,19 +3615,40 @@ impl<'d, 's> Binder<'d, 's> {
         let node_site = self.location(frame.span);
         let node_name = self.name(frame.name);
         let mut fields: Vec<Field> = Vec::with_capacity(values.len() + extras.len());
+        let selected = typed_as.and_then(|typed| self.object_type(typed));
         for ((field, value), trace) in info.fields.iter().zip(values).zip(traces) {
             let Some(value) = value else {
                 continue;
             };
-            let (value, redacted) = match field.sensitivity {
-                Some(sensitivity) => {
-                    let policy = self.policy_for(sensitivity);
-                    match policy.apply(value) {
-                        Some(value) => (value, policy == OutputPolicy::Redact),
-                        None => continue,
+            // The type a case selected may ask more of a field than the
+            // node's own does.
+            let chosen = selected.and_then(|object| {
+                let mut fields = object.fields.iter();
+                fields.find(|held| held.name == field.name)
+            });
+            let policy = [field.sensitivity, chosen.and_then(|held| held.sensitivity)]
+                .into_iter()
+                .flatten()
+                .map(|sensitivity| self.policy_for(sensitivity))
+                .find(|policy| *policy != OutputPolicy::Emit);
+            let (value, redacted) = match policy {
+                Some(policy) => match policy.apply(value) {
+                    Some(value) => (value, policy == OutputPolicy::Redact),
+                    None => continue,
+                },
+                None => (value, false),
+            };
+            let value = match chosen.map(|held| &held.ty).or(field.ty.as_ref()) {
+                Some(ty) if tables.sensitive => {
+                    let value = withhold(self.def, ty, value, &|held| self.policy_for(held));
+                    // The node's own type withholds too, as it does for
+                    // the same node within an item.
+                    match field.ty.as_ref().filter(|own| *own != ty) {
+                        Some(own) => withhold(self.def, own, value, &|held| self.policy_for(held)),
+                        None => value,
                     }
                 }
-                None => (value, false),
+                _ => value,
             };
             fields.push(
                 Field::new(self.name(field.name), value, origin).with_provenance(trace, redacted),
@@ -3388,12 +3658,23 @@ impl<'d, 's> Binder<'d, 's> {
         // after the node's own fields, carrying the fallback that
         // supplied it.
         for (name, value) in extras {
-            fields.push(
-                Field::new(self.name(*name), value.clone(), origin).with_provenance(
-                    Trace::derived(Derivation::Default, node_site, Vec::new()),
-                    false,
-                ),
-            );
+            let held = selected.and_then(|object| object.fields.iter().find(|f| f.name == *name));
+            let policy = held
+                .and_then(|held| held.sensitivity)
+                .map_or(OutputPolicy::Emit, |held| self.policy_for(held));
+            let Some(value) = policy.apply(value.clone()) else {
+                continue;
+            };
+            let value = match held {
+                Some(held) if tables.sensitive => {
+                    withhold(self.def, &held.ty, value, &|held| self.policy_for(held))
+                }
+                _ => value,
+            };
+            fields.push(Field::new(self.name(*name), value, origin).with_provenance(
+                Trace::derived(Derivation::Default, node_site, Vec::new()),
+                policy == OutputPolicy::Redact,
+            ));
         }
         let item = match role {
             Role::Record => BoundItem::Record(
@@ -3505,7 +3786,8 @@ impl<'d, 's> Binder<'d, 's> {
                             .fields
                             .get(at)
                             .map_or("", |field| self.name(field.name));
-                        let what = format!("{}.{field}", self.name(frame.name));
+                        let what =
+                            format!("{}.{field}, part of its identity,", self.name(frame.name));
                         let found = decode::found(other);
                         self.diagnose(cx, VALUE_TYPE, frame.span, &[&what, "String", &found]);
                         return None;
@@ -3528,7 +3810,8 @@ impl<'d, 's> Binder<'d, 's> {
                         }
                         Some(other) => {
                             complete = false;
-                            let what = format!("{}.{}", self.name(frame.name), self.name(field));
+                            let (node, field) = (self.name(frame.name), self.name(field));
+                            let what = format!("{node}.{field}, part of its identity,");
                             let found = decode::found(other);
                             self.diagnose(cx, VALUE_TYPE, frame.span, &[&what, "String", &found]);
                         }
@@ -3667,7 +3950,7 @@ impl<'d, 's> Binder<'d, 's> {
         // declares before its checks read them: each fallback-filled
         // value rides the matched instance's payload.
         let mut values = values;
-        let extras = self.apply_selected_fallbacks(frame, &mut values, binding_type);
+        let extras = self.apply_selected_fallbacks(cx, frame, &mut values, binding_type);
         self.selected_required(cx, frame, &values, binding_type, &extras);
         self.selected_off_type(cx, frame, &values, binding_type, selected_on);
         self.constraints(cx, frame, &values, binding_type);
@@ -5093,5 +5376,55 @@ impl<'d, 's> BindingSession<'d, 's> {
             .left
             .clone()
             .unwrap_or_else(|| self.context().snapshot_values())
+    }
+}
+
+/// A sequence's steps as a note reads them, each with what it admits
+/// beyond exactly one.
+fn ordered(names: &Names, steps: &[SequenceStep]) -> String {
+    let step = |step: &SequenceStep| {
+        let spelled: Vec<&str> = step
+            .alternatives
+            .iter()
+            .map(|a| names.resolve(*a))
+            .collect();
+        let count = match (step.min, step.max) {
+            (1, Some(1)) => String::new(),
+            (0, Some(1)) => " (optional)".to_owned(),
+            (0, None) => " (any number)".to_owned(),
+            (min, None) => format!(" ({min} or more)"),
+            (min, Some(max)) if min == max => format!(" ({min})"),
+            (min, Some(max)) => format!(" ({min} to {max})"),
+        };
+        format!("{}{count}", spelled.join(" or "))
+    };
+    steps.iter().map(step).collect::<Vec<_>>().join(", then ")
+}
+
+/// The most node names a note lists.
+const LISTED: usize = 12;
+
+/// A note naming the nodes a scope admits, where they are few enough to
+/// read.
+fn admitted_note(names: &[&str]) -> Option<String> {
+    let mut names = names.to_vec();
+    names.sort_unstable();
+    names.dedup();
+    match names.as_slice() {
+        [] => None,
+        [one] => Some(format!("the one node admitted here is {one}")),
+        some if some.len() <= LISTED => {
+            Some(format!("the nodes admitted here are {}", some.join(", ")))
+        }
+        _ => None,
+    }
+}
+
+/// The element type of a list type, optional or nullable too.
+fn list_of(ty: &TypeExpr) -> Option<&TypeExpr> {
+    match ty {
+        TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) => list_of(inner),
+        TypeExpr::List(inner) => Some(inner),
+        _ => None,
     }
 }

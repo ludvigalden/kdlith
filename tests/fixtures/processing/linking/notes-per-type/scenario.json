@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Nodes of different types share an identity domain and differ in what must be referenced; a match whose first group took no part is no reference; at-least-one takes one name",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

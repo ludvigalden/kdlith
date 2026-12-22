@@ -1,0 +1,3 @@
+error[KDLITH-BND003]: the payload of set expects U64, found a withheld sensitive value
+  --> data.kdl:7:41
+  help: Supply a value of the declared type

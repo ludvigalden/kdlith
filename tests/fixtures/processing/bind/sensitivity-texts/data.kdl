@@ -1,0 +1,4 @@
+rec main "ann:hidden-a" "bo" cred="ann:hidden-b" either="ann#77777" pair="cy:hidden-c" {
+    knob kind=hidden value=hidden-d
+}
+rec more expr=x mix="o=di:hidden-e"

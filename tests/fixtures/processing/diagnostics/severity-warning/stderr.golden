@@ -1,12 +1,12 @@
 warning[KDLITH-BND013]: source violates at-least-one-field publisher author of Source: fields holding a value: none
   --> data.kdl:1:1
-  help: Supply exactly the permitted number of the listed fields
+  help: Give a value to as many of the listed fields as the constraint asks for
 warning[KDLITH-BND013]: source violates exactly-one-field date accessed of Source: fields holding a value: date accessed
   --> data.kdl:2:1
-  help: Supply exactly the permitted number of the listed fields
+  help: Give a value to as many of the listed fields as the constraint asks for
 warning[KDLITH-BND013]: source violates at-most-one publisher author of Source: fields holding a value: publisher author
   --> data.kdl:2:1
-  help: Supply exactly the permitted number of the listed fields
+  help: Give a value to as many of the listed fields as the constraint asks for
 warning[KDLITH-BND011]: source violates all-or-none pages publisher of Source: publisher is supplied but pages is absent
   --> data.kdl:2:1
   help: Supply the absent field, or remove the field that requires it
@@ -19,7 +19,7 @@ warning[KDLITH-BND012]: source violates bound pages max 900 of Source: pages hol
 warning[KDLITH-BND012]: source violates length tags max 2 of Source: tags holds 3 elements, outside the bound
   --> data.kdl:3:1
   help: Write a value within the bound, or widen the bound
-warning[KDLITH-BND002]: exactly-one group 1 under section occurs 0 times; expected exactly 1
+warning[KDLITH-BND002]: the exactly-one group of table, figure under section occurs 0 times; expected exactly 1
   --> data.kdl:6:1
   help: Adjust the occurrences to the declared cardinality
 warning[KDLITH-BND002]: the at-least-one group of text, table under section occurs 0 times; expected at least 1

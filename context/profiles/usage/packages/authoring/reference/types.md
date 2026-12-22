@@ -10,7 +10,10 @@ Inside a `types` container: `string`, `enum`, `object`, `union`,
 (`"optional<list<String>>"`) checked by a registered grammar, not
 evaluated. Constructors: `optional`, `nullable`, `list`, `map`,
 `ordered-map`, `union`, `ref`. Fields are required unless optional;
-absence, null, and an empty list are distinct states.
+absence, null, and an empty list are distinct states. A list or map field
+fed by children, arguments or entries holds an empty one where none is
+written, so requiring it asks for nothing: bound the children
+(`children label min-occurs=1`) or the list (`length labels min=1`).
 
 Built-in scalars are `String`, `Bool`, `Integer`, `Decimal`, `U64`,
 and `ValueExpr` (any single KDL scalar checked against the holding
@@ -171,7 +174,9 @@ codec Stamp output=U64 {
 ```
 
 The `match` must cover the whole string; `capture` children type each
-named group and the capture set must cover the named groups exactly.
+named group and the capture set must cover the named groups exactly
+(`KDLITH-DLC005`). `output` may be a scalar, for a single capture, or an
+object with a field for each capture.
 A codec name is usable wherever a type expression names a type; the
 value decodes at bind time while provenance keeps the original
 spelling. An optional `namespace NAME` records the reference
@@ -220,11 +225,32 @@ fallback.
 
 ## Constraints and sensitivity
 
-An object type may declare explicit policies — `all-or-none`,
-`requires`, `at-most-one`, `exactly-one-field`, `at-least-one-field` — enforced by the
+An object type may declare explicit policies, in one `constraints`
+block beside its fields:
+
+```kdl
+object Service {
+    field name String
+    field level String {
+        fallback info
+    }
+    field host "optional<String>"
+    field socket "optional<String>"
+    field ports "optional<list<U64>>"
+    constraints {
+        exactly-one-field host socket
+        bound ports min=1 max=65535
+        length ports max=8 severity=warning
+    }
+}
+```
+
+`all-or-none`, `requires`, `at-most-one`, `exactly-one-field` and
+`at-least-one-field` say which fields go together, enforced by the
 binder (`KDLITH-BND011`, `KDLITH-BND013`); `bound F min=N max=M`
 declares an inclusive numeric range (`KDLITH-BND012`, compared on the
-exact value: `0x1388`, `5000`, and `5e3` all equal 5000);
+exact value: `0x1388`, `5000`, and `5e3` all equal 5000), whose ends are
+whole numbers from 0 up;
 `length F min=N max=M` bounds how many elements a list field holds,
 inclusively, whether the list came from arguments, children or a property
 (`KDLITH-BND012` too; a field that is not a list, or a `length` with
@@ -242,8 +268,9 @@ diagnostic surface applies an explicit output policy — emit, omit, or
 redact — and a `secret` field is never emitted unless the policy
 explicitly says emit.
 
-`documented-default` is metadata only; `fallback` supplies an absent
-value. A computed fallback (`fallback computed=#true { dependency
+`documented-default` is metadata only; `fallback VALUE`, a child of the
+type's field as above (a node's own `field` takes none), supplies an
+absent value. A computed fallback (`fallback computed=#true { dependency
 "region" }`) is a descriptor the processor never computes — its value
 arrives through the value-resolution hook (`--resolve-from` on the
 CLI).

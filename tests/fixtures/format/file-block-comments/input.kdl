@@ -1,0 +1,10 @@
+job "build" \ // the first stage
+    \ // needs a checkout
+{ // runs everywhere
+step "compile"
+}
+job "test" \ // the second
+{
+// on its own line
+step "run"
+}

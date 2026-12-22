@@ -9,7 +9,7 @@
   "expect": {
     "exit": 0,
     "stdout-contains": [
-      "ok: schema demo version 1 scope=complete documents=1 types=2 nodes=1 slots=0 profiles=0 digest=f8246d35410cb78a"
+      "ok: schema demo version 1 scope=complete documents=1 types=2 nodes=1 slots=0 profiles=0 digest=05b589d3b275419e"
     ]
   }
 }

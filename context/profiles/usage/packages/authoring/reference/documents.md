@@ -7,7 +7,8 @@ semantic node to be exactly one of the listed nodes; an import may
 neither precede nor supply it. `document { following ... }` names the
 nodes permitted after the first. Inside a node declaration,
 `exactly-one A B` requires exactly one of the named children at scope
-completion, and `at-least-one A B` one or more of them. Both take
+completion, and `at-least-one A B` one or more of them (`at-least-one A`
+asks for that one child, as `min-occurs=1` does). Both take
 `severity=warning`, which reports a breach as a warning and lets the node
 bind. Descendant rules bound a named node anywhere in the
 declaring node's subtree, never crossing an import boundary. An
@@ -37,7 +38,23 @@ matched it), a container, and a node whose payload is bound raw or by
 
 ## Imports
 
-`import PATH` with optional `as=NAME`. Every path is a location:
+A schema whose documents import others declares the node that does it,
+with the one role `source-import` and its first argument as the path; the
+field's name is free. A node within another needs the parent's
+`children import` as well:
+
+```kdl
+node import role=source-import root=#true parent=shelf {
+    field location String arg=0
+}
+node shelf role=container {
+    children import
+    children book
+}
+```
+
+In a document: `import PATH` with optional `as=NAME`. Every path is a
+location:
 `rel/path` resolves from the importing document's directory, `/path`
 from its source root, and `$name/path` from the root of the named
 source. A location never leaves the source it resolved against
@@ -45,7 +62,9 @@ source. A location never leaves the source it resolved against
 `KDLITH-LOC001`; an unregistered `$name` is `KDLITH-LOC003`.
 
 An import may carry `repeated=reject` (the default), `coalesce`
-(equal context reuses the first invocation), or `instantiate`. The
+(equal context reuses the first invocation), or `instantiate`, where
+the import node binds it: `field repeated "optional<String>"
+property=repeated`. The
 imported document receives only the projected selection of the
 caller's context; its context mutations never return to the caller.
 Each `project` token names a declared slot, or a declared namespace —
@@ -149,6 +168,35 @@ qualified-name FIELD FIELD }` block composing its qualified symbol
 from bound fields, and `reference NAME target=TYPE codec=…
 qualification=explicit|explicit-or-context|imported-or-context|explicit-or-sibling
 qualify-from=SLOT` declares how reference values spell and resolve.
+
+```kdl
+types {
+    object Book {
+        field id String
+        field cites "optional<BookRef>"
+    }
+    codec BookName output=String {
+        match "(?<id>[a-z0-9-]+)"
+        capture id String
+    }
+}
+reference BookRef target=Book codec=BookName lookup=books qualification=explicit
+node book role=declaration type=Book {
+    field id arg=0
+    field cites property=cites
+    identity {
+        domain books
+        compose qualified-name id
+    }
+}
+```
+
+The codec reads the spelling, a plain name included, and is a `codec`
+type; a `string` type is none. `lookup=` is the identity domain the
+name is looked up in, the target type's name when it is absent.
+A domain no node registers in resolves nothing, and `vet schema` does not
+say so.
+
 A reference resolves only to a declaration of its `target=` type: a name
 its lookup domain holds only as a declaration of another type is
 `KDLITH-REF001`, and the message names that type. A reference type whose
@@ -173,7 +221,8 @@ name is unique in the whole reading (`scope=reading`).
 `referenced` in an identity block says that some reference resolves to
 every declaration of the domain; one that none resolves to is
 `KDLITH-REF007`, a warning under `referenced severity=warning`. It is
-checked where links are: under complete scope.
+checked where links are, under complete scope, and only in a reading
+without errors: a node that is refused may hold the reference.
 
 ```kdl
 node source type=Source parent=brief {
@@ -191,14 +240,18 @@ identity a reference can reach, and their texts' references are not read.
 An identity of a node within an item is printed with the item, so
 composing it of a secret field is `KDLITH-DLC005`.
 
-Every identity block of one domain gives it the same scope and the same
-`referenced`, and a domain with `referenced` is one some reference type
-looks up; a schema that breaks this is `KDLITH-DLC005`.
+Every identity block of one domain gives it the same scope, and those of
+one type the same `referenced`: footnotes and sources may share a domain
+where only a footnote must be referenced. A domain with `referenced` is
+one some reference type looks up; a schema that breaks this is
+`KDLITH-DLC005`.
 
 A text may hold references. `references REFTYPE match="…"` in a `string`
 type makes every match of the pattern in a value a reference of that
 type, spelled by the pattern's first group, or by the whole match when it
-has none:
+has none. A match the first group took no part in is no reference, which
+is how a pattern passes over code spans and escapes:
+``match=#"\\.|`[^`]*`|\[\^([^\]]*)\]"#``.
 
 ```kdl
 string Prose {

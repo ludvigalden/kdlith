@@ -1,0 +1,11 @@
+error[KDLITH-REF001]: reference embers in books held by book.after does not resolve
+  --> data.kdl:1:11
+  note: did you mean ember? (data.kdl:1:11)
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference xy in books held by book.after does not resolve
+  --> data.kdl:2:12
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference embed in books held by book.after does not resolve
+  --> data.kdl:3:9
+  note: did you mean ember? (data.kdl:3:9)
+  help: Declare the target or import the document that declares it

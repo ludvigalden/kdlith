@@ -96,7 +96,7 @@ failed, err := reader.Read([]string{"library.kdl"}, func(item kdlith.Item[shelf.
 	switch {
 	case item.Record != nil:
 		if item.Record.Err != nil {
-			return nil // a *kdlith.MismatchError: the value did not fit
+			return item.Record.Err // a *kdlith.MismatchError: the value did not fit
 		}
 		if book, ok := item.Record.Value.(shelf.Book); ok {
 			fmt.Println(book.Title)
@@ -113,6 +113,19 @@ error for what ended it: a `*kdlith.Error` with a `Status` and, where
 the core wrote them, its `Diagnostics`; `kdlith.StatusOf(err)` reads
 the status. Returning an error from the callback stops the reading and
 returns it (`kdlith.ErrStop` to stop quietly).
+
+**What a reading checks by itself.** `Read` binds and checks each item, as
+`kdlith vet data --scope local` does. A reference that finds nothing
+(`KDLITH-REF001`), a name declared twice (`KDLITH-REF002`) and a
+declaration nothing references (`KDLITH-REF007`) are found by linking,
+which it does only under `WithOptions(kdlith.ReadOptions{Complete: true})`; without it a file `vet data` refuses can
+read as a success. Set it unless the files are vetted elsewhere.
+
+**Secrets.** A field with `sensitivity=secret` arrives withheld, as the
+text `[redacted]`; no option of the reader hands over the value. A secret
+whose type does not take that text (a number, a pattern) makes the whole
+value unreadable, and the record comes with `Err`: give such a field a
+plain `String` type, and report that error rather than skip it.
 
 - **Items.** Each `kdlith.Item[shelf.Item]` is one of: a document
   starting (`Path`), a `Record` (role, node and type names, identity

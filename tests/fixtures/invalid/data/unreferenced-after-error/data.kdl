@@ -1,0 +1,4 @@
+brief one {
+    paragraph "See [^used]." loud=#true
+    footnote used
+}

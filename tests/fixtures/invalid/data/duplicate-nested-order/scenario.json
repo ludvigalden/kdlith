@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "Of declarations of one name within each other the outermost is the first and each inner one a duplicate, though the inner bind first",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/notes-per-type/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

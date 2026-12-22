@@ -13,7 +13,10 @@ binds_to_paths: ["**/*.kdl"]
 `kdlith gen schema --out DIR schema.kdl` writes a Rust
 crate whose typed reader runs the same data reading `vet data`
 performs — imports, profiles, handlers, output policy, and the
-bound-result cache are decided by the engine's one data reader. A
+bound-result cache are decided by the engine's one data reader. It
+links only when asked to (`.link` in Rust, `Complete` in Go, `complete`
+in TypeScript), where `vet data` always does: without it a dangling
+reference is no error. A
 tool depends on the generated crate alone: it re-exports the
 reading, linking, and diagnostic surface.
 

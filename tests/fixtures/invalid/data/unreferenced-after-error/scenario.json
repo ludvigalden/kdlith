@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A reading with an error reports no declaration as unreferenced: the paragraph it refused holds the reference",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/notes-per-type/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

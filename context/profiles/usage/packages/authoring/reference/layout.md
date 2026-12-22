@@ -26,7 +26,9 @@ reads exactly as it did.
   blocks are written like any other, after `/-`.
 - At most one empty line separates two items; none opens or closes a
   block or the document. The document ends in one newline.
-- Comments stay where they were written: a line's trailing comment
+- Comments keep their place beside what they stand by (where a schema's
+  layout puts siblings in another order, a comment goes with the node
+  below it, or on its line): a line's trailing comment
   after one space, a comment on a block's `{` line on that line, a
   `/* */` comment before a node on the node's line. A multi-line block
   comment keeps its text, its lines moved as far as its first line

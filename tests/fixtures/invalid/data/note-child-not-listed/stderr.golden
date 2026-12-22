@@ -1,0 +1,4 @@
+error[KDLITH-BND001]: unknown node import under shelf
+  --> data.kdl:2:5
+  note: the schema declares import under shelf, but shelf admits it only with a `children import` of its own (data.kdl:2:5)
+  help: Remove the node or use one the schema binds here

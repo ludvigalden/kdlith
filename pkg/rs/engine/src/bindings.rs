@@ -118,6 +118,20 @@ pub struct NodeDecl {
     pub site: Site,
 }
 
+impl NodeDecl {
+    /// The declared types the node may bind as: its own and those its
+    /// cases select.
+    pub(crate) fn bound_types(&self) -> Vec<Sym> {
+        let selected = self.cases.iter().map(|case| &case.ty);
+        let selected = selected.chain(&self.otherwise);
+        let named = selected.filter_map(|ty| match ty {
+            TypeExpr::Named(name) => Some(*name),
+            _ => None,
+        });
+        self.ty.into_iter().chain(named).collect()
+    }
+}
+
 /// A layout rule: the line limits and the order of properties and
 /// children a formatter holds a node, or a whole document, to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

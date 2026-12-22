@@ -1,0 +1,17 @@
+schema shop version="1" {
+    types {
+        object Item {
+            field id String
+        }
+    }
+    node shelf role=container {
+        children item
+    }
+    node item role=declaration type=Item parent=shelf {
+        field id arg=0
+        identity {
+            domain items
+            compose qualified-name id
+        }
+    }
+}

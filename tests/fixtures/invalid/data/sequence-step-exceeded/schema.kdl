@@ -1,0 +1,12 @@
+schema demo version="1" {
+    node seq role=container root=#true {
+        children a
+        children b
+        sequence {
+            step a max-occurs=2
+            step b
+        }
+    }
+    node a role=container parent=seq
+    node b role=container parent=seq
+}

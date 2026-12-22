@@ -738,8 +738,7 @@ fn map(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) -> Option<(String, Vec<Sy
 }
 
 /// A `codec NAME output=TYPE` declaration: a whole-string `match`, the
-/// `capture NAME TYPE` groups it types (covering the match's named
-/// groups exactly), an optional `namespace`, and type parameters.
+/// `capture NAME TYPE` groups it types, an optional `namespace`, and type parameters.
 fn codec(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) -> Option<(String, Vec<Sym>, TypeKind)> {
     let site = Site::new(doc, node.span);
     let (mut construct, name) = header(cx, doc, node);
@@ -823,38 +822,6 @@ fn codec(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) -> Option<(String, Vec<
         cx.missing(site, &label, "match");
         return None;
     };
-    let regex = match anchored(&pattern) {
-        Ok(regex) => regex,
-        Err(error) => {
-            let reason = format!("match does not compile: {error}");
-            cx.malformed(site, &label, &reason);
-            return None;
-        }
-    };
-    // The capture set covers the match's named groups exactly.
-    let mut groups: Vec<&str> = regex.capture_names().flatten().collect();
-    groups.sort_unstable();
-    let mut declared: Vec<&str> = captures.iter().map(|(c, _)| c.name.as_str()).collect();
-    declared.sort_unstable();
-    if groups != declared {
-        let missing: Vec<&str> = groups
-            .iter()
-            .filter(|g| !declared.contains(g))
-            .copied()
-            .collect();
-        let extra: Vec<&str> = declared
-            .iter()
-            .filter(|d| !groups.contains(d))
-            .copied()
-            .collect();
-        let reason = format!(
-            "the captures cover the match's named groups exactly; missing [{}], undeclared [{}]",
-            missing.join(", "),
-            extra.join(", ")
-        );
-        cx.malformed(site, &label, &reason);
-        return None;
-    }
     check_parameters(cx, site, &label, &parameters);
     let captures = captures.into_iter().map(|(capture, _)| capture).collect();
     Some((
@@ -867,6 +834,43 @@ fn codec(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) -> Option<(String, Vec<
             namespace,
         }),
     ))
+}
+
+/// Why a codec's captures do not cover its match's named groups exactly,
+/// or `None` where they do. A pattern that does not compile is reported
+/// where every pattern is.
+fn uncovered(pattern: &str, captures: &[&str]) -> Option<String> {
+    let regex = anchored(pattern).ok()?;
+    let groups: Vec<&str> = regex.capture_names().flatten().collect();
+    let listed = |names: Vec<&str>| names.join(", ");
+    let unknown: Vec<&str> = captures
+        .iter()
+        .filter(|c| !groups.contains(c))
+        .copied()
+        .collect();
+    let untyped: Vec<&str> = groups
+        .iter()
+        .filter(|g| !captures.contains(g))
+        .copied()
+        .collect();
+    match (unknown.is_empty(), untyped.is_empty()) {
+        (true, true) => None,
+        (false, _) if groups.is_empty() => Some(format!(
+            "capture {} names no group of its match, which has no named group; \
+             write one as (?<{}>…)",
+            listed(unknown.clone()),
+            unknown[0]
+        )),
+        (false, _) => Some(format!(
+            "capture {} names no group of its match, whose groups are {}",
+            listed(unknown),
+            listed(groups)
+        )),
+        (true, false) => Some(format!(
+            "its match names the group {} that no capture types",
+            listed(untyped)
+        )),
+    }
 }
 
 /// An `asset NAME` declaration: one child per setting, each carrying
@@ -955,6 +959,28 @@ pub(crate) fn constraints(cx: &mut Cx<'_>) {
     for (site, label, object, unspliced) in objects {
         check_constraints(cx, site, &label, &object, unspliced);
     }
+    // The captures cover the match's named groups exactly, once every
+    // include has spliced its own.
+    let mut wrong = Vec::new();
+    for (_, decl) in cx.types.iter() {
+        let (TypeKind::Codec(codec), Some(site)) = (&decl.kind, decl.site) else {
+            continue;
+        };
+        if cx.expansions.iter().any(|p| p.owner == decl.name) {
+            continue;
+        }
+        let captures: Vec<&str> = codec.captures.iter().map(|c| c.name.as_str()).collect();
+        if let Some(reason) = uncovered(&codec.pattern, &captures) {
+            wrong.push((
+                site,
+                format!("codec {}", cx.names.resolve(decl.name)),
+                reason,
+            ));
+        }
+    }
+    for (site, label, reason) in wrong {
+        cx.malformed(site, &label, &reason);
+    }
 }
 
 /// Check an object's constraints against its fields: every named field
@@ -982,6 +1008,7 @@ fn check_constraints(
             }
         }
         let (kind, list) = match constraint.severity().0 {
+            Constraint::AllOrNone(list) => ("all-or-none", list),
             Constraint::AtMostOne(list) => ("at-most-one", list),
             Constraint::ExactlyOneField(list) => ("exactly-one-field", list),
             Constraint::AtLeastOneField(list) => ("at-least-one-field", list),
@@ -997,6 +1024,8 @@ fn check_constraints(
         };
         if list.is_empty() {
             cx.malformed(site, label, &format!("{kind} names no field"));
+        } else if kind == "all-or-none" && list.len() < 2 {
+            cx.malformed(site, label, "all-or-none names at least two fields");
         }
         for (at, sym) in list.iter().enumerate() {
             if list[..at].contains(sym) && !list[at + 1..].contains(sym) {

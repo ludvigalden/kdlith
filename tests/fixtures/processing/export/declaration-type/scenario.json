@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "A type selection exports the declarations of the type as well as its records",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "--format",
+    "ndjson",
+    "--emit",
+    "Item",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

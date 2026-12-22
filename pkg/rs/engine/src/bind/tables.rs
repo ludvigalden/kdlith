@@ -69,6 +69,10 @@ pub(crate) struct FieldInfo {
     /// The sensitivity the field's declaration tags it with, enforced
     /// by the output policy.
     pub(crate) sensitivity: Option<Sensitivity>,
+    /// The sensitivities the types the node's cases select give the
+    /// field of that name: a diagnostic quotes no value one of them
+    /// withholds, as it may precede the choice.
+    pub(crate) cased: Vec<Sensitivity>,
     /// The declaration-group expansions splicing into this field's
     /// collection, as (target, member) pairs.
     pub(crate) expand: Vec<(Sym, Sym)>,
@@ -200,6 +204,8 @@ pub(crate) struct Tables {
     /// Each reference type some string type's texts hold, with the slot
     /// its own `qualify-from` names.
     pub(crate) text_references: Vec<(Sym, Option<SlotId>)>,
+    /// Whether some object a value may hold has a sensitive field.
+    pub(crate) sensitive: bool,
 }
 
 /// The reference types the texts of `def`'s string types hold.
@@ -260,6 +266,7 @@ pub(crate) fn build(def: &Definition) -> Tables {
     slots.sort_by_key(|(id, ..)| *id);
     let mut tables = Tables {
         text_references: text_references(def),
+        sensitive: crate::withhold::declares_sensitive(def),
         namespace: def
             .names
             .get(NAMESPACE_SLOT)
@@ -459,6 +466,7 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
                 },
                 context: None,
                 sensitivity: field.sensitivity,
+                cased: Vec::new(),
                 expand: Vec::new(),
                 reference: reference_type(def, &field.ty),
                 qualify: None,
@@ -478,6 +486,7 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
                 computed: None,
                 context: None,
                 sensitivity: None,
+                cased: Vec::new(),
                 expand: Vec::new(),
                 reference: binding.ty.as_ref().and_then(|ty| reference_type(def, ty)),
                 qualify: None,
@@ -520,6 +529,7 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
                     },
                     context: None,
                     sensitivity: field.sensitivity,
+                    cased: Vec::new(),
                     expand: Vec::new(),
                     reference: reference_type(def, &field.ty),
                     qualify: None,
@@ -535,6 +545,7 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
                     computed: None,
                     context: None,
                     sensitivity: None,
+                    cased: Vec::new(),
                     expand: Vec::new(),
                     reference: binding.ty.as_ref().and_then(|ty| reference_type(def, ty)),
                     qualify: None,
@@ -550,6 +561,12 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
         .iter()
         .flat_map(|case| case.fields.iter())
         .collect();
+    for info in &mut fields {
+        let selected = decl.cases.iter().map(|case| &case.ty);
+        let selected = selected.chain(&decl.otherwise);
+        let held = |ty| crate::withhold::field_sensitivity(def, ty, info.name);
+        info.cased = selected.filter_map(held).collect();
+    }
     for binding in decl.fields.iter().chain(case_bindings.drain(..)) {
         let Some(at) = fields.iter().position(|f| f.name == binding.name) else {
             continue;

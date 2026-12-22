@@ -1,0 +1,81 @@
+top kind=a {
+    group kind=a pw=HIDDEN-39 {
+        group kind=c pw=HIDDEN-38 {
+            group kind=b pw=HIDDEN-37 {
+                group kind=a pw=HIDDEN-36 {
+                    group kind=c pw=HIDDEN-35 {
+                        group kind=b pw=HIDDEN-34 {
+                            group kind=a pw=HIDDEN-33 {
+                                group kind=c pw=HIDDEN-32 {
+                                    group kind=b pw=HIDDEN-31 {
+                                        group kind=a pw=HIDDEN-30 {
+                                            group kind=c pw=HIDDEN-29 {
+                                                group kind=b pw=HIDDEN-28 {
+                                                    group kind=a pw=HIDDEN-27 {
+                                                        group kind=c pw=HIDDEN-26 {
+                                                            group kind=b pw=HIDDEN-25 {
+                                                                group kind=a pw=HIDDEN-24 {
+                                                                    group kind=c pw=HIDDEN-23 {
+                                                                        group kind=b pw=HIDDEN-22 {
+                                                                            group kind=a pw=HIDDEN-21 {
+                                                                                group kind=c pw=HIDDEN-20 {
+                                                                                    group kind=b pw=HIDDEN-19 {
+                                                                                        group kind=a pw=HIDDEN-18 {
+                                                                                            group kind=c pw=HIDDEN-17 {
+                                                                                                group kind=b pw=HIDDEN-16 {
+                                                                                                    group kind=a pw=HIDDEN-15 {
+                                                                                                        group kind=c pw=HIDDEN-14 {
+                                                                                                            group kind=b pw=HIDDEN-13 {
+                                                                                                                group kind=a pw=HIDDEN-12 {
+                                                                                                                    group kind=c pw=HIDDEN-11 {
+                                                                                                                        group kind=b pw=HIDDEN-10 {
+                                                                                                                            group kind=a pw=HIDDEN-9 {
+                                                                                                                                group kind=c pw=HIDDEN-8 {
+                                                                                                                                    group kind=b pw=HIDDEN-7 {
+                                                                                                                                        group kind=a pw=HIDDEN-6 {
+                                                                                                                                            group kind=c pw=HIDDEN-5 {
+                                                                                                                                                group kind=b pw=HIDDEN-4 {
+                                                                                                                                                    group kind=a pw=HIDDEN-3 {
+                                                                                                                                                        group kind=c pw=HIDDEN-2 {
+                                                                                                                                                            group kind=b pw=HIDDEN-1 {
+                                                                                                                                                                group kind=a pw=HIDDEN-0
+                                                                                                                                                            }
+                                                                                                                                                        }
+                                                                                                                                                    }
+                                                                                                                                                }
+                                                                                                                                            }
+                                                                                                                                        }
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

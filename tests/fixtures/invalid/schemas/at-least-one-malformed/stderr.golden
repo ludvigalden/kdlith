@@ -1,4 +1,4 @@
-error[KDLITH-DLC005]: malformed node table: at-least-one names at least two children
+error[KDLITH-DLC005]: malformed node table: at-least-one names at least one child
   --> input.kdl:10:5
   help: Spell the construct as the meta-schema declares it
 error[KDLITH-DLC005]: malformed node table: at-least-one names a child twice

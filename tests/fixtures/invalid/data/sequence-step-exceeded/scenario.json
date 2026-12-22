@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "One node more than its sequence step takes, with no later step for it, is one too many and not out of order",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

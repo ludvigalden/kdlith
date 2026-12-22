@@ -812,6 +812,15 @@ fn object_fields(cx: &mut Cx<'_>, site: Site, label: &str, ty: Sym) -> Option<Ve
     if let Some(TypeKind::Object(object)) = decl.map(|decl| &decl.kind) {
         return Some(object.fields.iter().map(|f| f.name).collect());
     }
+    if decl.is_some() {
+        let reason = format!(
+            "its type {} is no object type, and a node binds as an object: declare one with a \
+             field for each value the node holds",
+            cx.names.resolve(ty)
+        );
+        cx.malformed(site, &format!("node {label}"), &reason);
+        return None;
+    }
     let spelled = format!("{} of node {label}", cx.names.resolve(ty));
     unresolved(cx, site, "object type", &spelled);
     None

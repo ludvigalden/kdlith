@@ -367,7 +367,11 @@ impl FormatRule {
     pub fn violation(&self, text: &str) -> Option<String> {
         match self.parameterized(text) {
             Some(checked) => checked.err(),
-            None => self.format.violation(text),
+            None if self.format.matches(text, self.width) => None,
+            None => self
+                .format
+                .violation(text)
+                .or_else(|| self.format.shape(self.width)),
         }
     }
 
@@ -515,9 +519,31 @@ impl StringFormat {
         }
     }
 
+    /// The shape a lexical format asks for.
+    fn shape(self, width: Option<u64>) -> Option<String> {
+        let shape = match self {
+            StringFormat::KebabCase => "kebab-case is lowercase words joined by -, as in two-words",
+            StringFormat::LowerSnake => {
+                "lower-snake is lowercase words joined by _, as in two_words"
+            }
+            StringFormat::UpperSnake => {
+                "upper-snake is uppercase words joined by _, as in TWO_WORDS"
+            }
+            StringFormat::CamelCase => {
+                "camel-case is letters and digits starting in lowercase, as in twoWords"
+            }
+            StringFormat::Uuid => "a uuid is 32 hexadecimal digits grouped 8-4-4-4-12",
+            StringFormat::ZeroPadded => {
+                return width.map(|width| format!("zero-padded here is exactly {width} digits"));
+            }
+            _ => return None,
+        };
+        Some(shape.to_owned())
+    }
+
     /// The rule a value breaks, for the semantic formats, which name
     /// theirs; `None` for a value that follows the format and for the
-    /// lexical formats, which are a shape and say no more.
+    /// lexical formats, whose rule is their shape.
     pub fn violation(self, text: &str) -> Option<String> {
         self.semantic_check(text)?.err()
     }

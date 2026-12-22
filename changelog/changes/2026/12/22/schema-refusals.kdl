@@ -1,0 +1,18 @@
+change schema-refusals {
+    summary "vet schema refuses rules that can never hold and says what it wants"
+    category changed
+    impact public
+    touches "context.internal" "input:fixtures" "input:meta-schema" "pkg/rs/cli" \
+            "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/parse"
+    commit "55d9897286f7b65878a082278b787d8908248917"
+    detail """
+        Refused now: a codec whose captures are not the named groups of its match, an \
+        all-or-none of one name, an at-least-one of none, a node type that is no \
+        object, and a scalar, list or union field fed by a child whose object it \
+        cannot hold, KDLITH-SCH020, which bound a wrong value before. Messages name \
+        the nearest declared reference, where a misplaced node belongs, what a case \
+        takes and how a missing field is written. export --warnings-as-errors writes \
+        nothing when a warning fails the run, and export --emit TYPE includes \
+        declarations.
+        """
+}

@@ -17,10 +17,9 @@ location may reach anything under the root and nothing outside it; a
 leading `/` names the source's root, never the host filesystem's.
 
 A host adds named sources: `--source NAME=DIR` on every schema- and
-data-reading verb, or `--alias NAME=DIR` on the data verbs — the
-alias form, shown as `$NAME/<path>` in output and confined there
-(`KDLITH-IMP007`); a malformed or colliding alias is rejected
-(`KDLITH-IMP008`) before any document is read. An embedded host
+data-reading verb, shown as `$NAME/<path>` in output and confined there; a
+malformed or repeated name, or a directory that does not resolve, is
+rejected (`KDLITH-LOC005`) before any document is read. An embedded host
 registers in-memory trees through the Rust API instead
 (`SourceTree::embedded`). Each name maps to exactly one tree: there
 is no search path and no per-file fallthrough.

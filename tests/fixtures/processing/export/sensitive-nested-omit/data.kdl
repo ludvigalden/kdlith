@@ -1,0 +1,11 @@
+account main pair="ann:hidden-a" {
+    login bo hidden-b
+    login cy hidden-c
+    host web user=di token=hidden-d
+    pin hidden-e
+    knob kind=hidden value=hidden-g
+    dial kind=open value=shown
+    dial kind=hidden value=hidden-h
+}
+setting kind=open value=shown
+setting kind=hidden value=hidden-f

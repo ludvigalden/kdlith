@@ -1,0 +1,15 @@
+error[KDLITH-BND003]: rec.pair expects Pair, found a withheld sensitive value
+  --> data.kdl:1:9
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: rec.either expects Either, found a withheld sensitive value
+  --> data.kdl:1:29
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: knob.value expects Word, found a withheld sensitive value
+  --> data.kdl:3:22
+  help: Supply a value of the declared type
+error[KDLITH-BND012]: knob violates bound n max 100 of HiddenSetting: n holds a withheld sensitive value, outside the bound
+  --> data.kdl:4:5
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND003]: rec.pair expects Pair, found a withheld sensitive value
+  --> data.kdl:6:11
+  help: Supply a value of the declared type

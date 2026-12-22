@@ -46,6 +46,7 @@ mod types;
 mod uses;
 mod value_resolver;
 pub mod wire;
+mod withhold;
 
 pub use bind::{BindFrame, Binder, BindingSession, EntryValue, NodeStart, ParseEvents};
 pub use bindings::{

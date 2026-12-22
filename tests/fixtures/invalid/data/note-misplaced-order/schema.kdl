@@ -1,0 +1,13 @@
+schema demo version="1" {
+    document {
+        first {
+            exactly-one head
+        }
+        following book chapter
+    }
+    node head role=container root=#true
+    node book role=container root=#true {
+        children chapter
+    }
+    node chapter role=container root=#true parent=book
+}

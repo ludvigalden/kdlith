@@ -1,0 +1,4 @@
+health type=tcp path="/" box-name=a
+health type=tcp box-name=a
+health type="on call"
+door code=guess

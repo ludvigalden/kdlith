@@ -79,7 +79,7 @@ impl<'a> Renderer<'a> {
             policy.root_limits(self.options.limits)
         });
         let scope = Scope { limits };
-        self.block(block, 0, scope, None);
+        self.block(block, 0, (scope, false), None);
     }
 
     fn unit(&self) -> usize {
@@ -107,7 +107,15 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn block(&mut self, block: &Block<'_>, depth: usize, scope: Scope, parent: Option<&str>) {
+    /// Write a block's items. `full` says the line above ends in a line
+    /// comment already, which no further comment can join.
+    fn block(
+        &mut self,
+        block: &Block<'_>,
+        depth: usize,
+        (scope, full): (Scope, bool),
+        parent: Option<&str>,
+    ) {
         let indent = depth * self.unit();
         let mut first = true;
         let mut previous_inline_comment = false;
@@ -115,7 +123,9 @@ impl<'a> Renderer<'a> {
             let inline_comment = matches!(&item.kind,
                 ItemKind::Comment(comment) if !comment.is_line() && !comment.text.contains('\n'));
             match &item.kind {
-                ItemKind::Comment(comment) if item.same_line && self.reopen_line() => {
+                ItemKind::Comment(comment)
+                    if item.same_line && !(first && full) && self.reopen_line() =>
+                {
                     self.out.push(' ');
                     self.comment(comment);
                     self.out.push('\n');
@@ -327,22 +337,30 @@ impl<'a> Renderer<'a> {
                         self.out.push_str("/-");
                     }
                     self.out.push('{');
-                    if first_block {
-                        for comment in &moved {
-                            self.out.push(' ');
-                            self.comment(comment);
-                        }
-                    }
-                    let empty =
-                        children.block.items.is_empty() && (!first_block || moved.is_empty());
+                    let moved: &[&Comment<'_>] = if first_block { &moved } else { &[] };
                     first_block = false;
-                    if empty {
+                    if children.block.items.is_empty() && moved.is_empty() {
                         self.out.push('}');
                         continue;
                     }
-                    self.out.push('\n');
+                    // The `{` line holds one line comment; each further
+                    // one, the block's own included, gets its own line.
+                    for (at, comment) in moved.iter().enumerate() {
+                        if at == 0 {
+                            self.out.push(' ');
+                        } else {
+                            let inner = indent + self.unit();
+                            pad(&mut self.out, inner);
+                        }
+                        self.comment(comment);
+                        self.out.push('\n');
+                    }
+                    if moved.is_empty() {
+                        self.out.push('\n');
+                    }
                     let parent = node.name.as_str();
-                    self.block(&children.block, depth + 1, scope, parent);
+                    let full = !moved.is_empty();
+                    self.block(&children.block, depth + 1, (scope, full), parent);
                     pad(&mut self.out, indent);
                     self.out.push('}');
                 }

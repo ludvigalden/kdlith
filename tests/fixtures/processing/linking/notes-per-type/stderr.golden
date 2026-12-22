@@ -1,0 +1,6 @@
+warning[KDLITH-BND002]: paragraph under brief occurs 0 times; expected at least 1
+  --> data.kdl:7:1
+  help: Adjust the occurrences to the declared cardinality
+warning[KDLITH-REF007]: no reference resolves to notes unused
+  --> data.kdl:4:5
+  help: Reference the declaration, or remove it

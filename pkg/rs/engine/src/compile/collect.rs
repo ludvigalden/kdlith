@@ -11,9 +11,9 @@ use kdlith_runtime::Repeated;
 use crate::bindings::{
     BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildRule, Collision, Condition,
     ContextPolicy, DependentBinding, DescendantRule, DomainScope, DuplicateKeys, Effect,
-    EffectGroup, EffectTarget, FieldBinding, GroupSourceKind, IdentityDecl, NodeAnnotation,
-    NodeDecl, PathValueBinding, PendingGroupSource, Placement, Role, SequenceDecl, SequenceStep,
-    SetFrom, Source, WhenBranch,
+    EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl,
+    NodeAnnotation, NodeDecl, PathValueBinding, PendingGroupSource, Placement, Role, SequenceDecl,
+    SequenceStep, SetFrom, Source, WhenBranch,
 };
 use crate::compile::Cx;
 use crate::compile::conditions;
@@ -593,8 +593,14 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
     let mut groups = Vec::new();
     for group in &input.groups {
         let kind = group.kind.name();
-        if group.nodes.len() < 2 {
-            let reason = format!("{kind} names at least two children");
+        // One name is a child that must be there: `at-least-one` says so
+        // as a warning, which a child rule's bounds cannot.
+        let (least, spelled) = match group.kind {
+            GroupKind::AtLeastOne => (1, "at least one child"),
+            _ => (2, "at least two children"),
+        };
+        if group.nodes.len() < least {
+            let reason = format!("{kind} names {spelled}");
             cx.malformed(site, &label, &reason);
             continue;
         }
@@ -1059,7 +1065,10 @@ fn field_binding(
             Some(TypeExpr::Named(cx.names.intern(crate::types::RAW_KDL)))
         }
         None => {
-            let reason = format!("field {name} needs a type because the node has no type=");
+            let reason = format!(
+                "field {name} needs a type because the node has no type=: write it after the \
+                 name, as in `field {name} String`"
+            );
             cx.diags.error(INVALID_BINDING, site, &[owner, &reason]);
             return None;
         }
@@ -2233,6 +2242,7 @@ fn secret_part(cx: &Cx<'_>, node: &NodeDecl) -> Option<Sym> {
 /// reference type that reads a spelling.
 pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     let mut held: BTreeMap<Sym, (&IdentityDecl, Sym)> = BTreeMap::new();
+    let mut demands: Vec<(Sym, Vec<Sym>, Option<Severity>, Sym)> = Vec::new();
     for (_, node) in bindings.iter() {
         let Some(identity) = &node.identity else {
             continue;
@@ -2262,11 +2272,22 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             continue;
         }
         let (first, holder) = *held.entry(identity.domain).or_insert((identity, node.name));
-        if (first.scope, first.referenced) != (identity.scope, identity.referenced) {
-            let rule = if first.scope == identity.scope {
-                "referenced rule"
-            } else {
-                "scope"
+        // What a declaration must be is read off its type, so the nodes of
+        // one type say it alike.
+        let types = node.bound_types();
+        let clash = demands.iter().find(|(domain, bound, referenced, _)| {
+            *domain == identity.domain
+                && *referenced != identity.referenced
+                && (types.is_empty()
+                    || bound.is_empty()
+                    || types.iter().any(|ty| bound.contains(ty)))
+        });
+        let clash = clash.map(|(.., holder)| *holder);
+        demands.push((identity.domain, types, identity.referenced, node.name));
+        if first.scope != identity.scope || clash.is_some() {
+            let (rule, holder) = match clash {
+                Some(holder) if first.scope == identity.scope => ("referenced rule", holder),
+                _ => ("scope", holder),
             };
             let holder = cx.names.resolve(holder).to_owned();
             cx.malformed(
