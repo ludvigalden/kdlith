@@ -1,0 +1,26 @@
+change no-document-fits {
+    summary "Refuse schemas no document fits; one mistake gives one error"
+    category breaking
+    impact breaking
+    touches "context" "input:fixtures" "pkg/rs/cli" "pkg/rs/diagnostic" \
+            "pkg/rs/engine" "pkg/rs/parse" "pkg/rs/runtime"
+    commit "f1aa3f6085b05de453de9d98972101d4f922a5bc"
+    commit "4887a1dd5f04cd7ffd3064117d5a4d30386fd927"
+    detail """
+        vet schema refuses a required field that nothing binds, a parent no node is \
+        named, a reference looked up in a domain its target never registers in, a \
+        union prefix its type cannot read, and a case or when value a used schema's \
+        enum lacks; when may now name a field of a used schema's type. A reference to \
+        a declaration that was refused gives no second error. A missing or extra brace \
+        is noted where the indentation stops matching, and what is misread after it \
+        gives no errors. An unknown name used in many places is one error, and a \
+        misspelled type, field or parent gets a suggestion. A secret written without \
+        quotes that holds a brace or a semicolon is not shown as a node's name. A \
+        pattern that does not compile is told in one line with the place in it, and a \
+        node no case matches what a case takes.
+        """
+    migration """
+        Bind the field, make it optional or give it a fallback; correct or remove the \
+        parent, the lookup domain, the prefix or the value that vet schema names.
+        """
+}
