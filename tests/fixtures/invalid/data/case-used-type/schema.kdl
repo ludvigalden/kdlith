@@ -1,0 +1,74 @@
+schema s version="1" {
+    use "$x/u.kdl" as=probe version="1"
+    types {
+        object Base {
+            field kind String
+            field url "optional<String>"
+            field pin "optional<String>"
+            field n "optional<U64>"
+            field extra "optional<U64>"
+        }
+        object Holder {
+            field items "list<Any>"
+        }
+        union Any {
+            variant page "probe.Page"
+            variant own Own
+            variant base Base
+        }
+        object Own {
+            field kind String
+            field url String
+            field lang "optional<String>" {
+                fallback en
+            }
+            field pin "optional<String>" sensitivity=secret
+            field n "optional<U64>"
+            constraints {
+                bound n max=5
+            }
+        }
+        object Put {
+            field path String
+            field kind "optional<String>"
+        }
+    }
+    node item role=record type=Base {
+        field kind property=kind
+        field url property=url
+        field pin property=pin
+        field n property=n
+        field extra property=extra
+        cases {
+            case property=kind equals=page type="probe.Page"
+            case property=kind equals=own type=Own
+        }
+    }
+    node holder role=record type=Holder {
+        field items {
+            from {
+                children part
+            }
+        }
+        children part
+    }
+    node part type=Base parent=holder {
+        field kind property=kind
+        field url property=url
+        field pin property=pin
+        cases {
+            case property=kind equals=page type="probe.Page"
+            case property=kind equals=own type=Own
+        }
+    }
+    node put role=record type=Put {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases {
+            case property=kind equals=small type="probe.Small"
+            case property=kind equals=own type=Own
+            otherwise type=Base
+        }
+    }
+}

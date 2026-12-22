@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A pending payload is withheld where the reference may name a declaration of an also-target whose member is secret, though the target's own member is not",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

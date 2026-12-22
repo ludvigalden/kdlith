@@ -1,0 +1,19 @@
+error[KDLITH-BND003]: r.a expects PairText, found string "p99"
+  --> data.kdl:2:3
+  note: what the codec reads breaks bound port max 5 of Pair (data.kdl:2:3)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: r.b expects PairText, found string "p6"
+  --> data.kdl:3:6
+  note: what the codec reads breaks bound port max 5 of Pair (data.kdl:3:6)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: r.a expects PairText, found string "@h"
+  --> data.kdl:4:3
+  note: what the codec reads breaks requires host port of Pair (data.kdl:4:3)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: r.pin expects PairText, found a withheld sensitive value
+  --> data.kdl:7:3
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: r.a expects PairText, found string "zz"
+  --> data.kdl:8:3
+  note: the codec's match is (p(?<port>[0-9]+))?(l(?<low>[0-9]+))?(@(?<host>[a-z]+))?, which must match the whole value (data.kdl:8:3)
+  help: Supply a value of the declared type

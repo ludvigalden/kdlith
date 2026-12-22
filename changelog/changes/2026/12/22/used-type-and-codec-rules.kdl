@@ -1,0 +1,5 @@
+change used-type-and-codec-rules {
+    summary "A used type and what a codec reads are held to their own rules"
+    touches "context" "input:fixtures" "pkg/rs/engine" "pkg/rs/model"
+    commit "a6ef49d9bf20f164fb8cb9e5eecf7b1988f4280b"
+}

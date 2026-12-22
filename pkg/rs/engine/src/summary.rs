@@ -343,7 +343,7 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
     }
 }
 
-fn constraint(n: &Names, held: &Constraint) -> String {
+pub(crate) fn constraint(n: &Names, held: &Constraint) -> String {
     match held {
         Constraint::AllOrNone(fields) => format!("all-or-none{}", list(n, fields)),
         Constraint::Requires { field, required } => {

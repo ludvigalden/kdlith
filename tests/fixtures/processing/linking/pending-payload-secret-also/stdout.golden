@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"declaration","data":{"node":{"source":0,"index":0},"identity":{"domain":"things","name":["s"]},"type_name":"File","fields":[{"name":"id","value":{"kind":"string","value":"s"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Put","fields":[{"name":"target","value":{"kind":"reference","value":{"domain":"things","name":["s"],"qualifiers":[],"written":"s","site":{"source":0,"span":{"start":{"offset":11,"line":2,"column":5},"end":{"offset":13,"line":2,"column":7}}}}},"origin":1}],"origin":1,"validation":"provisional"}}
+{"item":"pending-binding","data":{"node":{"source":0,"index":1},"field":"target","against":{"domain":"things","name":["s"],"qualifiers":[],"written":"s","site":{"source":0,"span":{"start":{"offset":11,"line":2,"column":5},"end":{"offset":13,"line":2,"column":7}}}},"raw":{"kind":"string","value":"[redacted]"},"origin":1}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:0a4cbdb9d6ccbd9654dec83c9596948f30b63dee869df15debacadeebafa592a","overridden":false}]}}

@@ -1,0 +1,5 @@
+setting s kind=number shape=Pair
+put-pin s 7777
+put-plain s 1
+put-kind s 3
+put-shape s "ann:hush"

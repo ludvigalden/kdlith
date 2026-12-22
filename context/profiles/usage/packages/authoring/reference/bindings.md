@@ -282,7 +282,11 @@ plus a `codec` such as `argument-tail`, `fixture-value`, `from-kind`,
 or `from-type-name`). When the target declaration is not yet compiled
 the binder emits a pending typed-binding item carrying the payload
 raw; linking validates it against the resolved declaration's member
-type (`KDLITH-REF005`).
+type (`KDLITH-REF005`). The item and that message show a
+withheld payload in its place where the member, or the type it has, is
+secret, for any type the reference may name. Under `from-type-name`,
+where the declaration names the type, that is every payload of a schema
+with a secret field.
 
 A `from-kind` binding whose kind selects a choice set may name the
 field holding it — `against target=FIELD member=FIELD choices=FIELD`

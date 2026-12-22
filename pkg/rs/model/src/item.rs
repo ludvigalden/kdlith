@@ -365,6 +365,21 @@ pub struct PendingBinding {
     /// serialized form.
     #[serde(skip)]
     pub codec: String,
+    /// The payload as written, where `raw` holds what the output policy
+    /// left of it; not part of the item's serialized form.
+    #[serde(skip)]
+    withheld: Option<Box<Withheld>>,
+}
+
+/// A payload the output policy withholds, which a debug rendering does
+/// not print.
+#[derive(Clone)]
+struct Withheld(Value);
+
+impl std::fmt::Debug for Withheld {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[withheld]")
+    }
 }
 
 /// An unresolved reference to a reusable declaration group, emitted at
@@ -659,7 +674,35 @@ impl PendingBinding {
             member: String::new(),
             choices: None,
             codec: String::new(),
+            withheld: None,
         }
+    }
+
+    /// The same binding showing `shown` for its payload, which stays
+    /// what [`Self::payload`] answers.
+    pub fn with_withheld(mut self, shown: Value) -> Self {
+        let written = std::mem::replace(&mut self.raw, shown);
+        self.withheld.get_or_insert(Box::new(Withheld(written)));
+        self
+    }
+
+    /// The payload as written, for the link stage to validate. A
+    /// withheld one is for no output and no message.
+    pub fn payload(&self) -> &Value {
+        self.withheld.as_ref().map_or(&self.raw, |held| &held.0)
+    }
+
+    /// The payload as written, to rewrite the sites within it.
+    pub fn payload_mut(&mut self) -> &mut Value {
+        match &mut self.withheld {
+            Some(held) => &mut held.0,
+            None => &mut self.raw,
+        }
+    }
+
+    /// Whether the output policy withholds the payload.
+    pub fn is_withheld(&self) -> bool {
+        self.withheld.is_some()
     }
 
     /// The binding this payload awaits: the node's name, the referenced

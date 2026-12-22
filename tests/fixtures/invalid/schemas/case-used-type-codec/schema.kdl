@@ -1,0 +1,11 @@
+schema s version="1" {
+ use "$x/u.kdl" as=probe version="1"
+ types { object Base { field kind String
+field x "optional<String>" }
+ }
+ node item role=record type=Base {
+  field kind property=kind
+  field x property=x
+  cases { case property=kind equals=page type="probe.Page" }
+ }
+}

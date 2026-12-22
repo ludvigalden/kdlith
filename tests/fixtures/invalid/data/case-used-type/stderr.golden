@@ -1,0 +1,29 @@
+error[KDLITH-BND004]: item is missing required probe.Page.url
+  --> data.kdl:1:1
+  help: Add the required field
+error[KDLITH-BND012]: item violates bound n max 5 of probe.Page: n holds 9, outside the bound
+  --> data.kdl:2:1
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND014]: item binds extra, which probe.Page does not declare
+  --> data.kdl:3:1
+  help: Remove the field, or spell the case the type belongs under
+error[KDLITH-BND003]: item.url expects Url, found string "nocolon"
+  --> data.kdl:4:1
+  note: the pattern is [a-z]+:.*, which must match the whole value (data.kdl:4:1)
+  help: Supply a value of the declared type
+error[KDLITH-BND004]: part is missing required probe.Page.url
+  --> data.kdl:6:5
+  help: Add the required field
+error[KDLITH-BND003]: the payload of put expects U64, found string "oops"
+  --> data.kdl:8:7
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: the payload of put expects String, found a withheld sensitive value
+  --> data.kdl:9:12
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: the payload of put expects Url, found string "nocolon"
+  --> data.kdl:10:12
+  note: the pattern is [a-z]+:.*, which must match the whole value (data.kdl:10:12)
+  help: Supply a value of the declared type
+error[KDLITH-BND015]: put declares value-from-path, but its path "nope" names no field nope of probe.Small
+  --> data.kdl:11:1
+  help: Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares

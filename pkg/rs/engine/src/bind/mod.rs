@@ -2,14 +2,13 @@
 //! parent and name against a compiled definition, binds its entries and
 //! children into typed fields, and emits bound items and diagnostics.
 
-mod bound;
+pub(crate) mod bound;
 mod frame;
 mod source;
 mod spelling;
 mod tables;
 
 use std::borrow::Cow;
-use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 
 use kdlith_diagnostic::registry::{lookup, render};
@@ -41,6 +40,7 @@ use crate::diag::{
     UNBOUND_ENTRY, UNKNOWN_MEMBER, UNKNOWN_NODE, UNRESOLVED_PATH_VALUE, VALUE_TYPE, near_miss_note,
     nearest_names, sibling_note,
 };
+use crate::link::CHOICES;
 use crate::names::{Names, Sym};
 use crate::overlap;
 use crate::plan::{EffectStep, EffectSteps};
@@ -95,7 +95,13 @@ impl CheckAs {
 
 /// What a diagnostic shows in place of a value the output policy
 /// withholds.
-const CONCEALED: &str = "a withheld sensitive value";
+pub(crate) const CONCEALED: &str = "a withheld sensitive value";
+
+/// What stands in an item for a payload `policy` withholds whole. An item
+/// has a payload, so one that is left out is null.
+fn withheld_whole(policy: OutputPolicy) -> Value {
+    policy.apply(Value::Null).unwrap_or(Value::Null)
+}
 
 /// The type of a value that is there: `ty` within what lets it be absent
 /// or null.
@@ -137,14 +143,13 @@ struct Closing<'a> {
 }
 
 /// The outcome of a node's case dispatch.
-enum CaseSelection {
+enum CaseSelection<'d> {
     /// The node declares no cases.
     None,
-    /// A case (or `otherwise`) selected; the type name, when the
-    /// selected type names one, and the property of the case rule that
-    /// matched (`None` for `otherwise`).
+    /// A case (or `otherwise`) selected: the type, and the property of
+    /// the case rule that matched (`None` for `otherwise`).
     Selected {
-        typed: Option<Sym>,
+        typed: Option<&'d TypeExpr>,
         property: Option<Sym>,
     },
     /// No case matched and there is no `otherwise`.
@@ -756,7 +761,20 @@ impl<'d, 's> Binder<'d, 's> {
         span: ByteSpan,
         conceal: bool,
     ) {
-        let def = self.def;
+        self.mismatched_in(cx, (self.def, ty), what, value, span, conceal);
+    }
+
+    /// [`Self::mismatched_as`], of a type of `def`, this schema or one it
+    /// uses.
+    fn mismatched_in(
+        &mut self,
+        cx: &mut Cx<'_>,
+        (def, ty): (&'d Definition, &TypeExpr),
+        what: What<'_>,
+        value: &Value,
+        span: ByteSpan,
+        conceal: bool,
+    ) {
         let what = match what {
             What::Field(owner, field) => Cow::Owned(self.field_label(owner, field)),
             What::KeyOf(node) => Cow::Owned(format!("the key of {node}")),
@@ -1053,7 +1071,7 @@ impl<'d, 's> Binder<'d, 's> {
     fn check_payload(
         &mut self,
         cx: &mut Cx<'_>,
-        ty: &TypeExpr,
+        (def, ty): (&'d Definition, &TypeExpr),
         what: &str,
         value: Value,
         span: ByteSpan,
@@ -1063,7 +1081,14 @@ impl<'d, 's> Binder<'d, 's> {
             conceal,
             ..CheckAs::PLAIN
         };
-        self.check_as(cx, Some(ty), What::Named(what), value, span, how)
+        match self.decoded_in(cx, (def, ty), &value, span, how) {
+            Some(Decoded::Same) => Some(value),
+            Some(Decoded::Changed(decoded)) => Some(decoded),
+            None => {
+                self.mismatched_in(cx, (def, ty), What::Named(what), &value, span, conceal);
+                None
+            }
+        }
     }
 
     /// Check a scalar against `ty`; a concealed value's mismatch never
@@ -1099,6 +1124,23 @@ impl<'d, 's> Binder<'d, 's> {
         span: ByteSpan,
         how: CheckAs,
     ) -> Option<Decoded> {
+        self.decoded_in(cx, (self.def, ty), value, span, how)
+    }
+
+    /// [`Self::decoded`], as a type of `def`, this schema or one it uses.
+    fn decoded_in(
+        &self,
+        cx: &Cx<'_>,
+        (def, ty): (&'d Definition, &TypeExpr),
+        value: &Value,
+        span: ByteSpan,
+        how: CheckAs,
+    ) -> Option<Decoded> {
+        let decoder = if std::ptr::eq(def, self.def) {
+            self.decoder
+        } else {
+            &def.runtime.get(def).decoder
+        };
         let (source, locator) = (self.source, &self.locator);
         let at = At {
             site: &|| Location::new(source, locator.locate(span)),
@@ -1107,8 +1149,7 @@ impl<'d, 's> Binder<'d, 's> {
             asked: None,
             open: None,
         };
-        self.decoder
-            .check(&self.def.types, &self.def.names, ty, value, at)
+        decoder.check(&def.types, &def.names, ty, value, at)
     }
 
     /// The policy a sensitive field's value passes on every output
@@ -1244,25 +1285,26 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &mut BindFrame,
         values: &[Option<Value>],
-        selected: Option<Sym>,
-        extras: &[(Sym, Value)],
+        selected: Option<&'d TypeExpr>,
+        extras: &[(&'d str, Value)],
     ) {
         let owner = frame.owner;
         let def = self.def;
         let tables: &'d Tables = self.tables;
-        let selected = selected.and_then(|selected| self.object_type(selected));
-        let typed = |name: Sym| {
-            let fields = &selected?.fields;
-            fields.iter().find(|field| field.name == name)
-        };
+        let selected = selected.and_then(|selected| Chosen::of(def, selected));
+        let typed = |name: &str| selected.as_ref()?.field(name);
+        let local = (selected.as_ref()).is_none_or(|selected| std::ptr::eq(selected.def, def));
         let conceals = self.concealing();
         let withheld = |field: &FieldDef| field.sensitivity.is_some_and(&conceals);
         for (at, info) in tables.decls[owner.index()].fields.iter().enumerate() {
             let Some(value) = values.get(at).and_then(Option::as_ref) else {
                 continue;
             };
-            let chosen = typed(info.name);
-            let Some(ty) = chosen.map(|field| &field.ty).or(info.ty.as_ref()) else {
+            let chosen = typed(self.name(info.name));
+            // A type of a used schema reads no text's references here, as
+            // for a field typed as one.
+            let read = chosen.filter(|_| local).map(|field| &field.ty);
+            let Some(ty) = read.or(info.ty.as_ref()) else {
                 continue;
             };
             if self.conceals(owner, at) || chosen.is_some_and(withheld) {
@@ -1296,8 +1338,8 @@ impl<'d, 's> Binder<'d, 's> {
                 }
             }
         }
-        for (name, value) in extras {
-            let Some(field) = typed(*name).filter(|field| !withheld(field)) else {
+        for (name, value) in extras.iter().filter(|_| local) {
+            let Some(field) = typed(name).filter(|field| !withheld(field)) else {
                 continue;
             };
             let mut found = Vec::new();
@@ -1309,8 +1351,8 @@ impl<'d, 's> Binder<'d, 's> {
             };
             self.decoder
                 .text_references(&within, &field.ty, value, true, &mut found);
-            let what = format!("{}.{}", self.name(frame.name), self.name(*name));
-            let field = (*name, What::Named(&what), CheckAs::PLAIN);
+            let what = format!("{}.{name}", self.name(frame.name));
+            let field = (field.name, What::Named(&what), CheckAs::PLAIN);
             self.keep_texts(cx, frame, field, found, None);
         }
     }
@@ -1319,14 +1361,14 @@ impl<'d, 's> Binder<'d, 's> {
     /// node binds as has a say in: what a withheld value holds is
     /// withheld with it, as its nodes' names and the references in their
     /// texts would tell of it.
-    fn keep_handed(&self, frame: &mut BindFrame, selected: Option<Sym>) {
-        let selected = selected.and_then(|selected| self.object_type(selected));
+    fn keep_handed(&self, frame: &mut BindFrame, selected: Option<&'d TypeExpr>) {
+        let selected = selected.and_then(|selected| Chosen::of(self.def, selected));
         let infos = &self.tables.decls[frame.owner.index()].fields;
         for (at, mut held) in std::mem::take(&mut frame.handed) {
-            let chosen = selected.and_then(|object| {
-                let mut fields = object.fields.iter();
-                fields.find(|field| Some(field.name) == infos.get(at).map(|info| info.name))
-            });
+            let chosen = selected
+                .as_ref()
+                .zip(infos.get(at))
+                .and_then(|(selected, info)| selected.field(self.name(info.name)));
             let withheld = chosen.and_then(|field| field.sensitivity);
             if self.conceals(frame.owner, at) || withheld.is_some_and(self.concealing()) {
                 continue;
@@ -1457,13 +1499,14 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &mut BindFrame,
         values: &[Option<Value>],
-        typed_as: Option<Sym>,
+        typed_as: Option<&'d TypeExpr>,
     ) -> bool {
         let tables: &'d Tables = self.tables;
         let info = &tables.decls[frame.owner.index()];
         let type_name = match typed_as {
-            Some(typed) => self.name(typed).to_owned(),
-            None => info.type_name.clone(),
+            Some(TypeExpr::Named(typed)) => self.name(*typed).to_owned(),
+            // A type of a used schema is no name of this one's.
+            _ => info.type_name.clone(),
         };
         let Some(identity) = self.compose_identity(cx, frame, values, &type_name) else {
             return false;
@@ -2232,8 +2275,9 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: &[Option<Value>],
-    ) -> CaseSelection {
-        let info = &self.tables.decls[frame.owner.index()];
+    ) -> CaseSelection<'d> {
+        let tables: &'d Tables = self.tables;
+        let info = &tables.decls[frame.owner.index()];
         if info.cases.is_empty() {
             return CaseSelection::None;
         }
@@ -2245,25 +2289,15 @@ impl<'d, 's> Binder<'d, 's> {
                 .and_then(|at| values.get(at))
                 .is_some_and(|value| value.as_ref() == Some(&case.equals));
             if held {
-                return match &case.ty {
-                    TypeExpr::Named(name) => CaseSelection::Selected {
-                        typed: Some(*name),
-                        property: Some(case.property),
-                    },
-                    _ => CaseSelection::Selected {
-                        typed: None,
-                        property: Some(case.property),
-                    },
+                return CaseSelection::Selected {
+                    typed: Some(&case.ty),
+                    property: Some(case.property),
                 };
             }
         }
         match &info.otherwise {
-            Some(TypeExpr::Named(name)) => CaseSelection::Selected {
-                typed: Some(*name),
-                property: None,
-            },
-            Some(_) => CaseSelection::Selected {
-                typed: None,
+            Some(ty) => CaseSelection::Selected {
+                typed: Some(ty),
                 property: None,
             },
             None => {
@@ -2318,14 +2352,11 @@ impl<'d, 's> Binder<'d, 's> {
         labels.collect()
     }
 
-    /// The object type `name` declares, when it declares one.
-    fn object_type(&self, name: Sym) -> Option<&'d ObjectType> {
-        let def = self.def;
-        let id = def.types.lookup(name)?;
-        match &def.types.get(id)?.kind {
-            TypeKind::Object(object) => Some(object),
-            _ => None,
-        }
+    /// The object type a case selected, unless it is the node's own.
+    fn chosen(&self, owner: NodeDeclId, typed_as: Option<&'d TypeExpr>) -> Option<Chosen<'d>> {
+        let own = self.def.bindings.get(owner).and_then(|decl| decl.ty);
+        let ty = typed_as.filter(|ty| own.map(TypeExpr::Named).as_ref() != Some(*ty))?;
+        Chosen::of(self.def, ty)
     }
 
     /// A case-selected type's literal fallbacks supply absent values as
@@ -2336,18 +2367,15 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &Cx<'_>,
         frame: &mut BindFrame,
         values: &mut [Option<Value>],
-        typed_as: Option<Sym>,
-    ) -> Vec<(Sym, Value)> {
-        let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
-        let Some(selected) = typed_as.filter(|selected| Some(*selected) != own) else {
-            return Vec::new();
-        };
-        let Some(object) = self.object_type(selected) else {
+        typed_as: Option<&'d TypeExpr>,
+    ) -> Vec<(&'d str, Value)> {
+        let Some(chosen) = self.chosen(frame.owner, typed_as) else {
             return Vec::new();
         };
         let site = self.location(frame.span);
         let mut extras = Vec::new();
-        for field in &object.fields {
+        for field in &chosen.object.fields {
+            let name = chosen.name(field.name);
             let Some(fallback) = field.fallback.as_ref().and_then(|d| d.literal().cloned()) else {
                 continue;
             };
@@ -2360,15 +2388,15 @@ impl<'d, 's> Binder<'d, 's> {
                 asked: None,
                 open: None,
             };
-            let (types, names) = (&self.def.types, &self.def.names);
-            let fallback = match self.decoder.check(types, names, &field.ty, &fallback, fed) {
+            let (types, names) = (&chosen.def.types, &chosen.def.names);
+            let fallback = match (chosen.decoder()).check(types, names, &field.ty, &fallback, fed) {
                 Some(Decoded::Changed(decoded)) => decoded,
                 _ => fallback,
             };
             let at = self.tables.decls[frame.owner.index()]
                 .fields
                 .iter()
-                .position(|info| info.name == field.name);
+                .position(|info| self.name(info.name) == name);
             match at {
                 Some(at) if values[at].is_none() => {
                     values[at] = Some(fallback);
@@ -2377,7 +2405,7 @@ impl<'d, 's> Binder<'d, 's> {
                     }
                 }
                 Some(_) => {}
-                None => extras.push((field.name, fallback)),
+                None => extras.push((name, fallback)),
             }
         }
         extras
@@ -2410,21 +2438,18 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        typed_as: Option<Sym>,
+        typed_as: Option<&'d TypeExpr>,
     ) {
-        let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
-        let Some(selected) = typed_as.filter(|selected| Some(*selected) != own) else {
+        let Some(chosen) = self.chosen(frame.owner, typed_as) else {
             return;
         };
-        let Some(object) = self.object_type(selected) else {
-            return;
-        };
-        for field in object.fields.iter().filter(|f| !optional(&f.ty)) {
-            if self.held(frame, values, field.name) {
+        for field in chosen.object.fields.iter().filter(|f| !optional(&f.ty)) {
+            let name = chosen.name(field.name);
+            if self.held(frame, values, name) {
                 continue;
             }
             let node = self.name(frame.name);
-            let missing = format!("{}.{}", self.name(selected), self.name(field.name));
+            let missing = format!("{}.{name}", chosen.shown);
             self.diagnose(cx, MISSING_FIELD, frame.span, &[node, &missing]);
         }
     }
@@ -2438,14 +2463,10 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: &[Option<Value>],
-        typed_as: Option<Sym>,
+        typed_as: Option<&'d TypeExpr>,
         selected_on: Option<Sym>,
     ) {
-        let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
-        let Some(selected) = typed_as.filter(|selected| Some(*selected) != own) else {
-            return;
-        };
-        let Some(object) = self.object_type(selected) else {
+        let Some(chosen) = self.chosen(frame.owner, typed_as) else {
             return;
         };
         let off_type: Vec<Sym> = self.tables.decls[frame.owner.index()]
@@ -2454,10 +2475,10 @@ impl<'d, 's> Binder<'d, 's> {
             .zip(values)
             .filter(|(info, value)| value.is_some() && Some(info.name) != selected_on)
             .map(|(info, _)| info.name)
-            .filter(|name| object.fields.iter().all(|field| field.name != *name))
+            .filter(|name| chosen.field(self.name(*name)).is_none())
             .collect();
         let node = self.name(frame.name);
-        let type_name = self.name(selected);
+        let type_name = &chosen.shown;
         for field in off_type {
             let field = self.name(field);
             self.diagnose(cx, OFF_TYPE_FIELD, frame.span, &[node, field, type_name]);
@@ -2472,12 +2493,10 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: &[Option<Value>],
-        typed_as: Option<Sym>,
+        typed_as: Option<&'d TypeExpr>,
         selected_on: Option<Sym>,
     ) {
-        let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
-        let selected = typed_as.filter(|selected| Some(*selected) != own);
-        let Some(object) = selected.and_then(|selected| self.object_type(selected)) else {
+        let Some(chosen) = self.chosen(frame.owner, typed_as) else {
             return;
         };
         let tables: &'d Tables = self.tables;
@@ -2486,79 +2505,36 @@ impl<'d, 's> Binder<'d, 's> {
             let Some(value) = value.as_ref().filter(|_| Some(info.name) != selected_on) else {
                 continue;
             };
-            let declared = object.fields.iter().find(|field| field.name == info.name);
+            let declared = chosen.field(self.name(info.name));
             let differs = |field: &&FieldDef| {
-                *value == Value::Null || info.ty.as_ref().map(present) != Some(present(&field.ty))
+                *value == Value::Null
+                    || !std::ptr::eq(chosen.def, self.def)
+                    || info.ty.as_ref().map(present) != Some(present(&field.ty))
             };
             let Some(field) = declared.filter(differs) else {
                 continue;
             };
-            let Some((ty, value)) = self.standing_out(&field.ty, value) else {
+            let Some((ty, value)) = standing_out(chosen.def, &field.ty, value) else {
                 continue;
             };
             let conceal = self.unquotable(frame.owner, at);
             let what = What::Field(frame.owner, at);
-            self.mismatched_as(cx, ty, what, &value, frame.span, conceal);
+            self.mismatched_in(cx, (chosen.def, ty), what, &value, frame.span, conceal);
         }
-    }
-
-    /// The part of a bound value that is not of the type, with the type it
-    /// should have: an element of a list, a key or a value of a map, else
-    /// the value itself.
-    fn standing_out<'v>(
-        &self,
-        ty: &'d TypeExpr,
-        value: &'v Value,
-    ) -> Option<(&'d TypeExpr, Cow<'v, Value>)> {
-        let def = self.def;
-        if (self.decoder).stands(&def.types, &def.names, ty, value) {
-            return None;
-        }
-        let within = match (present(ty), value) {
-            (TypeExpr::List(inner), Value::List(items)) => {
-                items.iter().find_map(|item| self.standing_out(inner, item))
-            }
-            (TypeExpr::Map(key, inner) | TypeExpr::OrderedMap(key, inner), Value::Map(entries)) => {
-                self.entry_out(key, inner, entries)
-            }
-            (TypeExpr::Named(name), Value::Map(entries)) => {
-                let decl = (def.types.lookup(*name)).and_then(|id| def.types.get(id));
-                match decl.map(|decl| &decl.kind) {
-                    Some(TypeKind::Map(map)) => self.entry_out(&map.key, &map.value, entries),
-                    _ => None,
-                }
-            }
-            _ => None,
-        };
-        Some(within.unwrap_or((ty, Cow::Borrowed(value))))
-    }
-
-    /// The first key or value of a map that is not of its type.
-    fn entry_out<'v>(
-        &self,
-        key: &'d TypeExpr,
-        inner: &'d TypeExpr,
-        entries: &'v [Entry],
-    ) -> Option<(&'d TypeExpr, Cow<'v, Value>)> {
-        entries.iter().find_map(|entry| {
-            let held = entry.key_value();
-            let off = self.standing_out(key, &held);
-            let off = off.map(|(ty, value)| (ty, Cow::Owned(value.into_owned())));
-            off.or_else(|| self.standing_out(inner, &entry.value))
-        })
     }
 
     /// Whether the node holds a value for the field named `name`. `#null`
     /// and an empty collection are values; only a field holding none is
     /// absent.
-    fn held(&self, frame: &BindFrame, values: Held<'_>, name: Sym) -> bool {
+    fn held(&self, frame: &BindFrame, values: Held<'_>, name: &str) -> bool {
         self.valued(frame, values, name).is_some()
     }
 
     /// The value the node, or the type a case selects, holds for a field.
-    fn valued<'v>(&self, frame: &BindFrame, values: Held<'v>, name: Sym) -> Option<&'v Value> {
+    fn valued<'v>(&self, frame: &BindFrame, values: Held<'v>, name: &str) -> Option<&'v Value> {
         let fields = &self.tables.decls[frame.owner.index()].fields;
-        let at = fields.iter().position(|info| info.name == name);
+        let sym = self.def.names.get(name);
+        let at = fields.iter().position(|info| Some(info.name) == sym);
         let own = at.and_then(|at| values.own.get(at)?.as_ref());
         own.or_else(|| {
             let extra = values.extras.iter().find(|(held, _)| *held == name);
@@ -2575,18 +2551,13 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        typed_as: Option<Sym>,
+        typed_as: Option<&'d TypeExpr>,
     ) {
         let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
-        let mut types = own.into_iter().collect::<Vec<_>>();
-        if let Some(selected) = typed_as.filter(|selected| Some(*selected) != own) {
-            types.push(selected);
-        }
-        for ty in types {
-            let Some(object) = self.object_type(ty) else {
-                continue;
-            };
-            for constraint in &object.constraints {
+        let own = own.and_then(|own| Chosen::of(self.def, &TypeExpr::Named(own)));
+        let selected = self.chosen(frame.owner, typed_as);
+        for ty in own.iter().chain(&selected) {
+            for constraint in &ty.object.constraints {
                 let (constraint, severity) = constraint.severity();
                 let of = RuleOf { ty, severity };
                 if let Constraint::Bound { field, min, max } = constraint {
@@ -2612,18 +2583,18 @@ impl<'d, 's> Binder<'d, 's> {
                 let (spelled, unmet) = match constraint {
                     Constraint::Requires { field, required } => {
                         let spelled =
-                            format!("requires {} {}", self.name(*field), self.name(*required));
-                        let unmet = (self.held(frame, values, *field)
-                            && !self.held(frame, values, *required))
+                            format!("requires {} {}", ty.name(*field), ty.name(*required));
+                        let unmet = (self.held(frame, values, ty.name(*field))
+                            && !self.held(frame, values, ty.name(*required)))
                         .then(|| (*field, vec![*required]));
                         (spelled, unmet)
                     }
                     Constraint::AllOrNone(fields) => {
-                        let names: Vec<&str> = fields.iter().map(|f| self.name(*f)).collect();
+                        let names: Vec<&str> = fields.iter().map(|f| ty.name(*f)).collect();
                         let spelled = format!("all-or-none {}", names.join(" "));
                         let (held, absent): (Vec<Sym>, Vec<Sym>) = fields
                             .iter()
-                            .partition(|field| self.held(frame, values, **field));
+                            .partition(|field| self.held(frame, values, ty.name(**field)));
                         let unmet = held
                             .first()
                             .filter(|_| !absent.is_empty())
@@ -2636,10 +2607,10 @@ impl<'d, 's> Binder<'d, 's> {
                     continue;
                 };
                 let node = self.name(frame.name);
-                let constraint = format!("{spelled} of {}", self.name(ty));
-                let trigger = self.name(trigger);
+                let constraint = format!("{spelled} of {}", ty.shown);
+                let trigger = ty.name(trigger);
                 for missing in absent {
-                    let missing = self.name(missing);
+                    let missing = ty.name(missing);
                     let values = [node, constraint.as_str(), trigger, missing];
                     self.breach(cx, CONSTRAINT_VIOLATED, severity, frame.span, &values);
                 }
@@ -2655,11 +2626,11 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        RuleOf { ty, severity }: RuleOf,
+        RuleOf { ty, severity }: RuleOf<'_, 'd>,
         field: Sym,
         (min, max): (Option<u64>, Option<u64>),
     ) {
-        let held: Vec<&str> = match self.valued(frame, values, field) {
+        let held: Vec<&str> = match self.valued(frame, values, ty.name(field)) {
             Some(Value::Number(text)) => vec![text.as_str()],
             Some(Value::List(items)) => items
                 .iter()
@@ -2670,14 +2641,9 @@ impl<'d, 's> Binder<'d, 's> {
                 .collect(),
             _ => Vec::new(),
         };
-        let outside = |text: &str| {
-            let below = min.is_some_and(|min| bound::compare(text, min) == Some(Ordering::Less));
-            let above = max.is_some_and(|max| bound::compare(text, max) == Some(Ordering::Greater));
-            below || above
-        };
         let outside: Vec<String> = held
             .into_iter()
-            .filter(|text| outside(text))
+            .filter(|text| !bound::within(text, min, max))
             .map(str::to_owned)
             .collect();
         if outside.is_empty() {
@@ -2689,18 +2655,21 @@ impl<'d, 's> Binder<'d, 's> {
             (None, Some(max)) => format!("max {max}"),
             (None, None) => String::new(),
         };
-        let field_name = self.name(field);
-        let constraint = format!("bound {field_name} {range} of {}", self.name(ty));
+        let field_name = ty.name(field);
+        let constraint = format!("bound {field_name} {range} of {}", ty.shown);
         let node = self.name(frame.name);
         let fields = &self.tables.decls[frame.owner.index()].fields;
-        let conceal = match fields.iter().position(|info| info.name == field) {
+        let conceal = match fields
+            .iter()
+            .position(|info| self.name(info.name) == field_name)
+        {
             Some(at) => self.unquotable(frame.owner, at),
             // Only the selected type declares it: its fallback stands in
             // the schema, and is said unless the type calls it secret.
-            None => self.object_type(ty).is_some_and(|object| {
-                let mut declared = object.fields.iter().filter(|held| held.name == field);
-                self.hidden || declared.any(|held| held.sensitivity.is_some())
-            }),
+            None => {
+                let declared = ty.field(field_name);
+                self.hidden || declared.is_some_and(|held| held.sensitivity.is_some())
+            }
         };
         for text in outside {
             let found = if conceal { CONCEALED } else { text.as_str() };
@@ -2717,11 +2686,11 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        RuleOf { ty, severity }: RuleOf,
+        RuleOf { ty, severity }: RuleOf<'_, 'd>,
         field: Sym,
         (min, max): (Option<u64>, Option<u64>),
     ) {
-        let Some(Value::List(items)) = self.valued(frame, values, field) else {
+        let Some(Value::List(items)) = self.valued(frame, values, ty.name(field)) else {
             return;
         };
         let count = items.len() as u64;
@@ -2736,8 +2705,8 @@ impl<'d, 's> Binder<'d, 's> {
             (None, Some(max)) => format!("max {max}"),
             (None, None) => String::new(),
         };
-        let field_name = self.name(field);
-        let constraint = format!("length {field_name} {range} of {}", self.name(ty));
+        let field_name = ty.name(field);
+        let constraint = format!("length {field_name} {range} of {}", ty.shown);
         let node = self.name(frame.name);
         let found = format!("{count} elements");
         let values = [node, constraint.as_str(), field_name, found.as_str()];
@@ -2753,14 +2722,14 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        RuleOf { ty, severity }: RuleOf,
+        RuleOf { ty, severity }: RuleOf<'_, 'd>,
         fields: &[Sym],
         kind: &str,
     ) {
         let held: Vec<&str> = fields
             .iter()
-            .filter(|field| self.held(frame, values, **field))
-            .map(|field| self.name(*field))
+            .filter(|field| self.held(frame, values, ty.name(**field)))
+            .map(|field| ty.name(*field))
             .collect();
         let satisfied = match kind {
             "at-most-one" => held.len() <= 1,
@@ -2770,8 +2739,8 @@ impl<'d, 's> Binder<'d, 's> {
         if satisfied {
             return;
         }
-        let names: Vec<&str> = fields.iter().map(|f| self.name(*f)).collect();
-        let constraint = format!("{kind} {} of {}", names.join(" "), self.name(ty));
+        let names: Vec<&str> = fields.iter().map(|f| ty.name(*f)).collect();
+        let constraint = format!("{kind} {} of {}", names.join(" "), ty.shown);
         let found = if held.is_empty() {
             "none".to_owned()
         } else {
@@ -2812,7 +2781,7 @@ impl<'d, 's> Binder<'d, 's> {
             _ => None,
         };
         let Some(target) = target.or_else(|| self.def.names.get(&reference.domain)) else {
-            return Some(self.pending(cx, frame, &dep, reference));
+            return Some(self.pending(cx, frame, &dep, reference, &[]));
         };
         let Some(TypeKind::Object(object)) = self
             .def
@@ -2828,9 +2797,23 @@ impl<'d, 's> Binder<'d, 's> {
             .iter()
             .find(|field| field.name == dep.member)?;
         let expected = field.ty.clone();
-        let conceal = field.sensitivity.is_some_and(self.concealing());
+        // The reference may as well name a declaration of another target,
+        // whose member says for itself what is secret.
+        let also = infos.fields[at].reference.iter();
+        let also = also.flat_map(|decl| &decl.also_targets);
+        let named = also.filter_map(|name| {
+            let object = crate::withhold::object_of(self.def, &TypeExpr::Named(*name))?;
+            Some(object.1)
+        });
+        let targets: Vec<&ObjectType> = std::iter::once(object).chain(named).collect();
+        let conceals = self.concealing();
+        let conceal = targets.iter().any(|object| {
+            let mut fields = object.fields.iter();
+            let member = fields.find(|field| field.name == dep.member);
+            member.is_some_and(|field| field.sensitivity.is_some_and(&conceals))
+        });
         if dep.codec != BindingCodec::ArgumentTail {
-            return Some(self.pending(cx, frame, &dep, reference));
+            return Some(self.pending(cx, frame, &dep, reference, &targets));
         }
         let node = self.name(frame.name);
         let payload = std::mem::take(&mut frame.payload);
@@ -2838,14 +2821,14 @@ impl<'d, 's> Binder<'d, 's> {
         match &expected {
             TypeExpr::List(inner) => {
                 for (value, span) in payload {
-                    self.check_payload(cx, inner, &what, value, span, conceal);
+                    self.check_payload(cx, (self.def, inner), &what, value, span, conceal);
                 }
             }
             _ => match payload.len() {
                 0 => {}
                 1 => {
                     let (value, span) = payload.into_iter().next().expect("one payload value");
-                    self.check_payload(cx, &expected, &what, value, span, conceal);
+                    self.check_payload(cx, (self.def, &expected), &what, value, span, conceal);
                 }
                 count => {
                     let expected = summary::expr(&self.def.names, &expected);
@@ -2874,7 +2857,9 @@ impl<'d, 's> Binder<'d, 's> {
         frame: &mut BindFrame,
         dep: &DependentBinding,
         against: &Reference,
+        targets: &[&ObjectType],
     ) -> PendingBinding {
+        let policy = self.pending_policy(dep, targets);
         let mut payload: Vec<Value> = std::mem::take(&mut frame.payload)
             .into_iter()
             .map(|(value, _)| value)
@@ -2885,13 +2870,84 @@ impl<'d, 's> Binder<'d, 's> {
         };
         let node = cx.node();
         let field = self.name(dep.target);
-        PendingBinding::new(node, field, against.clone(), raw, OriginId(node.index))
+        let pending = PendingBinding::new(node, field, against.clone(), raw, OriginId(node.index))
             .with_dependent(
                 self.name(frame.name),
                 self.name(dep.member),
                 dep.codec.name(),
             )
-            .with_choices(dep.choices.map(|choices| self.name(choices)))
+            .with_choices(dep.choices.map(|choices| self.name(choices)));
+        match policy {
+            OutputPolicy::Emit => pending,
+            policy => pending.with_withheld(withheld_whole(policy)),
+        }
+    }
+
+    /// How much of a pending payload may be shown: the payload is of the
+    /// type a member of one of `targets` has or names, which the link stage
+    /// reads, so what any such type may withhold withholds the payload
+    /// whole.
+    fn pending_policy(&self, dep: &DependentBinding, targets: &[&ObjectType]) -> OutputPolicy {
+        if !self.tables.sensitive && !self.hidden {
+            return OutputPolicy::Emit;
+        }
+        let whole = self.output_policy.unwrap_or(OutputPolicy::Redact);
+        if self.hidden {
+            return whole;
+        }
+        let conceals = self.concealing();
+        let mut members = targets.iter().flat_map(|object| &object.fields);
+        let withheld = match dep.codec {
+            // A choice is one of those another member lists.
+            BindingCodec::FromKind if !targets.is_empty() => {
+                let set = dep.choices.map_or(CHOICES, |set| self.name(set));
+                members.any(|field| {
+                    self.name(field.name) == set && field.sensitivity.is_some_and(&conceals)
+                })
+            }
+            // The type is one the declaration names, so any there is.
+            _ if dep.codec == BindingCodec::FromTypeName || targets.is_empty() => {
+                crate::withhold::any_holds(self.def, &conceals)
+            }
+            _ => members.any(|field| {
+                field.name == dep.member
+                    && (field.sensitivity.is_some_and(&conceals)
+                        || crate::withhold::holds(self.def, &field.ty, &conceals))
+            }),
+        };
+        if withheld { whole } else { OutputPolicy::Emit }
+    }
+
+    /// Whether a type one of the node's cases selects, as the subject of a
+    /// path, may hold what the policy withholds.
+    fn subjects_withhold(&self, owner: NodeDeclId) -> bool {
+        if self.hidden {
+            return true;
+        }
+        let info = &self.tables.decls[owner.index()];
+        let subjects = info.cases.iter().map(|case| &case.ty);
+        let mut subjects = subjects.chain(&info.otherwise);
+        self.tables.sensitive
+            && subjects.any(|ty| crate::withhold::holds(self.def, ty, &self.concealing()))
+    }
+
+    /// The item of a path-typed payload no field's type was found for: the
+    /// payload is shown as written unless a subject has a sensitive field,
+    /// which it may be for.
+    fn untyped_path_item(
+        &mut self,
+        cx: &Cx<'_>,
+        frame: &BindFrame,
+        field: Sym,
+        raw: Value,
+        path: &str,
+    ) -> PendingBinding {
+        let item = self.path_item(cx, frame, field, raw, None, path);
+        if !self.subjects_withhold(frame.owner) {
+            return item;
+        }
+        let policy = self.output_policy.unwrap_or(OutputPolicy::Redact);
+        item.with_withheld(withheld_whole(policy))
     }
 
     /// Bind a value-from-path node's payload: the case-selected subject
@@ -2902,7 +2958,7 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &mut BindFrame,
         values: &[Option<Value>],
-        typed_as: Option<Sym>,
+        typed_as: Option<&'d TypeExpr>,
     ) -> Option<PendingBinding> {
         let binding = self.tables.decls[frame.owner.index()].path_value.clone()?;
         let infos = &self.tables.decls[frame.owner.index()];
@@ -2925,14 +2981,14 @@ impl<'d, 's> Binder<'d, 's> {
         let raw = Self::raw_path_payload(&structured, &payload);
         let Some(path) = held else {
             // No path to resolve: the payload is preserved raw.
-            return Some(self.path_item(cx, frame, binding.field, raw, None, ""));
+            return Some(self.untyped_path_item(cx, frame, binding.field, raw, ""));
         };
-        let subject = typed_as.filter(|ty| self.object_type(*ty).is_some());
+        let subject = typed_as.filter(|ty| Chosen::of(self.def, ty).is_some());
         let Some(subject) = subject else {
             // No subject type: the payload is preserved raw, pending.
-            return Some(self.path_item(cx, frame, binding.field, raw, None, &path));
+            return Some(self.untyped_path_item(cx, frame, binding.field, raw, &path));
         };
-        let (expected, withheld) = match self.resolve_path_value(subject, &path) {
+        let (def, expected, withheld) = match self.resolve_path_value(subject, &path) {
             Ok(expected) => expected,
             Err(what) => {
                 let what = if self.hidden {
@@ -2950,8 +3006,14 @@ impl<'d, 's> Binder<'d, 's> {
             }
         };
         let conceal = withheld.is_some();
-        let decoded =
-            self.path_payload_value(cx, frame, (&expected, conceal), structured, payload, &path)?;
+        let decoded = self.path_payload_value(
+            cx,
+            frame,
+            (def, &expected, conceal),
+            structured,
+            payload,
+            &path,
+        )?;
         // The payload is the value of the field its path names: that
         // field's policy, and those of the fields within, decide it.
         let decoded = match withheld {
@@ -2960,9 +3022,9 @@ impl<'d, 's> Binder<'d, 's> {
                 let policy = |held| self.policy_for(held);
                 match (list_of(&expected), decoded) {
                     (Some(inner), decoded) if !matches!(decoded, Value::List(_)) => {
-                        withhold(self.def, inner, decoded, &policy)
+                        withhold(def, inner, decoded, &policy)
                     }
-                    (_, decoded) => withhold(self.def, &expected, decoded, &policy),
+                    (_, decoded) => withhold(def, &expected, decoded, &policy),
                 }
             }
             None => decoded,
@@ -3001,13 +3063,13 @@ impl<'d, 's> Binder<'d, 's> {
         frame: &BindFrame,
         field: Sym,
         raw: Value,
-        subject: Option<Sym>,
+        subject: Option<&TypeExpr>,
         path: &str,
     ) -> PendingBinding {
         let node = cx.node();
         let site = self.location(frame.span);
         let domain = subject
-            .map(|ty| self.name(ty).to_owned())
+            .map(|ty| ty.render(&self.def.names))
             .unwrap_or_default();
         let against = Reference::new(
             domain,
@@ -3032,30 +3094,31 @@ impl<'d, 's> Binder<'d, 's> {
     /// field on the path is sensitive.
     fn resolve_path_value(
         &self,
-        subject: Sym,
+        subject: &TypeExpr,
         path: &str,
-    ) -> Result<(TypeExpr, Option<OutputPolicy>), String> {
+    ) -> Result<(&'d Definition, TypeExpr, Option<OutputPolicy>), String> {
         let segments: Vec<&str> = path.split('.').collect();
         if segments.iter().any(|segment| segment.is_empty()) {
             return Err(format!("its path {path:?} spells an empty segment"));
         }
-        let mut ty = TypeExpr::Named(subject);
+        let mut def = self.def;
+        let mut ty = subject.clone();
         let mut withheld = None;
         for (at, segment) in segments.iter().enumerate() {
             let last = at + 1 == segments.len();
-            let TypeExpr::Named(name) = &ty else {
+            if !matches!(ty, TypeExpr::Named(_) | TypeExpr::Foreign(..)) {
                 return Err(format!(
                     "its path {path:?} reaches field {segment}, whose type is not an object"
                 ));
-            };
-            let spelled = self.name(*name);
-            let Some(object) = self.object_type(*name) else {
+            }
+            let spelled = ty.render(&def.names);
+            let Some((used, object)) = crate::withhold::object_of(def, &ty) else {
                 return Err(format!(
                     "its path {path:?} names {spelled}, which is not an object type"
                 ));
             };
-            let Some(field) = self
-                .def
+            def = used;
+            let Some(field) = def
                 .names
                 .get(segment)
                 .and_then(|sym| object.fields.iter().find(|field| field.name == sym))
@@ -3070,13 +3133,13 @@ impl<'d, 's> Binder<'d, 's> {
             while let TypeExpr::Optional(inner) = &ty {
                 ty = (**inner).clone();
             }
-            if !last && !matches!(&ty, TypeExpr::Named(_)) {
+            if !last && !matches!(ty, TypeExpr::Named(_) | TypeExpr::Foreign(..)) {
                 return Err(format!(
                     "its path {path:?} reaches field {segment}, whose type is not an object"
                 ));
             }
         }
-        Ok((ty, withheld))
+        Ok((def, ty, withheld))
     }
 
     /// Check a resolved path's payload: the structured form composes the
@@ -3086,7 +3149,7 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        (expected, conceal): (&TypeExpr, bool),
+        (def, expected, conceal): (&'d Definition, &TypeExpr, bool),
         structured: Vec<(String, Value, ByteSpan)>,
         payload: Vec<(Value, ByteSpan)>,
         path: &str,
@@ -3104,9 +3167,10 @@ impl<'d, 's> Binder<'d, 's> {
                         // no diagnostic may quote it either.
                         let quotable = !conceal
                             && !(self.tables.sensitive
-                                && crate::withhold::holds(self.def, inner, &self.concealing()));
+                                && crate::withhold::holds(def, inner, &self.concealing()));
                         let written = quotable.then(|| value.clone());
-                        let checked = self.check_payload(cx, inner, &what, value, span, conceal);
+                        let checked =
+                            self.check_payload(cx, (def, inner), &what, value, span, conceal);
                         held.extend(checked.or(written));
                     }
                     Some(match held.pop() {
@@ -3121,10 +3185,10 @@ impl<'d, 's> Binder<'d, 's> {
                     0 => Some(Value::Null),
                     1 => {
                         let (value, span) = payload.into_iter().next().expect("one payload value");
-                        self.check_payload(cx, expected, &what, value, span, conceal)
+                        self.check_payload(cx, (def, expected), &what, value, span, conceal)
                     }
                     count => {
-                        let spelled = summary::expr(&self.def.names, expected);
+                        let spelled = summary::expr(&def.names, expected);
                         self.diagnose(
                             cx,
                             crate::diag::CARDINALITY,
@@ -3142,23 +3206,25 @@ impl<'d, 's> Binder<'d, 's> {
         }
         // The structured form: compose the payload children's properties
         // as the resolved object's fields.
-        let object = self.object_of_expr(expected);
-        let Some(object) = object else {
+        let mut bare = expected;
+        while let TypeExpr::Optional(inner) = bare {
+            bare = inner;
+        }
+        let Some((used, object)) = crate::withhold::object_of(def, bare) else {
             let raw = Self::raw_path_payload(&structured, &[]);
-            return self.check_payload(cx, expected, &what, raw, frame.span, conceal);
+            return self.check_payload(cx, (def, expected), &what, raw, frame.span, conceal);
         };
         // Any argument tail beside the structured payload is checked
         // against the resolved object type, where it cannot fit.
         for (value, span) in payload {
-            self.check_payload(cx, expected, &what, value, span, conceal);
+            self.check_payload(cx, (def, expected), &what, value, span, conceal);
         }
         let mut entries: Vec<Entry> = Vec::new();
         // Every name the payload supplied, whatever became of its value:
         // a supplied value the type rejected is not also missing.
         let mut supplied: Vec<String> = Vec::new();
         for (name, value, span) in structured {
-            let field = self
-                .def
+            let field = used
                 .names
                 .get(&name)
                 .and_then(|sym| object.fields.iter().find(|field| field.name == sym));
@@ -3182,15 +3248,18 @@ impl<'d, 's> Binder<'d, 's> {
             }
             supplied.push(name.clone());
             let conceal = conceal || field.sensitivity.is_some_and(self.concealing());
-            let decoded = self.check_payload(cx, &field.ty, &what, value, span, conceal);
+            let decoded = self.check_payload(cx, (used, &field.ty), &what, value, span, conceal);
             if let Some(decoded) = decoded {
                 entries.push(Entry::new(name, decoded));
             }
         }
         // A required field the payload omits is missing.
         for field in object.fields.iter().filter(|f| !optional(&f.ty)) {
-            if !supplied.iter().any(|name| name == self.name(field.name)) {
-                let name = self.name(field.name);
+            if !supplied
+                .iter()
+                .any(|name| name == used.names.resolve(field.name))
+            {
+                let name = used.names.resolve(field.name);
                 let missing = if self.hidden {
                     name.to_owned()
                 } else {
@@ -3200,16 +3269,6 @@ impl<'d, 's> Binder<'d, 's> {
             }
         }
         Some(Value::Map(entries))
-    }
-
-    /// The object type a type expression names, through an optional
-    /// wrapper.
-    fn object_of_expr(&self, ty: &TypeExpr) -> Option<&'d ObjectType> {
-        match ty {
-            TypeExpr::Optional(inner) => self.object_of_expr(inner),
-            TypeExpr::Named(name) => self.object_type(*name),
-            _ => None,
-        }
     }
 
     /// Resolve effect steps into runtime effects, in declared order:
@@ -3758,8 +3817,8 @@ impl<'d, 's> Binder<'d, 's> {
         frame: &BindFrame,
         role: Role,
         (values, traces, within): NodeParts,
-        typed_as: Option<Sym>,
-        extras: &[(Sym, Value)],
+        typed_as: Option<&'d TypeExpr>,
+        extras: &[(&'d str, Value)],
     ) {
         let owner = frame.owner;
         let node = cx.node();
@@ -3776,8 +3835,9 @@ impl<'d, 's> Binder<'d, 's> {
             ValidationState::Valid
         };
         let type_name = match typed_as {
-            Some(typed) => self.name(typed).to_owned(),
-            None => info.type_name.clone(),
+            Some(TypeExpr::Named(typed)) => self.name(*typed).to_owned(),
+            // A type of a used schema is no name of this one's.
+            _ => info.type_name.clone(),
         };
         let text_of = |at: Option<usize>| match at.and_then(|at| values.get(at)?.as_ref()) {
             Some(Value::String(text)) => Some(text.clone()),
@@ -3835,17 +3895,15 @@ impl<'d, 's> Binder<'d, 's> {
         let node_site = self.location(frame.span);
         let node_name = self.name(frame.name);
         let mut fields: Vec<Field> = Vec::with_capacity(values.len() + extras.len());
-        let selected = typed_as.and_then(|typed| self.object_type(typed));
+        let selected = typed_as.and_then(|typed| Chosen::of(self.def, typed));
         for ((field, value), trace) in info.fields.iter().zip(values).zip(traces) {
             let Some(value) = value else {
                 continue;
             };
             // The type a case selected may ask more of a field than the
             // node's own does.
-            let chosen = selected.and_then(|object| {
-                let mut fields = object.fields.iter();
-                fields.find(|held| held.name == field.name)
-            });
+            let selected = selected.as_ref();
+            let chosen = selected.and_then(|held| held.field(self.name(field.name)));
             let policy = [field.sensitivity, chosen.and_then(|held| held.sensitivity)]
                 .into_iter()
                 .flatten()
@@ -3858,18 +3916,18 @@ impl<'d, 's> Binder<'d, 's> {
                 },
                 None => (value, false),
             };
-            let value = match chosen.map(|held| &held.ty).or(field.ty.as_ref()) {
-                Some(ty) if tables.sensitive => {
-                    let value = withhold(self.def, ty, value, &|held| self.policy_for(held));
-                    // The node's own type withholds too, as it does for
-                    // the same node within an item.
-                    match field.ty.as_ref().filter(|own| *own != ty) {
-                        Some(own) => withhold(self.def, own, value, &|held| self.policy_for(held)),
-                        None => value,
-                    }
-                }
-                _ => value,
+            // The node's own type withholds too, as it does for the same
+            // node within an item.
+            let chosen = selected.zip(chosen).map(|(of, held)| (of.def, &held.ty));
+            let own = field.ty.as_ref().map(|ty| (self.def, ty));
+            let same = |one: &(&Definition, &TypeExpr), other: &(&Definition, &TypeExpr)| {
+                std::ptr::eq(one.0, other.0) && one.1 == other.1
             };
+            let own = own.filter(|own| !chosen.is_some_and(|chosen| same(own, &chosen)));
+            let types = chosen.into_iter().chain(own).filter(|_| tables.sensitive);
+            let value = types.fold(value, |value, (def, ty)| {
+                withhold(def, ty, value, &|held| self.policy_for(held))
+            });
             fields.push(
                 Field::new(self.name(field.name), value, origin).with_provenance(trace, redacted),
             );
@@ -3878,20 +3936,22 @@ impl<'d, 's> Binder<'d, 's> {
         // after the node's own fields, carrying the fallback that
         // supplied it.
         for (name, value) in extras {
-            let held = selected.and_then(|object| object.fields.iter().find(|f| f.name == *name));
+            let held = selected
+                .as_ref()
+                .and_then(|of| Some((of.def, of.field(name)?)));
             let policy = held
-                .and_then(|held| held.sensitivity)
+                .and_then(|(_, held)| held.sensitivity)
                 .map_or(OutputPolicy::Emit, |held| self.policy_for(held));
             let Some(value) = policy.apply(value.clone()) else {
                 continue;
             };
             let value = match held {
-                Some(held) if tables.sensitive => {
-                    withhold(self.def, &held.ty, value, &|held| self.policy_for(held))
+                Some((def, held)) if tables.sensitive => {
+                    withhold(def, &held.ty, value, &|held| self.policy_for(held))
                 }
                 _ => value,
             };
-            fields.push(Field::new(self.name(*name), value, origin).with_provenance(
+            fields.push(Field::new(*name, value, origin).with_provenance(
                 Trace::derived(Derivation::Default, node_site, Vec::new()),
                 policy == OutputPolicy::Redact,
             ));
@@ -4270,11 +4330,11 @@ impl<'d, 's> Binder<'d, 's> {
             });
             let fields = infos
                 .iter()
-                .map(|info| info.name)
+                .map(|info| self.name(info.name))
                 .zip(traces)
                 .chain(supplied)
                 .filter(|(_, trace)| !trace.is_empty())
-                .map(|(name, trace)| (self.name(name).to_owned(), trace))
+                .map(|(name, trace)| (name.to_owned(), trace))
                 .collect();
             let held = kdlith_model::HeldNode::new(self.location(frame.span), fields);
             frame.within.get_or_insert_default().nodes.push(held);
@@ -4285,8 +4345,8 @@ impl<'d, 's> Binder<'d, 's> {
         // that type, as an item keeps it among its fields.
         let stripped = selected_on.filter(|on| {
             !binding_type
-                .and_then(|selected| self.object_type(selected))
-                .is_some_and(|object| object.fields.iter().any(|field| field.name == *on))
+                .and_then(|selected| Chosen::of(def, selected))
+                .is_some_and(|chosen| chosen.field(self.name(*on)).is_some())
         });
         let entries = infos
             .iter()
@@ -4298,7 +4358,7 @@ impl<'d, 's> Binder<'d, 's> {
         // payload like an item's, after the fields the node declares.
         let mut entries = entries;
         for (name, value) in extras {
-            entries.push(Entry::new(self.name(name), value));
+            entries.push(Entry::new(name, value));
         }
         let mut value = Value::Map(entries);
         if let Some(variants) = self.union_of(parent.owner, bind) {
@@ -4306,7 +4366,7 @@ impl<'d, 's> Binder<'d, 's> {
             // names its variant. Of two variants of the selected type,
             // the one the node names comes first.
             let named = |variant: &&Variant| variant.discriminator == frame.name;
-            let typed = |variant: &&Variant| matches!(variant.ty, TypeExpr::Named(name) if Some(name) == typed_as);
+            let typed = |variant: &&Variant| Some(&variant.ty) == typed_as;
             let spelled = variants
                 .iter()
                 .find(|variant| named(variant) && typed(variant))
@@ -5115,8 +5175,8 @@ fn written_at(trace: &Trace, count: usize) -> Vec<Option<ByteSpan>> {
 /// The type an object constraint belongs to and the severity its breach
 /// reports.
 #[derive(Clone, Copy)]
-struct RuleOf {
-    ty: Sym,
+struct RuleOf<'a, 'd> {
+    ty: &'a Chosen<'d>,
     severity: Severity,
 }
 
@@ -5640,16 +5700,98 @@ fn ordered(names: &Names, steps: &[SequenceStep]) -> String {
     steps.iter().map(step).collect::<Vec<_>>().join(", then ")
 }
 
+/// An object type a case selected, with the schema declaring it: this
+/// one's own, or one it uses.
+struct Chosen<'d> {
+    def: &'d Definition,
+    object: &'d ObjectType,
+    /// The type as this schema writes it.
+    shown: String,
+}
+
+impl<'d> Chosen<'d> {
+    fn of(def: &'d Definition, ty: &TypeExpr) -> Option<Self> {
+        let (used, object) = crate::withhold::object_of(def, ty)?;
+        let shown = ty.render(&def.names);
+        Some(Self {
+            def: used,
+            object,
+            shown,
+        })
+    }
+
+    fn name(&self, sym: Sym) -> &'d str {
+        self.def.names.resolve(sym)
+    }
+
+    /// The field of this name, the names of two schemas being compared as
+    /// texts.
+    fn field(&self, name: &str) -> Option<&'d FieldDef> {
+        let sym = self.def.names.get(name)?;
+        self.object.fields.iter().find(|field| field.name == sym)
+    }
+
+    fn decoder(&self) -> &'d Decoder {
+        &self.def.runtime.get(self.def).decoder
+    }
+}
+
+/// The part of a bound value that is not of the type, with the type it
+/// should have: an element of a list, a key or a value of a map, else
+/// the value itself.
+fn standing_out<'d, 'v>(
+    def: &'d Definition,
+    ty: &'d TypeExpr,
+    value: &'v Value,
+) -> Option<(&'d TypeExpr, Cow<'v, Value>)> {
+    let decoder = &def.runtime.get(def).decoder;
+    if decoder.stands(&def.types, &def.names, ty, value) {
+        return None;
+    }
+    let within = match (present(ty), value) {
+        (TypeExpr::List(inner), Value::List(items)) => {
+            items.iter().find_map(|item| standing_out(def, inner, item))
+        }
+        (TypeExpr::Map(key, inner) | TypeExpr::OrderedMap(key, inner), Value::Map(entries)) => {
+            entry_out(def, key, inner, entries)
+        }
+        (TypeExpr::Named(name), Value::Map(entries)) => {
+            let decl = (def.types.lookup(*name)).and_then(|id| def.types.get(id));
+            match decl.map(|decl| &decl.kind) {
+                Some(TypeKind::Map(map)) => entry_out(def, &map.key, &map.value, entries),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    Some(within.unwrap_or((ty, Cow::Borrowed(value))))
+}
+
+/// The first key or value of a map that is not of its type.
+fn entry_out<'d, 'v>(
+    def: &'d Definition,
+    key: &'d TypeExpr,
+    inner: &'d TypeExpr,
+    entries: &'v [Entry],
+) -> Option<(&'d TypeExpr, Cow<'v, Value>)> {
+    entries.iter().find_map(|entry| {
+        let held = entry.key_value();
+        let off = standing_out(def, key, &held);
+        let off = off.map(|(ty, value)| (ty, Cow::Owned(value.into_owned())));
+        off.or_else(|| standing_out(def, inner, &entry.value))
+    })
+}
+
 /// The values a node holds: its own fields', in their order, and those a
 /// case-selected type's fallbacks supply for fields the node has not.
 #[derive(Clone, Copy)]
 struct Held<'v> {
     own: &'v [Option<Value>],
-    extras: &'v [(Sym, Value)],
+    extras: &'v [(&'v str, Value)],
 }
 
 impl<'v> Held<'v> {
-    fn new(own: &'v [Option<Value>], extras: &'v [(Sym, Value)]) -> Self {
+    fn new(own: &'v [Option<Value>], extras: &'v [(&'v str, Value)]) -> Self {
         Self { own, extras }
     }
 }

@@ -164,6 +164,10 @@ fn selected(cx: &Cx<'_>, node: &NodeDecl, found: &mut Found) {
         .map(|case| (&case.ty, Some(case.property), &case.fields[..], case.site));
     let otherwise = (node.otherwise.iter()).map(|ty| (ty, None, &[][..], node.site));
     for (ty, on, cased, site) in cases.chain(otherwise) {
+        if let TypeExpr::Foreign(namespace, name) = ty {
+            undecoded(cx, node, (*namespace, *name), (cased, site), found);
+            continue;
+        }
         let TypeExpr::Named(name) = ty else { continue };
         let Some(object) = object(cx, *name).filter(|_| Some(*name) != node.ty) else {
             continue;
@@ -189,6 +193,62 @@ fn selected(cx: &Cx<'_>, node: &NodeDecl, found: &mut Found) {
             );
             found.push((INVALID_FIELD_CHILD_BINDING, site, message));
         }
+    }
+}
+
+/// [`selected`] for a type of a used schema: a field of it that a codec
+/// reads, where the node reads the bare text. Any other difference a value
+/// shows when the case is selected.
+fn undecoded(
+    cx: &Cx<'_>,
+    node: &NodeDecl,
+    (namespace, name): (Sym, Sym),
+    (cased, site): (&[FieldBinding], Site),
+    found: &mut Found,
+) {
+    let mut uses = cx.uses.iter();
+    let Some(used) = uses
+        .find(|decl| decl.namespace == namespace)
+        .and_then(|decl| decl.resolved.as_ref())
+        .map(|resolved| resolved.definition.as_ref())
+    else {
+        return;
+    };
+    let Some(TypeKind::Object(object)) = foreign_kind(cx, namespace, name) else {
+        return;
+    };
+    for field in &object.fields {
+        let spelled = used.names.resolve(field.name);
+        let mut binds = node.fields.iter().chain(cased);
+        let bound = binds.find(|held| cx.names.resolve(held.name) == spelled);
+        let Some(bound) = bound.and_then(|held| bound_type(cx, node, held)) else {
+            continue;
+        };
+        let (mut from, mut to) = (present(bound), present(&field.ty));
+        while let (TypeExpr::List(one), TypeExpr::List(other)) = (from, to) {
+            (from, to) = (present(one), present(other));
+        }
+        let (TypeExpr::Named(from), TypeExpr::Named(to)) = (from, to) else {
+            continue;
+        };
+        let text = match kind(cx, *from) {
+            Some(TypeKind::String(_)) => true,
+            _ => cx.names.resolve(*from) == "String",
+        };
+        let to = used.types.lookup(*to).and_then(|id| used.types.get(id));
+        if !text || !matches!(to.map(|decl| &decl.kind), Some(TypeKind::Codec(_))) {
+            continue;
+        }
+        let message = format!(
+            "node {node}: a case selects {space}.{selected}, whose field {spelled} is \
+             {declared}, but the node binds it as {bound}",
+            node = cx.names.resolve(node.name),
+            space = cx.names.resolve(namespace),
+            selected = cx.names.resolve(name),
+            declared = field.ty.render(&used.names),
+            bound = bound.render(&cx.names),
+        );
+        found.push((INVALID_FIELD_CHILD_BINDING, site, message));
     }
 }
 

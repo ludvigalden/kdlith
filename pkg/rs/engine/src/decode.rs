@@ -10,15 +10,17 @@ use std::sync::Arc;
 use kdlith_model::{Asset, Entry, Location, QualifiedName, Reference, Value};
 use regex::Regex;
 
+use crate::bind::bound;
 use crate::definition::{Definition, Qualification, ReferenceDecl};
 use crate::extensions::TYPE_EXPRESSION_VALIDATOR;
 use crate::names::{Names, Sym};
 use crate::pattern::anchored;
+use crate::summary;
 use crate::syntax::parse_u64;
 use crate::type_expr::{self, ExprError};
 use crate::types::{
-    Builtin, CodecDecl, FieldDef, ObjectType, Sensitivity, StringType, TypeCatalog, TypeDecl,
-    TypeExpr, TypeId, TypeKind, UnionType, Variant,
+    Builtin, CodecDecl, Constraint, FieldDef, ObjectType, Sensitivity, StringType, TypeCatalog,
+    TypeDecl, TypeExpr, TypeId, TypeKind, UnionType, Variant,
 };
 pub(crate) use kdlith_typed::number::{Class, class, found};
 
@@ -1240,6 +1242,20 @@ impl Decoder {
         text: &str,
         at: At<'_>,
     ) -> Option<Value> {
+        let made = self.codec_reads(types, names, (id, codec), text, at)?;
+        breach(types, names, codec, &made).is_none().then_some(made)
+    }
+
+    /// What a codec reads a text as, whether or not its output object's
+    /// constraints admit it.
+    fn codec_reads(
+        &self,
+        types: &TypeCatalog,
+        names: &Names,
+        (id, codec): (TypeId, &CodecDecl),
+        text: &str,
+        at: At<'_>,
+    ) -> Option<Value> {
         let at = At {
             context: None,
             ..at
@@ -1385,8 +1401,90 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
             })
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         TypeKind::Codec(codec) => unmatched("the codec's match", &codec.pattern, text)
+            .or_else(|| {
+                let decoder = &def.runtime.get(def).decoder;
+                let id = types.lookup(*name)?;
+                let at = At {
+                    site: &nowhere,
+                    context: None,
+                    depth: 0,
+                    asked: None,
+                    open: None,
+                };
+                let made = decoder.codec_reads(types, names, (id, codec), text, at)?;
+                breach(types, names, codec, &made)
+            })
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         _ => Mismatch::Value,
+    }
+}
+
+/// The first constraint of a codec's output object that what the codec
+/// read breaks, told as a note. One that only warns breaks nothing: a
+/// text either is of the type or is not.
+fn breach(types: &TypeCatalog, names: &Names, codec: &CodecDecl, made: &Value) -> Option<String> {
+    let (TypeExpr::Named(output), Value::Map(entries)) = (present(&codec.output), made) else {
+        return None;
+    };
+    let decl = types.get(types.lookup(*output)?)?;
+    let TypeKind::Object(object) = &decl.kind else {
+        return None;
+    };
+    let held = |field: Sym| {
+        let name = names.resolve(field);
+        let mut entries = entries.iter();
+        entries
+            .find(|entry| entry.key == name)
+            .map(|entry| &entry.value)
+    };
+    let broken = object
+        .constraints
+        .iter()
+        .find(|constraint| match constraint {
+            Constraint::Warning(_) => false,
+            constraint => !kept(constraint, &held),
+        })?;
+    Some(format!(
+        "what the codec reads breaks {} of {}",
+        summary::constraint(names, broken),
+        names.resolve(*output)
+    ))
+}
+
+/// Whether the values `held` answers keep a constraint, as the binder
+/// judges a node's.
+fn kept<'v>(constraint: &Constraint, held: &dyn Fn(Sym) -> Option<&'v Value>) -> bool {
+    let count = |fields: &[Sym]| {
+        let fields = fields.iter();
+        fields.filter(|field| held(**field).is_some()).count()
+    };
+    match constraint {
+        Constraint::AllOrNone(fields) => [0, fields.len()].contains(&count(fields)),
+        Constraint::Requires { field, required } => {
+            held(*field).is_none() || held(*required).is_some()
+        }
+        Constraint::AtMostOne(fields) => count(fields) <= 1,
+        Constraint::ExactlyOneField(fields) => count(fields) == 1,
+        Constraint::AtLeastOneField(fields) => count(fields) > 0,
+        Constraint::Bound { field, min, max } => {
+            let within = |value: &Value| match value {
+                Value::Number(text) => bound::within(text, *min, *max),
+                _ => true,
+            };
+            match held(*field) {
+                Some(Value::List(items)) => items.iter().all(within),
+                Some(value) => within(value),
+                None => true,
+            }
+        }
+        Constraint::Length { field, min, max } => match held(*field) {
+            Some(Value::List(items)) => {
+                let count = items.len() as u64;
+                min.is_none_or(|min| count >= min) && max.is_none_or(|max| count <= max)
+            }
+            _ => true,
+        },
+        Constraint::Warning(inner) => kept(inner, held),
     }
 }
 

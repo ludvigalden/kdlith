@@ -1,0 +1,7 @@
+setting s kind=choice shape=Pair a b
+put-pin s oops
+put-pin s 1 2
+put-plain s oops
+put-login s hush
+put-kind s c
+put-shape s hush
