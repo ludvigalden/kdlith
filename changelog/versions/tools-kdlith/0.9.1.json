@@ -1,0 +1,174 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "patch",
+  "changes": [
+    {
+      "commits": [
+        "85e2e8a79b8b95fc52f44fc280c114505c0475f3"
+      ],
+      "id": "fallbacks-in-use",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "8dd5f973b6e6ac840b0ac552c47942800cc210f1"
+      ],
+      "id": "lock-entry-path",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "98085fcb99a3e17642a590d09f8746386c6d677c"
+      ],
+      "id": "messages-and-raw-secrets",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "201bf00ed9aaef5e3a4a0c4e04071269d7bc705d"
+      ],
+      "id": "names-within-secrets",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "374c3c69041673e7cf99aa9220addffed87165ca",
+        "e9920d5f00e29f11df929ea32594fce393bdef31"
+      ],
+      "id": "one-error-per-mistake",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "90bae61be181016a96146ad8a1c2553cd578724c"
+      ],
+      "id": "pending-payload-withheld",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "2d6fdd80d37eb855f73fbf141200c9d12ec60a48"
+      ],
+      "id": "refresh-state-size",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "9ee2475f706980116f07b02142073f38bcd9fa00"
+      ],
+      "id": "schema-error-parts",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "4c816174c157da5a416c498bef6e8dc9c73a3c82"
+      ],
+      "id": "schemas-no-document-fits",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "75d3ce954bb815a2591181d92dc0b29e9935fb9d"
+      ],
+      "id": "secret-raw-names",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "a6ef49d9bf20f164fb8cb9e5eecf7b1988f4280b"
+      ],
+      "id": "used-type-and-codec-rules",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:4029f8b83b46ca8501897a60d8111beaf5b705705492caf0a928bb3ffecc2b5c",
+  "heads": [
+    "201bf00ed9aaef5e3a4a0c4e04071269d7bc705d"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:122184dc0f2b28aa194419f3a8aa0b786b6ff124c7547e1836754f014a0a2d4a",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "201bf00ed9aaef5e3a4a0c4e04071269d7bc705d",
+  "release": "changelog/releases/2026/12/22/kdlith-0.9.1.kdl",
+  "schema": 2,
+  "version": "0.9.1"
+}

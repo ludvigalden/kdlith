@@ -1,0 +1,13 @@
+release kdlith version="0.9.1" channel=stable {
+    summary "Secrets hold tighter and errors name the fault"
+    paragraph """
+        A value written without quotes in a secret field is no longer printed. Schemas \
+        no document can fit are refused, errors point at the part at fault, a cache \
+        refresh writes far less, and a registered source is read at its lock entry's \
+        path.
+        """
+    includes fallbacks-in-use lock-entry-path messages-and-raw-secrets \
+            names-within-secrets one-error-per-mistake pending-payload-withheld \
+            refresh-state-size schema-error-parts schemas-no-document-fits secret-raw-names \
+            used-type-and-codec-rules
+}
