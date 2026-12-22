@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "What a secret field holds is withheld with it: the identity of a node within it and the references in that node's text appear nowhere in the output, neither in the item nor in a link diagnostic",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/texts.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

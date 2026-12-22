@@ -2,14 +2,18 @@
 //! declaration, already validated by binding, so only the rules the
 //! meta-schema's declarations cannot state are checked here.
 
+use std::collections::BTreeMap;
+
+use kdlith_diagnostic::Severity;
 use kdlith_model::{FieldMerge, Value};
 use kdlith_runtime::Repeated;
 
 use crate::bindings::{
-    BindingCatalog, BindingCodec, CaseRule, ChildRule, Collision, Condition, ContextPolicy,
-    DependentBinding, DescendantRule, DuplicateKeys, Effect, EffectGroup, EffectTarget,
-    FieldBinding, GroupSourceKind, IdentityDecl, NodeAnnotation, NodeDecl, PathValueBinding,
-    PendingGroupSource, Placement, Role, SequenceDecl, SequenceStep, SetFrom, Source, WhenBranch,
+    BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildRule, Collision, Condition,
+    ContextPolicy, DependentBinding, DescendantRule, DomainScope, DuplicateKeys, Effect,
+    EffectGroup, EffectTarget, FieldBinding, GroupSourceKind, IdentityDecl, NodeAnnotation,
+    NodeDecl, PathValueBinding, PendingGroupSource, Placement, Role, SequenceDecl, SequenceStep,
+    SetFrom, Source, WhenBranch,
 };
 use crate::compile::Cx;
 use crate::compile::conditions;
@@ -40,8 +44,8 @@ use crate::symbols::SymbolCatalog;
 use crate::syntax::parse_u64;
 use crate::types::{
     AssetBase, AssetDecl, AssetKind, CaptureDef, CodecDecl, Constraint, DefaultSpec, EnumMember,
-    EnumType, FieldDef, MapType, ObjectType, Sensitivity, StringType, TypeExpr, TypeKind,
-    UnionType, Variant,
+    EnumType, FieldDef, MapType, ObjectType, Sensitivity, StringType, TextReference, TypeExpr,
+    TypeKind, UnionType, Variant,
 };
 
 /// Read every construct of every document: the declarations imports and
@@ -185,11 +189,12 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
             validator,
             min_length,
             layout,
+            references,
         } => {
             let label = format!("string {name}");
             let mut string = StringType::default();
             if let Some(rule) = format {
-                string.format = format_rule(cx, site, &label, &rule.format, rule.width);
+                string.format = format_rule(cx, site, &label, rule);
             }
             string.pattern = pattern.clone();
             if let Some(use_) = validator {
@@ -200,6 +205,14 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
             string.layout = layout
                 .as_deref()
                 .and_then(crate::types::TextLayout::from_name);
+            for reference in references {
+                if cx.type_name(site, &label, &reference.ty) {
+                    string.references.push(TextReference {
+                        ty: cx.names.intern(&reference.ty),
+                        pattern: reference.pattern.clone(),
+                    });
+                }
+            }
             (
                 name.clone(),
                 parameter_list(cx, site, &label, parameters),
@@ -480,8 +493,8 @@ fn default(cx: &mut Cx<'_>, site: Site, input: &DefaultInput) -> Option<DefaultS
     }
 }
 
-fn constraint(cx: &mut Cx<'_>, constraint: &ConstraintInput) -> Constraint {
-    match constraint {
+fn constraint(cx: &mut Cx<'_>, input: &ConstraintInput) -> Constraint {
+    match input {
         ConstraintInput::AllOrNone { fields } => {
             Constraint::AllOrNone(fields.iter().map(|f| cx.names.intern(f)).collect())
         }
@@ -505,6 +518,9 @@ fn constraint(cx: &mut Cx<'_>, constraint: &ConstraintInput) -> Constraint {
             min: *min,
             max: *max,
         },
+        ConstraintInput::Warning { constraint: inner } => {
+            Constraint::Warning(Box::new(constraint(cx, inner)))
+        }
         ConstraintInput::AtLeastOneField { fields } => {
             Constraint::AtLeastOneField(fields.iter().map(|f| cx.names.intern(f)).collect())
         }
@@ -576,16 +592,26 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
     }
     let mut groups = Vec::new();
     for group in &input.groups {
-        if group.len() < 2 {
-            cx.malformed(site, &label, "exactly-one names at least two children");
+        let kind = group.kind.name();
+        if group.nodes.len() < 2 {
+            let reason = format!("{kind} names at least two children");
+            cx.malformed(site, &label, &reason);
             continue;
         }
-        let members: Vec<Sym> = group.iter().map(|m| cx.names.intern(m)).collect();
+        let members: Vec<Sym> = group.nodes.iter().map(|m| cx.names.intern(m)).collect();
         if (1..members.len()).any(|at| members[..at].contains(&members[at])) {
-            cx.malformed(site, &label, "exactly-one names a child twice");
+            cx.malformed(site, &label, &format!("{kind} names a child twice"));
             continue;
         }
-        groups.push(members);
+        let severity = match group.severity.as_deref() {
+            Some("warning") => Severity::Warning,
+            _ => Severity::Error,
+        };
+        groups.push(ChildGroup {
+            kind: group.kind,
+            members,
+            severity,
+        });
     }
     let descendants: Vec<DescendantRule> = input
         .descendants
@@ -614,8 +640,27 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
             return None;
         }
         let domain = cx.names.intern(&identity.domain);
+        let scope = match identity.scope.as_deref() {
+            None => DomainScope::default(),
+            Some(scope) => match DomainScope::from_name(scope) {
+                Some(scope) => scope,
+                None => {
+                    cx.not_member(site, "domain.scope", "DomainScope", scope);
+                    return None;
+                }
+            },
+        };
+        let referenced = identity
+            .referenced
+            .as_ref()
+            .map(|rule| match rule.severity.as_deref() {
+                Some("warning") => Severity::Warning,
+                _ => Severity::Error,
+            });
         Some(IdentityDecl {
             domain,
+            scope,
+            referenced,
             fields,
             site,
         })
@@ -907,13 +952,18 @@ fn sequence_decl(
         // Absent bounds mean exactly once; `min-occurs=0` makes the step
         // optional, and an absent maximum then admits it once.
         let min = step.min.unwrap_or(1);
-        let max = step.max.unwrap_or_else(|| min.max(1));
-        if max == 0 {
+        if step.unbounded && step.max.is_some() {
+            let reason = "a sequence step gives both max-occurs and unbounded=#true";
+            cx.diags.error(INVALID_BINDING, site, &[owner, reason]);
+            continue;
+        }
+        let max = (!step.unbounded).then(|| step.max.unwrap_or_else(|| min.max(1)));
+        if max == Some(0) {
             let reason = "a sequence step permits no occurrence (max-occurs 0)";
             cx.diags.error(INVALID_BINDING, site, &[owner, reason]);
             continue;
         }
-        if min > max {
+        if let Some(max) = max.filter(|max| min > *max) {
             let reason = format!("a sequence step has min-occurs {min} above max-occurs {max}");
             cx.diags.error(INVALID_BINDING, site, &[owner, &reason]);
             continue;
@@ -1308,7 +1358,10 @@ fn raw_conflicts(cx: &mut Cx<'_>, site: Site, input: &NodeInput, name: &str) {
                 .map(|rule| format!("descendants rule {}", rule.name))
         })
         .or_else(|| input.sequence.as_ref().map(|_| "a sequence".to_owned()))
-        .or_else(|| (!input.groups.is_empty()).then(|| "an exactly-one group".to_owned()))
+        .or_else(|| {
+            let group = input.groups.first()?;
+            Some(format!("an {} group", group.kind.name()))
+        })
         .or_else(|| {
             input
                 .value_from_path
@@ -2145,6 +2198,126 @@ fn reference(cx: &mut Cx<'_>, site: Site, input: &ReferenceInput) {
         open_world,
         site,
     });
+}
+
+/// The first field a node's identity is composed of that its type, or a
+/// type its cases select, declares secret.
+fn secret_part(cx: &Cx<'_>, node: &NodeDecl) -> Option<Sym> {
+    let identity = node.identity.as_ref()?;
+    let selected = node.cases.iter().map(|case| &case.ty);
+    let selected = selected.chain(node.otherwise.as_ref());
+    let selected = selected.filter_map(|ty| match ty {
+        TypeExpr::Named(name) => Some(*name),
+        _ => None,
+    });
+    let objects: Vec<&ObjectType> = node
+        .ty
+        .into_iter()
+        .chain(selected)
+        .filter_map(|ty| match &cx.types.get(cx.types.lookup(ty)?)?.kind {
+            TypeKind::Object(object) => Some(object),
+            _ => None,
+        })
+        .collect();
+    let secret = |part: Sym| {
+        let mut fields = objects.iter().flat_map(|object| &object.fields);
+        fields.any(|field| field.name == part && field.sensitivity == Some(Sensitivity::Secret))
+    };
+    identity.fields.iter().copied().find(|part| secret(*part))
+}
+
+/// The rules each identity domain and each reference inside a text must
+/// meet across declarations: one domain has one scope and one
+/// `referenced` rule, a domain that demands references is one some
+/// reference type looks up, and a text's reference names a declared
+/// reference type that reads a spelling.
+pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
+    let mut held: BTreeMap<Sym, (&IdentityDecl, Sym)> = BTreeMap::new();
+    for (_, node) in bindings.iter() {
+        let Some(identity) = &node.identity else {
+            continue;
+        };
+        let label = format!("node {}", cx.names.resolve(node.name));
+        let domain = cx.names.resolve(identity.domain).to_owned();
+        if let Some(role) = node.role.filter(|role| *role != Role::Declaration) {
+            // Such a node registers nothing, so what its block says of
+            // the domain would hold for nothing.
+            if identity.scope != DomainScope::default() || identity.referenced.is_some() {
+                let reason = format!("a node of the role {} registers no identity", role.name());
+                cx.malformed(identity.site, &label, &reason);
+            }
+            continue;
+        }
+        // The name an item carries for a node within it is printed, so
+        // none is made of what may not be.
+        if node.role.is_none()
+            && let Some(secret) = secret_part(cx, node)
+        {
+            let secret = cx.names.resolve(secret).to_owned();
+            cx.malformed(
+                identity.site,
+                &label,
+                &format!("composes an identity of the secret field {secret}"),
+            );
+            continue;
+        }
+        let (first, holder) = *held.entry(identity.domain).or_insert((identity, node.name));
+        if (first.scope, first.referenced) != (identity.scope, identity.referenced) {
+            let rule = if first.scope == identity.scope {
+                "referenced rule"
+            } else {
+                "scope"
+            };
+            let holder = cx.names.resolve(holder).to_owned();
+            cx.malformed(
+                identity.site,
+                &label,
+                &format!(
+                    "gives the identity domain {domain} another {rule} than node {holder} does"
+                ),
+            );
+            continue;
+        }
+        let looked_up = cx
+            .references
+            .iter()
+            .any(|reference| reference.lookup.unwrap_or(reference.target) == identity.domain);
+        if identity.referenced.is_some() && !looked_up {
+            cx.malformed(
+                identity.site,
+                &label,
+                &format!("no reference type looks up the identity domain {domain}, so none can reference it"),
+            );
+        }
+    }
+    let mut wrong = Vec::new();
+    for (_, decl) in cx.types.iter() {
+        let TypeKind::String(string) = &decl.kind else {
+            continue;
+        };
+        for reference in &string.references {
+            let ty = cx.names.resolve(reference.ty);
+            let declared = cx.references.iter().find(|held| held.name == reference.ty);
+            let reason = match declared {
+                None => format!("references {ty}, which is no declared reference type"),
+                Some(declared) if declared.codec.is_none() => {
+                    format!("references {ty}, which declares no codec to read a spelling with")
+                }
+                Some(_) => match regex::Regex::new(&reference.pattern) {
+                    Err(error) => format!("the match of {ty} is no pattern: {error}"),
+                    Ok(pattern) if pattern.is_match("") => {
+                        format!("the match of {ty} admits an empty text")
+                    }
+                    Ok(_) => continue,
+                },
+            };
+            let label = format!("string {}", cx.names.resolve(decl.name));
+            wrong.extend(decl.site.map(|site| (site, label, reason)));
+        }
+    }
+    for (site, label, reason) in wrong {
+        cx.malformed(site, &label, &reason);
+    }
 }
 
 /// Every open-world arm a reference type declares: each is anchored to

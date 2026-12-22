@@ -21,13 +21,14 @@ field's type).
 A `string` type may carry `pattern` (whole-string match),
 `min-length`, a built-in `format` (`kebab-case`, `camel-case`,
 `lower-snake`, `upper-snake`, `uuid`, `zero-padded` with `width`, or a
-semantic format below), or a registered `validator` with a version, and a `layout` of `prose`
+semantic format below), `references` to declarations written inside
+its text (see `documents.md`, Identity and references), or a registered `validator` with a version, and a `layout` of `prose`
 (paragraphs whose line breaks read as spaces) or `verbatim` (never
 wrapped); `reference/layout.md` describes both.
 
 ## Semantic string formats
 
-Eight formats name what a string means. Each is a grammar, checked
+Nine formats name what a string means. Each is a grammar, checked
 whole-string and case-sensitively; a value that breaks it is the
 value-type error (`KDLITH-BND003`) every format raises, with the rule it
 broke as a note. The typed reader keeps the value a `String`.
@@ -47,6 +48,7 @@ string Url {
 | `glob`        | a non-empty glob; see below                                                                                                                                            |
 | `regex`       | text the engine's regular-expression support (the Rust `regex` crate's syntax) compiles as written, unanchored (a `pattern` is wrapped `^(?:…)$`, a `regex` value is not); the note carries the compile error. The empty expression compiles |
 | `timestamp`   | an RFC 3339 date-time: `YYYY-MM-DDTHH:MM:SS`, an optional `.` and one or more fraction digits, then the offset `Z` or `+hh:mm` / `-hh:mm`; see below                    |
+| `date`        | a calendar date, `YYYY-MM-DD`; `precision=` admits shorter ones; see below |
 | `selector`    | a CSS selector list, Selectors Level 4; see below                                                                                                                                    |
 
 **url.** The host is a name of dot-separated labels (ASCII letters,
@@ -62,6 +64,21 @@ anything else, a space and any non-ASCII text included, is percent-encoded
 or rejected. A path is empty or starts with `/`; a second `#` is
 rejected. Other schemes, an uppercase scheme, and relative references are
 rejected.
+
+`format url schemes="https mailto tel"` names the schemes the value may
+have, out of `http`, `https`, `mailto` and `tel`, in place of `http` and
+`https`; each is lowercase and has its own grammar. After `mailto:` come
+one or more addresses `name@host` separated by commas, then optionally
+`?` and `name=value` header fields joined by `&` (with fields, the
+addresses may be left out). After `tel:` come an optional `+`, digits
+with the separators `-` `.` `(` `)` among them, and optional
+`;name=value` parameters. Neither holds a space.
+
+**date.** Four digits of year, two of month and two of day, as a date the
+Gregorian calendar has: `2026-02-29` and `2026-13` are rejected. `format
+date precision=month` also admits `YYYY-MM`, and `precision=year` that
+and `YYYY`; `precision=day` is the default. The value stays the text
+written, so a reader sees how precise it is.
 
 **glob.** Tokens are a literal character, a backslash escape (`\*`), `?`,
 `*`, `**`, a class, and an alternation. A run of three or more `*` is
@@ -211,7 +228,10 @@ exact value: `0x1388`, `5000`, and `5e3` all equal 5000);
 `length F min=N max=M` bounds how many elements a list field holds,
 inclusively, whether the list came from arguments, children or a property
 (`KDLITH-BND012` too; a field that is not a list, or a `length` with
-neither end, is `KDLITH-DLC005`). A field
+neither end, is `KDLITH-DLC005`). Each of the seven may carry
+`severity=warning`: a breach is then reported under the same code as a
+warning, the node binds, and the run passes unless `--warnings-as-errors`
+is given. `severity=error` is what a constraint says without it. A field
 holds a value once anything binds it — written, from context, a
 literal fallback, or `#null`; only a field holding none is absent.
 

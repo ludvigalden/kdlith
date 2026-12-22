@@ -1,0 +1,21 @@
+change nested-text-identities {
+    summary "A schema can say which names within items and texts must be declared"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/es/core" "pkg/go" "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" \
+            "pkg/rs/engine" "pkg/rs/model" "pkg/rs/schema-kdl" "pkg/rs/shared" \
+            "pkg/rs/typed" "tests/tools/kdlith-abi" "tests/tools/kdlith-go" \
+            "tests/tools/kdlith-ts" "tools/libkdlith"
+    commit "d9a14115ef313ba4dcbee5a5e3ea1d9aa3ff19e8"
+    detail """
+        An identity on a node inside another declares a name, held by the item that \
+        owns it (within). domain NAME scope=document makes a name unique, and looks it \
+        up, within one document. references TYPE match="…" in a string type links the \
+        names written in a text. referenced in an identity reports a declaration \
+        nothing refers to, KDLITH-REF007. An identity on a node with no role was \
+        ignored before and is read now, so such a schema can report a duplicate, \
+        KDLITH-REF002. A union in which a text that holds references stands beside a \
+        codec or a layout prose text is refused, KDLITH-DLC005.
+        """
+}

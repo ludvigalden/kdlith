@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A secret field withholds its texts where only a codec's output or the case-selected type declares it secret: its own, its fallback's, those of the nodes within it, and those of an object a context slot kept",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "references",
+    "--schema",
+    "{fx-suite}/processing/linking/texts.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

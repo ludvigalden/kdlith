@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "An unbounded step keeps its place and its minimum: a row after the notes began is out of order, and one note of the two required leaves the sequence short",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

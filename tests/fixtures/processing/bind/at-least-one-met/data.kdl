@@ -1,0 +1,12 @@
+table a {
+    row "1"
+}
+table b {
+    note "1"
+    note "2"
+}
+table c {
+    row "1"
+    note "2"
+    row "3"
+}

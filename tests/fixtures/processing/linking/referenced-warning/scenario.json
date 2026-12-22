@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A declaration nothing references, where its identity block says referenced severity=warning, is KDLITH-REF007 as a warning: the run passes",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "references",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

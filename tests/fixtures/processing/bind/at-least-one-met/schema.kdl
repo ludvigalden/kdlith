@@ -1,0 +1,26 @@
+schema demo version="1" {
+    types {
+        object Table {
+            field name String
+        }
+        object Cell {
+            field text String
+        }
+    }
+    node table role=record type=Table {
+        field name arg=0
+        children columns
+        children row
+        children note
+        at-least-one row note
+    }
+    node columns role=record type=Cell parent=table {
+        field text arg=0
+    }
+    node row role=record type=Cell parent=table {
+        field text arg=0
+    }
+    node note role=record type=Cell parent=table {
+        field text arg=0
+    }
+}

@@ -4,7 +4,8 @@
 (default `complete`). Under complete scope the reading is linked
 after it streams: every reference held by a field typed with a
 declared reference type — including each key of a map whose key type
-is one — is looked up among the reading's declarations under that
+is one, and each reference a text of a `references` type holds — is
+looked up among the reading's declarations under that
 reference type's qualification policy. An unqualified reference's
 missing qualifier is filled at bind time from the context slot its
 field chose: the field binding's `qualify-from=`, else its reference
@@ -27,6 +28,7 @@ diagnostic beside the dependent's.
 | `KDLITH-REF004` | the one candidate fails a required qualifier                                                                               |
 | `KDLITH-REF005` | a pending payload does not fit the declaration its reference resolved to                                                   |
 | `KDLITH-REF006` | a spelling pins an identity segment a resolved sibling qualifier supplies otherwise (one per disagreeing window)           |
+| `KDLITH-REF007` | nothing references a declaration whose identity block says `referenced`; a warning under `referenced severity=warning` |
 
 Aliased imports gate visibility: a document imported `as=NAME`
 resolves its own declarations unqualified, while every other document
@@ -34,7 +36,12 @@ reaches them only under the alias. The duplicate rule is scoped the same
 way: two declarations collide only when their domain, namespace, and
 composed identity all agree, so a declaration repeated across two
 documents of one reading is a duplicate while the same declarations
-loaded under two different aliases are not.
+loaded under two different aliases are not. A domain of
+`scope=document` is narrower still: its names are unique, and looked up,
+within one document.
+
+A nested node's identity links to the item that holds it: the link's
+declaration is that item, its site the nested node's own.
 
 ## Scope behavior
 
@@ -46,7 +53,7 @@ still links and prints the same report, but link diagnostics do not
 decide the exit.
 
 `export` links whatever the scope: under complete scope a link
-diagnostic fails the run (atomic delivery publishes nothing;
+error fails the run (atomic delivery publishes nothing;
 provisional delivery keeps what it wrote with an `KDLITH-EXP002`
 warning), and under local scope every selected item exports with its
 references as written.

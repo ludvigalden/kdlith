@@ -424,7 +424,7 @@ func (s *stream[T]) record(kind uint64, payload []byte, sites bool) (*Record[T],
 		}
 	}
 	if sites {
-		found, err := sitesOf(block, fields)
+		found, err := sitesOf(layout, block, fields)
 		if err != nil {
 			return nil, malformed(err)
 		}
@@ -442,9 +442,10 @@ func fieldNames(fields []Field) []string {
 	return names
 }
 
-// sitesOf is the sites a field block's values and their list and map
-// elements carry.
-func sitesOf(block []byte, fields []Field) ([]Site, error) {
+// sitesOf is the sites a field block's values, their list and map
+// elements, and under ReadOptions.ValueSites the values within them,
+// carry.
+func sitesOf(layout *Layout, block []byte, fields []Field) ([]Site, error) {
 	c := Cursor{b: block}
 	n := c.count()
 	var out []Site
@@ -460,7 +461,7 @@ func sitesOf(block []byte, fields []Field) ([]Site, error) {
 		if at < len(fields) {
 			name = fields[at].Name
 		}
-		if err := sited(tag, body, name, &out); err != nil {
+		if err := sited(layout, tag, body, name, &out); err != nil {
 			return nil, err
 		}
 	}
@@ -471,14 +472,14 @@ func sitesOf(block []byte, fields []Field) ([]Site, error) {
 		if c.err != nil {
 			return nil, c.err
 		}
-		if err := sited(tag, body, name, &out); err != nil {
+		if err := sited(layout, tag, body, name, &out); err != nil {
 			return nil, err
 		}
 	}
 	return out, c.err
 }
 
-func sited(tag byte, body []byte, path string, out *[]Site) error {
+func sited(layout *Layout, tag byte, body []byte, path string, out *[]Site) error {
 	if tag == tagSite {
 		c := Cursor{b: body}
 		at := c.location()
@@ -497,7 +498,7 @@ func sited(tag byte, body []byte, path string, out *[]Site) error {
 			if c.err != nil {
 				return c.err
 			}
-			if err := sited(tag, body, path+"."+strconv.Itoa(at), out); err != nil {
+			if err := sited(layout, tag, body, path+"."+strconv.Itoa(at), out); err != nil {
 				return err
 			}
 		}
@@ -515,10 +516,51 @@ func sited(tag byte, body []byte, path string, out *[]Site) error {
 				return c.err
 			}
 			key := keyLabel(Value{tag: ktag, body: kbody})
-			if err := sited(tag, body, path+"."+key, out); err != nil {
+			if err := sited(layout, tag, body, path+"."+key, out); err != nil {
 				return err
 			}
 		}
+	case tagObject:
+		fields := layout.Object(c.u32())
+		n := c.count()
+		for at := range n {
+			tag, body := c.raw()
+			if c.err != nil {
+				return c.err
+			}
+			if tag == tagAbsent {
+				continue
+			}
+			name := "#" + strconv.Itoa(at)
+			if at < len(fields) {
+				name = fields[at].Name
+			}
+			if err := sited(layout, tag, body, path+"."+name, out); err != nil {
+				return err
+			}
+		}
+		extras := c.count()
+		for range extras {
+			name := c.str()
+			tag, body := c.raw()
+			if c.err != nil {
+				return c.err
+			}
+			if err := sited(layout, tag, body, path+"."+name, out); err != nil {
+				return err
+			}
+		}
+	case tagVariant:
+		ty, variant, form := c.u32(), c.count(), c.byte()
+		tag, body := c.raw()
+		if c.err != nil {
+			return c.err
+		}
+		// A node form spells its discriminator; a scalar is the value.
+		if form == 0 {
+			path += "." + layout.discriminator(int(ty), variant)
+		}
+		return sited(layout, tag, body, path, out)
 	}
 	return c.err
 }

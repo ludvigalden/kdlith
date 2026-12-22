@@ -12,6 +12,7 @@ constructs-proc = { path = "../constructs-proc" }
 entries-proc = { path = "../entries-proc" }
 expressions-proc = { path = "../expressions-proc" }
 kdlith-engine = { path = "../engine" }
+notes-proc = { path = "../notes-proc" }
 probes-proc = { path = "../probes-proc" }
 serde_json = { workspace = true }
 stamp-proc = { path = "../stamp-proc" }

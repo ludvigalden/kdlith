@@ -44,6 +44,8 @@ export interface Scenario {
 	handlers?: string[];
 	/** Judge every record's sites against the CLI's. */
 	sites?: boolean;
+	/** Judge them, those of the values within a value among them, read with `valueSites`. */
+	"value-sites"?: boolean;
 	/** Read with `texts` and require every document item's text to be its file's. */
 	texts?: boolean;
 	/**
@@ -83,6 +85,7 @@ const KEYS = new Set([
 	"schema",
 	"handlers",
 	"sites",
+	"value-sites",
 	"texts",
 	"forms",
 	"golden",
@@ -370,7 +373,11 @@ async function readTyped(
 	host: k.Host = {},
 	limit = Infinity,
 ): Promise<Outcome> {
-	const f = run.form(form, { sites: run.s.sites, texts: run.s.texts, ...options }, host);
+	const f = run.form(
+		form,
+		{ sites: run.s.sites, valueSites: run.s["value-sites"], texts: run.s.texts, ...options },
+		host,
+	);
 	const reader = run.module().reader(run.schema(form)).withOptions(f.options).withHost(f.host);
 	const out: Outcome = { lines: [], sites: [], failed: false, stopped: false, diagnostics: [] };
 	let records = 0;
@@ -450,7 +457,7 @@ async function typedCase(run: Run): Promise<void> {
 	if (expect !== undefined && first!.failed !== expect) {
 		throw new Error(`the reading failed=${first!.failed}; the scenario expects ${expect}`);
 	}
-	if (run.s.sites) judgeSites(run, first!.sites);
+	if (run.s.sites || run.s["value-sites"]) judgeSites(run, first!.sites);
 }
 
 /**

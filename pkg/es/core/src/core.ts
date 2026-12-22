@@ -74,6 +74,11 @@ export interface SchemaSource {
 export interface ReadOptions {
 	/** Wrap each field value in its site, so a record can say where each of its values was written. */
 	sites?: boolean | undefined;
+	/**
+	 * Wrap the values within a field value in their sites too: each field of a nested value, and each element of its
+	 * lists and maps. It asks for `sites` as well. A core that predates it gives the sites `sites` gives.
+	 */
+	valueSites?: boolean | undefined;
 	/** End each field block with its fields' origins. */
 	origins?: boolean | undefined;
 	/** Follow the reading's items with its links. */
@@ -797,7 +802,8 @@ export class Schema {
 			scope.u32(o + 4, READ_OPTIONS);
 			scope.u32(
 				o + 8,
-				(options.sites ? 1 : 0) |
+				(options.sites || options.valueSites ? 1 : 0) |
+					(options.valueSites ? 1 << 4 : 0) |
 					(options.origins ? 2 : 0) |
 					(options.texts ? 1 << 3 : 0) |
 					(options.links ? 1 << 8 : 0),

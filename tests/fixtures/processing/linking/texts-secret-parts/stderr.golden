@@ -1,0 +1,30 @@
+error[KDLITH-REF001]: reference gone-open in sources held by doc.sealing does not resolve
+  --> data.kdl:1:19
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-note in sources held by note.meaning does not resolve
+  --> data.kdl:6:20
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-by in sources held by doc.plate does not resolve
+  --> data.kdl:12:1
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-by in sources held by doc.plate does not resolve
+  --> data.kdl:17:1
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-by in sources held by doc.cover does not resolve
+  --> data.kdl:17:1
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-tag in sources held by doc.tag does not resolve
+  --> data.kdl:17:1
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-by in sources held by doc.plate does not resolve
+  --> data.kdl:21:1
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-by in sources held by doc.cover does not resolve
+  --> data.kdl:21:1
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-tag in sources held by doc.tag does not resolve
+  --> data.kdl:21:1
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-note in sources held by doc.tag does not resolve
+  --> data.kdl:21:1
+  help: Declare the target or import the document that declares it

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "References are read from the text each field finally holds, under the type the node binds as: a fallback, a value from context, a codec's output, whole or in an object, a map's key and value, and a field only the selected case types as such a text; each stands where the source spells it, through an escape, a line taken up by a whitespace escape, a fold, or a quoted property name, and where nothing spells it at the node",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "references",
+    "--schema",
+    "{fx-suite}/processing/linking/texts.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

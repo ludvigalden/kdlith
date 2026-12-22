@@ -24,6 +24,14 @@ pub(crate) fn type_doc(name: &str) -> Option<&'static [&'static str]> {
             "An inclusive range over a numeric field's value; either end may be",
             "absent. A list field is bounded per element.",
         ],
+        "DatePrecision" => &[
+            "The least precise form a `date` format admits; each admits the more",
+            "precise ones too.",
+        ],
+        "RuleSeverity" => &[
+            "What a broken rule reports: an error rejects the node, a warning",
+            "lets it bind.",
+        ],
         "Length" => &[
             "An inclusive bound on how many elements a list field holds; either",
             "end may be absent.",
@@ -326,7 +334,12 @@ pub(crate) fn glue(name: &str) -> Option<Glue> {
         "StringType" => Glue {
             arm: STRING_TYPE_ARM,
             record_arm: None,
-            engine_inputs: &["TypeInput", "FormatInput", "ValidatorInput"],
+            engine_inputs: &[
+                "TypeInput",
+                "FormatInput",
+                "TextReferenceInput",
+                "ValidatorInput",
+            ],
             types: &["StringType"],
         },
         "EnumType" => Glue {
@@ -339,7 +352,7 @@ pub(crate) fn glue(name: &str) -> Option<Glue> {
             arm: OBJECT_TYPE_ARM,
             record_arm: None,
             engine_inputs: &["TypeInput", "FieldInput", "ConstraintInput", "DefaultInput"],
-            types: &["ObjectType", "Constraint", "DefaultSpec"],
+            types: &["ObjectType", "Constraint", "DefaultSpec", "RuleSeverity"],
         },
         "UnionType" => Glue {
             arm: UNION_TYPE_ARM,
@@ -373,15 +386,18 @@ pub(crate) fn glue(name: &str) -> Option<Glue> {
                 "DependentInput",
                 "PathValueInput",
                 "CaseInput",
+                "ChildGroupInput",
                 "ChildRuleInput",
                 "ConditionInput",
                 "DescendantRuleInput",
                 "EffectGroupInput",
                 "EffectInput",
                 "IdentityInput",
+                "ReferencedInput",
                 "SequenceInput",
                 "StepInput",
                 "FieldBindingInput",
+                "GroupKind",
                 "SourceInput",
                 "NodeAnnotationInput",
                 "LayoutInput",
@@ -479,6 +495,9 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
             parameters,
             format,
             width,
+            precision,
+            schemes,
+            references,
             pattern,
             validator,
             validator_version,
@@ -494,6 +513,8 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
             format: format.map(|format| FormatInput {
                 format: format.member().to_owned(),
                 width,
+                precision: precision.map(|least| least.member().to_owned()),
+                schemes,
             }),
             pattern,
             validator: validator.map(|validator| ValidatorInput {
@@ -502,6 +523,14 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
             }),
             min_length,
             layout: layout.map(|layout| layout.member().to_owned()),
+            references: references
+                .iter()
+                .flatten()
+                .map(|reference| TextReferenceInput {
+                    ty: reference.ty.as_str().to_owned(),
+                    pattern: reference.r#match.clone(),
+                })
+                .collect(),
         }),
 "##;
 

@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "format url schemes= names the schemes a URL may have: a mailto URL holds addresses separated by commas and header fields after ?, a tel URL digits with visual separators and parameters, and http and https keep the grammar they have without schemes=",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"value\":\"tel:112\"",
+      "\"value\":\"mailto:?subject=hello\""
+    ],
+    "stderr-golden": "stderr.golden"
+  }
+}

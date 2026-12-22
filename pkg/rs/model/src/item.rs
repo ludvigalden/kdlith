@@ -2,7 +2,7 @@ use kdlith_diagnostic::{ByteSpan, DiagnosticRecord};
 use serde::{Deserialize, Serialize};
 
 use crate::identity::{Identity, NodeId, Reference};
-use crate::origin::OriginId;
+use crate::origin::{OriginId, Trace};
 use crate::source::{Location, SourceId};
 use crate::sources::SourceSet;
 use crate::value::{Field, Value};
@@ -16,6 +16,144 @@ pub enum ValidationState {
     Valid,
     Provisional,
     Invalid,
+}
+
+/// What stands within an item beyond its fields: the identities its nodes
+/// register, and the references its texts hold.
+#[derive(Clone, Debug, Default, Serialize)]
+#[non_exhaustive]
+pub struct Within {
+    /// Each identity a node whose value stays in the item registers, in
+    /// the order written.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub identities: Vec<HeldIdentity>,
+    /// Each reference written inside a text of the item, in the order
+    /// its texts were bound.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<TextReference>,
+    /// Where each field of each node whose value stays in the item came
+    /// from, in the order those nodes ended; kept only by a reading asked
+    /// for the site of every value. Not part of the item's serialized
+    /// form.
+    #[serde(skip)]
+    pub nodes: Vec<HeldNode>,
+}
+
+impl Within {
+    pub fn is_empty(&self) -> bool {
+        self.identities.is_empty() && self.references.is_empty() && self.nodes.is_empty()
+    }
+
+    /// Take over what another node held.
+    pub fn append(&mut self, other: &mut Within) {
+        self.identities.append(&mut other.identities);
+        self.references.append(&mut other.references);
+        self.nodes.append(&mut other.nodes);
+    }
+
+    /// Every location moved from one source identity to another.
+    pub fn relocate(&mut self, from: SourceId, to: SourceId) {
+        for held in &mut self.identities {
+            held.site.relocate(from, to);
+        }
+        for held in &mut self.references {
+            held.reference.site.relocate(from, to);
+        }
+        for held in &mut self.nodes {
+            held.site.relocate(from, to);
+            for (_, trace) in &mut held.fields {
+                trace.relocate(from, to);
+            }
+        }
+    }
+}
+
+/// A node whose value stays within an item: where it was written, and
+/// where each of its fields came from.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct HeldNode {
+    pub site: Location,
+    pub fields: Vec<(String, Trace)>,
+}
+
+impl HeldNode {
+    pub fn new(site: Location, fields: Vec<(String, Trace)>) -> Self {
+        Self { site, fields }
+    }
+
+    /// The trace of the field `name`, when the node held one.
+    pub fn trace(&self, name: &str) -> Option<&Trace> {
+        let (_, trace) = self.fields.iter().find(|(held, _)| held == name)?;
+        Some(trace)
+    }
+}
+
+/// An identity registered within an item by a node that is no
+/// declaration.
+#[derive(Clone, Debug, Serialize)]
+#[non_exhaustive]
+pub struct HeldIdentity {
+    pub identity: Identity,
+    /// The type the registering node binds as.
+    pub type_name: String,
+    /// Where the registering node was written.
+    pub site: Location,
+    /// The field each segment of the name came from; empty when one was
+    /// absent. Not part of the item's serialized form.
+    #[serde(skip)]
+    pub labels: Vec<String>,
+    /// The node's scalar fields, which linking reads; not part of the
+    /// item's serialized form.
+    #[serde(skip)]
+    pub fields: Vec<Field>,
+}
+
+impl HeldIdentity {
+    pub fn new(
+        identity: Identity,
+        type_name: impl Into<String>,
+        site: Location,
+        labels: Vec<String>,
+        fields: Vec<Field>,
+    ) -> Self {
+        Self {
+            identity,
+            type_name: type_name.into(),
+            site,
+            labels,
+            fields,
+        }
+    }
+}
+
+/// A reference written inside a text.
+#[derive(Clone, Debug, Serialize)]
+#[non_exhaustive]
+pub struct TextReference {
+    /// The declared reference type it is read as.
+    #[serde(rename = "type")]
+    pub ty: String,
+    /// The node and field holding the text.
+    pub node: String,
+    pub field: String,
+    pub reference: Reference,
+}
+
+impl TextReference {
+    pub fn new(
+        ty: impl Into<String>,
+        node: impl Into<String>,
+        field: impl Into<String>,
+        reference: Reference,
+    ) -> Self {
+        Self {
+            ty: ty.into(),
+            node: node.into(),
+            field: field.into(),
+            reference,
+        }
+    }
 }
 
 /// A validated node of the record role, with its typed fields.
@@ -50,6 +188,9 @@ pub struct BoundRecord {
     /// or cache. Not part of the item's serialized form.
     #[serde(skip)]
     pub decl: Option<u32>,
+    /// What stands within the item beyond its fields, when anything does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<Box<Within>>,
 }
 
 /// A node of the declaration role: registers an identity and exposes
@@ -85,6 +226,9 @@ pub struct BoundDeclaration {
     /// or cache. Not part of the item's serialized form.
     #[serde(skip)]
     pub decl: Option<u32>,
+    /// What stands within the item beyond its fields, when anything does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<Box<Within>>,
 }
 
 /// An assignment or overlay preserved unresolved, so a resolver can apply
@@ -111,6 +255,9 @@ pub struct BoundContribution {
     /// member's provenance; not part of the item's serialized form.
     #[serde(skip)]
     pub members: Vec<Field>,
+    /// What stands within the item beyond its fields, when anything does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub within: Option<Box<Within>>,
 }
 
 /// One contribution target as the registered resolver settled it within
@@ -355,6 +502,7 @@ impl BoundRecord {
             site: None,
             parent: None,
             decl: None,
+            within: None,
         }
     }
 
@@ -362,6 +510,13 @@ impl BoundRecord {
     #[must_use]
     pub fn with_decl(mut self, decl: Option<u32>) -> Self {
         self.decl = decl;
+        self
+    }
+
+    /// The record with what stands within it beyond its fields.
+    #[must_use]
+    pub fn with_within(mut self, within: Option<Box<Within>>) -> Self {
+        self.within = within;
         self
     }
 
@@ -396,6 +551,7 @@ impl BoundDeclaration {
             site,
             parent,
             decl,
+            within,
         } = record;
         Self {
             node,
@@ -409,6 +565,7 @@ impl BoundDeclaration {
             site,
             parent,
             decl,
+            within,
         }
     }
 
@@ -441,6 +598,7 @@ impl BoundContribution {
             span,
             site: None,
             members: Vec::new(),
+            within: None,
         }
     }
 

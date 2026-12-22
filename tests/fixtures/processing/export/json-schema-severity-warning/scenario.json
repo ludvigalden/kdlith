@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A constraint with severity=warning is left out of the JSON Schema, which can only refuse",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Source"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

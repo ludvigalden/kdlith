@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use kdlith_diagnostic::Severity;
 use kdlith_model::Value;
 
 use crate::diag::Site;
@@ -85,7 +86,7 @@ pub struct NodeDecl {
     /// compiled into `children`, one rule per member.
     pub children_groups: Vec<ChildRule>,
     pub effects: Vec<EffectGroup>,
-    pub groups: Vec<Vec<Sym>>,
+    pub groups: Vec<ChildGroup>,
     /// Occurrence bounds over this node's whole subtree, checked when
     /// this scope completes; never across an import boundary.
     pub descendants: Vec<DescendantRule>,
@@ -185,8 +186,8 @@ pub struct DescendantRule {
 }
 
 /// An ordered sequence of steps a node's immediate children must match.
-/// Repetition stays with each step's bounds; there are no
-/// unbounded-repetition groups.
+/// Repetition stays with each step's bounds; a group of steps never
+/// repeats.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SequenceDecl {
@@ -202,8 +203,64 @@ pub struct SequenceStep {
     /// The node names the step admits.
     pub alternatives: Vec<Sym>,
     pub min: u64,
-    pub max: u64,
+    /// `None` is unbounded.
+    pub max: Option<u64>,
     pub site: Site,
+}
+
+/// What a group of child names asks of a scope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GroupKind {
+    ExactlyOne,
+    AtLeastOne,
+}
+
+impl GroupKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            GroupKind::ExactlyOne => "exactly-one",
+            GroupKind::AtLeastOne => "at-least-one",
+        }
+    }
+}
+
+/// A group rule over a node's children, with the severity its breach
+/// reports.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ChildGroup {
+    pub kind: GroupKind,
+    pub members: Vec<Sym>,
+    pub severity: Severity,
+}
+
+/// How far the names of an identity domain reach.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DomainScope {
+    /// Unique in the reading, and referenced from all of it.
+    #[default]
+    Reading,
+    /// Unique in its document, and referenced only from there.
+    Document,
+}
+
+impl DomainScope {
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "reading" => DomainScope::Reading,
+            "document" => DomainScope::Document,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            DomainScope::Reading => "reading",
+            DomainScope::Document => "document",
+        }
+    }
 }
 
 /// The identity a declaration registers: its domain and the fields its
@@ -212,7 +269,12 @@ pub struct SequenceStep {
 #[non_exhaustive]
 pub struct IdentityDecl {
     pub domain: Sym,
+    /// How far the domain's names reach.
+    pub scope: DomainScope,
     pub fields: Vec<Sym>,
+    /// The severity a declaration no reference resolves to reports,
+    /// when the domain declares that every one is referenced.
+    pub referenced: Option<Severity>,
     pub site: Site,
 }
 

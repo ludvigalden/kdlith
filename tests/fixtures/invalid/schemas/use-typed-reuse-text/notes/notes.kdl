@@ -1,0 +1,27 @@
+schema notes version="1" {
+    types {
+        string Prose {
+            references SourceRef match=#"\[([^\]]*)\]"#
+        }
+        codec SourceName output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        codec Aside output=Prose {
+            match "note: (?<text>.*)"
+            capture text Prose
+        }
+        object Source {
+            field id String
+        }
+    }
+    reference SourceRef target=Source codec=SourceName lookup=sources \
+            qualification=explicit
+    node source role=declaration type=Source {
+        field id arg=0
+        identity {
+            domain sources
+            compose qualified-name id
+        }
+    }
+}

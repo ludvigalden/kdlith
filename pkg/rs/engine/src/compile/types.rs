@@ -2,6 +2,7 @@
 
 use crate::compile::Cx;
 use crate::compile::expansions::Pending;
+use crate::compile::input::FormatInput;
 use crate::compile::reader::Construct;
 use crate::decode::found;
 use crate::diag::{NOT_INSTALLED, Site, duplicate, duplicate_key};
@@ -9,9 +10,9 @@ use crate::names::Sym;
 use crate::pattern::anchored;
 use crate::syntax::SyntaxNode;
 use crate::types::{
-    CaptureDef, CodecDecl, Constraint, DefaultSpec, EnumMember, EnumType, FieldDef, FormatRule,
-    MapType, ObjectType, Sensitivity, StringType, TypeDecl, TypeExpr, TypeKind, UnionType,
-    ValidatorUse, Variant,
+    CaptureDef, CodecDecl, Constraint, DatePrecision, DefaultSpec, EnumMember, EnumType, FieldDef,
+    FormatRule, MapType, ObjectType, Sensitivity, StringFormat, StringType, TypeDecl, TypeExpr,
+    TypeKind, UnionType, UrlScheme, ValidatorUse, Variant,
 };
 use kdlith_model::{FieldMerge, Value};
 
@@ -159,7 +160,14 @@ fn string(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) -> Option<(String, Vec
                 let format = part.string_arg(cx, 0, "format");
                 let width = part.u64_prop(cx, "width");
                 part.finish_leaf(cx);
-                ty.format = format.and_then(|format| format_rule(cx, site, &label, &format, width));
+                ty.format = format.and_then(|format| {
+                    let input = FormatInput {
+                        format,
+                        width,
+                        ..FormatInput::default()
+                    };
+                    format_rule(cx, site, &label, &input)
+                });
             }
             1 => {
                 ty.pattern = part.string_arg(cx, 0, "pattern");
@@ -197,31 +205,75 @@ pub(crate) fn format_rule(
     cx: &mut Cx<'_>,
     site: Site,
     label: &str,
-    format: &str,
-    width: Option<u64>,
+    input: &FormatInput,
 ) -> Option<FormatRule> {
-    let Some(parsed) = crate::types::StringFormat::from_name(format) else {
+    let (format, width) = (input.format.as_str(), input.width);
+    let Some(parsed) = StringFormat::from_name(format) else {
         cx.not_member(site, "string.format", "StringFormat", format);
         return None;
     };
+    let precision = match input.precision.as_deref() {
+        Some(_) if parsed != StringFormat::Date => {
+            cx.malformed(site, label, &format!("format {format} takes no precision"));
+            return None;
+        }
+        spelled => spelled.and_then(DatePrecision::from_name),
+    };
+    let schemes = match input.schemes.as_deref() {
+        Some(_) if parsed != StringFormat::Url => {
+            cx.malformed(site, label, &format!("format {format} takes no schemes"));
+            return None;
+        }
+        Some(spelled) => url_schemes(cx, site, label, spelled)?,
+        None => Vec::new(),
+    };
     match (parsed, width) {
-        (crate::types::StringFormat::ZeroPadded, None) => {
+        (StringFormat::ZeroPadded, None) => {
             cx.malformed(site, label, "zero-padded needs a width");
             None
         }
-        (crate::types::StringFormat::ZeroPadded, Some(0)) => {
+        (StringFormat::ZeroPadded, Some(0)) => {
             cx.malformed(site, label, "zero-padded width must be at least 1");
             None
         }
-        (crate::types::StringFormat::ZeroPadded, Some(_)) | (_, None) => Some(FormatRule {
+        (StringFormat::ZeroPadded, Some(_)) | (_, None) => Some(FormatRule {
             format: parsed,
             width,
+            precision,
+            schemes,
         }),
         (_, Some(_)) => {
             cx.malformed(site, label, &format!("format {format} takes no width"));
             None
         }
     }
+}
+
+/// The schemes a `url` format lists: at least one, each known and named
+/// once.
+fn url_schemes(cx: &mut Cx<'_>, site: Site, label: &str, spelled: &str) -> Option<Vec<UrlScheme>> {
+    let mut schemes = Vec::new();
+    for name in spelled.split_whitespace() {
+        let reason = match UrlScheme::from_name(name) {
+            None => {
+                format!("{name:?} is not a url scheme; the schemes are http, https, mailto, tel")
+            }
+            Some(scheme) if schemes.contains(&scheme) => {
+                format!("schemes names {name} twice")
+            }
+            Some(scheme) => {
+                schemes.push(scheme);
+                continue;
+            }
+        };
+        cx.malformed(site, label, &reason);
+        return None;
+    }
+    if schemes.is_empty() {
+        cx.malformed(site, label, "schemes names no scheme");
+        return None;
+    }
+    Some(schemes)
 }
 
 pub(crate) fn validator_use(
@@ -929,7 +981,7 @@ fn check_constraints(
                 }
             }
         }
-        let (kind, list) = match constraint {
+        let (kind, list) = match constraint.severity().0 {
             Constraint::AtMostOne(list) => ("at-most-one", list),
             Constraint::ExactlyOneField(list) => ("exactly-one-field", list),
             Constraint::AtLeastOneField(list) => ("at-least-one-field", list),

@@ -3,6 +3,7 @@
 //! literal a definition writes.
 
 use std::collections::BTreeMap;
+use std::iter;
 use std::sync::Arc;
 
 use kdlith_model::{Asset, Entry, Location, QualifiedName, Reference, Value};
@@ -14,7 +15,10 @@ use crate::names::{Names, Sym};
 use crate::pattern::anchored;
 use crate::syntax::parse_u64;
 use crate::type_expr::{self, ExprError};
-use crate::types::{Builtin, CodecDecl, StringType, TypeCatalog, TypeExpr, TypeId, TypeKind};
+use crate::types::{
+    Builtin, CodecDecl, FieldDef, ObjectType, Sensitivity, StringType, TypeCatalog, TypeExpr,
+    TypeId, TypeKind, UnionType,
+};
 pub(crate) use kdlith_typed::number::{Class, class, found};
 
 /// The compiled patterns of one definition's string types and codecs,
@@ -24,6 +28,11 @@ pub(crate) struct Decoder {
     patterns: BTreeMap<TypeId, Regex>,
     codecs: BTreeMap<TypeId, Regex>,
     references: BTreeMap<Sym, ReferenceSyntax>,
+    /// The references each string type's text holds: the reference type
+    /// and the pattern finding it.
+    texts: BTreeMap<TypeId, Vec<(Sym, Regex)>>,
+    /// The other types a node that binds as a type may bind as.
+    cased: BTreeMap<Sym, Vec<TypeExpr>>,
     /// Each qualified type name the definition writes, by its namespace
     /// and name symbols, to the used definition and its own symbol for
     /// the type: a foreign value decodes through that definition's
@@ -74,6 +83,28 @@ pub(crate) enum Decoded {
     Changed(Value),
 }
 
+/// What the texts of one value are read under.
+#[derive(Clone, Copy)]
+pub(crate) struct Texts<'a> {
+    pub(crate) types: &'a TypeCatalog,
+    pub(crate) names: &'a Names,
+    /// Whether a field of this sensitivity is withheld, and so not read.
+    pub(crate) conceals: &'a dyn Fn(Sensitivity) -> bool,
+    /// Whether a codec decoded the value, so no node bound its objects.
+    pub(crate) decoded: bool,
+}
+
+/// One reference written inside a text.
+#[derive(Debug)]
+pub(crate) struct TextMatch<'v> {
+    /// The reference type it is read as.
+    pub(crate) reference: Sym,
+    /// The text holding it, as it reads.
+    pub(crate) text: &'v str,
+    /// Where its spelling stands in that text.
+    pub(crate) range: std::ops::Range<usize>,
+}
+
 /// A string type or codec whose pattern does not compile.
 pub(crate) struct BadPattern {
     pub(crate) ty: TypeId,
@@ -87,6 +118,21 @@ impl Decoder {
         let mut decoder = Self::default();
         let mut bad = Vec::new();
         for (id, decl) in types.iter() {
+            if let TypeKind::String(string) = &decl.kind {
+                for reference in &string.references {
+                    match Regex::new(&reference.pattern) {
+                        Ok(regex) => decoder
+                            .texts
+                            .entry(id)
+                            .or_default()
+                            .push((reference.ty, regex)),
+                        Err(error) => bad.push(BadPattern {
+                            ty: id,
+                            reason: error.to_string(),
+                        }),
+                    }
+                }
+            }
             let pattern = match &decl.kind {
                 TypeKind::String(StringType {
                     pattern: Some(pattern),
@@ -180,6 +226,54 @@ impl Decoder {
             }
         }
         self
+    }
+
+    /// Install the types each node with cases may bind as, under every
+    /// one of them: a value kept in a context slot does not say which it
+    /// bound as, and the slot may declare any of them.
+    pub(crate) fn with_cases(mut self, def: &Definition) -> Self {
+        for (_, node) in def
+            .bindings
+            .iter()
+            .filter(|(_, node)| !node.cases.is_empty())
+        {
+            let declared = node.ty.map(TypeExpr::Named);
+            let selected = node.cases.iter().map(|case| case.ty.clone());
+            let bound: Vec<TypeExpr> = declared
+                .into_iter()
+                .chain(selected)
+                .chain(node.otherwise.clone())
+                .collect();
+            for ty in &bound {
+                if let TypeExpr::Named(name) = ty {
+                    let held = self.cased.entry(*name).or_default();
+                    held.extend(bound.iter().filter(|other| *other != ty).cloned());
+                }
+            }
+        }
+        self
+    }
+
+    /// Whether every type a value typed `object` may have bound as reads
+    /// the texts of `field` as `object` does, and withholds none.
+    fn read_alike(&self, within: &Texts<'_>, object: Sym, field: &FieldDef) -> bool {
+        let mut selected = self.cased.get(&object).into_iter().flatten();
+        selected.all(|ty| {
+            let TypeExpr::Named(name) = ty else {
+                return false;
+            };
+            let id = within.types.lookup(*name);
+            let kind = id
+                .and_then(|id| within.types.get(id))
+                .map(|decl| &decl.kind);
+            let Some(TypeKind::Object(selected)) = kind else {
+                return false;
+            };
+            let held = selected.fields.iter().find(|held| held.name == field.name);
+            held.is_some_and(|held| {
+                held.ty == field.ty && !held.sensitivity.is_some_and(within.conceals)
+            })
+        })
     }
 
     /// Decode `value` as `ty`: `Some` with the decoded value (a `ref<T>`
@@ -313,6 +407,268 @@ impl Decoder {
                 self.named(types, names, id, value, at)
             }
         }
+    }
+
+    /// Whether some string type holds references inside its text.
+    pub(crate) fn reads_texts(&self) -> bool {
+        !self.texts.is_empty()
+    }
+
+    /// Every reference written inside `value`, a value `ty` accepted, in
+    /// the order written: the reference type, the byte range of its
+    /// spelling in the text it stands in, and that text. An object is
+    /// passed over unless `whole` asks for it: the node that spelled one
+    /// answers for its own texts.
+    pub(crate) fn text_references<'v>(
+        &self,
+        within: &Texts<'_>,
+        ty: &TypeExpr,
+        value: &'v Value,
+        whole: bool,
+        out: &mut Vec<TextMatch<'v>>,
+    ) {
+        match ty {
+            TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) => {
+                self.text_references(within, inner, value, whole, out);
+            }
+            TypeExpr::List(inner) => {
+                if let Value::List(items) = value {
+                    for item in items {
+                        self.text_references(within, inner, item, whole, out);
+                    }
+                }
+            }
+            TypeExpr::Map(key, inner) | TypeExpr::OrderedMap(key, inner) => {
+                self.entry_references(within, (key, inner), value, whole, out);
+            }
+            TypeExpr::Union(members) => {
+                self.member_references(within, &mut members.iter(), value, whole, out);
+            }
+            TypeExpr::Named(name) => {
+                let Some((id, decl)) = within
+                    .types
+                    .lookup(*name)
+                    .and_then(|id| Some((id, within.types.get(id)?)))
+                else {
+                    return;
+                };
+                match (&decl.kind, value) {
+                    (TypeKind::String(_), Value::String(text)) => self.written_in(id, text, out),
+                    // What a codec decodes to is all written in one text.
+                    (TypeKind::Codec(codec), value) => {
+                        let decoded = Texts {
+                            decoded: true,
+                            ..*within
+                        };
+                        self.text_references(&decoded, &codec.output, value, true, out);
+                    }
+                    (TypeKind::Map(map), value) => {
+                        self.entry_references(within, (&map.key, &map.value), value, whole, out);
+                    }
+                    (TypeKind::Object(_), Value::Map(entries)) if whole => {
+                        self.object_references(within, &mut iter::once(ty), entries, out);
+                    }
+                    (TypeKind::Union(union), value) => {
+                        self.variant_references(within, union, value, whole, out);
+                    }
+                    _ => {}
+                }
+            }
+            // A used schema's type reaches no text that holds references
+            // (`KDLITH-USE006`).
+            TypeExpr::Foreign(..) | TypeExpr::Instantiation(..) | TypeExpr::Ref(_) => {}
+        }
+    }
+
+    /// The references in a value of a declared union.
+    fn variant_references<'v>(
+        &self,
+        within: &Texts<'_>,
+        union: &UnionType,
+        value: &'v Value,
+        whole: bool,
+        out: &mut Vec<TextMatch<'v>>,
+    ) {
+        // A value a node spelled is keyed by its variant's discriminator.
+        if let (true, Value::Map(entries)) = (whole, value)
+            && let [entry] = entries.as_slice()
+            && let Some(variant) = union
+                .variants
+                .iter()
+                .find(|v| within.names.resolve(v.discriminator) == entry.key)
+        {
+            // The discriminator says which type the object bound as.
+            match (&entry.value, self.object(within, &variant.ty)) {
+                (Value::Map(entries), Some((_, object))) => {
+                    self.field_references(within, &[(None, object)], entries, out);
+                }
+                (value, _) => self.text_references(within, &variant.ty, value, whole, out),
+            }
+            return;
+        }
+        let text = match value {
+            Value::String(text) => text.as_str(),
+            _ => "",
+        };
+        let prefixed = union.variants.iter().find(|variant| {
+            let prefix = variant.prefix.as_deref();
+            prefix.is_some_and(|prefix| text.starts_with(prefix))
+        });
+        match prefixed {
+            Some(variant) => self.text_references(within, &variant.ty, value, whole, out),
+            None => {
+                let bare = union.variants.iter().filter(|v| v.prefix.is_none());
+                self.member_references(within, &mut bare.map(|v| &v.ty), value, whole, out);
+            }
+        }
+    }
+
+    /// The references in a value one of `members` accepted: the first
+    /// that accepts it, as no union of texts that hold references has a
+    /// member that decodes one text to another (`KDLITH-DLC005`).
+    fn member_references<'v>(
+        &self,
+        within: &Texts<'_>,
+        members: &mut dyn Iterator<Item = &TypeExpr>,
+        value: &'v Value,
+        whole: bool,
+        out: &mut Vec<TextMatch<'v>>,
+    ) {
+        let (types, names) = (within.types, within.names);
+        if let Value::Map(entries) = value {
+            if whole {
+                self.object_references(within, members, entries, out);
+            }
+            return;
+        }
+        let start = kdlith_model::Position::new(0, 0, 0);
+        let nowhere = Location::new(
+            kdlith_model::SourceId(0),
+            kdlith_model::Span::new(start, start),
+        );
+        let at = At {
+            site: &|| nowhere,
+            context: None,
+        };
+        let mut members = members;
+        let accepts = |member: &&TypeExpr| self.check(types, names, member, value, at).is_some();
+        let member = Iterator::find(&mut members, accepts);
+        if let Some(member) = member {
+            self.text_references(within, member, value, whole, out);
+        }
+    }
+
+    /// The references in an object one of `members` holds. It does not
+    /// say which, so a field any of them withholds is not read.
+    fn object_references<'v>(
+        &self,
+        within: &Texts<'_>,
+        members: &mut dyn Iterator<Item = &TypeExpr>,
+        entries: &'v [Entry],
+        out: &mut Vec<TextMatch<'v>>,
+    ) {
+        let objects: Vec<_> = members
+            .filter_map(|member| self.object(within, member))
+            .map(|(name, object)| ((!within.decoded).then_some(name), object))
+            .collect();
+        self.field_references(within, &objects, entries, out);
+    }
+
+    /// The object type `ty` names, through an optional wrapper.
+    fn object<'t>(&self, within: &Texts<'t>, ty: &TypeExpr) -> Option<(Sym, &'t ObjectType)> {
+        match ty {
+            TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) => self.object(within, inner),
+            TypeExpr::Named(name) => {
+                let id = within.types.lookup(*name)?;
+                match &within.types.get(id)?.kind {
+                    TypeKind::Object(object) => Some((*name, object)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The references in the fields of an object one of `objects` types,
+    /// each named where the value may have bound as another type.
+    fn field_references<'v>(
+        &self,
+        within: &Texts<'_>,
+        objects: &[(Option<Sym>, &ObjectType)],
+        entries: &'v [Entry],
+        out: &mut Vec<TextMatch<'v>>,
+    ) {
+        for entry in entries {
+            let mut fields = Vec::new();
+            for (name, object) in objects {
+                let mut held = object.fields.iter();
+                let field = held.find(|field| within.names.resolve(field.name) == entry.key);
+                fields.extend(field.map(|field| (*name, field)));
+            }
+            let read = fields.iter().all(|(object, field)| {
+                !field.sensitivity.is_some_and(within.conceals)
+                    && object.is_none_or(|object| self.read_alike(within, object, field))
+            });
+            if let (true, Some((_, field))) = (read, fields.first()) {
+                self.text_references(within, &field.ty, &entry.value, true, out);
+            }
+        }
+    }
+
+    /// The references in a map's keys and values.
+    fn entry_references<'v>(
+        &self,
+        within: &Texts<'_>,
+        (key, inner): (&TypeExpr, &TypeExpr),
+        value: &'v Value,
+        whole: bool,
+        out: &mut Vec<TextMatch<'v>>,
+    ) {
+        let Value::Map(entries) = value else {
+            return;
+        };
+        for entry in entries {
+            self.key_references(within, key, &entry.key, out);
+            self.text_references(within, inner, &entry.value, whole, out);
+        }
+    }
+
+    /// The references in one map key, a text `ty` accepted.
+    pub(crate) fn key_references<'v>(
+        &self,
+        within: &Texts<'_>,
+        ty: &TypeExpr,
+        key: &'v str,
+        out: &mut Vec<TextMatch<'v>>,
+    ) {
+        let written = Value::String(key.to_owned());
+        let mut found = Vec::new();
+        self.text_references(within, ty, &written, false, &mut found);
+        out.extend(found.into_iter().map(|held| TextMatch {
+            reference: held.reference,
+            text: key,
+            range: held.range,
+        }));
+    }
+
+    /// The references a text of the string type `id` holds.
+    fn written_in<'v>(&self, id: TypeId, text: &'v str, out: &mut Vec<TextMatch<'v>>) {
+        let first = out.len();
+        for (reference, regex) in self.texts.get(&id).into_iter().flatten() {
+            for captures in regex.captures_iter(text) {
+                let Some(found) = captures.get(1).or_else(|| captures.get(0)) else {
+                    continue;
+                };
+                if !found.is_empty() {
+                    out.push(TextMatch {
+                        reference: *reference,
+                        text,
+                        range: found.range(),
+                    });
+                }
+            }
+        }
+        out[first..].sort_by_key(|found| (found.range.start, found.range.end));
     }
 
     fn named(
@@ -498,8 +854,8 @@ impl Decoder {
     }
 
     fn string(&self, id: TypeId, string: &StringType, text: &str) -> bool {
-        if let Some(rule) = string.format
-            && !rule.format.matches(text, rule.width)
+        if let Some(rule) = &string.format
+            && !rule.matches(text)
         {
             return false;
         }
@@ -586,7 +942,8 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
         }
         TypeKind::String(string) => string
             .format
-            .and_then(|rule| rule.format.violation(text))
+            .as_ref()
+            .and_then(|rule| rule.violation(text))
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         _ => Mismatch::Value,
     }

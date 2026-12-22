@@ -1,0 +1,6 @@
+doc either="As [^house]" remark="After [^aside]" {
+    source house
+    source aside
+}
+doc either=house remark=aside footer="None."
+doc footer="Again [^house] and [^aside]."

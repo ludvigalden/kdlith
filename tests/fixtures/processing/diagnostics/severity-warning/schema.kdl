@@ -1,0 +1,61 @@
+schema demo version="1" {
+    types {
+        object Source {
+            field title String
+            field publisher "optional<String>"
+            field author "optional<String>"
+            field date "optional<String>"
+            field accessed "optional<String>"
+            field pages "optional<U64>"
+            field tags "optional<list<String>>"
+            constraints {
+                at-least-one-field publisher author severity=warning
+                exactly-one-field date accessed severity=warning
+                at-most-one publisher author severity=warning
+                requires pages author severity=warning
+                all-or-none pages publisher severity=warning
+                bound pages max=900 severity=warning
+                length tags max=2 severity=warning
+            }
+        }
+        object Section {
+            field heading String
+        }
+        object Part {
+            field text String
+        }
+    }
+    node source role=record type=Source {
+        field title arg=0
+        field publisher property=publisher
+        field author property=author
+        field date property=date
+        field accessed property=accessed
+        field pages property=pages
+        field tags {
+            from {
+                child tags {
+                    args
+                }
+            }
+        }
+        children tags max-occurs=1
+    }
+    node section role=record type=Section {
+        field heading arg=0
+        children text
+        children table
+        children figure
+        at-least-one text table severity=warning
+        exactly-one table figure severity=warning
+    }
+    node text role=record type=Part parent=section {
+        field text arg=0
+    }
+    node table role=record type=Part parent=section {
+        field text arg=0
+    }
+    node figure role=record type=Part parent=section {
+        field text arg=0
+    }
+}

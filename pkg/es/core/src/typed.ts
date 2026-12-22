@@ -7,7 +7,7 @@ import { Decoder, type Fields, type Mismatch } from "./decode.ts";
 import { type Diagnostic, diagnosticAt } from "./diagnostics.ts";
 import { hex, KdlithError, Status } from "./errors.ts";
 import type { Host } from "./host.ts";
-import type { Field } from "./layout.ts";
+import type { Field, Layout } from "./layout.ts";
 import { type Link, linkAt, Reading } from "./links.ts";
 import type { Identity, Location, NodeId, Span } from "./values.ts";
 import { BatchFlag, batchAt, head, ItemKind, location, reference, skipSite, Tag } from "./wire.ts";
@@ -275,15 +275,15 @@ class Stream<I extends ItemValue> {
 			site: h.site,
 			parent: h.parent,
 			document: this.documents.get(h.id.source) ?? "",
-			sites: sites ? sitesOf(bytes, blockStart, end, cached.fields) : [],
+			sites: sites ? sitesOf(layout, bytes, blockStart, end, cached.fields) : [],
 			value,
 			error,
 		} as TypedRecord<I>;
 	}
 }
 
-/** The sites a field block's values and their list and map elements carry. */
-function sitesOf(bytes: Uint8Array, start: number, end: number, fields: readonly Field[]): Site[] {
+/** The sites a field block's values, their list and map elements, and under `valueSites` the values within them, carry. */
+function sitesOf(layout: Layout, bytes: Uint8Array, start: number, end: number, fields: readonly Field[]): Site[] {
 	const c = new Cursor(bytes, start, end);
 	const out: Site[] = [];
 	const n = c.count();
@@ -291,19 +291,27 @@ function sitesOf(bytes: Uint8Array, start: number, end: number, fields: readonly
 		const tag = c.byte();
 		const [s, e] = c.span();
 		if (tag === Tag.Absent) continue;
-		sited(bytes, tag, s, e, at < fields.length ? fields[at]!.name : `#${at}`, out);
+		sited(layout, bytes, tag, s, e, at < fields.length ? fields[at]!.name : `#${at}`, out);
 	}
 	const extras = c.count();
 	for (let at = 0; at < extras; at++) {
 		const name = c.str();
 		const tag = c.byte();
 		const [s, e] = c.span();
-		sited(bytes, tag, s, e, name, out);
+		sited(layout, bytes, tag, s, e, name, out);
 	}
 	return out;
 }
 
-function sited(bytes: Uint8Array, tag: number, start: number, end: number, path: string, out: Site[]): void {
+function sited(
+	layout: Layout,
+	bytes: Uint8Array,
+	tag: number,
+	start: number,
+	end: number,
+	path: string,
+	out: Site[],
+): void {
 	let c = new Cursor(bytes, start, end);
 	if (tag === Tag.Site) {
 		const at = location(c);
@@ -317,7 +325,7 @@ function sited(bytes: Uint8Array, tag: number, start: number, end: number, path:
 		for (let at = 0; at < n; at++) {
 			const inner = c.byte();
 			const [s, e] = c.span();
-			sited(bytes, inner, s, e, `${path}.${at}`, out);
+			sited(layout, bytes, inner, s, e, `${path}.${at}`, out);
 		}
 	} else if (tag === Tag.Map) {
 		const n = c.count();
@@ -335,8 +343,34 @@ function sited(bytes: Uint8Array, tag: number, start: number, end: number, path:
 			let key = "";
 			if (keyTag === Tag.String) key = textOf(bytes, ks, ke);
 			else if (keyTag === Tag.Reference) key = reference(new Cursor(bytes, ks, ke)).written;
-			sited(bytes, inner, s, e, `${path}.${key}`, out);
+			sited(layout, bytes, inner, s, e, `${path}.${key}`, out);
 		}
+	} else if (tag === Tag.Object) {
+		const type = layout.types[c.uvarint()];
+		const fields = type?.kind === "object" ? type.fields : [];
+		const n = c.count();
+		for (let at = 0; at < n; at++) {
+			const inner = c.byte();
+			const [s, e] = c.span();
+			if (inner === Tag.Absent) continue;
+			sited(layout, bytes, inner, s, e, `${path}.${at < fields.length ? fields[at]!.name : `#${at}`}`, out);
+		}
+		const extras = c.count();
+		for (let at = 0; at < extras; at++) {
+			const name = c.str();
+			const inner = c.byte();
+			const [s, e] = c.span();
+			sited(layout, bytes, inner, s, e, `${path}.${name}`, out);
+		}
+	} else if (tag === Tag.Variant) {
+		const type = layout.types[c.uvarint()];
+		const variant = c.uvarint();
+		const form = c.byte();
+		const inner = c.byte();
+		const [s, e] = c.span();
+		// A node form spells its discriminator; a scalar is the value.
+		const name = (type?.kind === "union" ? type.variants[variant]?.discriminator : undefined) ?? `#${variant}`;
+		sited(layout, bytes, inner, s, e, form === 0 ? `${path}.${name}` : path, out);
 	}
 }
 

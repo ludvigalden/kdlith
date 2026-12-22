@@ -1,0 +1,8 @@
+licence "None."
+doc {
+    vault {
+        note "Held at [^hidden] and [^hidden-gone]."
+        source hidden
+    }
+    source house
+}

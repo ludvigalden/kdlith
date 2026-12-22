@@ -6,13 +6,13 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use kdlith_diagnostic::{DiagnosticRecord, Label};
+use kdlith_diagnostic::{DiagnosticRecord, Label, Severity};
 use kdlith_model::{
     BoundDeclaration, Field, Identity, Item, Location, NodeId, PendingBinding, QualifiedName,
-    Reference, SourceId, Value,
+    Reference, SourceId, Value, Within,
 };
 
-use crate::bindings::{BindingCodec, NodeDecl};
+use crate::bindings::{BindingCodec, DomainScope, NodeDecl};
 use crate::decode::{Decoder, found};
 use crate::definition::{Definition, OpenWorldDecl, Qualification, ReferenceDecl};
 use crate::diag::record;
@@ -26,6 +26,7 @@ const AMBIGUOUS: &str = "KDLITH-REF003";
 const UNMET_QUALIFIER: &str = "KDLITH-REF004";
 const PAYLOAD_TYPE: &str = "KDLITH-REF005";
 const SIBLING_DISAGREEMENT: &str = "KDLITH-REF006";
+const UNREFERENCED: &str = "KDLITH-REF007";
 const ORIGIN: &str = "data-document";
 /// The codec name a path-typed payload's item carries: never a
 /// reference, never validated at link.
@@ -74,6 +75,11 @@ struct Plan<'d> {
     compositions: HashMap<&'d str, Vec<Arc<[String]>>>,
     /// The labels of a declaration whose composition is not known.
     unlabeled: Arc<[String]>,
+    /// The domains whose names reach no further than their document.
+    documentary: HashSet<&'d str>,
+    /// The severity a declaration no reference resolves to reports, by
+    /// the domain that demands one.
+    referenced: HashMap<&'d str, Severity>,
 }
 
 impl<'d> Plan<'d> {
@@ -108,7 +114,23 @@ impl<'d> Plan<'d> {
                 .or_default()
                 .push(labels);
         }
+        let mut documentary = HashSet::new();
+        let mut referenced = HashMap::new();
+        for (_, node) in definition.bindings.iter() {
+            let Some(identity) = &node.identity else {
+                continue;
+            };
+            let domain = names.resolve(identity.domain);
+            if identity.scope == DomainScope::Document {
+                documentary.insert(domain);
+            }
+            if let Some(severity) = identity.referenced {
+                referenced.insert(domain, severity);
+            }
+        }
         Self {
+            documentary,
+            referenced,
             linked: linked_domains(definition),
             kept,
             compositions,
@@ -192,9 +214,20 @@ impl<'d> LinkInputs<'d> {
             }
             Item::Declaration(declaration) => {
                 self.declare(declaration);
+                self.hold(declaration.node, declaration.within.as_deref());
                 self.bind(item);
+                self.bind_texts(declaration.within.as_deref());
             }
-            Item::Record(_) | Item::Contribution(_) => self.bind(item),
+            Item::Record(record) => {
+                self.hold(record.node, record.within.as_deref());
+                self.bind(item);
+                self.bind_texts(record.within.as_deref());
+            }
+            Item::Contribution(contribution) => {
+                self.hold(contribution.node, contribution.within.as_deref());
+                self.bind(item);
+                self.bind_texts(contribution.within.as_deref());
+            }
             Item::PendingBinding(pending) => self.pending.push(pending.clone()),
             _ => {}
         }
@@ -209,20 +242,85 @@ impl<'d> LinkInputs<'d> {
             return;
         }
         let kept = &self.plan.kept;
-        self.index.insert(IndexedDeclaration {
-            node: declaration.node,
-            identity: identity.clone(),
-            namespace: self.namespaces.get(&declaration.node.source).cloned(),
-            labels: self.plan.labels(declaration),
-            fields: declaration
-                .fields
+        let documentary = self.documentary(&identity.domain);
+        self.index.insert(
+            documentary,
+            IndexedDeclaration {
+                node: declaration.node,
+                identity: identity.clone(),
+                namespace: self.namespaces.get(&declaration.node.source).cloned(),
+                labels: self.plan.labels(declaration),
+                fields: declaration
+                    .fields
+                    .iter()
+                    .filter(|field| kept.contains(field.name.as_str()))
+                    .cloned()
+                    .collect(),
+                site: declaration.site,
+                ty: self.definition.names.get(&declaration.type_name),
+            },
+        );
+    }
+
+    /// Whether a domain's names reach no further than their document.
+    fn documentary(&self, domain: &str) -> bool {
+        self.plan.documentary.contains(domain)
+    }
+
+    /// Index each identity an item holds without being its declaration;
+    /// a reference to one resolves to the item.
+    fn hold(&mut self, node: NodeId, within: Option<&Within>) {
+        for held in within.into_iter().flat_map(|within| &within.identities) {
+            let identity = &held.identity;
+            if identity.name.0.is_empty() || !self.plan.linked.contains(identity.domain.as_str()) {
+                continue;
+            }
+            let kept = &self.plan.kept;
+            let documentary = self.documentary(&identity.domain);
+            self.index.insert(
+                documentary,
+                IndexedDeclaration {
+                    node,
+                    identity: identity.clone(),
+                    namespace: self.namespaces.get(&node.source).cloned(),
+                    labels: Arc::from(held.labels.clone()),
+                    fields: held
+                        .fields
+                        .iter()
+                        .filter(|field| kept.contains(field.name.as_str()))
+                        .cloned()
+                        .collect(),
+                    site: Some(held.site),
+                    ty: self.definition.names.get(&held.type_name),
+                },
+            );
+        }
+    }
+
+    /// Bind each reference an item's texts hold with the reference type
+    /// its string type names.
+    fn bind_texts(&mut self, within: Option<&Within>) {
+        for held in within.into_iter().flat_map(|within| &within.references) {
+            let declared = self
+                .definition
+                .symbols
+                .references()
                 .iter()
-                .filter(|field| kept.contains(field.name.as_str()))
-                .cloned()
-                .collect(),
-            site: declaration.site,
-            ty: self.definition.names.get(&declaration.type_name),
-        });
+                .position(|decl| self.definition.names.resolve(decl.name) == held.ty);
+            let Some(declared) = declared else {
+                continue;
+            };
+            let node = Some(self.spelling(&held.node));
+            let field = Some(self.spelling(&held.field));
+            self.references.push(BoundReference {
+                reference: held.reference.clone(),
+                node,
+                field,
+                key: false,
+                declared,
+                holder: NONE,
+            });
+        }
     }
 
     /// Stage two: bind each reference an item holds with the reference
@@ -392,6 +490,9 @@ pub struct IdentityIndex {
     /// For each declaration, its shape within its domain.
     shape: Vec<u32>,
     domains: BTreeMap<String, Domain>,
+    /// The domains whose names reach no further than their document, by
+    /// the document.
+    documentary: BTreeMap<SourceId, BTreeMap<String, Domain>>,
     duplicates: Vec<DuplicateDeclaration>,
 }
 
@@ -437,16 +538,34 @@ impl IdentityIndex {
         &'i self,
         domain: &str,
     ) -> impl Iterator<Item = &'i Arc<IndexedDeclaration>> + 'i {
-        self.domains
+        let within = self
+            .documentary
+            .values()
+            .filter_map(|domains| domains.get(domain));
+        let mut members: Vec<u32> = self
+            .domains
             .get(domain)
             .into_iter()
+            .chain(within)
             .flat_map(|domain| &domain.members)
-            .map(|at| &self.declarations[*at as usize])
+            .copied()
+            .collect();
+        members.sort_unstable();
+        members
+            .into_iter()
+            .map(|at| &self.declarations[at as usize])
     }
 
     /// The indexed domains, in name order.
     pub fn domains(&self) -> impl Iterator<Item = &str> {
-        self.domains.keys().map(String::as_str)
+        let within = self.documentary.values().flat_map(BTreeMap::keys);
+        let names: BTreeSet<&str> = self
+            .domains
+            .keys()
+            .chain(within)
+            .map(String::as_str)
+            .collect();
+        names.into_iter()
     }
 
     /// The declarations that repeat an identity, in stream order.
@@ -454,14 +573,25 @@ impl IdentityIndex {
         &self.duplicates
     }
 
-    fn insert(&mut self, entry: IndexedDeclaration) {
+    /// The declarations of one domain a document's references reach.
+    fn reached(&self, domain: &str, from: SourceId) -> Option<&Domain> {
+        self.domains
+            .get(domain)
+            .or_else(|| self.documentary.get(&from)?.get(domain))
+    }
+
+    fn insert(&mut self, documentary: bool, entry: IndexedDeclaration) {
         let name = &entry.identity.name.0;
         let hash = name_hash(name.iter().map(String::as_str));
-        if !self.domains.contains_key(&entry.identity.domain) {
-            self.domains
-                .insert(entry.identity.domain.clone(), Domain::default());
+        let domains = if documentary {
+            self.documentary.entry(entry.node.source).or_default()
+        } else {
+            &mut self.domains
+        };
+        if !domains.contains_key(&entry.identity.domain) {
+            domains.insert(entry.identity.domain.clone(), Domain::default());
         }
-        let Some(domain) = self.domains.get_mut(&entry.identity.domain) else {
+        let Some(domain) = domains.get_mut(&entry.identity.domain) else {
             return;
         };
         let mut at = domain.named.get(&hash).copied().unwrap_or(NONE);
@@ -584,7 +714,7 @@ impl IdentityIndex {
         policy: Qualification,
         sibling: Option<&SiblingFill>,
     ) -> Found {
-        let Some(domain) = self.domains.get(&reference.domain) else {
+        let Some(domain) = self.reached(&reference.domain, reference.site.source) else {
             return Found::default();
         };
         let bound = (reference, policy, sibling);
@@ -632,9 +762,17 @@ impl IdentityIndex {
 
     /// The declarations of any domain composing exactly the one-segment
     /// name `value`.
-    fn single<'i>(&'i self, value: &'i str) -> impl Iterator<Item = &'i IndexedDeclaration> + 'i {
+    fn single<'i>(
+        &'i self,
+        value: &'i str,
+        from: SourceId,
+    ) -> impl Iterator<Item = &'i IndexedDeclaration> + 'i {
         let hash = name_hash([value]);
-        self.domains.values().flat_map(move |domain| {
+        let within = self.documentary.get(&from).into_iter();
+        let reached = within
+            .flat_map(BTreeMap::values)
+            .chain(self.domains.values());
+        reached.flat_map(move |domain| {
             let first = domain.named.get(&hash).copied().unwrap_or(NONE);
             std::iter::successors((first != NONE).then_some(first), |at| {
                 let earlier = self.earlier[*at as usize];
@@ -650,7 +788,7 @@ impl IdentityIndex {
     /// unseen, or held by more than one declaration, resolves to
     /// nothing.
     fn target(&self, reference: &Reference) -> Option<&IndexedDeclaration> {
-        let domain = self.domains.get(&reference.domain)?;
+        let domain = self.reached(&reference.domain, reference.site.source)?;
         let hash = name_hash(reference.name.0.iter().map(String::as_str));
         let first = domain.named.get(&hash).copied().unwrap_or(NONE);
         let mut fits = std::iter::successors((first != NONE).then_some(first), |at| {
@@ -930,13 +1068,19 @@ pub struct LinkReport {
     pub types: Vec<ReferenceLinks>,
     pub duplicates: Vec<DuplicateDeclaration>,
     /// The duplicates' diagnostics, then each failed link's, in stream
-    /// order, then each pending payload's that fails its member type.
+    /// order, then each pending payload's that fails its member type,
+    /// then each declaration left unreferenced where its domain demands a
+    /// reference.
     pub diagnostics: Vec<DiagnosticRecord>,
 }
 
 impl LinkReport {
+    /// Whether some diagnostic is an error; a warning leaves the links
+    /// standing.
     pub fn has_errors(&self) -> bool {
-        !self.diagnostics.is_empty()
+        self.diagnostics
+            .iter()
+            .any(|record| record.severity == Severity::Error)
     }
 }
 
@@ -964,7 +1108,7 @@ fn external(
         })?;
     let member = names.resolve(arm.system_member);
     index
-        .single(value)
+        .single(value, reference.site.source)
         .any(|entry| {
             field_text(&entry.fields, member)
                 .is_some_and(|held| arm.values.iter().any(|value| value == held))
@@ -1176,6 +1320,9 @@ struct Linking<'a, 'd> {
     fills: Vec<Option<SiblingFill>>,
     active: Vec<bool>,
     disagreements: Vec<DiagnosticRecord>,
+    /// Whether some reference reaches each declaration, by its position;
+    /// empty when no domain demands one.
+    reached: Vec<bool>,
 }
 
 impl<'a, 'd> Linking<'a, 'd> {
@@ -1189,6 +1336,11 @@ impl<'a, 'd> Linking<'a, 'd> {
             fills: vec![None; count],
             active: vec![false; count],
             disagreements: Vec::new(),
+            reached: if inputs.plan.referenced.is_empty() {
+                Vec::new()
+            } else {
+                vec![false; inputs.index.len()]
+            },
         }
     }
 
@@ -1234,6 +1386,13 @@ impl<'a, 'd> Linking<'a, 'd> {
             let Some(found) = self.found[at].take() else {
                 continue;
             };
+            // Every candidate counts, so a reference that fails another
+            // way does not also report its target unreferenced.
+            for candidate in &found.candidates {
+                if let Some(reached) = self.reached.get_mut(*candidate as usize) {
+                    *reached = true;
+                }
+            }
             let sibling = self.fills[at].as_ref();
             let outcome = match found.candidates.as_slice() {
                 [] => declared
@@ -1291,10 +1450,35 @@ impl<'a, 'd> Linking<'a, 'd> {
         }
         diagnostics.append(&mut self.disagreements);
         self.validate_pending(&settled, &mut diagnostics);
+        self.unreferenced(&mut diagnostics);
         LinkReport {
             duplicates: index.duplicates().to_vec(),
             types,
             diagnostics,
+        }
+    }
+
+    /// Report each declaration no reference reaches, of the domains that
+    /// demand one, in stream order.
+    fn unreferenced(&self, diagnostics: &mut Vec<DiagnosticRecord>) {
+        let declarations = &self.inputs.index.declarations;
+        for (declaration, reached) in declarations.iter().zip(&self.reached) {
+            let domain = declaration.identity.domain.as_str();
+            let Some(severity) = self.inputs.plan.referenced.get(domain).filter(|_| !reached)
+            else {
+                continue;
+            };
+            let name = format!(
+                "{domain} {}",
+                spelled(declaration.namespace.as_deref(), &declaration.identity.name)
+            );
+            let mut record = located(
+                record(UNREFERENCED, &[&name], ORIGIN),
+                declaration.site,
+                &self.inputs.documents,
+            );
+            record.severity = *severity;
+            diagnostics.push(record);
         }
     }
 
@@ -1597,6 +1781,7 @@ fn linked_domains(definition: &Definition) -> BTreeSet<&str> {
         .symbols
         .declarations()
         .iter()
+        .chain(definition.symbols.nested())
         .filter(|decl| decl.identity.is_some())
         .map(|decl| names.resolve(decl.domain));
     let looked_up = definition

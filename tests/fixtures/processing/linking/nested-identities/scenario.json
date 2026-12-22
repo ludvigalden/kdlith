@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "Nodes whose values stay within an item register identities: a section at any depth and a source resolve, from a field and from a mark inside a text (a property's, a node's, one of a union's, one written over lines), each reference at the place its spelling was written; the domains are scope=document, so two documents declare the same names",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "references",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "one.kdl",
+    "two.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

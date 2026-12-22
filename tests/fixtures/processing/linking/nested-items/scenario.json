@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An item says what stands within it beyond its fields: each nested identity with its type and site, and each reference a text holds with its type, node, field and site, in the order written",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,11 @@
+schema host version="1" {
+    use "$notes/notes.kdl" as=notes version="1"
+    types {
+        object Page {
+            field aside "notes.Aside"
+        }
+    }
+    node page role=record type=Page {
+        field aside arg=0
+    }
+}

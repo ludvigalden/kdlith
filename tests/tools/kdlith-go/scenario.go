@@ -47,6 +47,9 @@ type scenario struct {
 	Handlers      []string `json:"handlers"`
 	// Sites judges every record's sites against the CLI's.
 	Sites bool `json:"sites"`
+	// ValueSites judges them, those of the values within a value among
+	// them, read with ReadOptions.ValueSites.
+	ValueSites bool `json:"value-sites"`
 	// Texts reads with ReadOptions.Texts and requires every document
 	// item's text to be its file's.
 	Texts bool `json:"texts"`
@@ -156,6 +159,7 @@ func (r *run) prepare() error {
 		r.options.Sources = append(r.options.Sources, kdlith.NamedSource{Name: name, Dir: filepath.Join(r.suite, dir)})
 	}
 	r.options.Sites = r.Sites
+	r.options.ValueSites = r.ValueSites
 	r.options.Texts = r.Texts
 	if r.Case == "core" {
 		return nil

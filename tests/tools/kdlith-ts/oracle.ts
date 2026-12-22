@@ -65,7 +65,7 @@ function cli(run: Run, include: string): CliItem[] {
 /** Require every record's sites, in order, to be the ones the CLI decodes for it. */
 export function judgeSites(run: Run, sites: readonly (readonly k.Site[])[]): void {
 	const want: CliSite[][] = [];
-	for (const item of cli(run, "sites")) {
+	for (const item of cli(run, run.s["value-sites"] ? "value-sites" : "sites")) {
 		if (item.item !== "record" && item.item !== "declaration") continue;
 		want.push((item.data as { sites: CliSite[] }).sites);
 	}

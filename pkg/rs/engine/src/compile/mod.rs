@@ -479,6 +479,9 @@ fn finish<'d>(
     // open-world arm the references declare, so the catalog and the
     // definition agree on the arm the link stage reads.
     collect::open_world_arms(&mut cx, &bindings);
+    if cx.scope == CheckScope::Complete {
+        collect::identity_rules(&mut cx, &bindings);
+    }
     let symbols = SymbolCatalog::build(&bindings, &cx.references);
     source_context_check(&mut cx);
     collect::qualify_from_slots(&mut cx, &bindings, &symbols);

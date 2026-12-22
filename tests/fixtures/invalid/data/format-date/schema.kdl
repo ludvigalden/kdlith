@@ -1,0 +1,23 @@
+schema demo version="1" {
+    types {
+        string Day {
+            format date
+        }
+        string Month {
+            format date precision=month
+        }
+        string Year {
+            format date precision=year
+        }
+        object Entry {
+            field day "optional<Day>"
+            field month "optional<Month>"
+            field year "optional<Year>"
+        }
+    }
+    node entry role=record type=Entry {
+        field day property=day
+        field month property=month
+        field year property=year
+    }
+}

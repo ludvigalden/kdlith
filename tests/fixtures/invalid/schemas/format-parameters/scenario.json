@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "precision= belongs to format date and schemes= to format url; an unknown scheme, one named twice, none at all and a width on a date are refused in the schema",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

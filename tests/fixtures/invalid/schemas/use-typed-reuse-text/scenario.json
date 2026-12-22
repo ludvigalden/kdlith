@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A text whose references are the used schema's own is no value type: reached through a codec's output it is KDLITH-USE006, since no declaration it names can be one of this schema's",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "notes=notes",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

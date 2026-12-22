@@ -64,6 +64,11 @@ pub(crate) fn run(command: VetCommand) -> ExitStatus {
                             } else {
                                 options
                             };
+                            let options = if wire.value_sites {
+                                options.with_value_sites()
+                            } else {
+                                options
+                            };
                             vet_data_wire(
                                 args.schema.as_deref(),
                                 &paths(&args.files),
@@ -329,6 +334,7 @@ pub struct DataOptions {
     stdin_unanchored: bool,
     raw: RawPolicy,
     document_texts: bool,
+    value_sites: bool,
 }
 
 impl DataOptions {
@@ -354,6 +360,7 @@ impl DataOptions {
             stdin_unanchored: false,
             raw: RawPolicy::Off,
             document_texts: false,
+            value_sites: false,
         }
     }
 
@@ -452,6 +459,14 @@ impl DataOptions {
     #[must_use]
     pub(crate) fn with_document_texts(mut self) -> Self {
         self.document_texts = true;
+        self
+    }
+
+    /// The same options keeping where every value within an item was
+    /// written, for `--include value-sites`.
+    #[must_use]
+    pub(crate) fn with_value_sites(mut self) -> Self {
+        self.value_sites = true;
         self
     }
 
@@ -635,6 +650,9 @@ impl DataOptions {
         if self.document_texts {
             options = options.with_document_texts();
         }
+        if self.value_sites {
+            options = options.with_value_sites();
+        }
         self.locations(options)
     }
 }
@@ -674,6 +692,7 @@ fn wire_parts(
     for part in include {
         match part {
             WirePartArg::Sites => options = options.with_sites(),
+            WirePartArg::ValueSites => options = options.with_value_sites(),
             WirePartArg::Origins => options = options.with_origins(),
             WirePartArg::Links => links = true,
             WirePartArg::Texts => options = options.with_texts(),

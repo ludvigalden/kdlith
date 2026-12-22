@@ -46,6 +46,9 @@ pub struct ContributionDescriptor {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SymbolCatalog {
     pub(crate) declarations: Vec<DeclarationDescriptor>,
+    /// The nodes registering an identity without being a declaration:
+    /// nodes whose value stays within an item.
+    pub(crate) nested: Vec<DeclarationDescriptor>,
     pub(crate) contributions: Vec<ContributionDescriptor>,
     pub(crate) references: Vec<ReferenceDecl>,
 }
@@ -87,6 +90,17 @@ impl SymbolCatalog {
                         target: node.ty,
                     });
                 }
+                None => {
+                    if let Some(identity) = &node.identity {
+                        catalog.nested.push(DeclarationDescriptor {
+                            node: id,
+                            domain: identity.domain,
+                            identity: Some(identity.clone()),
+                            identity_fields: identity.fields.clone(),
+                            policy: ReferencePolicy::ByName,
+                        });
+                    }
+                }
                 _ => {}
             }
         }
@@ -96,6 +110,12 @@ impl SymbolCatalog {
 
     pub fn declarations(&self) -> &[DeclarationDescriptor] {
         &self.declarations
+    }
+
+    /// The nodes that register an identity without being a declaration:
+    /// nodes whose value stays within an item.
+    pub fn nested(&self) -> &[DeclarationDescriptor] {
+        &self.nested
     }
 
     pub fn contributions(&self) -> &[ContributionDescriptor] {
@@ -115,7 +135,10 @@ impl SymbolCatalog {
     /// Whether some declaration registers identities in `domain`, so a
     /// `ref<domain>` can resolve.
     pub fn declares(&self, domain: Sym) -> bool {
-        self.declarations.iter().any(|d| d.domain == domain)
+        self.declarations
+            .iter()
+            .chain(&self.nested)
+            .any(|d| d.domain == domain)
     }
 
     /// The descriptor of a declaring node.

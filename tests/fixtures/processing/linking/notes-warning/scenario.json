@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A nested object that breaks a constraint of severity warning is reported at its own node and binds; the run passes",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

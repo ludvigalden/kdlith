@@ -1,0 +1,6 @@
+page {
+    shelf A
+    book first
+    text "After [first] and [B:second]."
+    shelf C
+}

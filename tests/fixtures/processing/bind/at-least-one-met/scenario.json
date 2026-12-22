@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "at-least-one A B in a node admits one of the named children, several of one, and some of each",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"value\":\"c\""
+    ]
+  }
+}

@@ -8,7 +8,8 @@ use kdlith_engine::{
 };
 
 use super::{
-    FieldName, NamespaceName, NodeName, ProjectionName, SlotName, TypeExpression, TypeName,
+    FieldName, NamespaceName, NodeName, ProjectionName, RuleSeverity, SlotName, TypeExpression,
+    TypeName,
 };
 
 string_type! {
@@ -58,6 +59,14 @@ object_type! {
 object_type! {
     pub struct ExactlyOneGroup {
         "nodes" => nodes: Vec<NodeName>,
+        "severity" => severity: Option<RuleSeverity>,
+    }
+}
+
+object_type! {
+    pub struct AtLeastOneGroup {
+        "nodes" => nodes: Vec<NodeName>,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
@@ -189,6 +198,7 @@ object_type! {
         "alternatives" => alternatives: Option<AlternativesRule>,
         "min-occurs" => min_occurs: Option<u64>,
         "max-occurs" => max_occurs: Option<u64>,
+        "unbounded" => unbounded: Option<bool>,
     }
 }
 
@@ -223,12 +233,27 @@ object_type! {
     pub struct IdentityBlock {
         "domain" => domain: DomainDecl,
         "compose" => compose: ComposeRule,
+        "referenced" => referenced: Option<ReferencedRule>,
     }
 }
 
 object_type! {
     pub struct DomainDecl {
         "name" => name: DomainName,
+        "scope" => scope: Option<DomainScope>,
+    }
+}
+
+enum_type! {
+    pub enum DomainScope {
+        "reading" => Reading,
+        "document" => Document,
+    }
+}
+
+object_type! {
+    pub struct ReferencedRule {
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
@@ -395,6 +420,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     DocumentRule::SHAPE,
     FirstRule::SHAPE,
     ExactlyOneGroup::SHAPE,
+    AtLeastOneGroup::SHAPE,
     RepeatedImport::SHAPE,
     ImportRequest::SHAPE,
     UsePath::SHAPE,
@@ -415,6 +441,8 @@ pub(crate) const TYPES: &[TypeShape] = &[
     PatternsRule::SHAPE,
     IdentityBlock::SHAPE,
     DomainDecl::SHAPE,
+    DomainScope::SHAPE,
+    ReferencedRule::SHAPE,
     ComposeRule::SHAPE,
     ComposeForm::SHAPE,
     ReferenceDef::SHAPE,

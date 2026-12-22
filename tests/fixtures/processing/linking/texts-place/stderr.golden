@@ -1,0 +1,27 @@
+error[KDLITH-REF001]: reference gone-one in sources held by doc.aside does not resolve
+  --> data.kdl:1:51
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-two in sources held by doc.footer does not resolve
+  --> data.kdl:3:12
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-two in sources held by doc.footer does not resolve
+  --> data.kdl:3:32
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-three in sources held by doc.quote does not resolve
+  --> data.kdl:4:29
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-three in sources held by doc.quote does not resolve
+  --> data.kdl:4:46
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-four in sources held by doc.aside does not resolve
+  --> data.kdl:5:41
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-five in sources held by doc.sealing does not resolve
+  --> data.kdl:6:20
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-six in sources held by doc.footer does not resolve
+  --> data.kdl:9:16
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-seven in sources held by doc.aside does not resolve
+  --> data.kdl:10:5
+  help: Declare the target or import the document that declares it

@@ -3,8 +3,10 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 
-/// Diagnostic severity classes. A severity is fixed once its code is
-/// defined; a behavior change takes a new code, never a changed class.
+/// Diagnostic severity classes. A code's severity is the one the registry
+/// gives it, save for a rule whose schema declares its own
+/// (`severity=warning`); a behavior change takes a new code, never a
+/// changed class.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]

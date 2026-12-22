@@ -69,8 +69,8 @@ batches instead of JSON lines: binary, each batch a 24-byte header
 length, and the schema's digest) and its items, with nodes, types,
 fields, enum members and union variants by index. It is what the Go
 and TypeScript readers decode, and their golden tests read it.
-`--include sites|origins|links|texts` (repeatable) adds each value's
-site, each field's origins, the reading's links after its items, or
+`--include sites|value-sites|origins|links|texts` (repeatable) adds each
+value's site, those of the values within a value too, each field's origins, the reading's links after its items, or
 each document's text at the end of its document item (`inspect wire`
 prints it as the document's `text`);
 `--include` without `--format wire` is `KDLITH-CLI001`. Diagnostics

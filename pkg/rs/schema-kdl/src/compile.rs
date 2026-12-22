@@ -7,17 +7,17 @@ use std::path::Path;
 
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Severity};
 use kdlith_engine::{
-    AnnotationInput, CaptureInput, CaseInput, CheckScope, ChildRuleInput, ConditionInput,
-    ConstraintInput, Construct, DefaultInput, Definition, DefinitionInput, DependentInput,
-    DescendantRuleInput, DocumentInput, DocumentRuleInput, EffectGroupInput, EffectInput,
-    Extensions, FieldBindingInput, FieldInput, FormatInput, GroupInput, IdentityInput, ImportInput,
-    LayoutInput, Located, LocationsInput, MatchRuleInput, MemberInput, NodeAnnotationInput,
-    NodeInput, OpenWorldInput, ParsedDocument, PathValueInput, ProfileInput, ProviderInput,
-    QualifierInput, ReadOptions, ReferenceInput, ResolutionInput, SchemaUses, SequenceInput,
-    SlotInput, SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, TypedItem,
-    UseEntry, UseInput, UseMode, UseRequest, UseResolver, ValidatorInput, VariantInput,
-    check_reserved_name_with, compile_meta_schema, compile_meta_schema_input,
-    compile_schema_input_with_uses, root_identity,
+    AnnotationInput, CaptureInput, CaseInput, CheckScope, ChildGroupInput, ChildRuleInput,
+    ConditionInput, ConstraintInput, Construct, DefaultInput, Definition, DefinitionInput,
+    DependentInput, DescendantRuleInput, DocumentInput, DocumentRuleInput, EffectGroupInput,
+    EffectInput, Extensions, FieldBindingInput, FieldInput, FormatInput, GroupInput, GroupKind,
+    IdentityInput, ImportInput, LayoutInput, Located, LocationsInput, MatchRuleInput, MemberInput,
+    NodeAnnotationInput, NodeInput, OpenWorldInput, ParsedDocument, PathValueInput, ProfileInput,
+    ProviderInput, QualifierInput, ReadOptions, ReferenceInput, ReferencedInput, ResolutionInput,
+    SchemaUses, SequenceInput, SlotInput, SourceContextInput, SourceFieldInput, SourceInput,
+    StepInput, TextReferenceInput, TypeInput, TypedItem, UseEntry, UseInput, UseMode, UseRequest,
+    UseResolver, ValidatorInput, VariantInput, check_reserved_name_with, compile_meta_schema,
+    compile_meta_schema_input, compile_schema_input_with_uses, root_identity,
 };
 use kdlith_runtime::Repeated;
 
@@ -26,7 +26,7 @@ use crate::types::{
     AnnotationDef, AssetType, ChildRule, CodecType, Condition, Constraint, DefaultSpec,
     DocumentRule, Effect, EnumType, FieldBinding, LayoutRule, LocationsRule, MapType, MatchRule,
     NodeDef, NodeGroupDef, ObjectType, ProfileDef, RawBinding, ReferenceDef, ResolutionPolicyDef,
-    SchemaUse, SecretProvider, Source, StringType, UnionType,
+    RuleSeverity, SchemaUse, SecretProvider, Source, StringType, UnionType,
 };
 
 /// The canonical meta-schema's contributing documents, copied into
@@ -514,6 +514,9 @@ fn declaration(value: Item) -> Option<Construct> {
             parameters,
             format,
             width,
+            precision,
+            schemes,
+            references,
             pattern,
             validator,
             validator_version,
@@ -529,6 +532,8 @@ fn declaration(value: Item) -> Option<Construct> {
             format: format.map(|format| FormatInput {
                 format: format.member().to_owned(),
                 width,
+                precision: precision.map(|least| least.member().to_owned()),
+                schemes,
             }),
             pattern,
             validator: validator.map(|validator| ValidatorInput {
@@ -537,6 +542,14 @@ fn declaration(value: Item) -> Option<Construct> {
             }),
             min_length,
             layout: layout.map(|layout| layout.member().to_owned()),
+            references: references
+                .iter()
+                .flatten()
+                .map(|reference| TextReferenceInput {
+                    ty: reference.ty.as_str().to_owned(),
+                    pattern: reference.r#match.clone(),
+                })
+                .collect(),
         }),
         Item::EnumType(EnumType {
             name,
@@ -816,49 +829,76 @@ fn default(spec: &DefaultSpec) -> DefaultInput {
 }
 
 fn constraint(constraint: &Constraint) -> ConstraintInput {
-    match constraint {
-        Constraint::AllOrNone(all_or_none) => ConstraintInput::AllOrNone {
-            fields: all_or_none
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
+    let (input, severity) = match constraint {
+        Constraint::AllOrNone(all_or_none) => (
+            ConstraintInput::AllOrNone {
+                fields: all_or_none
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            all_or_none.severity,
+        ),
+        Constraint::Requires(requires) => (
+            ConstraintInput::Requires {
+                field: requires.field.as_str().to_owned(),
+                required: requires.required.as_str().to_owned(),
+            },
+            requires.severity,
+        ),
+        Constraint::Bound(bound) => (
+            ConstraintInput::Bound {
+                field: bound.field.as_str().to_owned(),
+                min: bound.min,
+                max: bound.max,
+            },
+            bound.severity,
+        ),
+        Constraint::Length(length) => (
+            ConstraintInput::Length {
+                field: length.field.as_str().to_owned(),
+                min: length.min,
+                max: length.max,
+            },
+            length.severity,
+        ),
+        Constraint::AtMostOne(at_most_one) => (
+            ConstraintInput::AtMostOne {
+                fields: at_most_one
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            at_most_one.severity,
+        ),
+        Constraint::ExactlyOneField(exactly_one_field) => (
+            ConstraintInput::ExactlyOneField {
+                fields: exactly_one_field
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            exactly_one_field.severity,
+        ),
+        Constraint::AtLeastOneField(at_least_one_field) => (
+            ConstraintInput::AtLeastOneField {
+                fields: at_least_one_field
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            at_least_one_field.severity,
+        ),
+    };
+    match severity {
+        Some(RuleSeverity::Warning) => ConstraintInput::Warning {
+            constraint: Box::new(input),
         },
-        Constraint::Requires(requires) => ConstraintInput::Requires {
-            field: requires.field.as_str().to_owned(),
-            required: requires.required.as_str().to_owned(),
-        },
-        Constraint::Bound(bound) => ConstraintInput::Bound {
-            field: bound.field.as_str().to_owned(),
-            min: bound.min,
-            max: bound.max,
-        },
-        Constraint::Length(length) => ConstraintInput::Length {
-            field: length.field.as_str().to_owned(),
-            min: length.min,
-            max: length.max,
-        },
-        Constraint::AtMostOne(at_most_one) => ConstraintInput::AtMostOne {
-            fields: at_most_one
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
-        },
-        Constraint::ExactlyOneField(exactly_one_field) => ConstraintInput::ExactlyOneField {
-            fields: exactly_one_field
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
-        },
-        Constraint::AtLeastOneField(at_least_one_field) => ConstraintInput::AtLeastOneField {
-            fields: at_least_one_field
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
-        },
+        _ => input,
     }
 }
 
@@ -963,7 +1003,18 @@ fn node_input(node: NodeDef) -> NodeInput {
         groups: node
             .groups
             .iter()
-            .map(|group| group.nodes.iter().map(|n| n.as_str().to_owned()).collect())
+            .map(|group| (GroupKind::ExactlyOne, &group.nodes, group.severity))
+            .chain(
+                node.at_least_one
+                    .iter()
+                    .flatten()
+                    .map(|group| (GroupKind::AtLeastOne, &group.nodes, group.severity)),
+            )
+            .map(|(kind, nodes, severity)| ChildGroupInput {
+                kind,
+                nodes: nodes.iter().map(|n| n.as_str().to_owned()).collect(),
+                severity: severity.map(|severity| severity.member().to_owned()),
+            })
             .collect(),
         descendants: node
             .descendants
@@ -993,6 +1044,7 @@ fn node_input(node: NodeDef) -> NodeInput {
                         .unwrap_or_default(),
                     min: step.min_occurs,
                     max: step.max_occurs,
+                    unbounded: step.unbounded.unwrap_or(false),
                 })
                 .collect(),
         }),
@@ -1002,6 +1054,10 @@ fn node_input(node: NodeDef) -> NodeInput {
         otherwise,
         identity: node.identity.as_ref().map(|identity| IdentityInput {
             domain: identity.domain.name.as_str().to_owned(),
+            scope: identity.domain.scope.map(|scope| scope.member().to_owned()),
+            referenced: identity.referenced.as_ref().map(|rule| ReferencedInput {
+                severity: rule.severity.map(|severity| severity.member().to_owned()),
+            }),
             form: identity.compose.form.member().to_owned(),
             fields: identity
                 .compose

@@ -1,0 +1,3 @@
+error[KDLITH-SCH005]: node table: a sequence step gives both max-occurs and unbounded=#true
+  --> input.kdl:10:5
+  help: Bind every argument, property, and child exactly once and consistently

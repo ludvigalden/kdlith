@@ -272,7 +272,7 @@ impl Rules<'_> {
         match kind {
             TypeKind::Enum(_) => ValueRule::new(true, Text::Exact),
             TypeKind::String(string) => {
-                let bare = string.format.is_some_and(|rule| {
+                let bare = string.format.as_ref().is_some_and(|rule| {
                     matches!(
                         rule.format,
                         StringFormat::KebabCase

@@ -26,6 +26,21 @@ as `parent`, the nearest enclosing node whose role yields an item,
 or none at the document's root level — including the root of an
 imported document. Readers may rely on this order and linkage.
 
+## Within an item
+
+A nested node with no role yields no item: its value is part of the item
+that holds it. What such nodes register, and the references texts hold,
+the item carries as `within`, present only where there is something to
+say:
+
+- `identities`: the `identity`, `type_name` and `site` of each nested
+  node that declares one;
+- `references`: each reference written inside a text, with its reference
+  `type`, the `node` and `field` whose value holds it, and the
+  `reference` as a field's is written, `site` included.
+
+Both are in the order written.
+
 ## Provenance
 
 Every record and declaration carries where it was written: its

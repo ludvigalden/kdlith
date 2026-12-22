@@ -1,0 +1,12 @@
+change value-sites {
+    summary "--include value-sites says where each value inside a value stands"
+    category added
+    impact public
+    touches "context" "input:fixtures" "pkg/es/core" "pkg/go" "pkg/rs/cli" \
+            "pkg/rs/engine" "pkg/rs/model" "pkg/rs/shared" "tools/libkdlith"
+    commit "d9a14115ef313ba4dcbee5a5e3ea1d9aa3ff19e8"
+    detail """
+        The Go and TypeScript readers take it as the ValueSites and valueSites read \
+        options.
+        """
+}

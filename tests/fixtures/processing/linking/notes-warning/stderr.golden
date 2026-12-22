@@ -1,0 +1,3 @@
+warning[KDLITH-BND013]: source violates at-least-one-field publisher url of Source: fields holding a value: none
+  --> data.kdl:5:5
+  help: Supply exactly the permitted number of the listed fields

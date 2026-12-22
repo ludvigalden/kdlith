@@ -1,0 +1,62 @@
+schema invalid version="1" {
+    types {
+        string Id {
+            pattern "[a-z]+"
+        }
+        string Prose {
+            references SourceRef match=#"\[\^([^\]]*)\]"#
+        }
+        string Folded {
+            layout prose
+        }
+        codec SourceName output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        codec Aside output=Prose {
+            match "note: (?<text>.*)"
+            capture text Prose
+        }
+        codec Upper output=String {
+            match "up: (?<text>.*)"
+            capture text String
+        }
+        object Written {
+            field text "optional<union<Aside, Id>>"
+        }
+        union Declared {
+            variant upper Upper
+            variant text Prose
+        }
+        object Laid {
+            field text "optional<union<Folded, Prose>>"
+        }
+        object Fine {
+            field count "optional<union<U64, Folded>>"
+            field name "optional<union<Upper, Id>>"
+            field aside "optional<Aside>"
+            field text "optional<union<Id, Prose>>"
+        }
+        object Plain {
+            field text String
+        }
+        union Kept {
+            variant fine Fine
+            variant plain Plain
+        }
+        object Source {
+            field id Id
+        }
+    }
+    context {
+        slot held "union<list<Aside>, list<String>>"
+    }
+    reference SourceRef target=Source codec=SourceName lookup=sources qualification=explicit
+    node source role=declaration type=Source {
+        field id arg=0
+        identity {
+            domain sources
+            compose qualified-name id
+        }
+    }
+}

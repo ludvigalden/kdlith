@@ -1,0 +1,250 @@
+// Every way a value whose type holds references reaches a field.
+schema texts version="1" {
+    types {
+        string Id {
+            pattern "[a-z][a-z0-9-]*"
+        }
+        string Prose {
+            references SourceRef match=#"\[\^([^\]]*)\]"#
+            layout prose
+        }
+        string Line {
+            references SourceRef match=#"\[\^([^\]]*)\]"#
+        }
+        codec SourceName output=String {
+            match "(?<id>[a-z][a-z0-9-]*)"
+            capture id String
+        }
+        codec Aside output=Prose {
+            match "note: (?<text>.*)"
+            capture text Prose
+        }
+        object Quote {
+            field text Prose
+            field by Id
+        }
+        codec Quoted output=Quote {
+            match "(?<text>.*) -- (?<by>[a-z]+)"
+            capture text Prose
+            capture by Id
+        }
+        object Sealed {
+            field text Prose
+            field key Prose sensitivity=secret
+        }
+        codec Sealing output=Sealed {
+            match "(?<text>.*) :: (?<key>.*)"
+            capture text Prose
+            capture key Prose
+        }
+        union Remark {
+            variant name Id
+            variant text Line
+        }
+        object Doc {
+            field title "optional<Prose>"
+            field footer Prose {
+                fallback "See [^house]."
+            }
+            field licence "optional<Prose>"
+            field aside "optional<Aside>"
+            field quote "optional<Quoted>"
+            field sealing "optional<Sealing>"
+            field either "optional<union<Id, Line>>"
+            field remark "optional<Remark>"
+            field terms "optional<ordered-map<Prose, Term>>"
+            field figures "optional<list<Figure>>"
+            field vault "optional<Vault>" sensitivity=secret
+            field plate "optional<Plate>"
+            field cover "optional<Plate>"
+            field tag "optional<Tag>"
+            field sources "optional<list<Source>>"
+        }
+        object Term {
+            field meaning Prose
+        }
+        object Plain {
+            field kind String
+            field caption "optional<String>"
+            field notes "optional<list<Term>>"
+        }
+        object Chart {
+            field kind String
+            field caption "optional<Prose>"
+            field notes "optional<list<Term>>"
+            field credit Prose {
+                fallback "Drawn after [^house]."
+            }
+        }
+        object Draft {
+            field kind String
+            field caption "optional<Prose>" sensitivity=secret
+            field notes "optional<list<Term>>" sensitivity=secret
+            field credit Prose sensitivity=secret {
+                fallback "Drafted after [^withheld]."
+            }
+        }
+        union Figure {
+            variant plain Plain
+            variant chart Chart
+            variant draft Draft
+        }
+        object Vault {
+            field notes "list<Term>"
+            field held "optional<list<Source>>"
+        }
+        object Source {
+            field id Id
+        }
+        object Licence {
+            field text Prose
+        }
+        object Plate {
+            field kind String
+            field by "optional<Prose>"
+            field note "optional<Prose>"
+        }
+        object SealedPlate {
+            field kind String
+            field by "optional<Prose>"
+            field note "optional<Prose>" sensitivity=secret
+        }
+        union Tag {
+            variant open Plate
+            variant sealed SealedPlate
+        }
+        object Mounting {
+            field plate "optional<Plate>"
+            field cover "optional<Plate>"
+            field tag "optional<Tag>"
+        }
+    }
+    context {
+        slot licence Prose
+        slot plate Plate
+        slot cover Plate
+        slot tag Tag duplicates=last-wins
+    }
+    reference SourceRef target=Source codec=SourceName lookup=sources \
+            qualification=explicit
+    node licence role=context-control type=Licence {
+        field text arg=0
+        effects target=following {
+            set licence field=text
+        }
+    }
+    node mounting role=context-control type=Mounting {
+        field plate child=plate
+        field cover child=cover
+        field tag child=tag
+        effects target=following {
+            set plate field=plate
+            set cover field=cover
+            set tag field=tag
+        }
+    }
+    node plate type=Plate {
+        parents mounting
+        field kind property=kind
+        field by property=by
+        field note property=note
+        cases {
+            case property=kind equals=sealed type=SealedPlate
+            otherwise type=Plate
+        }
+    }
+    node cover type=SealedPlate {
+        parents mounting
+        field kind property=kind
+        field by property=by
+        field note property=note
+        cases {
+            case property=kind equals=sealed type=SealedPlate
+            otherwise type=Plate
+        }
+    }
+    node tag type=Plate {
+        parents mounting
+        field kind property=kind
+        field by property=by
+        field note property=note
+        cases {
+            case property=kind equals=sealed type=SealedPlate
+            otherwise type=Plate
+        }
+    }
+    node doc role=record type=Doc {
+        field title child=title
+        field footer property=footer
+        field licence context=licence
+        field plate context=plate
+        field cover context=cover
+        field tag context=tag
+        field aside property=aside
+        field quote property=quote
+        field sealing property=sealing
+        field either property=either
+        field remark property=remark
+        field terms {
+            from {
+                entries term key="arg(0)" value=Term
+            }
+        }
+        field figures {
+            from {
+                children figure
+            }
+        }
+        field vault child=vault
+        field sources {
+            from {
+                children source
+            }
+        }
+    }
+    node term type=Term {
+        parents doc
+        field meaning property=meaning
+    }
+    node figure type=Plain {
+        parents doc
+        field kind property=kind
+        field caption property=caption
+        field notes {
+            from {
+                children note
+            }
+        }
+        cases {
+            case property=kind equals=chart type=Chart
+            case property=kind equals=draft type=Draft
+            otherwise type=Plain
+        }
+    }
+    node vault type=Vault {
+        parents doc
+        field notes {
+            from {
+                children note
+            }
+        }
+        field held {
+            from {
+                children source
+            }
+        }
+    }
+    node note type=Term {
+        parents vault figure
+        field meaning arg=0
+    }
+    node source type=Source {
+        parents doc vault
+        field id arg=0
+        identity {
+            domain sources
+            compose qualified-name id
+            referenced severity=warning
+        }
+    }
+}

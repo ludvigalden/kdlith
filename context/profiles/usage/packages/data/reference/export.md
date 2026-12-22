@@ -84,7 +84,7 @@ it). A type of a used schema is keyed `ns.Type`.
 | `map<K, V>`, `ordered-map<K, V>`      | `type: object`, `additionalProperties: V`, `propertyNames` when K constrains the spelling |
 | enum                                  | `type: string`, `enum`                                                 |
 | string `pattern`, `min-length`        | `pattern` (anchored whole-string), `minLength`                         |
-| string `format`                       | `uuid` as `format`; the case, zero-padded, `duration`, `byte-size`, and `http-method` formats as the `pattern` that spells them (under `allOf` when the type has a pattern too); `url` and `timestamp` as `format` `uri` and `date-time` with a `description` of kdlith's stricter check; `regex` as a `description` alone, never `format: regex` (see below); `glob` and `selector` as a `description` naming the format |
+| string `format`                       | `uuid` as `format`; the case, zero-padded, `duration`, `byte-size`, and `http-method` formats as the `pattern` that spells them (under `allOf` when the type has a pattern too); `url` and `timestamp` as `format` `uri` and `date-time` with a `description` of kdlith's stricter check, a `url` with `schemes` with their `pattern` too; `date` as `format` `date` and the `pattern` of the forms its `precision` admits (the pattern alone below `day`); `regex` as a `description` alone, never `format: regex` (see below); `glob` and `selector` as a `description` naming the format |
 | string `validator`                    | a `description`: a JSON Schema does not express it                     |
 | union                                 | `anyOf` of its variants, each titled by its discriminator. A scalar variant is bare: a prefixed one carries `pattern: ^prefix`, an un-prefixed one `not: {type: string, pattern: ^(?:prefixes)}`. A variant of an object or map is spelled by a child node and bound under its discriminator, so it is `{type: object, properties: {disc: …}, required: [disc], additionalProperties: false}`; a variant that is itself a union is an `anyOf` of the inner union bare (its scalars bind directly) and wrapped |
 | `ref<T>`, a reference type            | `type: string`, a `description` naming the target                      |
@@ -96,6 +96,7 @@ it). A type of a used schema is keyed `ns.Type`.
 | constraint `length`                   | `minItems` and `maxItems` on the list field (inside the `anyOf` arm of a nullable list) |
 | constraint `requires`, `all-or-none`  | `dependentRequired`, leaving out a field that has a fallback (always present once read) |
 | constraint `exactly-one-field`, `at-least-one-field`, `at-most-one` | `allOf` entries: `oneOf` or `anyOf` over `required`, or `not` of `anyOf` over pairs |
+| a constraint with `severity=warning` | nothing: a JSON Schema can only refuse |
 | map key type                          | `propertyNames`: the key type's schema for an enum or pattern, digits for `U64`, signed digits for `Integer` |
 
 Not projected: defaults, enum member descriptions, and the folding of

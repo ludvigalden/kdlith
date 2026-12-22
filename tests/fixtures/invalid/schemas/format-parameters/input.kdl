@@ -1,0 +1,38 @@
+schema demo version="1" {
+    types {
+        string A {
+            format timestamp precision=day
+        }
+        string B {
+            format uuid schemes=https
+        }
+        string C {
+            format url schemes="https gopher"
+        }
+        string D {
+            format url schemes="https https"
+        }
+        string E {
+            format url schemes=""
+        }
+        string G {
+            format date width=4
+        }
+        object Entry {
+            field a "optional<A>"
+            field b "optional<B>"
+            field c "optional<C>"
+            field d "optional<D>"
+            field e "optional<E>"
+            field g "optional<G>"
+        }
+    }
+    node entry role=record type=Entry {
+        field a property=a
+        field b property=b
+        field c property=c
+        field d property=d
+        field e property=e
+        field g property=g
+    }
+}

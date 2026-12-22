@@ -1,0 +1,11 @@
+table a {
+    columns "x"
+    note "1"
+    note "2"
+    row "3"
+}
+table b {
+    columns "x"
+    row "1"
+    note "1"
+}

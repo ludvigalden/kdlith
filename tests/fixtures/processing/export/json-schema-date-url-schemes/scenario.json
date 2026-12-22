@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "export schema projects format date as the pattern of the forms its precision admits, format date as well where only a full date is admitted, and format url with schemes= as format uri and a pattern over the schemes, each with a description of what kdlith checks beyond it",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Entry"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

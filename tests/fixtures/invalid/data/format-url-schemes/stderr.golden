@@ -1,0 +1,44 @@
+error[KDLITH-BND003]: entry.secure expects Secure, found string "http://example.org"
+  --> data.kdl:1:7
+  note: a url starts with https:// (lowercase) (data.kdl:1:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.plain expects Plain, found string "mailto:anna@example.org"
+  --> data.kdl:2:7
+  note: a url starts with http:// or https:// (lowercase) (data.kdl:2:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "ftp://example.org"
+  --> data.kdl:3:7
+  note: a url starts with http:// or https:// or mailto: or tel: (lowercase) (data.kdl:3:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "MAILTO:anna@example.org"
+  --> data.kdl:4:7
+  note: a url starts with http:// or https:// or mailto: or tel: (lowercase) (data.kdl:4:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "mailto:anna"
+  --> data.kdl:5:7
+  note: "anna" is not an address (name@host) (data.kdl:5:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "mailto:"
+  --> data.kdl:6:7
+  note: "" is not an address (name@host) (data.kdl:6:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "mailto:a b@example.org"
+  --> data.kdl:7:7
+  note: ' ' is not allowed in the address (percent-encode it) (data.kdl:7:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "mailto:a@example.org?subject"
+  --> data.kdl:8:7
+  note: the header field "subject" is not name=value (data.kdl:8:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "tel:"
+  --> data.kdl:9:7
+  note: a telephone number has at least one digit (data.kdl:9:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "tel:+46 8"
+  --> data.kdl:10:7
+  note: ' ' is not allowed in a telephone number (data.kdl:10:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.link expects Link, found string "tel:112;"
+  --> data.kdl:11:7
+  note: "" is not a parameter (;name=value) (data.kdl:11:7)
+  help: Supply a value of the declared type

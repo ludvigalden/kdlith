@@ -3,12 +3,14 @@
 //! variants by index), generically where the type gives nothing, and
 //! every item kind with its length so a reader can skip it.
 
+use std::collections::HashMap;
+
 use kdlith_diagnostic::ByteSpan;
 use kdlith_model::{
-    Asset, BoundContribution, Derivation, Entry, ExpansionRequest, Field, Identity, ImportRequest,
-    Item, Location, NodeId, Origin, PendingBinding, RawSubtree, Reference, Repeated,
+    Asset, BoundContribution, Derivation, Entry, ExpansionRequest, Field, HeldNode, Identity,
+    ImportRequest, Item, Location, NodeId, Origin, PendingBinding, RawSubtree, Reference, Repeated,
     ResolvedContribution, ScopeCompletion, SourceDocument, SourceId, Span, Trace, ValidationState,
-    Value,
+    Value, Within,
 };
 
 use super::format::{close, kind, open, put_opt_str, put_scalar, put_str, put_u, tag};
@@ -17,7 +19,8 @@ use crate::link::{Link, LinkOutcome};
 use crate::syntax::{parse_i64, parse_u64};
 use kdlith_typed::wire::schema::{EntryKind, Layout, Scalar, Shape, VariantEntry, WireSchema};
 
-/// What a writer adds beyond the values: each value's site, each
+/// What a writer adds beyond the values: each value's site, the sites
+/// of the values within it, each
 /// field's origins, and each document's text. All are off unless asked
 /// for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -26,6 +29,7 @@ pub struct WireOptions {
     pub sites: bool,
     pub origins: bool,
     pub texts: bool,
+    pub value_sites: bool,
 }
 
 impl WireOptions {
@@ -38,6 +42,17 @@ impl WireOptions {
     #[must_use]
     pub fn with_sites(mut self) -> Self {
         self.sites = true;
+        self
+    }
+
+    /// Wrap every value a node within an item supplies in its site too,
+    /// which the reading must keep
+    /// ([`crate::ReadOptions::with_value_sites`]); it asks for
+    /// [`WireOptions::with_sites`] as well.
+    #[must_use]
+    pub fn with_value_sites(mut self) -> Self {
+        self.sites = true;
+        self.value_sites = true;
         self
     }
 
@@ -72,7 +87,17 @@ impl<'s> Encoder<'s> {
     /// The field block of a record or declaration: the layout's fields
     /// by index, absent ones marked, then any field the layout does not
     /// declare by name, then (when asked) each written field's origins.
-    pub(crate) fn fields(&self, buf: &mut Vec<u8>, layout: Option<&Layout>, fields: &[Field]) {
+    pub(crate) fn fields(
+        &self,
+        buf: &mut Vec<u8>,
+        layout: Option<&Layout>,
+        fields: &[Field],
+        within: Option<&Within>,
+    ) {
+        let nodes = match within {
+            Some(within) if self.options.value_sites => Nodes::new(&within.nodes),
+            _ => Nodes::default(),
+        };
         let names = layout.map_or(&[][..], Layout::names);
         put_u(buf, names.len() as u64);
         let mut taken = Taken::new(fields.len());
@@ -90,7 +115,7 @@ impl<'s> Encoder<'s> {
                     hint = index + 1;
                     let field = &fields[index];
                     let shape = layout.map_or(&Shape::Unknown, |l| &l.shapes[at]);
-                    self.field_value(buf, shape, field);
+                    self.field_value(buf, shape, field, &nodes);
                     if self.options.origins {
                         written.push(index);
                     }
@@ -108,7 +133,7 @@ impl<'s> Encoder<'s> {
                 if !taken.get(index) {
                     order.extra(index);
                     put_str(buf, &field.name);
-                    self.field_value(buf, &Shape::Unknown, field);
+                    self.field_value(buf, &Shape::Unknown, field, &nodes);
                     if self.options.origins {
                         written.push(index);
                     }
@@ -129,15 +154,28 @@ impl<'s> Encoder<'s> {
     /// One field's value, wrapped in its site when sites were asked for:
     /// the site of its trace's root, and for a collection gathered from
     /// several supplies, each element's own.
-    fn field_value(&self, buf: &mut Vec<u8>, shape: &Shape, field: &Field) {
+    fn field_value(&self, buf: &mut Vec<u8>, shape: &Shape, field: &Field, nodes: &Nodes<'_>) {
         if !self.options.sites {
             return self.value(buf, shape, &field.value);
         }
-        let Some(root) = field.trace.origins().first() else {
-            return self.value(buf, shape, &field.value);
+        self.traced(buf, shape, &field.value, &field.trace, nodes);
+    }
+
+    /// A value wrapped in the site `trace` gives it; the values within it
+    /// take theirs from the node, of `nodes`, that supplied it.
+    fn traced(
+        &self,
+        buf: &mut Vec<u8>,
+        shape: &Shape,
+        value: &Value,
+        trace: &Trace,
+        nodes: &Nodes<'_>,
+    ) {
+        let Some(root) = trace.origins().first() else {
+            return self.value(buf, shape, value);
         };
         let Some(location) = root.location() else {
-            return self.value(buf, shape, &field.value);
+            return self.value(buf, shape, value);
         };
         let mark = open(buf, tag::SITE);
         site(buf, location);
@@ -146,28 +184,45 @@ impl<'s> Encoder<'s> {
                 operation: Derivation::Merge,
                 inputs,
                 ..
-            } => element_sites(field.trace.origins(), inputs, &field.value),
+            } => element_sites(trace.origins(), inputs, value),
+            // One supply is a collection's only element.
+            Origin::Literal { location } if self.options.value_sites => match value {
+                Value::List(items) if items.len() == 1 => Some(vec![(root, location)]),
+                Value::Map(entries)
+                    if entries.len() == 1 && matches!(self.resolve(shape), Shaped::Map(..)) =>
+                {
+                    Some(vec![(root, location)])
+                }
+                _ => None,
+            },
             _ => None,
         };
         match elements {
-            Some(sites) => self.collection(buf, shape, &field.value, &sites),
-            None => self.value(buf, shape, &field.value),
+            Some(sites) => self.collection(buf, shape, value, &sites, nodes),
+            None => self.placed(buf, shape, value, nodes.at(root)),
         }
         close(buf, mark);
     }
 
     /// A gathered list or map whose elements carry the sites `sites`
     /// lists, one per element.
-    fn collection(&self, buf: &mut Vec<u8>, shape: &Shape, value: &Value, sites: &[&Location]) {
+    fn collection(
+        &self,
+        buf: &mut Vec<u8>,
+        shape: &Shape,
+        value: &Value,
+        sites: &[(&Origin, &Location)],
+        nodes: &Nodes<'_>,
+    ) {
         let shape = self.resolve(shape);
         match (shape, value) {
             (Shaped::List(inner), Value::List(items)) => {
                 let mark = open(buf, tag::LIST);
                 put_u(buf, items.len() as u64);
-                for (item, location) in items.iter().zip(sites) {
+                for (item, (origin, location)) in items.iter().zip(sites) {
                     let at = open(buf, tag::SITE);
                     site(buf, location);
-                    self.value(buf, inner, item);
+                    self.placed(buf, inner, item, nodes.at(origin));
                     close(buf, at);
                 }
                 close(buf, mark);
@@ -175,19 +230,60 @@ impl<'s> Encoder<'s> {
             (Shaped::Map(key, inner), Value::Map(entries)) => {
                 let mark = open(buf, tag::MAP);
                 put_u(buf, entries.len() as u64);
-                for (entry, location) in entries.iter().zip(sites) {
+                for (entry, (origin, location)) in entries.iter().zip(sites) {
                     self.key(buf, key, entry);
                     let at = open(buf, tag::SITE);
                     site(buf, location);
-                    self.value(buf, inner, &entry.value);
+                    self.placed(buf, inner, &entry.value, nodes.at(origin));
                     close(buf, at);
                 }
                 close(buf, mark);
             }
-            (Shaped::Generic, Value::List(_) | Value::Map(_)) => {
-                self.collection(buf, &Shape::List(Box::new(Shape::Unknown)), value, sites)
-            }
+            (Shaped::Generic, Value::List(_) | Value::Map(_)) => self.collection(
+                buf,
+                &Shape::List(Box::new(Shape::Unknown)),
+                value,
+                sites,
+                nodes,
+            ),
             _ => self.value(buf, &Shape::Unknown, value),
+        }
+    }
+
+    /// A value `node` supplied, each of its fields in its own site; any
+    /// other value as it is written without them.
+    fn placed(
+        &self,
+        buf: &mut Vec<u8>,
+        shape: &Shape,
+        value: &Value,
+        node: Option<(&HeldNode, &Nodes<'_>)>,
+    ) {
+        let Some((held, nodes)) = node else {
+            return self.value(buf, shape, value);
+        };
+        match (self.resolve(shape), value) {
+            (Shaped::Object(ty, layout), Value::Map(entries)) => {
+                let mark = open(buf, tag::OBJECT);
+                put_u(buf, u64::from(ty));
+                self.object(buf, layout, entries, Some((held, nodes)));
+                close(buf, mark);
+            }
+            (Shaped::Union(ty, variants), value) => match self.variant(variants, value) {
+                Some((at, inner, form)) => {
+                    let mark = open(buf, tag::VARIANT);
+                    put_u(buf, u64::from(ty));
+                    put_u(buf, at as u64);
+                    buf.push(form);
+                    self.placed(buf, &variants[at].shape, inner, node);
+                    close(buf, mark);
+                }
+                None => self.generic(buf, value),
+            },
+            (Shaped::Nullable(inner), value) if !matches!(value, Value::Null) => {
+                self.placed(buf, inner, value, node);
+            }
+            _ => self.value(buf, shape, value),
         }
     }
 
@@ -230,7 +326,7 @@ impl<'s> Encoder<'s> {
             (Shaped::Object(ty, layout), Value::Map(entries)) => {
                 let mark = open(buf, tag::OBJECT);
                 put_u(buf, u64::from(ty));
-                self.object(buf, layout, entries);
+                self.object(buf, layout, entries, None);
                 close(buf, mark);
             }
             (Shaped::Union(ty, variants), value) => match self.variant(variants, value) {
@@ -294,7 +390,21 @@ impl<'s> Encoder<'s> {
     }
 
     /// An object's fields by index, then the entries it does not declare.
-    fn object(&self, buf: &mut Vec<u8>, layout: &Layout, entries: &[Entry]) {
+    /// Under `node`, the node that supplied them, each in its site.
+    fn object(
+        &self,
+        buf: &mut Vec<u8>,
+        layout: &Layout,
+        entries: &[Entry],
+        node: Option<(&HeldNode, &Nodes<'_>)>,
+    ) {
+        let write = |buf: &mut Vec<u8>, shape: &Shape, entry: &Entry| {
+            let traced = node.and_then(|(held, nodes)| Some((held.trace(&entry.key)?, nodes)));
+            match traced {
+                Some((trace, nodes)) => self.traced(buf, shape, &entry.value, trace, nodes),
+                None => self.value(buf, shape, &entry.value),
+            }
+        };
         put_u(buf, layout.names.len() as u64);
         let mut taken = Taken::new(entries.len());
         let mut hint = 0;
@@ -305,7 +415,7 @@ impl<'s> Encoder<'s> {
                     taken.set(index);
                     order.declared(index);
                     hint = index + 1;
-                    self.value(buf, &layout.shapes[at], &entries[index].value);
+                    write(buf, &layout.shapes[at], &entries[index]);
                 }
                 None => {
                     buf.push(tag::ABSENT);
@@ -320,7 +430,7 @@ impl<'s> Encoder<'s> {
                 if !taken.get(index) {
                     order.extra(index);
                     put_str(buf, &entry.key);
-                    self.generic(buf, &entry.value);
+                    write(buf, &Shape::Unknown, entry);
                 }
             }
         }
@@ -444,7 +554,7 @@ impl<'s> Encoder<'s> {
                 buf.push(validation(record.validation));
                 place(buf, record.node.source, record.span, record.site.as_ref());
                 opt_node(buf, record.parent);
-                self.fields(buf, at.layout, &record.fields);
+                self.fields(buf, at.layout, &record.fields, record.within.as_deref());
             }),
             Item::Declaration(declaration) => self.framed(buf, kind::DECLARATION, |buf| {
                 let at = self.schema.record_layout(
@@ -467,7 +577,8 @@ impl<'s> Encoder<'s> {
                 );
                 opt_node(buf, declaration.parent);
                 identity(buf, &declaration.identity);
-                self.fields(buf, at.layout, &declaration.fields);
+                let within = declaration.within.as_deref();
+                self.fields(buf, at.layout, &declaration.fields, within);
             }),
             Item::Contribution(contribution) => self.framed(buf, kind::CONTRIBUTION, |buf| {
                 self.contribution(buf, contribution);
@@ -608,6 +719,25 @@ fn scalar_accepts(scalar: Scalar, value: &Value) -> bool {
     }
 }
 
+/// The nodes within an item, found by where they were written.
+#[derive(Default)]
+struct Nodes<'i>(HashMap<Location, &'i HeldNode>);
+
+impl<'i> Nodes<'i> {
+    fn new(nodes: &'i [HeldNode]) -> Self {
+        Self(nodes.iter().map(|node| (node.site, node)).collect())
+    }
+
+    /// The node written where `origin` says a value was: a derived value
+    /// names the node that lacked it, not one that supplied it.
+    fn at(&self, origin: &Origin) -> Option<(&'i HeldNode, &Self)> {
+        match origin {
+            Origin::Literal { location } => Some((self.0.get(location)?, self)),
+            _ => None,
+        }
+    }
+}
+
 /// The sites of a gathered collection's elements: each input of the
 /// merge that gathered it, when every input is a location and there is
 /// one per element.
@@ -615,7 +745,7 @@ fn element_sites<'t>(
     records: &'t [Origin],
     inputs: &[kdlith_model::OriginId],
     value: &Value,
-) -> Option<Vec<&'t Location>> {
+) -> Option<Vec<(&'t Origin, &'t Location)>> {
     let count = match value {
         Value::List(items) => items.len(),
         Value::Map(entries) => entries.len(),
@@ -626,7 +756,10 @@ fn element_sites<'t>(
     }
     inputs
         .iter()
-        .map(|input| records.get(input.0 as usize)?.location())
+        .map(|input| {
+            let origin = records.get(input.0 as usize)?;
+            Some((origin, origin.location()?))
+        })
         .collect()
 }
 

@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use kdlith_diagnostic::Severity;
 use kdlith_model::{Entry, FieldMerge, Value};
 
 use crate::diag::Site;
@@ -264,6 +265,20 @@ pub struct StringType {
     /// How the type's values are read and formatted; absent keeps every
     /// value exactly as written.
     pub layout: Option<TextLayout>,
+    /// The references a value holds inside its text.
+    pub references: Vec<TextReference>,
+}
+
+/// A reference written inside a text: every match of the pattern is a
+/// reference of the named reference type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TextReference {
+    /// The declared reference type each match is read as.
+    pub ty: Sym,
+    /// Matched anywhere in the text; its first group, or the whole match
+    /// when it has none, is the reference's spelling.
+    pub pattern: String,
 }
 
 /// How a string type's values are laid out over lines.
@@ -327,12 +342,111 @@ pub fn fold_prose(text: &str) -> String {
     out
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FormatRule {
     pub format: StringFormat,
     /// The digit count of `zero-padded`; absent for every other format.
     pub width: Option<u64>,
+    /// The least precise form a `date` admits; absent means `day`.
+    pub precision: Option<DatePrecision>,
+    /// The schemes a `url` admits; empty means http and https.
+    pub schemes: Vec<UrlScheme>,
+}
+
+impl FormatRule {
+    /// Whether `text` follows the format under the rule's parameters.
+    pub fn matches(&self, text: &str) -> bool {
+        match self.parameterized(text) {
+            Some(checked) => checked.is_ok(),
+            None => self.format.matches(text, self.width),
+        }
+    }
+
+    /// The rule a value breaks, as [`StringFormat::violation`] names it.
+    pub fn violation(&self, text: &str) -> Option<String> {
+        match self.parameterized(text) {
+            Some(checked) => checked.err(),
+            None => self.format.violation(text),
+        }
+    }
+
+    /// The check of a semantic format whose grammar takes parameters.
+    fn parameterized(&self, text: &str) -> Option<Result<(), String>> {
+        match self.format {
+            StringFormat::Date => Some(formats::date(
+                text,
+                self.precision.unwrap_or(DatePrecision::Day),
+            )),
+            StringFormat::Url if !self.schemes.is_empty() => {
+                Some(formats::url(text, &self.schemes))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The least precise form a `date` admits: each admits the more precise
+/// ones too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DatePrecision {
+    /// `YYYY`, `YYYY-MM` and `YYYY-MM-DD`.
+    Year,
+    /// `YYYY-MM` and `YYYY-MM-DD`.
+    Month,
+    /// `YYYY-MM-DD`.
+    Day,
+}
+
+impl DatePrecision {
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "year" => DatePrecision::Year,
+            "month" => DatePrecision::Month,
+            "day" => DatePrecision::Day,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            DatePrecision::Year => "year",
+            DatePrecision::Month => "month",
+            DatePrecision::Day => "day",
+        }
+    }
+}
+
+/// A scheme a `url` may admit: those whose grammar the engine checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum UrlScheme {
+    Http,
+    Https,
+    Mailto,
+    Tel,
+}
+
+impl UrlScheme {
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "http" => UrlScheme::Http,
+            "https" => UrlScheme::Https,
+            "mailto" => UrlScheme::Mailto,
+            "tel" => UrlScheme::Tel,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            UrlScheme::Http => "http",
+            UrlScheme::Https => "https",
+            UrlScheme::Mailto => "mailto",
+            UrlScheme::Tel => "tel",
+        }
+    }
 }
 
 /// The built-in string formats.
@@ -355,7 +469,7 @@ pub enum StringFormat {
     Duration,
     /// `<digits>` and one of `B KB MB GB TB KiB MiB GiB TiB`.
     ByteSize,
-    /// An absolute `http` or `https` URL.
+    /// An absolute URL: `http` or `https`, or the schemes the rule names.
     Url,
     /// An uppercase HTTP request method.
     HttpMethod,
@@ -367,6 +481,8 @@ pub enum StringFormat {
     Timestamp,
     /// A comma list of CSS selectors in the Selectors Level 4 grammar.
     Selector,
+    /// A calendar date, as precise as the rule asks.
+    Date,
 }
 
 impl StringFormat {
@@ -386,6 +502,7 @@ impl StringFormat {
             "regex" => StringFormat::Regex,
             "timestamp" => StringFormat::Timestamp,
             "selector" => StringFormat::Selector,
+            "date" => StringFormat::Date,
             _ => return None,
         })
     }
@@ -410,12 +527,13 @@ impl StringFormat {
         Some(match self {
             StringFormat::Duration => formats::duration(text),
             StringFormat::ByteSize => formats::byte_size(text),
-            StringFormat::Url => formats::url(text),
+            StringFormat::Url => formats::url(text, &[UrlScheme::Http, UrlScheme::Https]),
             StringFormat::HttpMethod => formats::http_method(text),
             StringFormat::Glob => formats::glob(text),
             StringFormat::Regex => formats::regex(text),
             StringFormat::Timestamp => formats::timestamp(text),
             StringFormat::Selector => formats::selector(text),
+            StringFormat::Date => formats::date(text, DatePrecision::Day),
             _ => return None,
         })
     }
@@ -450,7 +568,8 @@ impl StringFormat {
             | StringFormat::Glob
             | StringFormat::Regex
             | StringFormat::Timestamp
-            | StringFormat::Selector => false,
+            | StringFormat::Selector
+            | StringFormat::Date => false,
         }
     }
 }
@@ -712,6 +831,8 @@ pub enum Constraint {
         min: Option<u64>,
         max: Option<u64>,
     },
+    /// A constraint whose breach warns and lets the node bind.
+    Warning(Box<Constraint>),
 }
 
 impl Constraint {
@@ -724,6 +845,15 @@ impl Constraint {
             | Constraint::AtLeastOneField(list) => list.clone(),
             Constraint::Requires { field, required } => vec![*field, *required],
             Constraint::Bound { field, .. } | Constraint::Length { field, .. } => vec![*field],
+            Constraint::Warning(inner) => inner.fields(),
+        }
+    }
+
+    /// The constraint itself, and the severity its breach reports.
+    pub fn severity(&self) -> (&Constraint, Severity) {
+        match self {
+            Constraint::Warning(inner) => (inner, Severity::Warning),
+            own => (own, Severity::Error),
         }
     }
 }

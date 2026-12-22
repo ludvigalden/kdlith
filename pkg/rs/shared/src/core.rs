@@ -435,7 +435,8 @@ impl Schema {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReadOptions {
     /// `KDLITH_WIRE_*`: [`ReadOptions::SITES`], [`ReadOptions::ORIGINS`],
-    /// [`ReadOptions::LINKS`], [`ReadOptions::TEXTS`].
+    /// [`ReadOptions::LINKS`], [`ReadOptions::TEXTS`],
+    /// [`ReadOptions::VALUE_SITES`].
     pub wire: u32,
     /// `KDLITH_SCOPE_*`: `0` local, `1` complete.
     pub scope: u32,
@@ -456,6 +457,9 @@ impl ReadOptions {
     /// Each document item ends with the document's text; decode one with
     /// [`crate::wire::document`] and the batch's flags.
     pub const TEXTS: u32 = 1 << 3;
+    /// The values within a value carry their sites too; asks for
+    /// [`ReadOptions::SITES`] as well.
+    pub const VALUE_SITES: u32 = 1 << 4;
     pub const LOCAL: u32 = 0;
     pub const COMPLETE: u32 = 1;
     pub const HOST_FS: u32 = 1;

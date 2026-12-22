@@ -1,0 +1,9 @@
+error[KDLITH-DLC005]: malformed node table: at-least-one names at least two children
+  --> input.kdl:10:5
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed node table: at-least-one names a child twice
+  --> input.kdl:10:5
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-SCH005]: node table: at-least-one names footer, which is not a permitted child
+  --> input.kdl:10:5
+  help: Bind every argument, property, and child exactly once and consistently

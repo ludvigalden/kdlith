@@ -49,22 +49,22 @@ pub mod wire;
 
 pub use bind::{BindFrame, Binder, BindingSession, EntryValue, NodeStart, ParseEvents};
 pub use bindings::{
-    Arity, BindingCatalog, BindingCodec, CaseRule, ChildPlan, ChildRule, Collision, Condition,
-    ContextPolicy, DependentBinding, DescendantRule, DuplicateKeys, Effect, EffectGroup,
-    EffectTarget, FieldBinding, IdentityDecl, LayoutDecl, LayoutOrder, NodeAnnotation, NodeDecl,
-    NodeDeclId, ParentKey, PathValueBinding, Placement, Role, Scope, ScopeId, SequenceDecl,
-    SequenceStep, SetFrom, Source as FieldSource, WhenBranch,
+    Arity, BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildPlan, ChildRule, Collision,
+    Condition, ContextPolicy, DependentBinding, DescendantRule, DuplicateKeys, Effect, EffectGroup,
+    EffectTarget, FieldBinding, GroupKind, IdentityDecl, LayoutDecl, LayoutOrder, NodeAnnotation,
+    NodeDecl, NodeDeclId, ParentKey, PathValueBinding, Placement, Role, Scope, ScopeId,
+    SequenceDecl, SequenceStep, SetFrom, Source as FieldSource, WhenBranch,
 };
 pub use cache::{DerivedState, derive_state};
 pub use compile::input::{
-    AnnotationInput, CaptureInput, CaseInput, ChildRuleInput, ConditionInput, ConstraintInput,
-    Construct, DefaultInput, DefinitionInput, DependentInput, DescendantRuleInput, DocumentInput,
-    DocumentRuleInput, EffectGroupInput, EffectInput, FieldBindingInput, FieldInput, FormatInput,
-    GroupInput, IdentityInput, ImportInput, LayoutInput, Located, LocationsInput, MatchRuleInput,
-    MemberInput, NodeAnnotationInput, NodeInput, OpenWorldInput, PathValueInput, ProfileInput,
-    ProviderInput, QualifierInput, ReferenceInput, ResolutionInput, SequenceInput, SlotInput,
-    SourceContextInput, SourceFieldInput, SourceInput, StepInput, TypeInput, UseInput,
-    ValidatorInput, VariantInput,
+    AnnotationInput, CaptureInput, CaseInput, ChildGroupInput, ChildRuleInput, ConditionInput,
+    ConstraintInput, Construct, DefaultInput, DefinitionInput, DependentInput, DescendantRuleInput,
+    DocumentInput, DocumentRuleInput, EffectGroupInput, EffectInput, FieldBindingInput, FieldInput,
+    FormatInput, GroupInput, IdentityInput, ImportInput, LayoutInput, Located, LocationsInput,
+    MatchRuleInput, MemberInput, NodeAnnotationInput, NodeInput, OpenWorldInput, PathValueInput,
+    ProfileInput, ProviderInput, QualifierInput, ReferenceInput, ReferencedInput, ResolutionInput,
+    SequenceInput, SlotInput, SourceContextInput, SourceFieldInput, SourceInput, StepInput,
+    TextReferenceInput, TypeInput, UseInput, ValidatorInput, VariantInput,
 };
 pub use compile::{
     META_SCHEMA_VERSION, check_reserved_name, check_reserved_name_with, compile_meta_schema,
@@ -157,7 +157,7 @@ pub use sources::{
     DeclaredSource, LockReport, SourcesReport, declared_source, list_sources, lock_sources,
     plan_sources, verify_sources,
 };
-pub use structure::{Occurs, OrderRule, ScopeRules, ScopeState, Violation};
+pub use structure::{Occurs, OrderRule, ScopeGroup, ScopeRules, ScopeState, Violation};
 pub use symbols::{ContributionDescriptor, DeclarationDescriptor, ReferencePolicy, SymbolCatalog};
 pub use syntax::ParsedDocument;
 pub use typed::{
@@ -172,10 +172,10 @@ pub use typed::{
     VariantRead, WireRecord, WireSeq, WireValue, member_wire, object_wire, text_wire, variant_wire,
 };
 pub use types::{
-    AssetBase, AssetDecl, AssetKind, Builtin, CaptureDef, CodecDecl, Constraint, DefaultSpec,
-    EnumMember, EnumType, ExpandedGroup, FieldDef, FormatRule, MapType, ObjectType, OutputPolicy,
-    Sensitivity, StringFormat, StringType, TextLayout, TypeCatalog, TypeDecl, TypeExpr, TypeId,
-    TypeKind, UnionType, ValidatorUse, Variant, fold_prose,
+    AssetBase, AssetDecl, AssetKind, Builtin, CaptureDef, CodecDecl, Constraint, DatePrecision,
+    DefaultSpec, EnumMember, EnumType, ExpandedGroup, FieldDef, FormatRule, MapType, ObjectType,
+    OutputPolicy, Sensitivity, StringFormat, StringType, TextLayout, TypeCatalog, TypeDecl,
+    TypeExpr, TypeId, TypeKind, UnionType, UrlScheme, ValidatorUse, Variant, fold_prose,
 };
 
 pub use uses::{

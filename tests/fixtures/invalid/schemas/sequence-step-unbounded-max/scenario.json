@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A step gives max-occurs or unbounded=#true, never both (KDLITH-SCH005); unbounded=#false says what an absent one says",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

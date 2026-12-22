@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A reference in a text takes its qualifier from the slot its reference type names, as the slot stood where the text was written, exactly as a reference field beside it does",
+  "args": [
+    "vet",
+    "data",
+    "--scope",
+    "local",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

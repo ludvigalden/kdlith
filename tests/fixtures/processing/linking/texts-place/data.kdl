@@ -1,0 +1,10 @@
+doc aside=/* note: see [^gone-one] */"note: see [^g\u{6f}ne-one]" footer="None."
+doc footer= \
+    "See [^g\u{6f}ne-two] or [^gone-two]"
+doc footer="None." quote="[^gone-three] -- [^gone-three] -- anna"
+doc footer="None." aside="note: note: [^gone-four]"
+doc footer="None." sealing="[^gone-five] :: [^gone-five]"
+doc """
+    footer
+    """="see [^gone-six]"
+doc aside="note: see  [^gone-seven]" footer="None." /* a note */

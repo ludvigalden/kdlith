@@ -1,0 +1,21 @@
+doc sealing="on [^gone-open] :: by [^withheld]" footer="None." {
+    figure kind=draft caption="after [^withheld]" {
+        note "of [^withheld]"
+    }
+    figure kind=plain {
+        note "of [^gone-note]"
+    }
+}
+mounting {
+    plate kind=sealed by="cut by [^gone-by]" note="found [^withheld]"
+}
+doc footer="None."
+mounting {
+    cover kind=sealed by="cut by [^gone-by]" note="found [^withheld]"
+    tag kind=sealed by="cut by [^gone-tag]" note="found [^withheld]"
+}
+doc footer="None."
+mounting {
+    tag kind=open by="cut by [^gone-tag]" note="found [^gone-note]"
+}
+doc footer="None."

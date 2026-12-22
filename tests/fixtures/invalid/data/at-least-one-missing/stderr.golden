@@ -1,0 +1,6 @@
+error[KDLITH-BND002]: the at-least-one group of row, note under table occurs 0 times; expected at least 1
+  --> data.kdl:1:1
+  help: Adjust the occurrences to the declared cardinality
+error[KDLITH-BND002]: the at-least-one group of row, note under table occurs 0 times; expected at least 1
+  --> data.kdl:4:1
+  help: Adjust the occurrences to the declared cardinality

@@ -102,6 +102,8 @@ pub(crate) struct DeclInfo {
     pub(crate) type_name: String,
     /// How a declaration's item composes its identity.
     pub(crate) identity: IdentityBind,
+    /// The node registers its identity without being a declaration.
+    pub(crate) registers: bool,
     /// The fields of an import's path (argument 0), its projected slots
     /// (`project`), its repeat policy (`repeated`), and its `as=`
     /// namespace (`namespace`).
@@ -195,6 +197,30 @@ pub(crate) struct Tables {
     /// neither its reference type nor its field names another slot
     /// through `qualify-from`.
     pub(crate) namespace: Option<SlotId>,
+    /// Each reference type some string type's texts hold, with the slot
+    /// its own `qualify-from` names.
+    pub(crate) text_references: Vec<(Sym, Option<SlotId>)>,
+}
+
+/// The reference types the texts of `def`'s string types hold.
+fn text_references(def: &Definition) -> Vec<(Sym, Option<SlotId>)> {
+    let mut held: Vec<Sym> = def
+        .types
+        .iter()
+        .filter_map(|(_, decl)| match &decl.kind {
+            TypeKind::String(string) => Some(&string.references),
+            _ => None,
+        })
+        .flatten()
+        .map(|reference| reference.ty)
+        .collect();
+    held.sort_unstable();
+    held.dedup();
+    let slot = |ty: &Sym| {
+        let named = def.symbols.reference(*ty)?.qualify_from?;
+        def.plan.context.slot(named)
+    };
+    held.iter().map(|ty| (*ty, slot(ty))).collect()
 }
 
 /// One context slot, as the binder sees it.
@@ -233,6 +259,7 @@ pub(crate) fn build(def: &Definition) -> Tables {
         .collect();
     slots.sort_by_key(|(id, ..)| *id);
     let mut tables = Tables {
+        text_references: text_references(def),
         namespace: def
             .names
             .get(NAMESPACE_SLOT)
@@ -582,7 +609,8 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
             .and_then(position)
             .filter(|_| contribution)
     };
-    let identity = match def.symbols.declaration(id) {
+    let nested = || def.symbols.nested().iter().find(|held| held.node == id);
+    let identity = match def.symbols.declaration(id).or_else(nested) {
         Some(declaration) if declaration.identity.is_some() => IdentityBind::Composed {
             domain: def.names.resolve(declaration.domain).to_owned(),
             fields: declaration
@@ -650,6 +678,7 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
         namespace: import_field("namespace"),
         layer: contribution_field("layer"),
         scope: contribution_field("scope"),
+        registers: nested().is_some(),
         provisional: !deferred.is_empty() || !references.is_empty(),
         references,
         cases: decl.cases.clone(),

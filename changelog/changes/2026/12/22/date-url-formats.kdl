@@ -1,0 +1,13 @@
+change date-url-formats {
+    summary "format date reads calendar dates, and format url names its schemes"
+    category added
+    impact public
+    touches "context" "input:fixtures" "input:meta-schema" "pkg/rs/codegen" \
+            "pkg/rs/engine" "pkg/rs/schema-kdl"
+    commit "d9a14115ef313ba4dcbee5a5e3ea1d9aa3ff19e8"
+    detail """
+        format date admits a date that exists; precision=month or precision=year \
+        admits a shorter one too. format url schemes="http https mailto tel" admits \
+        those schemes in place of http and https.
+        """
+}

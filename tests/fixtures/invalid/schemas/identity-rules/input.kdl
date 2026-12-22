@@ -1,0 +1,63 @@
+// What an identity block and a text's references may not say.
+schema rules version="1" {
+    types {
+        object Part {
+            field id String
+        }
+        codec Name output=String {
+            match #"(?<id>\S+)"#
+            capture id String
+        }
+        string Unknown {
+            references Part match="x"
+        }
+        string Bare {
+            references PartRef match="x"
+        }
+        string Broken {
+            references NamedRef match="("
+        }
+        string Empty {
+            references NamedRef match="x*"
+        }
+    }
+    reference PartRef target=Part lookup=parts qualification=explicit
+    reference NamedRef target=Part codec=Name lookup=parts qualification=explicit
+    node part role=declaration type=Part {
+        field id arg=0
+        identity {
+            domain parts scope=document
+            compose qualified-name id
+        }
+    }
+    node other role=declaration type=Part {
+        field id arg=0
+        identity {
+            domain parts
+            compose qualified-name id
+        }
+    }
+    node third role=declaration type=Part {
+        field id arg=0
+        identity {
+            domain parts scope=document
+            compose qualified-name id
+            referenced
+        }
+    }
+    node loose role=declaration type=Part {
+        field id arg=0
+        identity {
+            domain loose
+            compose qualified-name id
+            referenced
+        }
+    }
+    node entry role=record type=Part {
+        field id arg=0
+        identity {
+            domain entries scope=document
+            compose qualified-name id
+        }
+    }
+}

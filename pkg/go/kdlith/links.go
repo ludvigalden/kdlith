@@ -170,7 +170,7 @@ func (r *Reading[T]) add(item Item[T]) error {
 		site := item.Link.Reference.Site
 		r.sites[site] = append(r.sites[site], item.Link)
 		return nil
-	case item.Record != nil && item.Record.Role == RoleDeclaration:
+	case item.Record != nil:
 		r.declarations[item.Record.Node] = item.Record
 	}
 	r.Items = append(r.Items, item)

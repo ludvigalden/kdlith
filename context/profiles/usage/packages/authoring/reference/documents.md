@@ -7,12 +7,16 @@ semantic node to be exactly one of the listed nodes; an import may
 neither precede nor supply it. `document { following ... }` names the
 nodes permitted after the first. Inside a node declaration,
 `exactly-one A B` requires exactly one of the named children at scope
-completion. Descendant rules bound a named node anywhere in the
+completion, and `at-least-one A B` one or more of them. Both take
+`severity=warning`, which reports a breach as a warning and lets the node
+bind. Descendant rules bound a named node anywhere in the
 declaring node's subtree, never crossing an import boundary. An
 ordered `sequence` of steps and alternatives compiles into the same
 per-scope checks; repetition stays with occurrence bounds. A step's
 absent bounds mean exactly once; `min-occurs=0` makes it optional (with
-no `max-occurs`, at most once), and `max-occurs=0` is refused
+no `max-occurs`, at most once), `unbounded=#true` lifts the upper bound
+(`step section min-occurs=1 unbounded=#true`; beside `max-occurs` it is
+refused, `KDLITH-SCH005`), and `max-occurs=0` is refused
 (`KDLITH-SCH005`), since the step would admit nothing. A child that
 leaves a step before its minimum is met is refused where it stands
 (`KDLITH-BND002`), the first step included, and the sequence is not
@@ -97,7 +101,8 @@ arguments. A bare name this schema does not declare but a used one does
 is `KDLITH-USE003`, an unknown namespace or a name the used schema does
 not declare `KDLITH-SCH001`. Typed reuse carries value types only: a
 foreign type a foreign node binds (directly or through its fields), a
-generic one, or `ref<>` to one is `KDLITH-USE006`. A value of a foreign
+generic one, one whose texts hold the used schema's references, or `ref<>`
+to one is `KDLITH-USE006`. A value of a foreign
 type is decoded by the used schema's own rules, so an unknown enum
 member is `KDLITH-BND008` with the type shown `probe.Viewport`.
 
@@ -153,6 +158,74 @@ lookup domain mixes declaration types opts in with `also-target="TYPE
 lookup=actions`); the target remains the type whose identity composes the
 reference's qualifiers, and a name held only as a type in neither list is
 still `KDLITH-REF001` naming the types found.
+
+A node with no role, whose value stays within the item that holds it, may
+carry an identity too: a section within a section, a source within a
+brief. It registers at its own site, and a reference to it resolves to
+the item that holds it. `role=record` means validated data with no
+identity, so an `identity` block there registers nothing.
+
+`domain NAME scope=document` keeps a domain's names within the document
+that declares them: two documents of one reading may both declare
+`intro`, and each reference looks in its own document only. Without it a
+name is unique in the whole reading (`scope=reading`).
+
+`referenced` in an identity block says that some reference resolves to
+every declaration of the domain; one that none resolves to is
+`KDLITH-REF007`, a warning under `referenced severity=warning`. It is
+checked where links are: under complete scope.
+
+```kdl
+node source type=Source parent=brief {
+    field id arg=0
+    identity {
+        domain sources scope=document
+        compose qualified-name id
+        referenced severity=warning
+    }
+}
+```
+
+A secret field withholds all it holds: the nodes within it give no
+identity a reference can reach, and their texts' references are not read.
+An identity of a node within an item is printed with the item, so
+composing it of a secret field is `KDLITH-DLC005`.
+
+Every identity block of one domain gives it the same scope and the same
+`referenced`, and a domain with `referenced` is one some reference type
+looks up; a schema that breaks this is `KDLITH-DLC005`.
+
+A text may hold references. `references REFTYPE match="…"` in a `string`
+type makes every match of the pattern in a value a reference of that
+type, spelled by the pattern's first group, or by the whole match when it
+has none:
+
+```kdl
+string Prose {
+    references SourceRef match=#"\[\^([^\]]*)\]"#
+}
+reference SourceRef target=Source codec=SourceName lookup=sources qualification=explicit
+```
+
+The value stays the text. Each reference is linked like a field's, and
+reported at the place in the text its spelling stands, escapes and
+several lines included. A text is read wherever a field ends up holding
+it: written, from a fallback or a context slot (reported at the node),
+as a map's key, through a codec, or typed so only by the case a node
+selects. A `role=context-control` node gives no item of its own, so its
+own fields' references, in a text or not, are not linked: what it sets
+is read where a field takes it from the context. An object of a type a
+node with `cases` may bind as is read as its slot types it, save a field
+that another of the types that node may bind as types otherwise or keeps
+secret; a slot typed by a declared union names the type, and loses none.
+An unqualified reference takes its qualifier from the slot its reference
+type or field names, as it stood where the text was written. A `value`
+or `value-from-path` payload is not read. A spelling the reference
+type's codec does not read is `KDLITH-BND003`; an empty one is no
+reference. The reference type declares a codec, the pattern matches no
+empty text, and a union with such a text among its members has no codec
+and no `layout prose` text beside another member: the value would not
+tell which member read it (`KDLITH-DLC005`).
 
 The optional `qualify-from` names the context slot an unqualified
 reference of that type takes its qualifier from; absent is the
