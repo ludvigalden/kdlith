@@ -1,0 +1,20 @@
+schema t version="1" {
+    types {
+        object Base {
+            field kind String
+            field x String
+        }
+        object Num {
+            field kind String
+            field x U64
+        }
+    }
+    node r role=record type=Base {
+        field kind property=kind
+        field x property=x
+        cases {
+            case property=kind equals=num type=Num
+            otherwise type=Base
+        }
+    }
+}

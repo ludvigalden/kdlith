@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A child whose cases select a type the field it feeds does not have is refused, whichever case it is",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

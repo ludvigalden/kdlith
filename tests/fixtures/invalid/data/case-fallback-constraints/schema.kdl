@@ -1,0 +1,27 @@
+schema t version="1" {
+    types {
+        object Base {
+            field kind String
+            field a "optional<U64>"
+        }
+        object Big {
+            field kind String
+            field a "optional<U64>"
+            field e U64 {
+                fallback 9
+            }
+            constraints {
+                bound e max=5
+                at-most-one a e
+            }
+        }
+    }
+    node r role=record type=Base {
+        field kind property=kind
+        field a property=a
+        cases {
+            case property=kind equals=big type=Big
+            otherwise type=Base
+        }
+    }
+}

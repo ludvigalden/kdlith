@@ -1,0 +1,10 @@
+step kind=action {
+    with node "20"
+    with cache pnpm
+}
+step kind=shell {
+    run "pnpm test"
+    tag slow
+    tag web
+}
+step kind=manual

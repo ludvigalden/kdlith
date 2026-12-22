@@ -1,0 +1,36 @@
+schema t version="1" {
+    types {
+        object Pair {
+            field n U64
+            field port U64
+            field must String
+            constraints {
+                bound port max=5
+            }
+        }
+        codec PairText output=Pair {
+            match "(?<n>[a-z]+):(?<port>[0-9]+)"
+            capture n String
+            capture port U64
+        }
+        object Other {
+            field m String
+        }
+        union Either {
+            variant pair Pair
+            variant other Other
+        }
+        codec EitherText output=Either {
+            match "(?<m>[a-z]+)"
+            capture m String
+        }
+        object R {
+            field either "optional<EitherText>"
+            field x PairText
+        }
+    }
+    node r role=record type=R {
+        field x arg=0
+        field either property=either
+    }
+}

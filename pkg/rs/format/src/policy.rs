@@ -5,7 +5,7 @@
 //! it: by its name and its parent's name.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use kdlith_parse::tree::{Block, Item, ItemKind, Node, Part, Spelling};
 use kdlith_parse::{Value, is_bare_string};
@@ -85,6 +85,9 @@ pub struct NodeRule {
     /// arguments, by this rank (the field binding them); keys of one rank
     /// keep their written order, and keys with no rank come last.
     pub property_ranks: HashMap<String, usize>,
+    /// Properties whose value joins the arguments' in one list, in the
+    /// order written: a node holding one keeps its entries where they are.
+    pub ordered: HashSet<String>,
     /// Under the declared order, children are written by this rank (the
     /// field or rule that admits them), children of one rank keeping
     /// their written order; a child with no rank stays where it is, and
@@ -277,7 +280,13 @@ impl NodeRule {
                 marks.insert((entry.span.start, entry.span.end), rule.text);
             }
         }
-        if order == Order::Declared {
+        let ordered = node.parts.iter().any(|part| match part {
+            Part::Entry(entry) => (entry.key.as_ref())
+                .and_then(|key| key.as_str())
+                .is_some_and(|key| self.ordered.contains(key)),
+            _ => false,
+        });
+        if order == Order::Declared && !ordered {
             order_entries(node, &self.property_ranks);
         }
     }

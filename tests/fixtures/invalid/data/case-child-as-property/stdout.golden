@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":16,"end":31},"line":1,"col":17,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":16,"end":31},"line":1,"col":17,"message":"run is a child here: write it as a `run` child"}],"related":[],"correction":"Remove it, or bind it in the schema","message":"property run of step is not bound"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:d63622c4a83e1d3b75e476cbc9a12a2772d42867574167c785d90994e0da2616","overridden":false}]}}

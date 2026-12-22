@@ -1,0 +1,9 @@
+service {
+    env dev 1
+}
+service {
+    env nonsense 1
+    secret hushed 1
+    secret dev 1
+    secret dev 2
+}

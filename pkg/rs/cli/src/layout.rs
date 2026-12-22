@@ -222,6 +222,24 @@ impl Rules<'_> {
         rule: &mut NodeRule,
         nested: &mut Vec<NodeRule>,
     ) {
+        let takes_args =
+            |source: &FieldSource| matches!(source, FieldSource::Args | FieldSource::Argument(_));
+        if sources.iter().any(takes_args) {
+            rule.ordered
+                .extend(sources.iter().filter_map(|source| match source {
+                    FieldSource::Child {
+                        name,
+                        compact: true,
+                        ..
+                    }
+                    | FieldSource::Children {
+                        name,
+                        compact: true,
+                        ..
+                    } => Some(self.name(*name)),
+                    _ => None,
+                }));
+        }
         for source in sources {
             match source {
                 FieldSource::Argument(index) => {

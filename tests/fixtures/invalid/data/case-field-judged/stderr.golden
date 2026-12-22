@@ -1,0 +1,17 @@
+error[KDLITH-BND008]: row.tag expects a member of Level, found string "middling"
+  --> data.kdl:6:1
+  note: the members are low, high (data.kdl:6:1)
+  help: Use one of the enum's members
+error[KDLITH-BND003]: row.stamp expects optional<Stamp>, found #null
+  --> data.kdl:7:1
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: row.small expects SmallText, found string "s:middling"
+  --> data.kdl:8:17
+  help: Supply a value of the declared type
+error[KDLITH-BND008]: row.held expects a member of Level, found string "middling"
+  --> data.kdl:9:1
+  note: the members are low, high (data.kdl:9:1)
+  help: Use one of the enum's members
+error[KDLITH-BND003]: row.one expects optional<Small>, found a node with fields
+  --> data.kdl:9:1
+  help: Supply a value of the declared type

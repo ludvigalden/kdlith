@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A fallback only the selected case type declares counts for that type's constraints",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

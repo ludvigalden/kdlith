@@ -151,7 +151,8 @@ fn dispatch_table(cx: &mut Cx<'_>, nodes: &[NodeDecl]) -> BTreeMap<(ParentKey, S
 fn entry_keys(nodes: &[NodeDecl]) -> BTreeMap<usize, Vec<u64>> {
     let mut keys: BTreeMap<usize, Vec<u64>> = BTreeMap::new();
     for owner in nodes {
-        for source in owner.fields.iter().flat_map(|f| &f.sources) {
+        let cases = owner.cases.iter().flat_map(|case| &case.fields);
+        for source in owner.fields.iter().chain(cases).flat_map(|f| &f.sources) {
             let Source::Entries { node, key, .. } = source else {
                 continue;
             };

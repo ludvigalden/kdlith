@@ -7,11 +7,18 @@ schema terms version="1" {
             variant not NotTerm
         }
     }
-    node not role=record type=NotTerm root=#true {
-        parents not
+    node rule role=record type=NotTerm {
         field term {
             from {
-                children not
+                child not
+            }
+        }
+    }
+    node not type=NotTerm {
+        parents rule not
+        field term {
+            from {
+                child not
             }
         }
     }

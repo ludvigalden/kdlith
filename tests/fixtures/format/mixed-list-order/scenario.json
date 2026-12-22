@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Arguments and compact properties that fill one list keep the order written; elsewhere properties follow the arguments",
+  "args": [
+    "fmt",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--stdout",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

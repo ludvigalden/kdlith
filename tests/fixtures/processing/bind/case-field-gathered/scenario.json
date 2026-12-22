@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A field only a case gathers: the case's entries take their key argument, and its list its children's values",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

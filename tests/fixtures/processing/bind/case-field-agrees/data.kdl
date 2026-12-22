@@ -1,0 +1,4 @@
+row kind=picked size=4 text=wide stamp=v5 void=#null number=v7 {
+    label a b
+}
+row words kind=other only=words size=wide void=words

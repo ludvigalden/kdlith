@@ -1502,7 +1502,8 @@ impl<'a, 'd> Linking<'a, 'd> {
     /// demand one, in stream order. A reading with an error says nothing:
     /// the reference may stand in a node it refused.
     fn unreferenced(&self, diagnostics: &mut Vec<DiagnosticRecord>) {
-        if self.inputs.refused {
+        let refused = |record: &DiagnosticRecord| matches!(record.severity, Severity::Error);
+        if self.inputs.refused || diagnostics.iter().any(refused) {
             return;
         }
         let declarations = &self.inputs.index.declarations;

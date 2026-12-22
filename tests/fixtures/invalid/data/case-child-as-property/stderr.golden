@@ -1,0 +1,4 @@
+error[KDLITH-BND005]: property run of step is not bound
+  --> data.kdl:1:17
+  note: run is a child here: write it as a `run` child (data.kdl:1:17)
+  help: Remove it, or bind it in the schema

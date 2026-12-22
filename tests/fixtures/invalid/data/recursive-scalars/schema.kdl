@@ -1,0 +1,62 @@
+schema demo version="1" {
+    types {
+        union Outer {
+            variant inner Inner
+            variant size U64
+        }
+        union Inner {
+            variant outer Outer
+            variant flag Bool
+        }
+        object Row {
+            field head String
+            field tail "optional<Rows>"
+        }
+        codec Rows output=Row {
+            match "(?<head>[a-z]+)(?:,(?<tail>.*))?"
+            capture head String
+            capture tail "optional<Rows>"
+        }
+        codec Same output=String {
+            match "(?<all>.*)"
+            capture all Same
+        }
+        union Tied {
+            variant left Left
+            variant right Right
+        }
+        codec Left output=String {
+            match "(?<all>.*)"
+            capture all Tied
+        }
+        codec Right output=String {
+            match "(?<all>.*)"
+            capture all Tied
+        }
+        codec Name output=String {
+            match "(?<id>.*)"
+            capture id ItemRef
+        }
+        object Item {
+            field tied "optional<Tied>"
+            field of "optional<ItemRef>"
+            field value "optional<Outer>"
+            field rows "optional<Rows>"
+            field same "optional<Same>"
+            field many "optional<union<list<U64>, Bool>>"
+        }
+    }
+    reference ItemRef target=Item codec=Name lookup=items qualification=explicit
+    node item role=record type=Item {
+        field value property=value
+        field tied property=tied
+        field of property=of
+        field rows property=rows
+        field same property=same
+        field many {
+            from {
+                args
+            }
+        }
+    }
+}

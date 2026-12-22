@@ -1,0 +1,54 @@
+schema demo version="1" {
+    types {
+        object Env {
+            field value String
+        }
+        object Step {
+            field kind String
+            field with "optional<map<String, Env>>"
+            field run "optional<String>"
+            field tags "optional<list<String>>"
+        }
+        object Action {
+            field kind String
+            field with "map<String, Env>"
+        }
+        object Shell {
+            field kind String
+            field run "optional<String>"
+            field tags "list<String>"
+        }
+    }
+    node step role=record type=Step {
+        field kind property=kind
+        cases {
+            case property=kind equals=action type=Action {
+                field with {
+                    from {
+                        entries with key="arg(0)" value=Env
+                    }
+                }
+            }
+            case property=kind equals=shell type=Shell {
+                field run {
+                    from {
+                        child run {
+                            argument 0
+                        }
+                    }
+                }
+                field tags {
+                    from {
+                        children tag {
+                            argument 0
+                        }
+                    }
+                }
+            }
+            otherwise type=Step
+        }
+    }
+    node with type=Env parent=step {
+        field value arg=1
+    }
+}

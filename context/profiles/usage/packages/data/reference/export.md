@@ -31,6 +31,9 @@ One line is one item, its values tagged with their kind:
 {"item":"record","data":{"node":{"source":0,"index":5},"type_name":"Decision","fields":[{"name":"text","value":{"kind":"string","value":"Hire"},"origin":5},{"name":"owner","value":{"kind":"string","value":"Cy"},"origin":5}],"origin":5,"validation":"valid"},"provenance":{…}}
 ```
 
+A number's value is the text the document spells, `"0x10"` or `"1_000"`
+as well as `"16"`: read it as a KDL number.
+
 An absent field is left out. `validation` is `provisional` for an item
 that holds a reference: it was validated before linking, which had the
 whole reading to wait for; a run that ends well has linked it. The JSON

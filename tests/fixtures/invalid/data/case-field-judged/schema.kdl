@@ -1,0 +1,72 @@
+schema demo version="1" {
+    types {
+        enum Level {
+            member low
+            member high
+        }
+        codec Stamp output=U64 {
+            match "v(?<n>[0-9]+)"
+            capture n U64
+        }
+        codec Tag output=String {
+            match "t:(?<name>[a-z]+)"
+            capture name String
+        }
+        object Small {
+            field v Level
+        }
+        codec SmallText output=Small {
+            match "s:(?<v>[a-z]+)"
+            capture v String
+        }
+        object Held {
+            field v String
+        }
+        object Other {
+            field v "optional<String>"
+            field w "optional<String>"
+        }
+        object Base {
+            field kind String
+            field tag "optional<Tag>"
+            field stamp "optional<nullable<Stamp>>"
+            field held "optional<map<String, Held>>"
+            field one "optional<Held>"
+            field small "optional<SmallText>"
+        }
+        object Strict {
+            field kind String
+            field tag "optional<Level>"
+            field stamp "optional<Stamp>"
+            field held "optional<map<Level, Held>>"
+            field one "optional<Small>"
+            field small "optional<SmallText>"
+        }
+    }
+    node row role=record type=Base {
+        field kind property=kind
+        field tag property=tag
+        field stamp property=stamp
+        field small property=small
+        field held {
+            from {
+                entries held key="arg(0)" value=Held
+            }
+        }
+        field one {
+            from {
+                child one
+            }
+        }
+        cases {
+            case property=kind equals=strict type=Strict
+            otherwise type=Base
+        }
+    }
+    node held parent=row type=Held {
+        field v arg=1
+    }
+    node one parent=row type=Held {
+        field v arg=0
+    }
+}

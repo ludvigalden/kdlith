@@ -1,0 +1,21 @@
+schema demo version="1" {
+    types {
+        object Span {
+            field first U64
+            field last "optional<U64>"
+            field note "optional<String>"
+        }
+        codec SpanText output=Span {
+            match "(?<first>[0-9]+)(?:-(?<last>[0-9]+))?(?::(?<note>[a-z]*))?"
+            capture first U64
+            capture last "optional<U64>"
+            capture note "optional<String>"
+        }
+        object Pages {
+            field span SpanText
+        }
+    }
+    node pages role=record type=Pages {
+        field span arg=0
+    }
+}

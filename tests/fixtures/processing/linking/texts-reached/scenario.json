@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A declaration a text refers to counts as referenced, whichever way the field came by its text; the one no text names is a warning, given only in a reading without errors",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/texts.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

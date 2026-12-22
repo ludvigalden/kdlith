@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"declaration","data":{"node":{"source":0,"index":0},"identity":{"domain":"books","name":["b1"]},"type_name":"Book","fields":[{"name":"id","value":{"kind":"string","value":"b1"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Item","fields":[{"name":"v","value":{"kind":"map","value":[{"key":"src","value":{"kind":"reference","value":{"domain":"books","name":["b1"],"qualifiers":[],"written":"ref:b1","site":{"source":0,"span":{"start":{"offset":13,"line":2,"column":6},"end":{"offset":29,"line":2,"column":22}}}}}},{"key":"note","value":{"kind":"string","value":"hello"}}]},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:04ec9936bd057b783c3bf29cc2c526581ef558865eddfc75ede14c100c557436","overridden":false}]}}

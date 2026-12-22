@@ -1,0 +1,10 @@
+error[KDLITH-BND008]: the key of env expects a member of Env, found string "nonsense"
+  --> data.kdl:5:9
+  note: the members are dev, prod (data.kdl:5:9)
+  help: Use one of the enum's members
+error[KDLITH-BND008]: the key of secret expects a member of Env, found a withheld sensitive value
+  --> data.kdl:6:12
+  help: Use one of the enum's members
+error[KDLITH-BND006]: key a withheld sensitive value of service.hidden given more than once
+  --> data.kdl:8:5
+  help: Keep one entry per key

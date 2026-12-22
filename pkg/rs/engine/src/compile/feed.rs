@@ -4,7 +4,7 @@
 //! at definition compile.
 
 use crate::bindings::{BindingCatalog, FieldBinding, NodeDecl, Source};
-use crate::compile::Cx;
+use crate::compile::{Cx, agree};
 use crate::diag::{INVALID_FIELD_CHILD_BINDING, Site};
 use crate::names::Sym;
 use crate::types::{TypeExpr, TypeKind};
@@ -45,7 +45,8 @@ impl Collects {
 pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     let mut found = Vec::new();
     for (_, owner) in bindings.iter() {
-        for field in &owner.fields {
+        let cased = owner.cases.iter().flat_map(|case| &case.fields);
+        for field in owner.fields.iter().chain(cased) {
             for source in &field.sources {
                 let (kind, child, collects) = match source {
                     // Nested sources select parts of the child, not its
@@ -214,7 +215,13 @@ fn conforms(cx: &Cx<'_>, name: Sym, child: &NodeDecl) -> bool {
             _ => None,
         });
     let Some(union) = union else {
-        return item_types(cx, child).contains(&cx.names.resolve(name).to_owned());
+        if child.cases.is_empty() {
+            return item_types(cx, child).contains(&cx.names.resolve(name).to_owned());
+        }
+        return item_types(cx, child).iter().all(|selected| {
+            let selected = cx.names.get(selected);
+            selected.is_some_and(|selected| agree::shaped(cx, selected, name))
+        });
     };
     if child.cases.is_empty() {
         // The node's own name spells the variant, and its type is the

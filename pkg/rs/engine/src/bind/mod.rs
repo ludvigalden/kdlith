@@ -697,7 +697,7 @@ impl<'d, 's> Binder<'d, 's> {
     }
 
     /// A note on an unbound property whose name the node admits as a
-    /// child: the value belongs in the child form.
+    /// child, in every case or in one: the value belongs in the child form.
     fn child_form_label(
         &mut self,
         scope: Option<ScopeId>,
@@ -705,7 +705,10 @@ impl<'d, 's> Binder<'d, 's> {
         name: &str,
     ) -> Option<Label> {
         let def = self.def;
-        def.bindings.child(scope?, def.names.get(name)?)?;
+        let (scope, child) = (def.bindings.scope(scope?)?, def.names.get(name)?);
+        if scope.child(child).is_none() && !scope.case_plans.contains_key(&child) {
+            return None;
+        }
         let message = format!("{name} is a child here: write it as a `{name}` child");
         let at = self.locator.locate(span).start;
         Some(Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column))
@@ -925,11 +928,51 @@ impl<'d, 's> Binder<'d, 's> {
         while let TypeExpr::Optional(inner) = ty {
             ty = inner;
         }
-        Some(match (bind.mode, present(ty)) {
-            (Mode::Append, TypeExpr::List(inner)) => inner,
-            (Mode::Keyed, TypeExpr::Map(_, value) | TypeExpr::OrderedMap(_, value)) => value,
-            _ => ty,
-        })
+        let gathered = self.gathered(ty, bind.mode, &mut Vec::new());
+        Some(gathered.map_or(ty, |(_, item)| item))
+    }
+
+    /// The key type, of a map, and the item type of what `ty` gathers in
+    /// `mode`: its list or map, or the only one a union has.
+    fn gathered(
+        &self,
+        ty: &'d TypeExpr,
+        mode: Mode,
+        asked: &mut Vec<Sym>,
+    ) -> Option<(Option<&'d TypeExpr>, &'d TypeExpr)> {
+        let keyed = matches!(mode, Mode::Keyed);
+        match present(ty) {
+            TypeExpr::List(inner) if matches!(mode, Mode::Append) => Some((None, inner)),
+            TypeExpr::Map(key, item) | TypeExpr::OrderedMap(key, item) if keyed => {
+                Some((Some(key), item))
+            }
+            TypeExpr::Union(members) => self.only_gathered(&mut members.iter(), mode, asked),
+            TypeExpr::Named(name) => {
+                let def = self.def;
+                match &def.types.get(def.types.lookup(*name)?)?.kind {
+                    TypeKind::Map(map) if keyed => Some((Some(&map.key), &map.value)),
+                    // Unions may name each other.
+                    TypeKind::Union(union) if !asked.contains(name) => {
+                        asked.push(*name);
+                        let mut types = union.variants.iter().map(|v| &v.ty);
+                        self.only_gathered(&mut types, mode, asked)
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// What the only one of `types` that gathers does.
+    fn only_gathered(
+        &self,
+        types: &mut dyn Iterator<Item = &'d TypeExpr>,
+        mode: Mode,
+        asked: &mut Vec<Sym>,
+    ) -> Option<(Option<&'d TypeExpr>, &'d TypeExpr)> {
+        let mut gathered = types.filter_map(|ty| self.gathered(ty, mode, asked));
+        gathered.next().filter(|_| gathered.next().is_none())
     }
 
     /// The variants of the union a supplied item belongs to, when its
@@ -949,10 +992,7 @@ impl<'d, 's> Binder<'d, 's> {
     fn key_type(&self, owner: NodeDeclId, bind: Bind) -> Option<&'d TypeExpr> {
         let tables: &'d Tables = self.tables;
         let ty = tables.decls[owner.index()].fields[bind.field].ty.as_ref()?;
-        match present(ty) {
-            TypeExpr::Map(key, _) | TypeExpr::OrderedMap(key, _) => Some(key),
-            _ => None,
-        }
+        self.gathered(ty, bind.mode, &mut Vec::new())?.0
     }
 
     fn field_label(&self, owner: NodeDeclId, field: usize) -> String {
@@ -1032,6 +1072,9 @@ impl<'d, 's> Binder<'d, 's> {
             let at = At {
                 site: &|| Location::new(source, locator.locate(span)),
                 context: qualifier,
+                depth: 0,
+                asked: None,
+                open: None,
             };
             self.decoder
                 .check(&self.def.types, &self.def.names, ty, &value, at)
@@ -1361,6 +1404,9 @@ impl<'d, 's> Binder<'d, 's> {
                         .iter()
                         .find(|(ty, _)| *ty == held.reference)
                         .map(|(_, qualifier)| qualifier.as_str()),
+                    depth: 0,
+                    asked: None,
+                    open: None,
                 };
                 self.decoder
                     .check(&self.def.types, &self.def.names, &ty, &written, at)
@@ -1482,12 +1528,15 @@ impl<'d, 's> Binder<'d, 's> {
                     Some(Supplied {
                         value: Value::Map(entries),
                         more,
+                        keys,
                         ..
                     }) => {
-                        if entries.iter().any(|held| held.key == entry.key) {
+                        if frame::repeats(entries, keys, &entry.key) {
                             let key = entry.key;
                             let label = self.field_label(owner, bind.field);
-                            self.diagnose(cx, DUPLICATE_KEY, span, &[&key, &label]);
+                            let conceal = self.unquotable(owner, bind.field);
+                            let key = if conceal { CONCEALED } else { key.as_str() };
+                            self.diagnose(cx, DUPLICATE_KEY, span, &[key, &label]);
                         } else {
                             entries.push(entry);
                             more.push(span);
@@ -1897,7 +1946,9 @@ impl<'d, 's> Binder<'d, 's> {
             for (key, value) in spliced {
                 if entries.iter().any(|held| held.key == key) {
                     let field = self.field_label(owner, at);
-                    self.diagnose(cx, DUPLICATE_KEY, span, &[&key, &field]);
+                    let conceal = self.unquotable(owner, at);
+                    let key = if conceal { CONCEALED } else { key.as_str() };
+                    self.diagnose(cx, DUPLICATE_KEY, span, &[key, &field]);
                 } else {
                     entries.push(Entry::new(key, value));
                 }
@@ -2186,6 +2237,7 @@ impl<'d, 's> Binder<'d, 's> {
         taken.retain(|(_, values)| values.len() <= LISTED);
         let labels = taken.iter().map(|(property, values)| {
             let field = self.written(owner, *property);
+            let field = field.strip_prefix("property ").unwrap_or(&field);
             let text = format!("{lead} {field} {}", values.join(" or "));
             Label::new(Some(self.path.clone()), span, text).with_position(at.line, at.column)
         });
@@ -2230,6 +2282,9 @@ impl<'d, 's> Binder<'d, 's> {
             let fed = At {
                 site: &|| site,
                 context: self.qualifier(cx, CheckAs::PLAIN),
+                depth: 0,
+                asked: None,
+                open: None,
             };
             let (types, names) = (&self.def.types, &self.def.names);
             let fallback = match self.decoder.check(types, names, &field.ty, &fallback, fed) {
@@ -2264,13 +2319,11 @@ impl<'d, 's> Binder<'d, 's> {
         let sources = (bound.find(|held| held.name == name)).map(|held| &*held.sources);
         let (kind, spelled) = match sources {
             Some([Source::Property(spelled)]) => ("property", *spelled),
-            Some(
-                [Source::Child { name, sources, .. } | Source::Children { name, sources, .. }],
-            ) if sources.is_empty() => ("child", *name),
+            Some([Source::Child { name, .. } | Source::Children { name, .. }]) => ("child", *name),
             _ => return field.to_owned(),
         };
         if spelled == name {
-            return field.to_owned();
+            return format!("{kind} {field}");
         }
         format!("{field} ({kind} {})", self.name(spelled))
     }
@@ -2282,9 +2335,8 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        values: &[Option<Value>],
+        values: Held<'_>,
         typed_as: Option<Sym>,
-        extras: &[(Sym, Value)],
     ) {
         let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
         let Some(selected) = typed_as.filter(|selected| Some(*selected) != own) else {
@@ -2294,9 +2346,7 @@ impl<'d, 's> Binder<'d, 's> {
             return;
         };
         for field in object.fields.iter().filter(|f| !optional(&f.ty)) {
-            if self.held(frame, values, field.name)
-                || extras.iter().any(|(name, _)| *name == field.name)
-            {
+            if self.held(frame, values, field.name) {
                 continue;
             }
             let node = self.name(frame.name);
@@ -2340,16 +2390,106 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
+    /// Check the values the node read as its own type has them against the
+    /// types a case-selected type gives the same fields, where they
+    /// differ. The value stands as it was read.
+    fn selected_values(
+        &mut self,
+        cx: &mut Cx<'_>,
+        frame: &BindFrame,
+        values: &[Option<Value>],
+        typed_as: Option<Sym>,
+        selected_on: Option<Sym>,
+    ) {
+        let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
+        let selected = typed_as.filter(|selected| Some(*selected) != own);
+        let Some(object) = selected.and_then(|selected| self.object_type(selected)) else {
+            return;
+        };
+        let tables: &'d Tables = self.tables;
+        let infos = &tables.decls[frame.owner.index()].fields;
+        for (at, (info, value)) in infos.iter().zip(values).enumerate() {
+            let Some(value) = value.as_ref().filter(|_| Some(info.name) != selected_on) else {
+                continue;
+            };
+            let declared = object.fields.iter().find(|field| field.name == info.name);
+            let differs = |field: &&FieldDef| {
+                *value == Value::Null || info.ty.as_ref().map(present) != Some(present(&field.ty))
+            };
+            let Some(field) = declared.filter(differs) else {
+                continue;
+            };
+            let Some((ty, value)) = self.standing_out(&field.ty, value) else {
+                continue;
+            };
+            let conceal = self.unquotable(frame.owner, at);
+            let what = What::Field(frame.owner, at);
+            self.mismatched_as(cx, ty, what, &value, frame.span, conceal);
+        }
+    }
+
+    /// The part of a bound value that is not of the type, with the type it
+    /// should have: an element of a list, a key or a value of a map, else
+    /// the value itself.
+    fn standing_out<'v>(
+        &self,
+        ty: &'d TypeExpr,
+        value: &'v Value,
+    ) -> Option<(&'d TypeExpr, Cow<'v, Value>)> {
+        let def = self.def;
+        if (self.decoder).stands(&def.types, &def.names, ty, value) {
+            return None;
+        }
+        let within = match (present(ty), value) {
+            (TypeExpr::List(inner), Value::List(items)) => {
+                items.iter().find_map(|item| self.standing_out(inner, item))
+            }
+            (TypeExpr::Map(key, inner) | TypeExpr::OrderedMap(key, inner), Value::Map(entries)) => {
+                self.entry_out(key, inner, entries)
+            }
+            (TypeExpr::Named(name), Value::Map(entries)) => {
+                let decl = (def.types.lookup(*name)).and_then(|id| def.types.get(id));
+                match decl.map(|decl| &decl.kind) {
+                    Some(TypeKind::Map(map)) => self.entry_out(&map.key, &map.value, entries),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        Some(within.unwrap_or((ty, Cow::Borrowed(value))))
+    }
+
+    /// The first key or value of a map that is not of its type.
+    fn entry_out<'v>(
+        &self,
+        key: &'d TypeExpr,
+        inner: &'d TypeExpr,
+        entries: &'v [Entry],
+    ) -> Option<(&'d TypeExpr, Cow<'v, Value>)> {
+        entries.iter().find_map(|entry| {
+            let held = entry.key_value();
+            let off = self.standing_out(key, &held);
+            let off = off.map(|(ty, value)| (ty, Cow::Owned(value.into_owned())));
+            off.or_else(|| self.standing_out(inner, &entry.value))
+        })
+    }
+
     /// Whether the node holds a value for the field named `name`. `#null`
     /// and an empty collection are values; only a field holding none is
     /// absent.
-    fn held(&self, frame: &BindFrame, values: &[Option<Value>], name: Sym) -> bool {
-        self.tables.decls[frame.owner.index()]
-            .fields
-            .iter()
-            .position(|info| info.name == name)
-            .and_then(|at| values.get(at))
-            .is_some_and(Option::is_some)
+    fn held(&self, frame: &BindFrame, values: Held<'_>, name: Sym) -> bool {
+        self.valued(frame, values, name).is_some()
+    }
+
+    /// The value the node, or the type a case selects, holds for a field.
+    fn valued<'v>(&self, frame: &BindFrame, values: Held<'v>, name: Sym) -> Option<&'v Value> {
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        let at = fields.iter().position(|info| info.name == name);
+        let own = at.and_then(|at| values.own.get(at)?.as_ref());
+        own.or_else(|| {
+            let extra = values.extras.iter().find(|(held, _)| *held == name);
+            extra.map(|(_, value)| value)
+        })
     }
 
     /// Enforce the object constraints of the node's declared and
@@ -2360,7 +2500,7 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        values: &[Option<Value>],
+        values: Held<'_>,
         typed_as: Option<Sym>,
     ) {
         let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
@@ -2440,20 +2580,12 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        values: &[Option<Value>],
+        values: Held<'_>,
         RuleOf { ty, severity }: RuleOf,
         field: Sym,
         (min, max): (Option<u64>, Option<u64>),
     ) {
-        let owner = frame.owner;
-        let Some(at) = self.tables.decls[owner.index()]
-            .fields
-            .iter()
-            .position(|info| info.name == field)
-        else {
-            return;
-        };
-        let held: Vec<&str> = match values.get(at).and_then(Option::as_ref) {
+        let held: Vec<&str> = match self.valued(frame, values, field) {
             Some(Value::Number(text)) => vec![text.as_str()],
             Some(Value::List(items)) => items
                 .iter()
@@ -2486,7 +2618,16 @@ impl<'d, 's> Binder<'d, 's> {
         let field_name = self.name(field);
         let constraint = format!("bound {field_name} {range} of {}", self.name(ty));
         let node = self.name(frame.name);
-        let conceal = self.unquotable(owner, at);
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        let conceal = match fields.iter().position(|info| info.name == field) {
+            Some(at) => self.unquotable(frame.owner, at),
+            // Only the selected type declares it: its fallback stands in
+            // the schema, and is said unless the type calls it secret.
+            None => self.object_type(ty).is_some_and(|object| {
+                let mut declared = object.fields.iter().filter(|held| held.name == field);
+                declared.any(|held| held.sensitivity.is_some())
+            }),
+        };
         for text in outside {
             let found = if conceal { CONCEALED } else { text.as_str() };
             let values = [node, constraint.as_str(), field_name, found];
@@ -2501,20 +2642,12 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        values: &[Option<Value>],
+        values: Held<'_>,
         RuleOf { ty, severity }: RuleOf,
         field: Sym,
         (min, max): (Option<u64>, Option<u64>),
     ) {
-        let owner = frame.owner;
-        let Some(at) = self.tables.decls[owner.index()]
-            .fields
-            .iter()
-            .position(|info| info.name == field)
-        else {
-            return;
-        };
-        let Some(Value::List(items)) = values.get(at).and_then(Option::as_ref) else {
+        let Some(Value::List(items)) = self.valued(frame, values, field) else {
             return;
         };
         let count = items.len() as u64;
@@ -2545,7 +2678,7 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        values: &[Option<Value>],
+        values: Held<'_>,
         RuleOf { ty, severity }: RuleOf,
         fields: &[Sym],
         kind: &str,
@@ -3951,9 +4084,10 @@ impl<'d, 's> Binder<'d, 's> {
         // value rides the matched instance's payload.
         let mut values = values;
         let extras = self.apply_selected_fallbacks(cx, frame, &mut values, binding_type);
-        self.selected_required(cx, frame, &values, binding_type, &extras);
+        self.selected_required(cx, frame, Held::new(&values, &extras), binding_type);
         self.selected_off_type(cx, frame, &values, binding_type, selected_on);
-        self.constraints(cx, frame, &values, binding_type);
+        self.selected_values(cx, frame, &values, binding_type, selected_on);
+        self.constraints(cx, frame, Held::new(&values, &extras), binding_type);
         if self.errors > errors {
             let bind = parent
                 .as_deref()
@@ -4110,10 +4244,8 @@ impl<'d, 's> Binder<'d, 's> {
             let ty = self.key_type(parent.owner, bind);
             let what = What::KeyOf(self.name(frame.name));
             let qualify = self.tables.decls[parent.owner.index()].fields[bind.field].qualify;
-            let how = CheckAs {
-                conceal: false,
-                qualify,
-            };
+            let conceal = self.unquotable(parent.owner, bind.field);
+            let how = CheckAs { conceal, qualify };
             let entry = match self.check_as(cx, ty, what, Value::String(key.clone()), span, how) {
                 None => return,
                 Some(Value::String(key)) => Entry::new(key, value),
@@ -4125,7 +4257,9 @@ impl<'d, 's> Binder<'d, 's> {
                     let expected =
                         ty.map_or_else(String::new, |ty| summary::expr(&self.def.names, ty));
                     let found = decode::found(&other);
-                    let values = [key.as_str(), field.as_str(), &expected, &found];
+                    let key = if conceal { CONCEALED } else { key.as_str() };
+                    let found = if conceal { CONCEALED } else { found.as_str() };
+                    let values = [key, field.as_str(), &expected, found];
                     self.diagnose(cx, UNSUPPORTED_KEY, span, &values);
                     return;
                 }
@@ -5399,6 +5533,20 @@ fn ordered(names: &Names, steps: &[SequenceStep]) -> String {
         format!("{}{count}", spelled.join(" or "))
     };
     steps.iter().map(step).collect::<Vec<_>>().join(", then ")
+}
+
+/// The values a node holds: its own fields', in their order, and those a
+/// case-selected type's fallbacks supply for fields the node has not.
+#[derive(Clone, Copy)]
+struct Held<'v> {
+    own: &'v [Option<Value>],
+    extras: &'v [(Sym, Value)],
+}
+
+impl<'v> Held<'v> {
+    fn new(own: &'v [Option<Value>], extras: &'v [(Sym, Value)]) -> Self {
+        Self { own, extras }
+    }
 }
 
 /// The most node names a note lists.

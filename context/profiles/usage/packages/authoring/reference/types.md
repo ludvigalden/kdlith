@@ -14,6 +14,9 @@ absence, null, and an empty list are distinct states. A list or map field
 fed by children, arguments or entries holds an empty one where none is
 written, so requiring it asks for nothing: bound the children
 (`children label min-occurs=1`) or the list (`length labels min=1`).
+Only a type a case selects is held to it: where the node's own type has
+the list optional and the case's requires it, one not written is missing
+(`KDLITH-BND004`).
 
 Built-in scalars are `String`, `Bool`, `Integer`, `Decimal`, `U64`,
 and `ValueExpr` (any single KDL scalar checked against the holding
@@ -176,11 +179,22 @@ codec Stamp output=U64 {
 The `match` must cover the whole string; `capture` children type each
 named group and the capture set must cover the named groups exactly
 (`KDLITH-DLC005`). `output` may be a scalar, for a single capture, or an
-object with a field for each capture.
+object with a field for each capture, and with no required field that
+nothing captures, whatever its `fallback`. A captured text is checked
+against the field's type too, so an enum or a pattern may stand there; a
+type of another kind is refused. A capture typed `optional<T>` whose
+group takes no part in the match is absent.
 A codec name is usable wherever a type expression names a type; the
 value decodes at bind time while provenance keeps the original
 spelling. An optional `namespace NAME` records the reference
 namespace a decoded identity belongs to.
+
+A capture may be typed by the codec itself, or by a union or reference
+that leads back to it: a list's tail is a list. A text is read through
+at most 128 codecs, unions and references, one within another. One
+nested deeper is refused as not of the type, a union's too, though
+another variant would hold it. So a long list is better written as
+arguments or children.
 
 ## Assets
 

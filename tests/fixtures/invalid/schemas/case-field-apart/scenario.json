@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A case type whose field has another kind of type than the node binds the field as is refused, since the value would stand in the record unread",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

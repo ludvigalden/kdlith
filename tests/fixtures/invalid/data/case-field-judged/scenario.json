@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "What a node bound is judged against the types the selected case gives its fields, whatever wrote it: a codec, a map's key, an object's field and #null; a codec's captures are held to the object it writes",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

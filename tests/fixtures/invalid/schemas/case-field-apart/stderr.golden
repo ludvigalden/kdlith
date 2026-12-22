@@ -1,0 +1,3 @@
+error[KDLITH-SCH020]: node r: a case selects Num, whose field x is U64, but the node binds it as String
+  --> schema.kdl:12:5
+  help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources

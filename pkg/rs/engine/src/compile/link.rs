@@ -279,20 +279,19 @@ fn undecidable(cx: &Cx<'_>, members: &[&TypeExpr]) -> bool {
 /// Whether a used schema's type may decode a text to another: anything
 /// but a plain text, scalar or object of its own.
 fn foreign_codec(cx: &Cx<'_>, namespace: Sym, name: Sym) -> bool {
-    let used = cx.uses.iter().find(|decl| decl.namespace == namespace);
-    let Some(resolved) = used.and_then(|decl| decl.resolved.as_ref()) else {
-        return false;
-    };
-    let foreign = resolved.definition.as_ref();
-    let declared = foreign.names.get(cx.names.resolve(name));
-    let decl = declared
-        .and_then(|name| foreign.types.lookup(name))
-        .and_then(|id| foreign.types.get(id));
-    decl.is_some_and(|decl| match &decl.kind {
+    foreign_kind(cx, namespace, name).is_some_and(|kind| match kind {
         TypeKind::String(text) => text.layout == Some(TextLayout::Prose),
         TypeKind::Enum(_) | TypeKind::Builtin(_) | TypeKind::Object(_) => false,
         _ => true,
     })
+}
+
+/// What a used schema's type is declared as, once the use is resolved.
+pub(super) fn foreign_kind<'c>(cx: &'c Cx<'_>, namespace: Sym, name: Sym) -> Option<&'c TypeKind> {
+    let used = cx.uses.iter().find(|decl| decl.namespace == namespace)?;
+    let foreign = used.resolved.as_ref()?.definition.as_ref();
+    let name = foreign.names.get(cx.names.resolve(name))?;
+    Some(&foreign.types.get(foreign.types.lookup(name)?)?.kind)
 }
 
 /// A declared reference type names the codec that parses its spelling;

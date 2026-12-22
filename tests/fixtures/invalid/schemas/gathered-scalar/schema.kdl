@@ -1,0 +1,20 @@
+schema t version="1" {
+    types {
+        object R {
+            field size U64
+            field name "optional<String>"
+        }
+    }
+    node r role=record type=R {
+        field size {
+            from {
+                args
+            }
+        }
+        field name {
+            from {
+                children name
+            }
+        }
+    }
+}
