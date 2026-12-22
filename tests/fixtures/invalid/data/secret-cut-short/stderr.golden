@@ -52,3 +52,23 @@ error[KDLITH-BND001]: unknown node (name withheld) under box
 error[KDLITH-BND004]: box is missing required token (child pin)
   --> data.kdl:9:1
   help: Add the required field
+error[KDLITH-BND004]: key is missing required token
+  --> data.kdl:12:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:13:4
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:13:4)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: key is missing required token
+  --> data.kdl:14:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:15:5
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:15:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under key
+  --> data.kdl:17:4
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: key is missing required token
+  --> data.kdl:16:1
+  help: Add the required field

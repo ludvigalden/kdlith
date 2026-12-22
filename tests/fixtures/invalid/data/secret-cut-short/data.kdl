@@ -9,3 +9,9 @@ login ada;SECRETA
 box {
     pin ;SECRETA
 }
+key \
+  ;SECRETA
+key /* a
+*/ ;SECRETA
+key \
+  {SECRETA}

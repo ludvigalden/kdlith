@@ -1,0 +1,13 @@
+schema s version="1" {
+    types {
+        object B { field kind String; field note "optional<String>"; field also "optional<String>"; field token "optional<String>"; field name "optional<String>" }
+        object D { field kind String; field note "optional<String>"; field token String sensitivity=secret }
+    }
+    node sel role=record type=B {
+        field kind property=kind
+        cases {
+            case property=kind equals=s type=D { field token arg=0; field note property=v; }
+            case property=kind equals=c type=B { field name arg=0; field also property=v; }
+        }
+    }
+}

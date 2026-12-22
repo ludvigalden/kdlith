@@ -240,7 +240,9 @@ The common bindings always bind, for every case. A matched case's
 bindings add to them; under any other case, or `otherwise`, they
 contribute nothing: another case's child is an
 unknown node (`KDLITH-BND001`) and another case's property an unbound
-entry (`KDLITH-BND005`). A case-level children rule enforces its
+entry (`KDLITH-BND005`). Two cases may read one argument, property or
+child each into a field of its own; the matched case says which. A
+case-level children rule enforces its
 bounds only under its own case, composing with the rule's `when`
 branches. A field one case binds alone should be optional in the
 node's type, since it is absent wherever that case does not match.

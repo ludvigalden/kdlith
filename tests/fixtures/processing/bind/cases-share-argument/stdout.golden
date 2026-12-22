@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"D","fields":[{"name":"kind","value":{"kind":"string","value":"s"},"origin":0},{"name":"note","value":{"kind":"string","value":"a"},"origin":0},{"name":"token","value":{"kind":"string","value":"[redacted]"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"B","fields":[{"name":"kind","value":{"kind":"string","value":"c"},"origin":1},{"name":"also","value":{"kind":"string","value":"b"},"origin":1},{"name":"name","value":{"kind":"string","value":"ada"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"B","fields":[{"name":"kind","value":{"kind":"string","value":"c"},"origin":2},{"name":"also","value":{"kind":"string","value":"b"},"origin":2},{"name":"name","value":{"kind":"string","value":"ada"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:bacce1d6889c722de906c5e7758d090c85f0514f2ce503f537a4be410be9cd76","overridden":false}]}}

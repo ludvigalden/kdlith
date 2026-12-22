@@ -44,7 +44,9 @@ pub(crate) fn fault_in(pattern: &str, error: &regex::Error) -> String {
         shown.push('…');
     }
     let mut told = error.kind().to_string();
-    if !shown.is_empty() {
+    if shown.is_empty() {
+        told.push_str(", at the end");
+    } else {
         told.push_str(&format!(", at {shown}"));
     }
     if pattern.trim_end().contains('\n') {

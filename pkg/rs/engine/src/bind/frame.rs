@@ -134,7 +134,7 @@ pub struct BindFrame {
     pub(crate) scalar: Option<(Value, ByteSpan)>,
     /// Supplies to case-gated fields, parked until the node's case
     /// dispatch resolves them: the value, its span, and what it spells.
-    pub(crate) parked: Vec<(Bind, Value, ByteSpan, String)>,
+    pub(crate) parked: Vec<(Vec<Bind>, Value, ByteSpan, String)>,
     /// A declared node's dependent payload: the positional arguments no
     /// binding consumes, kept with their spans for the value block.
     pub(crate) payload: Vec<(Value, ByteSpan)>,

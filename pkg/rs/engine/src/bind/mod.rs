@@ -60,7 +60,9 @@ pub use source::ParseEvents;
 
 use frame::{Kind, Opened, Sibling, Supplied, TextSite};
 use spelling::Spelling;
-use tables::{Bind, Collect, Derived, FieldInfo, IdentityBind, Mode, SlotInfo, Tables, optional};
+use tables::{
+    Bind, Collect, DeclInfo, Derived, FieldInfo, IdentityBind, Mode, SlotInfo, Tables, optional,
+};
 
 const COLLISION: &str = "KDLITH-BND007";
 const DUPLICATE_PROPERTY: &str = "KDLITH-SYN003";
@@ -620,23 +622,59 @@ impl<'d, 's> Binder<'d, 's> {
             return frame.args == 0 && self.feeds_withheld(frame.owner, frame.name);
         }
         let table = frame.table(self.tables);
-        if let Some(bind) = table.and_then(|table| table.arg(frame.args)) {
-            return self.unquotable(frame.owner, bind.field);
+        if let Some(table) = table.filter(|table| table.arg(frame.args).is_some()) {
+            let mut binds = table.args_at(frame.args);
+            return binds.any(|bind| self.unquotable(frame.owner, bind.field));
         }
         // What a payload is for is known once the whole node is read.
         let info = &self.tables.decls[frame.owner.index()];
         frame.declared()
-            && (info.dependent.is_some()
-                || info.path_value.is_some() && self.subjects_withhold(frame.owner))
+            && (info.dependent.as_ref().is_some_and(|dep| {
+                let targets = self.payload_targets(info, dep);
+                self.pending_policy(dep, &targets).is_some()
+            }) || info.path_value.is_some() && self.subjects_withhold(frame.owner))
     }
 
     /// Withhold the names of the nodes after `end` on its line: after a `;`
     /// they may be the rest of a withheld value.
     fn withhold_line(&mut self, end: u32) {
         if self.withheld_to.is_none_or(|held| held < end) {
-            let after = self.text.get(end as usize..).unwrap_or_default();
-            let left = after.find(is_newline).unwrap_or(after.len());
-            self.withheld_to = u32::try_from(end as usize + left).ok();
+            self.withheld_to = u32::try_from(self.line_end(end)).ok();
+        }
+    }
+
+    /// Where the line `from` stands on ends, with the lines a `\\` or a
+    /// comment over several lines joins to it.
+    fn line_end(&self, from: u32) -> usize {
+        let mut at = from as usize;
+        loop {
+            let rest = self.text.get(at..).unwrap_or_default();
+            let Some(left) = rest.find(is_newline) else {
+                return self.text.len();
+            };
+            let (line, after) = rest.split_at(left);
+            let open = line
+                .rfind("/*")
+                .filter(|open| !line[*open..].contains("*/"));
+            let joined = line.rfind('\\').is_some_and(|slash| {
+                let after = line[slash + 1..].trim_start();
+                after.is_empty() || after.starts_with("//") || after.starts_with("/*")
+            });
+            if open.is_some() {
+                let Some(close) = after.find("*/") else {
+                    return self.text.len();
+                };
+                at += left + close + 2;
+            } else if joined {
+                let wide = if after.starts_with("\r\n") {
+                    2
+                } else {
+                    after.chars().next().map_or(1, char::len_utf8)
+                };
+                at += left + wide;
+            } else {
+                return at + left;
+            }
         }
     }
 
@@ -645,7 +683,11 @@ impl<'d, 's> Binder<'d, 's> {
     /// right after it, or all of it on one line.
     fn in_a_value(&self, end: u32, span: ByteSpan) -> bool {
         let between = self.text.get(end as usize..span.start as usize);
-        between.is_some_and(|text| text.starts_with('{') || !text.contains(is_newline))
+        between.is_some_and(|text| {
+            text.starts_with('{')
+                || !text.contains(is_newline)
+                || span.start as usize <= self.line_end(end)
+        })
     }
 
     /// A note on a node that is the first in a block whose `{` stands on
@@ -2644,16 +2686,26 @@ impl<'d, 's> Binder<'d, 's> {
         if matched.is_none() && info.otherwise.is_none() {
             return;
         }
-        for (bind, value, span, what) in parked {
-            let gate = self.gated(frame, bind);
-            if gate.is_some() && gate == matched {
+        for (binds, value, span, what) in parked {
+            let gates = |case: Option<usize>| {
+                let mut binds = binds.iter().copied();
+                binds.find(|bind| self.gated(frame, *bind) == case)
+            };
+            let bind = matched.and_then(|case| gates(Some(case)));
+            if let Some(bind) = bind.or_else(|| gates(None)) {
                 self.take(cx, frame, bind, value, span);
-            } else {
-                let node = self.name(frame.name);
-                let gate = gate.and_then(|at| cases.get(at..=at)).unwrap_or_default();
-                let notes = self.selecting(span, "the case that binds it takes", frame.owner, gate);
-                self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
+                continue;
             }
+            let node = self.name(frame.name);
+            let mut gates: Vec<usize> = binds
+                .iter()
+                .filter_map(|bind| self.gated(frame, *bind))
+                .collect();
+            gates.sort_unstable();
+            gates.dedup();
+            let gates: Vec<_> = gates.iter().filter_map(|at| cases.get(*at)).collect();
+            let notes = self.selecting(span, "the case that binds it takes", frame.owner, gates);
+            self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
         }
     }
 
@@ -2739,12 +2791,12 @@ impl<'d, 's> Binder<'d, 's> {
     /// case property as a document writes it, with the values a case
     /// takes, in the schema's order, after the words `lead`. The values of
     /// a secret field stay unsaid.
-    fn selecting(
+    fn selecting<'c>(
         &mut self,
         span: ByteSpan,
         lead: &str,
         owner: NodeDeclId,
-        cases: &[CaseRule],
+        cases: impl IntoIterator<Item = &'c CaseRule>,
     ) -> Vec<Label> {
         let fields = &self.tables.decls[owner.index()].fields;
         let mut taken: Vec<(Sym, Vec<String>)> = Vec::new();
@@ -3244,17 +3296,7 @@ impl<'d, 's> Binder<'d, 's> {
         let Some(Some(Value::Reference(reference))) = values.get(at) else {
             return None;
         };
-        // The target type comes from the field's declared type, never
-        // from the reference's identity domain: a composed identity's
-        // domain names no type.
-        let target = match (&infos.fields[at].reference, &infos.fields[at].ty) {
-            (Some(decl), _) => Some(decl.target),
-            (None, Some(TypeExpr::Ref(inner))) => match inner.as_ref() {
-                TypeExpr::Named(target) => Some(*target),
-                _ => None,
-            },
-            _ => None,
-        };
+        let target = declared_target(&infos.fields[at]);
         let Some(target) = target.or_else(|| self.def.names.get(&reference.domain)) else {
             return Some(self.pending(cx, frame, &dep, reference, &[]));
         };
@@ -3356,6 +3398,20 @@ impl<'d, 's> Binder<'d, 's> {
             None => pending,
             Some(policy) => withheld_whole(pending, policy),
         }
+    }
+
+    /// The types of the declarations a payload's reference may name, as its
+    /// field declares them; none where only the written reference says.
+    fn payload_targets(&self, info: &DeclInfo, dep: &DependentBinding) -> Vec<&'d ObjectType> {
+        let mut fields = info.fields.iter();
+        let Some(field) = fields.find(|field| field.name == dep.target) else {
+            return Vec::new();
+        };
+        let also = field.reference.iter().flat_map(|decl| &decl.also_targets);
+        let target = declared_target(field);
+        let named = target.into_iter().chain(also.copied());
+        let object = |name| crate::withhold::object_of(self.def, &TypeExpr::Named(name));
+        named.filter_map(object).map(|held| held.1).collect()
     }
 
     /// How much of a pending payload may be shown: the payload is of the
@@ -5132,8 +5188,12 @@ impl<'d, 's> Binder<'d, 's> {
     ) -> Completion {
         self.hidden = frame.hidden;
         self.veiled = frame.hidden || frame.veiled;
-        if self.awaits_withheld(&frame) {
-            self.withhold_line(frame.tail.map_or(frame.span.end, |(end, _)| end));
+        let end = frame.tail.map_or(frame.span.end, |(end, _)| end);
+        let after = self.text.get(end as usize..).unwrap_or_default();
+        let after = after.trim_start_matches([' ', '\t']);
+        // Most nodes end with their line.
+        if !after.is_empty() && !after.starts_with(is_newline) && self.awaits_withheld(&frame) {
+            self.withhold_line(end);
         }
         let def = self.def;
         let state = frame.state.take();
@@ -5611,15 +5671,17 @@ impl<'s> Processor for Binder<'_, 's> {
         }
         if self.tables.sensitive {
             let table = frame.table(self.tables);
-            let bind = match &entry.name {
-                None => table.and_then(|table| table.arg(frame.args)),
-                Some(name) => (self.def.names.get(name))
-                    .and_then(|sym| table.and_then(|table| table.prop(sym))),
+            let binds: Vec<Bind> = match (&entry.name, table) {
+                (_, None) => Vec::new(),
+                (None, Some(table)) => table.args_at(frame.args).collect(),
+                (Some(name), Some(table)) => (self.def.names.get(name))
+                    .map_or_else(Vec::new, |sym| table.props_named(sym).collect()),
             };
-            let withheld = match bind {
-                _ if frame.kind == Kind::Scalar => self.feeds_withheld(frame.owner, frame.name),
-                Some(bind) => self.unquotable(frame.owner, bind.field),
-                None => true,
+            let withheld = if frame.kind == Kind::Scalar {
+                self.feeds_withheld(frame.owner, frame.name)
+            } else {
+                let mut fields = binds.iter().map(|bind| bind.field);
+                binds.is_empty() || fields.any(|field| self.unquotable(frame.owner, field))
             };
             frame.tail = Some((span.end, withheld));
             if withheld {
@@ -5662,7 +5724,10 @@ impl<'s> Processor for Binder<'_, 's> {
                 Some(bind) => {
                     if self.parks(frame, bind) {
                         let what = format!("argument {at}");
-                        frame.parked.push((bind, entry.value, span, what));
+                        let table = frame.table(self.tables);
+                        let binds = table.map(|table| table.args_at(at).collect());
+                        let parked = (binds.unwrap_or_default(), entry.value, span, what);
+                        frame.parked.push(parked);
                         return;
                     }
                     self.take(cx, frame, bind, entry.value, span);
@@ -5719,7 +5784,10 @@ impl<'s> Processor for Binder<'_, 's> {
                 frame.props.push(sym);
                 if self.parks(frame, bind) {
                     let what = format!("property {name}");
-                    frame.parked.push((bind, entry.value, span, what));
+                    let table = frame.table(self.tables);
+                    let binds = table.map(|table| table.props_named(sym).collect());
+                    let parked = (binds.unwrap_or_default(), entry.value, span, what);
+                    frame.parked.push(parked);
                     return;
                 }
                 self.take(cx, frame, bind, entry.value, span);
@@ -6572,6 +6640,20 @@ fn list_of(ty: &TypeExpr) -> Option<&TypeExpr> {
     match ty {
         TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) => list_of(inner),
         TypeExpr::List(inner) => Some(inner),
+        _ => None,
+    }
+}
+
+/// The type a reference field's declarations have, by the field's declared
+/// type, never by a reference's identity domain: a composed identity's
+/// domain names no type.
+fn declared_target(field: &FieldInfo) -> Option<Sym> {
+    match (&field.reference, &field.ty) {
+        (Some(decl), _) => Some(decl.target),
+        (None, Some(TypeExpr::Ref(inner))) => match inner.as_ref() {
+            TypeExpr::Named(target) => Some(*target),
+            _ => None,
+        },
         _ => None,
     }
 }

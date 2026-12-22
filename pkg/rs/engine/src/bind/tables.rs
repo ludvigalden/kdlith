@@ -162,8 +162,10 @@ pub(crate) enum IdentityBind {
 /// property, and whole or keyed child supplies.
 #[derive(Clone, Debug)]
 pub(crate) struct Table {
-    pub(crate) args: Vec<Option<Bind>>,
-    pub(crate) rest: Option<Bind>,
+    /// The binds of each position: cases that each read the same argument
+    /// into a field of their own contribute one bind apiece.
+    pub(crate) args: Vec<Vec<Bind>>,
+    pub(crate) rest: Vec<Bind>,
     pub(crate) props: Vec<(Sym, Bind)>,
     pub(crate) children: Vec<(Sym, Bind)>,
     /// The one field everything in the scope is gathered into, where it
@@ -174,7 +176,20 @@ pub(crate) struct Table {
 impl Table {
     pub(crate) fn arg(&self, at: u64) -> Option<Bind> {
         let at = usize::try_from(at).ok()?;
-        self.args.get(at).copied().flatten().or(self.rest)
+        let bind = self.args.get(at).and_then(|binds| binds.last());
+        bind.or(self.rest.last()).copied()
+    }
+
+    /// Every bind of the argument at `at`.
+    pub(crate) fn args_at(&self, at: u64) -> impl Iterator<Item = Bind> + '_ {
+        let binds = usize::try_from(at).ok().and_then(|at| self.args.get(at));
+        binds.into_iter().flatten().chain(&self.rest).copied()
+    }
+
+    /// Every bind of a property name.
+    pub(crate) fn props_named(&self, name: Sym) -> impl Iterator<Item = Bind> + '_ {
+        let named = self.props.iter().filter(move |(held, _)| *held == name);
+        named.map(|(_, bind)| *bind)
     }
 
     pub(crate) fn prop(&self, name: Sym) -> Option<Bind> {
@@ -419,7 +434,7 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
     let single = if many { Mode::Append } else { Mode::Single };
     let mut table = Table {
         args: Vec::new(),
-        rest: None,
+        rest: Vec::new(),
         props: Vec::new(),
         children: Vec::new(),
         gathers: gathers(uses),
@@ -432,15 +447,15 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
                     continue;
                 };
                 if table.args.len() <= at {
-                    table.args.resize(at + 1, None);
+                    table.args.resize(at + 1, Vec::new());
                 }
-                table.args[at] = Some(Bind {
+                table.args[at].push(Bind {
                     field,
                     mode: single,
                 });
             }
             Source::Args => {
-                table.rest = Some(Bind {
+                table.rest.push(Bind {
                     field,
                     mode: Mode::Append,
                 });

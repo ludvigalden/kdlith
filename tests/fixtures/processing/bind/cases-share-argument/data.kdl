@@ -1,0 +1,3 @@
+sel kind=s hush v=a
+sel kind=c ada v=b
+sel ada v=b kind=c
