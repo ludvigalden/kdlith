@@ -1,0 +1,25 @@
+schema r version="1" {
+    types {
+        object Team {
+            field id String
+        }
+        object Job {
+            field owner TeamRef
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+    }
+    reference TeamRef target=Tema codec=Name lookup=teams qualification=explicit
+    node team role=declaration type=Team root=#true {
+        field id arg=0
+        identity {
+            domain teams
+            compose qualified-name id
+        }
+    }
+    node job role=record type=Job root=#true {
+        field owner property=owner
+    }
+}

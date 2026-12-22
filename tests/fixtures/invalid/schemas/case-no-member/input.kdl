@@ -1,0 +1,21 @@
+schema m version="1" {
+    types {
+        enum Kind {
+            member web
+            member worker
+        }
+        object Job {
+            field kind Kind
+            field queue "optional<String>"
+        }
+    }
+    node job role=record type=Job root=#true {
+        field kind property=kind
+        cases {
+            case property=kind equals=wroker type=Job {
+                field queue property=queue
+            }
+            otherwise type=Job
+        }
+    }
+}

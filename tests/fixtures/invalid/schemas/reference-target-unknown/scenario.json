@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A reference type whose target is no declared type is refused, as no declaration could be of it",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

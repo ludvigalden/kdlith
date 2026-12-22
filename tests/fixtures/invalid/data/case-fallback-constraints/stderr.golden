@@ -1,6 +1,3 @@
-error[KDLITH-BND012]: r violates bound e max 5 of Big: e holds 9, outside the bound
-  --> data.kdl:1:1
-  help: Write a value within the bound, or widen the bound
 error[KDLITH-BND013]: r violates at-most-one a e of Big: fields holding a value: a e
   --> data.kdl:1:1
   help: Give a value to as many of the listed fields as the constraint asks for

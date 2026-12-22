@@ -230,7 +230,16 @@ instantiation cycle is rejected (`KDLITH-SCH009`).
 
 ## Unions
 
-A union variant is selected by the node name that spells it. A
+A union lists its variants, each a node name and a type:
+
+```kdl
+union Target {
+    variant channel Channel prefix="#"
+    variant port U64
+}
+```
+
+A variant is selected by the node name that spells it. A
 variant may carry `prefix="…"`: for a union bound from a scalar
 value, the variant is selected when the value's text starts with the
 prefix, and a scalar no prefix selects binds as the first

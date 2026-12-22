@@ -98,6 +98,11 @@ impl CheckAs {
 /// withholds.
 pub(crate) const CONCEALED: &str = "a withheld sensitive value";
 
+/// What a diagnostic shows in place of a name written within a withheld
+/// node: a value put there without its quotes, or on a line of its own,
+/// reads as one.
+const UNNAMED: &str = "(name withheld)";
+
 /// What stands in an item for a payload `policy` withholds whole. An item
 /// has a payload, so one that is left out is null.
 fn withheld_whole(policy: OutputPolicy) -> Value {
@@ -512,6 +517,15 @@ impl<'d, 's> Binder<'d, 's> {
         previous: Option<Sibling>,
         scope: Option<ScopeId>,
     ) {
+        if self.hidden {
+            let note = admitted_note(&self.admitted_children(scope)).map(|message| {
+                let at = self.locator.locate(span).start;
+                Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
+            });
+            let notes = note.into_iter().collect();
+            self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[UNNAMED, owner], notes);
+            return;
+        }
         let mut notes: Vec<Label> = previous
             .and_then(|sibling| self.sibling_label(span, node, sibling))
             .into_iter()
@@ -1241,6 +1255,33 @@ impl<'d, 's> Binder<'d, 's> {
         self.hidden
             || self.conceals(owner, field)
             || info.cased.iter().any(|held| self.concealing()(*held))
+    }
+
+    /// Whether a field no diagnostic may quote reads from within a child
+    /// `name` of a node of `owner`.
+    fn feeds_withheld(&self, owner: NodeDeclId, name: Sym) -> bool {
+        let fields = &self.tables.decls[owner.index()].fields;
+        let Some(decl) = self
+            .def
+            .bindings
+            .get(owner)
+            .filter(|_| self.tables.sensitive)
+        else {
+            return false;
+        };
+        let cased = decl.cases.iter().flat_map(|case| &case.fields);
+        let mut feeding = decl.fields.iter().chain(cased).filter(|held| {
+            held.sources.iter().any(|source| match source {
+                Source::Child { name: held, .. } | Source::Children { name: held, .. } => {
+                    *held == name
+                }
+                _ => false,
+            })
+        });
+        feeding.any(|held| {
+            let mut declared = fields.iter().enumerate();
+            declared.any(|(at, info)| info.name == held.name && self.unquotable(owner, at))
+        })
     }
 
     /// Decode a context- or fallback-fed value against field `at`'s own
@@ -2364,11 +2405,46 @@ impl<'d, 's> Binder<'d, 's> {
             None => {
                 let node = self.name(frame.name);
                 let place = "its cases: none of them matches, and it has no otherwise";
-                let notes = self.selecting(frame.span, "a case takes", frame.owner, &info.cases);
+                let mut notes =
+                    self.selecting(frame.span, "a case takes", frame.owner, &info.cases);
+                notes.extend(self.near_case(frame, values, &info.cases));
                 self.diagnose_labeled(cx, UNKNOWN_NODE, frame.span, &[node, place], notes);
                 CaseSelection::Unmatched
             }
         }
+    }
+
+    /// Where a node no case matches holds a text near one its cases take,
+    /// with what was probably meant.
+    fn near_case(
+        &mut self,
+        frame: &BindFrame,
+        values: &[Option<Value>],
+        cases: &[CaseRule],
+    ) -> Option<Label> {
+        let owner = frame.owner;
+        let fields = &self.tables.decls[owner.index()].fields;
+        for case in cases {
+            let at = fields.iter().position(|field| field.name == case.property);
+            let Some(at) = at.filter(|at| !self.hidden && !self.unquotable(owner, *at)) else {
+                continue;
+            };
+            let Some(Some(Value::String(given))) = values.get(at) else {
+                continue;
+            };
+            let written = frame.traces.get(at).filter(|trace| !trace.is_empty());
+            let span = written.and_then(|trace| written_at(trace, 1).first().copied().flatten());
+            let taken = cases.iter().filter(|other| other.property == case.property);
+            let taken = taken.filter_map(|other| match &other.equals {
+                Value::String(text) => Some(text.as_str()),
+                _ => None,
+            });
+            let label = self.near_miss_label(span.unwrap_or(frame.span), given, taken);
+            if label.is_some() {
+                return label;
+            }
+        }
+        None
     }
 
     /// What a node of `owner` must hold for one of `cases` to match: each
@@ -5012,6 +5088,7 @@ impl<'s> Processor for Binder<'_, 's> {
                         let mut fed = table.children.iter().filter(|(name, _)| *name == sym);
                         fed.any(|(_, bind)| self.unquotable(frame.owner, bind.field))
                     })
+                    || kind == Kind::Nested && self.feeds_withheld(frame.owner, sym)
             });
         let bound = Some(Sibling {
             name: sym,
@@ -5050,6 +5127,9 @@ impl<'s> Processor for Binder<'_, 's> {
         let node = self.name(frame.name);
         if entry.annotated {
             let what = match &entry.name {
+                Some(_) if self.hidden => {
+                    format!("the type annotation of property {UNNAMED}")
+                }
                 Some(name) => format!("the type annotation of property {name}"),
                 None => format!("the type annotation of argument {}", frame.args),
             };
@@ -5133,6 +5213,10 @@ impl<'s> Processor for Binder<'_, 's> {
             (Some(sym), None) if self.admits_compact(frame, sym) => {
                 frame.props.push(sym);
                 self.compact_child(cx, frame, name, entry.value);
+            }
+            _ if self.hidden => {
+                let what = format!("property {UNNAMED}");
+                self.diagnose(cx, UNBOUND_ENTRY, span, &[&what, node]);
             }
             _ => {
                 let what = format!("property {name}");

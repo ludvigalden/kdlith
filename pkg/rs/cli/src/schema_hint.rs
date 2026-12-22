@@ -10,13 +10,24 @@ use kdlith_parse::{Event, Parser};
 /// `entries` opens with a root node named `schema`: bound as data
 /// against the governing meta-schema, a schema definition fails for the
 /// wrong reason, and so does a data document, for which the hint says how
-/// it was read. `status` returns unchanged.
+/// it was read. A data document given as the schema is told too. `status`
+/// returns unchanged.
 pub(crate) fn on_failure(
     schema: Option<&Path>,
     entries: &[&Path],
     status: ExitStatus,
 ) -> ExitStatus {
-    if schema.is_some() || status == ExitStatus::Success {
+    if status == ExitStatus::Success {
+        return status;
+    }
+    if let Some(path) = schema {
+        if let Some((_, name)) = data_document(&[path]) {
+            eprintln!(
+                "hint: {}, given as --schema, opens with a node {name}, not schema; pass the \
+                 schema as --schema and this file as data",
+                path.display()
+            );
+        }
         return status;
     }
     if let Some(path) = entries.iter().find(|path| opens_with_schema(path)) {

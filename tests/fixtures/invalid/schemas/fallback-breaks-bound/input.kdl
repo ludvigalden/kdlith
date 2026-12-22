@@ -1,0 +1,15 @@
+schema m version="1" {
+    types {
+        object Svc {
+            field replicas U64 {
+                fallback 500
+            }
+            constraints {
+                bound replicas max=20
+            }
+        }
+    }
+    node svc role=record type=Svc root=#true {
+        field replicas property=replicas
+    }
+}

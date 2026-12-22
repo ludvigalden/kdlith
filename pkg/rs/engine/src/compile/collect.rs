@@ -2429,6 +2429,21 @@ pub(crate) fn open_world_arms(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     }
 }
 
+/// The types a reference type names as its targets are declared: no
+/// declaration could be of another.
+pub(crate) fn reference_targets(cx: &mut Cx<'_>) {
+    let mut missing = Vec::new();
+    for reference in &cx.references {
+        let targets = std::iter::once(&reference.target).chain(&reference.also_targets);
+        for target in targets.filter(|target| cx.types.lookup(**target).is_none()) {
+            missing.push((reference.site, cx.names.resolve(*target).to_owned()));
+        }
+    }
+    for (site, name) in missing {
+        super::link::unresolved(cx, site, "type", &name);
+    }
+}
+
 /// Every `qualify-from`, on a reference type or on a field binding,
 /// names a declared context slot whose type admits only strings: the
 /// slot supplies the qualifier an unqualified reference omits, so

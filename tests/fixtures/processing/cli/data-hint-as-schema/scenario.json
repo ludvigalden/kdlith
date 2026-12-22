@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A data document given as --schema ends the failed run with a hint that says so",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

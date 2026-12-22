@@ -1,0 +1,12 @@
+error[KDLITH-BND001]: unknown node team under the document root
+  --> schema.kdl:1:1
+  note: the one node admitted here is schema (schema.kdl:1:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node job under the document root
+  --> schema.kdl:2:1
+  note: the one node admitted here is schema (schema.kdl:2:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND002]: the first node of the document root occurs 0 times; expected exactly 1
+  --> schema.kdl:2:15
+  help: Adjust the occurrences to the declared cardinality
+hint: schema.kdl, given as --schema, opens with a node team, not schema; pass the schema as --schema and this file as data

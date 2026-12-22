@@ -11,7 +11,7 @@ schema t version="1" {
                 fallback 9
             }
             constraints {
-                bound e max=5
+                bound e max=9
                 at-most-one a e
             }
         }

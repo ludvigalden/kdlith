@@ -1,0 +1,20 @@
+schema m version="1" {
+    types {
+        object Job {
+            field kind String
+            field port "optional<U64>"
+            field queue "optional<String>"
+        }
+    }
+    node job role=record type=Job root=#true {
+        field kind property=kind
+        cases {
+            case property=kind equals=web type=Job {
+                field port property=port
+            }
+            case property=kind equals=web type=Job {
+                field queue property=queue
+            }
+        }
+    }
+}

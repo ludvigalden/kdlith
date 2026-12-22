@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A case whose value is no value of its field's type is refused, with the member probably meant",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

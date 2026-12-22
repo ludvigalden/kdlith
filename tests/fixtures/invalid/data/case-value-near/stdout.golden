@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":0,"end":3},"line":1,"col":1,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":0,"end":3},"line":1,"col":1,"message":"a case takes kind worker"},{"source_path":"data.kdl","span":{"start":4,"end":14},"line":1,"col":5,"message":"did you mean worker?"}],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node job under its cases: none of them matches, and it has no otherwise"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:75ecfe44209544f7eda9e06705d3fae4dab0fd7ba63b77bfbbd56b7ce3ed9cf1","overridden":false}]}}

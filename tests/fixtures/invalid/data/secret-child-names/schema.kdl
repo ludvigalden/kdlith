@@ -1,0 +1,10 @@
+schema p version="1" {
+    types {
+        object Db {
+            field password "list<String>" sensitivity=secret
+        }
+    }
+    node db role=record type=Db root=#true {
+        field password { from { child password { args } } }
+    }
+}

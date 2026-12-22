@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A fallback outside a bound of its own field is refused: every node that leaves the field out would fail",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

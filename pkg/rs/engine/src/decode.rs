@@ -1500,7 +1500,7 @@ fn breach(types: &TypeCatalog, names: &Names, codec: &CodecDecl, made: &Value) -
 
 /// Whether the values `held` answers keep a constraint, as the binder
 /// judges a node's.
-fn kept<'v>(constraint: &Constraint, held: &dyn Fn(Sym) -> Option<&'v Value>) -> bool {
+pub(crate) fn kept<'v>(constraint: &Constraint, held: &dyn Fn(Sym) -> Option<&'v Value>) -> bool {
     let count = |fields: &[Sym]| {
         let fields = fields.iter();
         fields.filter(|field| held(**field).is_some()).count()

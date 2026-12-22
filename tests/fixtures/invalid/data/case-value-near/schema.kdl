@@ -1,0 +1,16 @@
+schema m version="1" {
+    types {
+        object Job {
+            field kind String
+            field queue "optional<String>"
+        }
+    }
+    node job role=record type=Job root=#true {
+        field kind property=kind
+        cases {
+            case property=kind equals=worker type=Job {
+                field queue property=queue
+            }
+        }
+    }
+}

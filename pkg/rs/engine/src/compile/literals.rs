@@ -9,8 +9,9 @@ use crate::compile::Cx;
 use crate::decode::{self, Decoder};
 use crate::definition::DefinitionKind;
 use crate::diag::{MALFORMED, META_SCHEMA_LITERAL, SCHEMA_LITERAL, Site};
+use crate::names::Sym;
 use crate::summary;
-use crate::types::{StringType, TypeExpr, TypeKind};
+use crate::types::{Constraint, StringType, TypeExpr, TypeKind};
 
 pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     let (decoder, bad) = Decoder::new(&cx.types);
@@ -34,6 +35,7 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             .error(MALFORMED, site, &[&format!("type {name}"), &reason]);
     }
     let mut found: Vec<(Site, String, TypeExpr, Value)> = Vec::new();
+    let mut broken: Vec<(Site, String, String)> = Vec::new();
     for (_, decl) in cx.types.iter() {
         let (Some(site), TypeKind::Object(object)) = (decl.site, &decl.kind) else {
             continue;
@@ -49,6 +51,23 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             // A computed default is a descriptor the engine never
             // computes; only its literal alternative is a value here.
             if let Some(literal) = field.fallback.as_ref().and_then(|d| d.literal()) {
+                // A node that leaves the field out holds the fallback, so
+                // one that breaks a bound of its own fails every such node.
+                let held = |asked: Sym| (asked == field.name).then_some(literal);
+                let rule = object.constraints.iter().find(|constraint| {
+                    let own = matches!(constraint, Constraint::Bound { field: of, .. }
+                        | Constraint::Length { field: of, .. } if *of == field.name);
+                    own && !decode::kept(constraint, &held)
+                });
+                if let Some(rule) = rule {
+                    let shown = decode::found(literal);
+                    let rule = summary::constraint(&cx.names, rule);
+                    broken.push((
+                        site,
+                        label.clone(),
+                        format!("its fallback, {shown}, breaks {rule}"),
+                    ));
+                }
                 found.push((site, label, field.ty.clone(), literal.clone()));
             }
         }
@@ -75,6 +94,9 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                 found.push((group.site, label, decl.ty.clone(), value.clone()));
             }
         }
+    }
+    for (site, label, reason) in broken {
+        cx.malformed(site, &label, &reason);
     }
     let code = match cx.kind {
         DefinitionKind::MetaSchema => META_SCHEMA_LITERAL,

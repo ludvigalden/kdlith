@@ -1,0 +1,10 @@
+db {
+    password hunter3="x" (t)"y" {
+        hunter2 "z"
+    }
+}
+db {
+    password "a" {
+        "p w" ; q=1
+    }
+}

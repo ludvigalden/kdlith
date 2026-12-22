@@ -120,8 +120,9 @@ schema "host" version="0" {
 ```
 
 A used schema's types are reachable only qualified, `NAMESPACE.TypeName`,
-wherever a bare type name may stand; a qualified type takes no type
-arguments. A bare name this schema does not declare but a used one does
+wherever a bare type name may stand in a field, a variant or a case; a
+node's own `type=` names a type of this schema. A qualified type takes no
+type arguments. A bare name this schema does not declare but a used one does
 is `KDLITH-USE003`, an unknown namespace or a name the used schema does
 not declare `KDLITH-SCH001`. Typed reuse carries value types only: a
 foreign type a foreign node binds (directly or through its fields), a
