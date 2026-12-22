@@ -1,0 +1,5 @@
+change pending-payload-withheld {
+    summary "A pending payload never prints a secret of a type it may be of"
+    touches "context" "input:fixtures" "pkg/rs/engine"
+    commit "90bae61be181016a96146ad8a1c2553cd578724c"
+}
