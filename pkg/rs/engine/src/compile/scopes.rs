@@ -23,6 +23,14 @@ struct Use<'s> {
     source: &'s Source,
 }
 
+/// What the cases of a node bind of its children: the plans by name and
+/// case, the counters, and the children a case lets a property spell.
+type CaseChildren = (
+    BTreeMap<Sym, BTreeMap<usize, ChildPlan>>,
+    ScopeRules,
+    Vec<(Sym, usize)>,
+);
+
 /// How one field consumes a child name.
 struct ChildUse<'s> {
     field: Sym,
@@ -222,6 +230,7 @@ impl Builder<'_> {
             plans,
             case_plans: BTreeMap::new(),
             compact: Vec::new(),
+            case_compact: Vec::new(),
         })
     }
 
@@ -246,10 +255,11 @@ impl Builder<'_> {
             plans: BTreeMap::new(),
             case_plans: BTreeMap::new(),
             compact: Vec::new(),
+            case_compact: Vec::new(),
         });
         let (arity, properties) = arguments_and_properties(cx, &input, cases);
         let (plans, rules, compact) = self.children(cx, &input);
-        let (case_plans, mut rules) = self.case_bindings(cx, &input, cases, rules);
+        let (case_plans, mut rules, case_compact) = self.case_bindings(cx, &input, cases, rules);
         for name in &compact {
             if properties.contains(name) {
                 let spelled = cx.names.resolve(*name);
@@ -288,6 +298,7 @@ impl Builder<'_> {
         scope.case_plans = case_plans;
         scope.rules = rules;
         scope.compact = compact;
+        scope.case_compact = case_compact;
         id
     }
 
@@ -400,10 +411,11 @@ impl Builder<'_> {
         input: &ScopeInput<'_>,
         cases: &[CaseInput<'_>],
         mut rules: ScopeRules,
-    ) -> (BTreeMap<Sym, BTreeMap<usize, ChildPlan>>, ScopeRules) {
+    ) -> CaseChildren {
         let mut plans: BTreeMap<Sym, BTreeMap<usize, ChildPlan>> = BTreeMap::new();
+        let mut compact = Vec::new();
         if cases.is_empty() {
-            return (plans, rules);
+            return (plans, rules, compact);
         }
         let common: Vec<Sym> = {
             let mut names: Vec<Sym> = input.rules.iter().map(|rule| rule.name).collect();
@@ -540,6 +552,24 @@ impl Builder<'_> {
                     continue;
                 };
                 planned += 1;
+                if let Some(usage) = stake.consumed.iter().find(|used| used.compact) {
+                    let bound = (cases.iter().filter(|case| case.at == stake.case))
+                        .flat_map(|case| case.fields.iter().flat_map(|field| &field.sources))
+                        .chain(input.uses.iter().map(|usage| usage.source))
+                        .any(|source| *source == Source::Property(name));
+                    let refusal = if bound {
+                        Some(format!("property {spelled} is bound as well"))
+                    } else {
+                        self.compact_refusal(cx, plan, &stake.consumed)
+                    };
+                    match refusal {
+                        None => compact.push((name, stake.case)),
+                        Some(reason) => {
+                            let construct = format!("compact child {spelled} of {}", input.label);
+                            cx.malformed(usage.site, &construct, &reason);
+                        }
+                    }
+                }
                 plans.entry(name).or_default().insert(stake.case, plan);
                 let gating = Condition::Equals {
                     property: stake.property,
@@ -595,7 +625,7 @@ impl Builder<'_> {
                 );
             }
         }
-        (plans, rules)
+        (plans, rules, compact)
     }
 
     /// Why a child cannot be spelled as a property carrying its one

@@ -72,6 +72,19 @@ impl Cx<'_> {
         self.span
     }
 
+    /// The same view at another place: for what a callback kept from an
+    /// earlier event and handles now.
+    pub fn at(&mut self, span: ByteSpan) -> Cx<'_> {
+        Cx {
+            context: self.context,
+            items: &mut *self.items,
+            source: self.source,
+            node: self.node,
+            depth: self.depth,
+            span,
+        }
+    }
+
     /// Queue an item; the session yields queued items in order.
     pub fn emit(&mut self, item: impl Into<Item>) {
         self.items.push_back(item.into());

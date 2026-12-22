@@ -1,0 +1,7 @@
+item pin=a kind=safe
+item kind=safe {
+    pin a
+}
+item kind=bag pin=b tag=x {
+    tag y
+}

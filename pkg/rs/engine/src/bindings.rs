@@ -658,6 +658,8 @@ pub struct Scope {
     /// The children that may also be spelled as a property carrying
     /// their one argument.
     pub(crate) compact: Vec<Sym>,
+    /// Those a case's own bindings admit so, with the case.
+    pub(crate) case_compact: Vec<(Sym, usize)>,
 }
 
 impl Scope {
@@ -675,6 +677,13 @@ impl Scope {
     /// Whether a property named `name` spells a child of that name.
     pub fn admits_compact(&self, name: Sym) -> bool {
         self.compact.contains(&name)
+    }
+
+    /// The cases whose match lets a property named `name` spell a child of
+    /// that name.
+    pub fn compact_cases(&self, name: Sym) -> impl Iterator<Item = usize> + '_ {
+        let held = self.case_compact.iter().filter(move |held| held.0 == name);
+        held.map(|held| held.1)
     }
 }
 

@@ -1,0 +1,50 @@
+schema s version="1" {
+    types {
+        codec Stamp output=String {
+            match "(?<v>[a-z]+)s"
+            capture v String
+        }
+        enum Level {
+            member low
+            member mid
+        }
+        object Job {
+            field timeout String {
+                fallback "10m"
+            }
+            field stamp "optional<Stamp>"
+            field level "optional<Level>"
+            field kind String {
+                fallback backup
+            }
+        }
+        object Backup {
+            field timeout String {
+                fallback "6h"
+            }
+            field stamp Stamp {
+                fallback abss
+            }
+            field level String {
+                fallback highest
+            }
+            field kind String
+        }
+        object Other {
+            field timeout String {
+                fallback "1h"
+            }
+            field kind String
+        }
+    }
+    node job role=record type=Job {
+        field kind property=kind
+        field timeout property=timeout
+        field stamp property=stamp
+        field level property=level
+        cases {
+            case property=kind equals=backup type=Backup
+            otherwise type=Other
+        }
+    }
+}

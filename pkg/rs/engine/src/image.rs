@@ -791,7 +791,7 @@ structs! {
     ChildRule { name, min, max, branches, site }
     WhenBranch { condition, min, max }
     EffectGroup { target, effects, replace, site }
-    Scope { name, decl, rules, arity, properties, plans, case_plans, compact }
+    Scope { name, decl, rules, arity, properties, plans, case_plans, compact, case_compact }
     BindingCatalog { nodes, dispatch, scopes, decl_scopes, root }
     ContextPlan { layout, slots, namespaces }
     EffectSteps { steps, replace }

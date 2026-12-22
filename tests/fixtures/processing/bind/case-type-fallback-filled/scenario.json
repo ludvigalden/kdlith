@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A case property that a fallback fills selects the type whose fallbacks count, wherever the property stands; a fallback of that type is read once, as that type",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

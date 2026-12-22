@@ -174,7 +174,8 @@ richer keeps the block form (`KDLITH-DLC005` on the source,
 Properties cannot repeat a name — a repeated property is
 `KDLITH-SYN003`, checked before the compact splice — so a compact
 source admits at most one term per child name; spelling a name more
-than once uses the block form.
+than once uses the block form. In a case body the property spells the
+child under that case alone.
 
 ## Cardinality and conditions
 
@@ -199,9 +200,11 @@ object type binds closed: its required fields are checked as the
 node's own (`KDLITH-BND004`) and a field the selected type does not
 declare is refused (`KDLITH-BND014`). Its literal `fallback`s supply
 absent values on the matched instance as the node's own do — a
-fallback on a field the node declares fills it, and a field only the
-selected type declares rides the record with its fallback value —
-while another case's or `otherwise` instance gets neither.
+fallback on a field the node declares fills it, before the fallback
+the node's own type gives that field, and a field only the selected
+type declares rides the record with its fallback value — while another
+case's or `otherwise` instance gets neither. A fallback of the node's
+own type fills no field the selected type does not declare.
 
 A node's values are read once, as its own type has them. Where the
 selected type gives a field another type, such as an enum for a string,

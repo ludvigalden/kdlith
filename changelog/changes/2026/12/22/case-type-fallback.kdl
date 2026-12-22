@@ -1,0 +1,18 @@
+change case-type-fallback {
+    summary "An absent field takes the fallback of the type its case selects"
+    category breaking
+    impact breaking
+    touches "context" "input:fixtures" "pkg/rs/engine"
+    commit "1e0bac031be015b801e4f9a830b7a323304d2fcd"
+    commit "dc88c86cde52249c28e786da04f8f0eccf7fdec4"
+    detail """
+        Before, a fallback of the node's own type won over the one of the selected \
+        type, filled a field that type does not declare, so the node was refused, and \
+        a field the node's type requires was asked for although the selected type \
+        fills it.
+        """
+    migration """
+        Where both the node's type and the type a case selects give a field a \
+        fallback, records now carry the selected type's.
+        """
+}

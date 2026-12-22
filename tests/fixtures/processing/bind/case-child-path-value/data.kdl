@@ -1,0 +1,2 @@
+set code abc kind=n { to 4; }
+set code abc kind=n to=4

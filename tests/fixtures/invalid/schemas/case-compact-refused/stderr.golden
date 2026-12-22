@@ -1,0 +1,6 @@
+error[KDLITH-DLC005]: malformed compact child pin of item: its nested sources select more than its argument 0
+  --> input.kdl:15:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed compact child code of item: property code is bound as well
+  --> input.kdl:24:17
+  help: Change the construct as the message says

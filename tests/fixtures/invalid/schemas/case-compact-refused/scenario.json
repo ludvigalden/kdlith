@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A child of a case is spelled as a property only where its one argument is all it binds and no binding takes that property",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

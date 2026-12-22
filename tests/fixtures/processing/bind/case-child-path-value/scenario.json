@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A child a case binds on a node with a path-typed value is that child, not the payload, in both its spellings",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "The type a case selects says what fills an absent field: its fallback stands before the node type's, also for a field that type requires, and a field it does not declare stays out",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}
