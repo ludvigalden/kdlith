@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Item","fields":[{"name":"kind","value":{"kind":"string","value":"safe"},"origin":0},{"name":"pin","value":{"kind":"string","value":"a"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Item","fields":[{"name":"kind","value":{"kind":"string","value":"safe"},"origin":1},{"name":"pin","value":{"kind":"string","value":"a"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Item","fields":[{"name":"kind","value":{"kind":"string","value":"bag"},"origin":3},{"name":"pin","value":{"kind":"string","value":"b"},"origin":3},{"name":"tags","value":{"kind":"list","value":[{"kind":"string","value":"x"},{"kind":"string","value":"y"}]},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:2ad7da9d69303f6ee121ccedff62276461271ff079138b44b568fdf48f5ef737","overridden":false}]}}

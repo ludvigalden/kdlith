@@ -81,6 +81,19 @@ pub(crate) fn repeats(entries: &[Entry], keys: &mut HashSet<String>, key: &str) 
 /// A supply on its way up to the declared node owning the field.
 pub(crate) type Carried = (Bind, Value, ByteSpan);
 
+/// A supply that waits for its node's case.
+#[derive(Debug)]
+pub(crate) struct Parked {
+    /// What each case makes of it.
+    pub(crate) binds: Vec<Bind>,
+    /// The child some case lets this property spell.
+    pub(crate) child: Option<Sym>,
+    pub(crate) value: Value,
+    pub(crate) span: ByteSpan,
+    /// How a message names it.
+    pub(crate) what: String,
+}
+
 /// One open node's binding state.
 #[derive(Debug)]
 pub struct BindFrame {
@@ -136,7 +149,7 @@ pub struct BindFrame {
     pub(crate) case: Option<Option<usize>>,
     /// Supplies to case-gated fields, parked until the node's case
     /// dispatch resolves them: the value, its span, and what it spells.
-    pub(crate) parked: Vec<(Vec<Bind>, Value, ByteSpan, String)>,
+    pub(crate) parked: Vec<Parked>,
     /// A declared node's dependent payload: the positional arguments no
     /// binding consumes, kept with their spans for the value block.
     pub(crate) payload: Vec<(Value, ByteSpan)>,

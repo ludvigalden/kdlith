@@ -58,7 +58,7 @@ use crate::withhold::{self, withhold};
 pub use frame::BindFrame;
 pub use source::ParseEvents;
 
-use frame::{Kind, Opened, Sibling, Supplied, TextSite};
+use frame::{Kind, Opened, Parked, Sibling, Supplied, TextSite};
 use spelling::Spelling;
 use tables::{
     Bind, Collect, DeclInfo, Derived, FieldInfo, IdentityBind, Mode, SlotInfo, Tables, optional,
@@ -2011,7 +2011,56 @@ impl<'d, 's> Binder<'d, 's> {
         info.context
             .and_then(|context| cx.context().get(context.slot))
             .map(|held| held.value.clone())
+            .or_else(|| self.fallback(cx, frame, info))
+    }
+
+    /// What fills a field nothing supplies: the fallback the type a case
+    /// selects gives it, else the node's own. A field that type does not
+    /// declare takes none.
+    fn fallback(&self, cx: &Cx<'_>, frame: &BindFrame, info: &FieldInfo) -> Option<Value> {
+        let Some(chosen) = self.selects(frame) else {
+            return info.fallback.clone();
+        };
+        let field = chosen.field(self.name(info.name))?;
+        self.literal_fallback(cx, frame, &chosen, field)
             .or_else(|| info.fallback.clone())
+    }
+
+    /// The object type `frame`'s case selects, unless it is the node's own
+    /// or the shape of a path's subject.
+    fn selects(&self, frame: &BindFrame) -> Option<Chosen<'d>> {
+        let tables: &'d Tables = self.tables;
+        let info = &tables.decls[frame.owner.index()];
+        if info.cases.is_empty() || info.path_value.is_some() {
+            return None;
+        }
+        let case = self.frame_case(frame).and_then(|at| info.cases.get(at));
+        let ty = case.map(|case| &case.ty).or(info.otherwise.as_ref());
+        self.chosen(frame.owner, ty)
+    }
+
+    /// The literal fallback of a selected type's field, decoded as the
+    /// node's own are; the compiler checked that it fits.
+    fn literal_fallback(
+        &self,
+        cx: &Cx<'_>,
+        frame: &BindFrame,
+        chosen: &Chosen<'d>,
+        field: &FieldDef,
+    ) -> Option<Value> {
+        let fallback = field.fallback.as_ref()?.literal()?.clone();
+        let fed = At {
+            site: &|| self.location(frame.span),
+            context: self.qualifier(cx, CheckAs::PLAIN),
+            depth: 0,
+            asked: None,
+            open: None,
+        };
+        let (types, names) = (&chosen.def.types, &chosen.def.names);
+        match (chosen.decoder()).check(types, names, &field.ty, &fallback, fed) {
+            Some(Decoded::Changed(decoded)) => Some(decoded),
+            _ => Some(fallback),
+        }
     }
 
     /// Resolve every field of a closing declared node: explicit values,
@@ -2082,8 +2131,9 @@ impl<'d, 's> Binder<'d, 's> {
                     if held.is_none()
                         && context.policy.is_none()
                         && info.required
-                        && info.fallback.is_none()
                         && info.derived.is_none()
+                        && info.fallback.is_none()
+                        && self.fallback(cx, frame, info).is_none()
                     {
                         let slot = self.name(context.name);
                         self.diagnose(cx, CONTEXT_UNAVAILABLE, frame.span, &[slot]);
@@ -2144,7 +2194,7 @@ impl<'d, 's> Binder<'d, 's> {
             let value = value.or_else(|| derived.as_ref().map(|(value, _)| value.clone()));
             let value = match value {
                 Some(value) => Some(value),
-                None => match info.fallback.clone() {
+                None => match self.fallback(cx, frame, info) {
                     Some(fallback) => {
                         let fed = self.fed(cx, owner, at, info, fallback, frame.span);
                         if fed.is_none() {
@@ -2205,7 +2255,10 @@ impl<'d, 's> Binder<'d, 's> {
             if value.is_some() {
                 traces[at] = trace;
             }
-            if value.is_none() && info.required && !frame.rejected.contains(&at) {
+            // One with a fallback is without it only where the selected
+            // type has no such field.
+            let asked = info.required && info.fallback.is_none();
+            if value.is_none() && asked && !frame.rejected.contains(&at) {
                 let node = self.name(frame.name);
                 let field = self.written(owner, info.name);
                 let note = self.unfilled(owner, self.name(info.name), frame.span);
@@ -2631,21 +2684,34 @@ impl<'d, 's> Binder<'d, 's> {
         if matched.is_none() && info.otherwise.is_none() {
             return;
         }
-        for (binds, value, span, what) in parked {
+        for held in parked {
+            let Parked {
+                binds, child, span, ..
+            } = held;
             // An argument's own bind stands before one that gathers the
             // rest.
             let admitted = |bind: &&Bind| bind.case.is_none() || bind.case == matched;
             if let Some(bind) = binds.iter().find(admitted).copied() {
-                self.take(cx, frame, bind, value, span);
+                self.take(cx, frame, bind, held.value, span);
+                continue;
+            }
+            let spelt = |name: Sym| self.compact_cases(frame, name);
+            let spelt: Vec<usize> = child.map(spelt).unwrap_or_default();
+            if let Some(name) = child
+                && matched.is_some_and(|case| spelt.contains(&case))
+            {
+                let name = Cow::Owned(self.name(name).to_owned());
+                self.compact_child(&mut cx.at(span), frame, name, held.value);
                 continue;
             }
             let node = self.name(frame.name);
             let mut gates: Vec<usize> = binds.iter().filter_map(|bind| bind.case).collect();
+            gates.extend(spelt);
             gates.sort_unstable();
             gates.dedup();
             let gates: Vec<_> = gates.iter().filter_map(|at| cases.get(*at)).collect();
             let notes = self.selecting(span, "the case that binds it takes", frame.owner, gates);
-            self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
+            self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&held.what, node], notes);
         }
     }
 
@@ -2793,22 +2859,8 @@ impl<'d, 's> Binder<'d, 's> {
         let mut extras = Vec::new();
         for field in &chosen.object.fields {
             let name = chosen.name(field.name);
-            let Some(fallback) = field.fallback.as_ref().and_then(|d| d.literal().cloned()) else {
+            let Some(fallback) = self.literal_fallback(cx, frame, &chosen, field) else {
                 continue;
-            };
-            // Decoded as the node's own fallbacks are; the compiler
-            // checked that it fits.
-            let fed = At {
-                site: &|| site,
-                context: self.qualifier(cx, CheckAs::PLAIN),
-                depth: 0,
-                asked: None,
-                open: None,
-            };
-            let (types, names) = (&chosen.def.types, &chosen.def.names);
-            let fallback = match (chosen.decoder()).check(types, names, &field.ty, &fallback, fed) {
-                Some(Decoded::Changed(decoded)) => decoded,
-                _ => fallback,
             };
             let at = self.tables.decls[frame.owner.index()]
                 .fields
@@ -5254,6 +5306,13 @@ impl<'d, 's> Binder<'d, 's> {
             .is_some_and(|scope| scope.admits_compact(name))
     }
 
+    /// The cases that let a property named `name` spell a child of
+    /// `frame`'s node.
+    fn compact_cases(&self, frame: &BindFrame, name: Sym) -> Vec<usize> {
+        let scope = frame.scope.and_then(|scope| self.def.bindings.scope(scope));
+        scope.map_or_else(Vec::new, |scope| scope.compact_cases(name).collect())
+    }
+
     /// Whether `frame`'s node may carry a children block at all: some
     /// child is admitted in it, by the node or by the case it matched, its
     /// text or payload is bound, or the node is a container, which holds
@@ -5351,9 +5410,6 @@ impl<'s> Processor for Binder<'_, 's> {
         }
         self.hidden = parent.as_ref().is_some_and(|frame| frame.hidden);
         self.veiled = (parent.as_ref()).is_some_and(|frame| frame.hidden || frame.veiled);
-        if let Some(frame) = parent.as_deref_mut() {
-            self.settle_case(cx, frame);
-        }
         // A raw-bound node's children are its text, never bound: each is
         // passed over, numbered as binding it would number it.
         if parent
@@ -5673,8 +5729,13 @@ impl<'s> Processor for Binder<'_, 's> {
                         let what = format!("argument {at}");
                         let table = frame.table(self.tables);
                         let binds = table.map(|table| table.args_at(at).collect());
-                        let parked = (binds.unwrap_or_default(), entry.value, span, what);
-                        frame.parked.push(parked);
+                        frame.parked.push(Parked {
+                            binds: binds.unwrap_or_default(),
+                            child: None,
+                            value: entry.value,
+                            span,
+                            what,
+                        });
                         return;
                     }
                     self.take(cx, frame, bind, entry.value, span);
@@ -5733,8 +5794,14 @@ impl<'s> Processor for Binder<'_, 's> {
                     let what = format!("property {name}");
                     let table = frame.table(self.tables);
                     let binds = table.map(|table| table.props_named(sym).collect());
-                    let parked = (binds.unwrap_or_default(), entry.value, span, what);
-                    frame.parked.push(parked);
+                    let spelt = !self.compact_cases(frame, sym).is_empty();
+                    frame.parked.push(Parked {
+                        binds: binds.unwrap_or_default(),
+                        child: spelt.then_some(sym),
+                        value: entry.value,
+                        span,
+                        what,
+                    });
                     return;
                 }
                 self.take(cx, frame, bind, entry.value, span);
@@ -5742,6 +5809,16 @@ impl<'s> Processor for Binder<'_, 's> {
             (Some(sym), None) if self.admits_compact(frame, sym) => {
                 frame.props.push(sym);
                 self.compact_child(cx, frame, name, entry.value);
+            }
+            (Some(sym), None) if frame.declared() && !self.compact_cases(frame, sym).is_empty() => {
+                frame.props.push(sym);
+                frame.parked.push(Parked {
+                    binds: Vec::new(),
+                    child: Some(sym),
+                    value: entry.value,
+                    span,
+                    what: format!("property {name}"),
+                });
             }
             _ if self.veiled
                 || frame.declared()
@@ -5781,6 +5858,7 @@ impl<'s> Processor for Binder<'_, 's> {
         has_children: bool,
         children: &mut HeaderEffects<'_>,
     ) {
+        self.settle_case(cx, frame);
         if has_children && !self.admits_block(frame) {
             frame.leaf_block = Some(cx.span());
         }

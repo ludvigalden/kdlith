@@ -1,0 +1,42 @@
+schema s version="1" {
+    types {
+        object Job {
+            field kind String
+            field timeout String {
+                fallback "10m"
+            }
+            field owner String
+            field level "optional<String>"
+        }
+        object Backup {
+            field kind String
+            field timeout String {
+                fallback "6h"
+            }
+            field owner String {
+                fallback ops
+            }
+            field level String {
+                fallback low
+            }
+        }
+        object Approve {
+            field kind String
+            field owner String
+        }
+    }
+    context {
+        slot level "optional<String>"
+    }
+    node job role=record type=Job {
+        field kind property=kind
+        field timeout property=timeout
+        field owner property=owner
+        field level context=level
+        cases {
+            case property=kind equals=backup type=Backup
+            case property=kind equals=approve type=Approve
+            otherwise type=Job
+        }
+    }
+}

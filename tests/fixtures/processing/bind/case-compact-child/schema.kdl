@@ -1,0 +1,33 @@
+schema s version="1" {
+    types {
+        object Item {
+            field kind String
+            field pin "optional<String>"
+            field tags "optional<list<String>>"
+        }
+    }
+    node item role=record type=Item {
+        field kind property=kind
+        cases {
+            case property=kind equals=safe type=Item {
+                field pin {
+                    from {
+                        child pin compact=#true {
+                            argument 0
+                        }
+                    }
+                }
+            }
+            case property=kind equals=bag type=Item {
+                field pin property=pin
+                field tags {
+                    from {
+                        children tag compact=#true {
+                            argument 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
