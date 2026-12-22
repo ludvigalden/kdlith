@@ -187,17 +187,29 @@ fn expressions(cx: &Cx<'_>, bindings: &BindingCatalog) -> Vec<(Site, TypeExpr, V
     for (_, decl) in cx.types.iter() {
         let Some(site) = decl.site else { continue };
         let params = &decl.parameters;
-        let mut push = |ty: &TypeExpr| found.push((site, ty.clone(), params.clone()));
+        let name = cx.names.resolve(decl.name);
+        let at = |kind: &str, key: &str| cx.diags.type_part(site, name, kind, key);
+        let mut push = |site: Site, ty: &TypeExpr| found.push((site, ty.clone(), params.clone()));
         match &decl.kind {
-            TypeKind::Object(object) => object.fields.iter().for_each(|f| push(&f.ty)),
-            TypeKind::Union(union) => union.variants.iter().for_each(|v| push(&v.ty)),
+            TypeKind::Object(object) => {
+                for f in &object.fields {
+                    push(at("field", cx.names.resolve(f.name)), &f.ty);
+                }
+            }
+            TypeKind::Union(union) => {
+                for v in &union.variants {
+                    push(at("variant", cx.names.resolve(v.discriminator)), &v.ty);
+                }
+            }
             TypeKind::Map(map) => {
-                push(&map.key);
-                push(&map.value);
+                push(site, &map.key);
+                push(site, &map.value);
             }
             TypeKind::Codec(codec) => {
-                push(&codec.output);
-                codec.captures.iter().for_each(|c| push(&c.ty));
+                push(site, &codec.output);
+                for c in &codec.captures {
+                    push(at("capture", &c.name), &c.ty);
+                }
             }
             _ => {}
         }
@@ -219,7 +231,7 @@ fn expressions(cx: &Cx<'_>, bindings: &BindingCatalog) -> Vec<(Site, TypeExpr, V
             found.push((case.site, case.ty.clone(), Vec::new()));
         }
         if let Some(ty) = &node.otherwise {
-            found.push((node.site, ty.clone(), Vec::new()));
+            found.push((cx.diags.otherwise(node.site), ty.clone(), Vec::new()));
         }
     }
     found

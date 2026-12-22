@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An unknown node where more than a dozen are admitted is told how many, and the first of them",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

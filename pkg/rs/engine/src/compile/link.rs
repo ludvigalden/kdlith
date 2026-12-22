@@ -103,13 +103,16 @@ fn types(cx: &mut Cx<'_>, symbols: &SymbolCatalog) {
         // A generic declaration's parameters are placeholders its body
         // references; they are not types to resolve.
         let params = decl.parameters.clone();
+        let name = cx.names.resolve(decl.name);
+        let at = |kind: &str, key: &str| cx.diags.type_part(site, name, kind, key);
         match &decl.kind {
             TypeKind::Object(object) => {
                 found.extend(
                     object
                         .fields
                         .iter()
-                        .map(|f| (site, f.ty.clone(), params.clone())),
+                        .map(|f| (at("field", cx.names.resolve(f.name)), &f.ty))
+                        .map(|(site, ty)| (site, ty.clone(), params.clone())),
                 );
             }
             TypeKind::Union(union) => {
@@ -117,7 +120,8 @@ fn types(cx: &mut Cx<'_>, symbols: &SymbolCatalog) {
                     union
                         .variants
                         .iter()
-                        .map(|v| (site, v.ty.clone(), params.clone())),
+                        .map(|v| (at("variant", cx.names.resolve(v.discriminator)), &v.ty))
+                        .map(|(site, ty)| (site, ty.clone(), params.clone())),
                 );
             }
             TypeKind::Map(map) => {
@@ -130,7 +134,8 @@ fn types(cx: &mut Cx<'_>, symbols: &SymbolCatalog) {
                     codec
                         .captures
                         .iter()
-                        .map(|c| (site, c.ty.clone(), params.clone())),
+                        .map(|c| (at("capture", &c.name), &c.ty))
+                        .map(|(site, ty)| (site, ty.clone(), params.clone())),
                 );
             }
             _ => {}
@@ -592,7 +597,7 @@ fn node_refs(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCatalog
         expr(cx, symbols, case.site, &case.ty, &[]);
     }
     if let Some(ty) = &node.otherwise {
-        expr(cx, symbols, node.site, ty, &[]);
+        expr(cx, symbols, cx.diags.otherwise(node.site), ty, &[]);
     }
     for group in &node.effects {
         for effect in &group.effects {

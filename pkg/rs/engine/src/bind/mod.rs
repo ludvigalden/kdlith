@@ -1829,7 +1829,9 @@ impl<'d, 's> Binder<'d, 's> {
             if value.is_none() && info.required && !frame.rejected.contains(&at) {
                 let node = self.name(frame.name);
                 let field = self.written(owner, info.name);
-                self.diagnose(cx, MISSING_FIELD, frame.span, &[node, &field]);
+                let note = self.unfilled(owner, self.name(info.name), frame.span);
+                let notes = note.into_iter().collect();
+                self.diagnose_labeled(cx, MISSING_FIELD, frame.span, &[node, &field], notes);
             }
             values.push(value);
         }
@@ -2411,6 +2413,22 @@ impl<'d, 's> Binder<'d, 's> {
         extras
     }
 
+    /// A note on a missing field that no binding of its node, or of a case
+    /// of it, fills: no document can give it, so the schema is to mend.
+    fn unfilled(&mut self, owner: NodeDeclId, field: &str, span: ByteSpan) -> Option<Label> {
+        let decl = self.def.bindings.get(owner)?;
+        let cased = decl.cases.iter().flat_map(|case| &case.fields);
+        let mut bound = decl.fields.iter().chain(cased);
+        if bound.any(|held| self.name(held.name) == field) {
+            return None;
+        }
+        let node = self.name(decl.name);
+        let message = format!("nothing in the schema fills it: node {node} binds no field {field}");
+        let at = self.locator.locate(span).start;
+        let label = Label::new(Some(self.path.clone()), span, message);
+        Some(label.with_position(at.line, at.column))
+    }
+
     /// The field `name` of a declaration as a message names it: with how a
     /// document writes it, where the one source that supplies it is
     /// spelled otherwise.
@@ -2450,7 +2468,9 @@ impl<'d, 's> Binder<'d, 's> {
             }
             let node = self.name(frame.name);
             let missing = format!("{}.{name}", chosen.shown);
-            self.diagnose(cx, MISSING_FIELD, frame.span, &[node, &missing]);
+            let note = self.unfilled(frame.owner, name, frame.span);
+            let notes = note.into_iter().collect();
+            self.diagnose_labeled(cx, MISSING_FIELD, frame.span, &[node, &missing], notes);
         }
     }
 
@@ -5799,8 +5819,8 @@ impl<'v> Held<'v> {
 /// The most node names a note lists.
 const LISTED: usize = 12;
 
-/// A note naming the nodes a scope admits, where they are few enough to
-/// read.
+/// A note naming the nodes a scope admits, the first of them where they
+/// are many.
 fn admitted_note(names: &[&str]) -> Option<String> {
     let mut names = names.to_vec();
     names.sort_unstable();
@@ -5811,7 +5831,11 @@ fn admitted_note(names: &[&str]) -> Option<String> {
         some if some.len() <= LISTED => {
             Some(format!("the nodes admitted here are {}", some.join(", ")))
         }
-        _ => None,
+        many => Some(format!(
+            "{} nodes are admitted here, among them {}",
+            many.len(),
+            many[..LISTED].join(", ")
+        )),
     }
 }
 

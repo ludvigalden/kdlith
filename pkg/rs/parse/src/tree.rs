@@ -478,6 +478,9 @@ impl<'src> Builder<'src> {
         let ty = self.annotation(&mut leading)?;
         self.node_space(&mut leading)?;
         let name = self.string()?;
+        if self.scan.peek() == Some('=') {
+            return Err(self.scan.error_here(ErrorKind::PropertyAsNode));
+        }
         let mut parts: Vec<Part<'src>> = Vec::new();
         let mut entries = true;
         let mut ended = false;

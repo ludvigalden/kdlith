@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A property on a line of its own, where the line above lacks its closing backslash, is a syntax error that says so, not an unknown node",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

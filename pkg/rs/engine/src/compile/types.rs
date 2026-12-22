@@ -994,7 +994,10 @@ fn check_constraints(
     unspliced: bool,
 ) {
     let fields = &object.fields;
-    for constraint in &object.constraints {
+    let declared = site;
+    let total = object.constraints.len();
+    for (at, constraint) in object.constraints.iter().enumerate() {
+        let site = cx.diags.nth(declared, ("constraints", None), (at, total));
         if !unspliced {
             for sym in constraint.fields() {
                 if !fields.iter().any(|f| f.name == sym) {

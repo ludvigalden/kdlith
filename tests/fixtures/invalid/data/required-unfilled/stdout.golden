@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":7,"end":16},"line":1,"col":8,"origin":"data-document","labels":[],"related":[],"correction":"Remove it, or bind it in the schema","message":"property license of note is not bound"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND004","severity":"error","source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"message":"nothing in the schema fills it: node note binds no field license"}],"related":[],"correction":"Add the required field","message":"note is missing required license"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:ed865728761cb270d35857322e2d2ae37af7eb3df5f2f5026e2bd5dc86ba1be4","overridden":false}]}}

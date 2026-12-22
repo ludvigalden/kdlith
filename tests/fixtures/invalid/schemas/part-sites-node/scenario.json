@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "An error about a field binding, a case or a field of a case points at its line, not at the node that holds it",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

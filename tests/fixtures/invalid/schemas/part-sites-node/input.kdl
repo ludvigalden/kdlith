@@ -1,0 +1,22 @@
+schema s version="1" {
+    types {
+        object Pair {
+            field a String
+            field kind Kind
+        }
+        enum Kind {
+            member x
+            member y
+        }
+    }
+    node pair role=record type=Pair {
+        field titel arg=0
+        field kind property=kind
+        cases {
+            case property=knd equals=x type=Pair
+            case property=kind equals=y type=Par {
+                field b arg=1
+            }
+        }
+    }
+}

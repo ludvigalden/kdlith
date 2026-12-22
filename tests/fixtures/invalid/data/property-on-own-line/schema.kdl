@@ -1,0 +1,11 @@
+schema m version="1" {
+    types {
+        object Note {
+            field id String
+            field license String
+        }
+    }
+    node note role=record type=Note {
+        field id arg=0
+    }
+}

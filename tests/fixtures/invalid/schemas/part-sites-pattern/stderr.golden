@@ -1,0 +1,6 @@
+error[KDLITH-DLC005]: malformed type Slug: pattern does not compile: regex parse error:
+    ^(?:[a-)$
+         ^^^
+error: invalid character class range, the start must be <= the end
+  --> input.kdl:5:13
+  help: Spell the construct as the meta-schema declares it

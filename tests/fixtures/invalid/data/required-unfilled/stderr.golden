@@ -1,0 +1,7 @@
+error[KDLITH-BND005]: property license of note is not bound
+  --> data.kdl:1:8
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: note is missing required license
+  --> data.kdl:1:1
+  note: nothing in the schema fills it: node note binds no field license (data.kdl:1:1)
+  help: Add the required field

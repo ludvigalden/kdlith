@@ -34,6 +34,14 @@ pub(crate) struct Scalar {
     pub(crate) annotated: bool,
 }
 
+impl SyntaxNode {
+    /// Whether the node's first argument is the name `key`.
+    pub(crate) fn names(&self, key: &str) -> bool {
+        let first = self.args.first().map(|scalar| &scalar.value);
+        matches!(first, Some(Value::String(name)) if name == key)
+    }
+}
+
 impl ParsedDocument {
     /// Parse `text`, read from `path`. A syntax error is returned as its
     /// registered diagnostic; nothing compiles from a document that does

@@ -1,0 +1,44 @@
+schema many version="1" {
+    node n00 role=record {
+        field id String arg=0
+    }
+    node n01 role=record {
+        field id String arg=0
+    }
+    node n02 role=record {
+        field id String arg=0
+    }
+    node n03 role=record {
+        field id String arg=0
+    }
+    node n04 role=record {
+        field id String arg=0
+    }
+    node n05 role=record {
+        field id String arg=0
+    }
+    node n06 role=record {
+        field id String arg=0
+    }
+    node n07 role=record {
+        field id String arg=0
+    }
+    node n08 role=record {
+        field id String arg=0
+    }
+    node n09 role=record {
+        field id String arg=0
+    }
+    node n10 role=record {
+        field id String arg=0
+    }
+    node n11 role=record {
+        field id String arg=0
+    }
+    node n12 role=record {
+        field id String arg=0
+    }
+    node n13 role=record {
+        field id String arg=0
+    }
+}

@@ -1,0 +1,7 @@
+error[KDLITH-BND004]: note is missing required license
+  --> data.kdl:1:1
+  note: nothing in the schema fills it: node note binds no field license (data.kdl:1:1)
+  help: Add the required field
+error[KDLITH-SYN001]: invalid KDL: a property where a node begins; write it on its node's line, or end the line above with \
+  --> data.kdl:2:8
+  help: Fix the syntax at the reported span

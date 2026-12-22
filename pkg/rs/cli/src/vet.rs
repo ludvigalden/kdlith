@@ -246,7 +246,7 @@ pub fn vet_with(
             }
             status
         }
-        Err(records) => report_all(&records),
+        Err(records) => schema_hint::on_definition_failure(entries, report_all(&records)),
     }
 }
 

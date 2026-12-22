@@ -1,6 +1,6 @@
 error[KDLITH-SCH020]: node r: field size is U64, and its source args gathers a list
-  --> schema.kdl:8:5
+  --> schema.kdl:9:9
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources
 error[KDLITH-SCH020]: node r: field name is optional<String>, and its source children gathers a list
-  --> schema.kdl:8:5
+  --> schema.kdl:14:9
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources

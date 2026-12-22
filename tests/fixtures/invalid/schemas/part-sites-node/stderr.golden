@@ -1,0 +1,12 @@
+error[KDLITH-SCH006]: field titel of type Pair is not declared
+  --> input.kdl:13:9
+  help: Declare it in a contributing document, or fix the reference
+error[KDLITH-SCH006]: field knd of node pair is not declared
+  --> input.kdl:16:13
+  help: Declare it in a contributing document, or fix the reference
+error[KDLITH-SCH006]: field b of type Pair is not declared
+  --> input.kdl:18:17
+  help: Declare it in a contributing document, or fix the reference
+error[KDLITH-SCH001]: unknown type Par
+  --> input.kdl:17:13
+  help: Declare the type or import the schema that declares it

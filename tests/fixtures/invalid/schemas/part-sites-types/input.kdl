@@ -1,0 +1,17 @@
+schema s version="1" {
+    types {
+        object Pair {
+            field a Strin
+            field b "optional<U64>"
+        }
+        union Target {
+            variant one Stringg
+            variant two Pair
+        }
+        codec Two output=Pair {
+            match "^(?<a>x)(?<b>y)$"
+            capture a U65
+            capture b U64
+        }
+    }
+}
