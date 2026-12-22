@@ -13,8 +13,8 @@ use crate::layout::{Expr, assignment, use_list, version_order};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Document, Emission, InlineUnion, ItemNode, kind_name};
 use crate::render::{
-    Spelling, engine_names, enum_variant, field_name, inline_union_name, named_references, pascal,
-    rust_type, spells_btree_map,
+    Spelling, engine_names, enum_variant, field_name, field_type, inline_union_name,
+    named_references, pascal, rust_type, spells_btree_map,
 };
 use crate::{Backend, Error, Language, Packaging};
 
@@ -495,6 +495,7 @@ fn cargo_env(name: &str) -> OsString {{
                     "Mismatch",
                     "OpenError",
                     "Origin",
+                    "OutputPolicy",
                     "ReadError",
                     "ReadOptions",
                     "Reading",
@@ -502,6 +503,7 @@ fn cargo_env(name: &str) -> OsString {{
                     "Regex",
                     "ResolveError",
                     "Resolved",
+                    "Secret",
                     "Source",
                     "SourceTree",
                     "TypedItem",
@@ -582,6 +584,7 @@ fn cargo_env(name: &str) -> OsString {{
                 "Ref",
                 "Schema",
                 "SchemaSource",
+                "Secret",
                 "Step",
                 "TypedItem",
                 "TypedReader",
@@ -646,6 +649,11 @@ fn cargo_env(name: &str) -> OsString {{
         }
         for decl in &doc.types {
             let name = self.names.resolve(decl.name);
+            if let TypeKind::Object(object) = &decl.kind
+                && (object.fields.iter()).any(|field| self.is_secret(decl.name, field))
+            {
+                push_unique(&mut engine, "Secret");
+            }
             for expr in declaration_expressions(decl) {
                 for name in engine_names(expr, self.names) {
                     push_unique(&mut engine, name);
@@ -921,11 +929,12 @@ fn cargo_env(name: &str) -> OsString {{
                             "        \"{}\" => {}: {},",
                             key,
                             field_name(key),
-                            rust_type(
+                            field_type(
                                 &field.ty,
+                                self.is_secret(decl.name, field),
                                 self.names,
                                 &self.instances,
-                                Some(&inline_union_name(&name, key)),
+                                &inline_union_name(&name, key),
                                 self.spelling
                             )?
                         ));

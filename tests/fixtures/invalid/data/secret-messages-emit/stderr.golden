@@ -1,0 +1,10 @@
+error[KDLITH-BND003]: account.pin expects Integer, found a withheld sensitive value
+  --> data.kdl:3:20
+  help: Supply a value of the declared type
+error[KDLITH-BND008]: account.tier expects a member of Tier, found a withheld sensitive value
+  --> data.kdl:4:20
+  note: the members are basic, premium (data.kdl:4:20)
+  help: Use one of the enum's members
+error[KDLITH-BND006]: key a withheld sensitive value of account.limits given more than once
+  --> data.kdl:7:5
+  help: Keep one entry per key

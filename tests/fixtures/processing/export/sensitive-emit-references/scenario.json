@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "--sensitive emit writes the references a secret holds, through a union, an object, a map's keys and a type a case selects, and links none: one of no declaration passes, as in vet data",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "data.kdl",
+    "--emit",
+    "Shelf",
+    "--format",
+    "ndjson",
+    "--sensitive",
+    "emit"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

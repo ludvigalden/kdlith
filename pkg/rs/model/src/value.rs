@@ -267,6 +267,11 @@ pub struct Field {
     /// of a sensitive value. Not part of the field's serialized form.
     #[serde(skip)]
     pub redacted: bool,
+    /// The value without its secrets, where the output policy handed
+    /// some over: what links and messages are made of. Not part of the
+    /// field's serialized form.
+    #[serde(skip)]
+    pub public: Option<Box<Value>>,
 }
 
 impl Field {
@@ -277,7 +282,21 @@ impl Field {
             origin,
             trace: Trace::default(),
             redacted: false,
+            public: None,
         }
+    }
+
+    /// The value as links and messages may use it: without the secrets a
+    /// policy handed over.
+    pub fn public(&self) -> &Value {
+        self.public.as_deref().unwrap_or(&self.value)
+    }
+
+    /// The field with its value without the secrets within it.
+    #[must_use]
+    pub fn with_public(mut self, public: Option<Value>) -> Self {
+        self.public = public.map(Box::new);
+        self
     }
 
     /// The field with the trace of how its value came to be, and

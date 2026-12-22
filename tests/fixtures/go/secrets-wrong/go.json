@@ -1,0 +1,10 @@
+{
+  "description": "Secret fields that are wrong, read withheld and handed over: no diagnostic quotes one either way, the verdict is the same, and one the generated type does not hold is a mismatch that says so without the value",
+  "case": "secrets",
+  "package": "secrets",
+  "dir": "go/secrets-wrong",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/secrets-wrong/secrets.golden"
+}

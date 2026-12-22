@@ -1372,7 +1372,11 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
         return Mismatch::Value;
     };
     let Some(decl) = types.lookup(*name).and_then(|id| types.get(id)) else {
-        return Mismatch::Value;
+        // A reference is spelled as its codec reads it.
+        return match reference_codec(def, *name) {
+            Some(codec) => mismatch(def, &TypeExpr::Named(codec), value),
+            None => Mismatch::Value,
+        };
     };
     match &decl.kind {
         TypeKind::Enum(_) => {
@@ -1533,6 +1537,49 @@ pub(crate) fn kept<'v>(constraint: &Constraint, held: &dyn Fn(Sym) -> Option<&'v
             _ => true,
         },
         Constraint::Warning(inner) => kept(inner, held),
+    }
+}
+
+/// The codec that reads the spelling of the reference type `name`.
+fn reference_codec(def: &Definition, name: Sym) -> Option<Sym> {
+    let reference = def.references.iter().find(|decl| decl.name == name)?;
+    reference.codec
+}
+
+/// What `ty` asks of a value written as text, in the schema's words
+/// alone: said of a secret that does not fit, whatever is wrong with it.
+pub(crate) fn asked(def: &Definition, ty: &TypeExpr) -> Option<String> {
+    let name = match present(ty) {
+        TypeExpr::Named(name) => *name,
+        TypeExpr::Foreign(namespace, name) => {
+            let (foreign, id) = def.foreign_type(*namespace, *name)?;
+            return asked(foreign, &TypeExpr::Named(foreign.types.get(id)?.name));
+        }
+        _ => return None,
+    };
+    let Some(decl) = def.types.lookup(name).and_then(|id| def.types.get(id)) else {
+        return asked(def, &TypeExpr::Named(reference_codec(def, name)?));
+    };
+    let short = |pattern: &&String| pattern.chars().count() <= QUOTED_PATTERN;
+    let quoted = "written in quotes unless it is a plain word";
+    match &decl.kind {
+        TypeKind::Builtin(Builtin::String) => Some(format!("a text is wanted, {quoted}")),
+        TypeKind::String(string) => {
+            let mut rules = vec![format!("a text is wanted, {quoted}")];
+            if let Some(pattern) = string.pattern.as_ref().filter(short) {
+                rules.push(format!(
+                    "the pattern is {pattern}, which must match the whole value"
+                ));
+            }
+            if let Some(min) = string.min_length {
+                rules.push(format!("it holds at least {min} characters"));
+            }
+            Some(rules.join("; "))
+        }
+        TypeKind::Codec(codec) => Some(&codec.pattern).filter(short).map(|pattern| {
+            format!("the codec's match is {pattern}, which must match the whole value")
+        }),
+        _ => None,
     }
 }
 

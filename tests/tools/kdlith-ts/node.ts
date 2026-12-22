@@ -56,4 +56,9 @@ export interface Process {
 
 export const process = (globalThis as unknown as { process: Process }).process;
 export const fs = process.getBuiltinModule("node:fs") as Fs;
+export const inspect = (
+	process.getBuiltinModule("node:util") as {
+		inspect(value: unknown, options: { showHidden: boolean; getters: boolean; depth: null }): string;
+	}
+).inspect;
 export const childProcess = process.getBuiltinModule("node:child_process") as ChildProcess;

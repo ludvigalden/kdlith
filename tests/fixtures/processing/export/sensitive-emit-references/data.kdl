@@ -1,0 +1,7 @@
+book moby
+shelf open=moby loose=sekreta {
+    held sekretb {
+        other sekretc 1
+    }
+    part a held=sekretd
+}

@@ -1,0 +1,14 @@
+{
+  "description": "A reference that names no declaration, read as a reading told to stay local reads it: its records alone, and the reading does not fail",
+  "case": "typed",
+  "module": "catalog",
+  "dir": "go/unlinked",
+  "entries": [
+    "data.kdl"
+  ],
+  "local": true,
+  "golden": "go/unlinked-local/typed.golden",
+  "expect": {
+    "failed": false
+  }
+}

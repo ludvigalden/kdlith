@@ -186,7 +186,7 @@ impl<'s> Encoder<'s> {
                 ..
             } => element_sites(trace.origins(), inputs, value),
             // One supply is a collection's only element.
-            Origin::Literal { location } if self.options.value_sites => match value {
+            Origin::Literal { location } => match value {
                 Value::List(items) if items.len() == 1 => Some(vec![(root, location)]),
                 Value::Map(entries)
                     if entries.len() == 1 && matches!(self.resolve(shape), Shaped::Map(..)) =>

@@ -13,6 +13,7 @@ import (
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/notes"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probe"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probes"
+	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/secrets"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/shelfasset"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/vault"
 )
@@ -29,6 +30,8 @@ type pkg struct {
 	// collect reads the scenario whole and resolves each reference
 	// its records hold.
 	collect func(schema *kdlith.Schema, run *run) ([]string, error)
+	// secrets reads the scenario and prints what each secret holds.
+	secrets func(schema *kdlith.Schema, run *run) ([]string, error)
 }
 
 func entry[T any](
@@ -55,6 +58,13 @@ func entry[T any](
 			}
 			return collectTyped(typed, r)
 		},
+		secrets: func(schema *kdlith.Schema, r *run) ([]string, error) {
+			typed, err := reader(schema)
+			if err != nil {
+				return nil, err
+			}
+			return secretsTyped(typed, r)
+		},
 	}
 }
 
@@ -71,6 +81,7 @@ var packages = map[string]pkg{
 	"notes":       entry(notes.SchemaDigest, notes.SchemaSource, notes.OpenSchema, notes.NewReader),
 	"probe":       entry(probe.SchemaDigest, probe.SchemaSource, probe.OpenSchema, probe.NewReader),
 	"probes":      entry(probes.SchemaDigest, probes.SchemaSource, probes.OpenSchema, probes.NewReader),
+	"secrets":     entry(secrets.SchemaDigest, secrets.SchemaSource, secrets.OpenSchema, secrets.NewReader),
 	"shelfasset":  entry(shelfasset.SchemaDigest, shelfasset.SchemaSource, shelfasset.OpenSchema, shelfasset.NewReader),
 	"vault":       entry(vault.SchemaDigest, vault.SchemaSource, vault.OpenSchema, vault.NewReader),
 }

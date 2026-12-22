@@ -34,7 +34,7 @@ function fieldsService(f: k.Fields): Service {
 	return {
 		name: f.next() ? d.string() : f.absent(),
 		region: f.next() ? d.string() : f.absent(),
-		token: f.next() ? d.string() : f.absent(),
+		token: f.next() ? d.secret(() => d.string()) : f.absent(),
 	};
 }
 

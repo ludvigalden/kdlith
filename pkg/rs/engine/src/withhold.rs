@@ -258,7 +258,10 @@ fn unlabelled<'d>(
 
 /// What `ty`, a type of `def` or of a schema it uses, is declared as, with
 /// the definition declaring it.
-fn declared<'d>(def: &'d Definition, ty: &TypeExpr) -> Option<(&'d Definition, &'d TypeKind)> {
+pub(crate) fn declared<'d>(
+    def: &'d Definition,
+    ty: &TypeExpr,
+) -> Option<(&'d Definition, &'d TypeKind)> {
     let (used, id) = match ty {
         TypeExpr::Named(name) => (def, def.types.lookup(*name)?),
         TypeExpr::Foreign(namespace, name) => def.foreign_type(*namespace, *name)?,
@@ -280,6 +283,31 @@ pub(crate) fn object_of<'d>(
     match declared(def, ty)? {
         (used, TypeKind::Object(object)) => Some((used, object)),
         _ => None,
+    }
+}
+
+impl Definition {
+    /// Whether the field `name` of the declared object `owner` is a
+    /// secret in some value read as one: by its own declaration, or by
+    /// that of another type a node nested in an item may bind as beside
+    /// `owner`, as its cases select: the value does not say which it is.
+    pub fn is_secret_field(&self, owner: Sym, name: Sym) -> bool {
+        let secret = |ty: &TypeExpr| {
+            field_sensitivity(self, ty, name).is_some_and(|held| held == Sensitivity::Secret)
+        };
+        let nested = self.bindings.iter().map(|(_, node)| node);
+        let nested = nested.filter(|node| {
+            node.role.is_none() && !node.cases.is_empty() && node.bound_types().contains(&owner)
+        });
+        secret(&TypeExpr::Named(owner))
+            || nested
+                .flat_map(|node| {
+                    node.cases
+                        .iter()
+                        .map(|case| &case.ty)
+                        .chain(&node.otherwise)
+                })
+                .any(secret)
     }
 }
 

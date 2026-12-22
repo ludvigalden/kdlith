@@ -1,0 +1,9 @@
+// No message quotes a secret: one of another type, a member unknown, a
+// key given twice, and a number no Integer of the reader holds.
+account c key=sk-3 pin=sk-4 tier=basic
+account d key=sk-5 tier=sk-6
+account e key=sk-7 tier=basic {
+    limit sk-8 1
+    limit sk-8 2
+}
+account f key=sk-9 tier=basic pin=99999999999999999999

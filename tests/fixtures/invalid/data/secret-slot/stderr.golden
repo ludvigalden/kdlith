@@ -1,5 +1,6 @@
 error[KDLITH-BND003]: context shared expects optional<Short>, found a withheld sensitive value
   --> data.kdl:1:1
+  note: a text is wanted, written in quotes unless it is a plain word; the pattern is [a-z]{1,3}, which must match the whole value (data.kdl:1:1)
   help: Supply a value of the declared type
 error[KDLITH-BND006]: key a withheld sensitive value of context m given more than once
   --> data.kdl:5:1

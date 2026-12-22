@@ -266,12 +266,7 @@ impl<'d> LinkInputs<'d> {
                 identity: identity.clone(),
                 namespace: self.namespaces.get(&declaration.node.source).cloned(),
                 labels: self.plan.labels(declaration),
-                fields: declaration
-                    .fields
-                    .iter()
-                    .filter(|field| kept.contains(field.name.as_str()))
-                    .cloned()
-                    .collect(),
+                fields: kept_of(&declaration.fields, kept),
                 site: declaration.site,
                 ty: self.definition.names.get(&declaration.type_name),
             },
@@ -300,12 +295,7 @@ impl<'d> LinkInputs<'d> {
                     identity: identity.clone(),
                     namespace: self.namespaces.get(&node.source).cloned(),
                     labels: Arc::from(held.labels.clone()),
-                    fields: held
-                        .fields
-                        .iter()
-                        .filter(|field| kept.contains(field.name.as_str()))
-                        .cloned()
-                        .collect(),
+                    fields: kept_of(&held.fields, kept),
                     site: Some(held.site),
                     ty: self.definition.names.get(&held.type_name),
                 },
@@ -401,6 +391,22 @@ impl<'d> LinkInputs<'d> {
         self.spellings.insert(name.into(), held.clone());
         held
     }
+}
+
+/// The fields of a declaration the checks read, without the secrets a
+/// policy hands over: a check quotes what it reads.
+fn kept_of(fields: &[Field], kept: &HashSet<&str>) -> Vec<Field> {
+    let read = fields
+        .iter()
+        .filter(|field| kept.contains(field.name.as_str()));
+    let public = read.map(|field| {
+        let mut field = field.clone();
+        if let Some(public) = field.public.take() {
+            field.value = *public;
+        }
+        field
+    });
+    public.collect()
 }
 
 /// An index position, saturating at the end-of-chain mark.
@@ -2091,7 +2097,17 @@ fn held_references(item: &Item) -> Vec<Held<'_>> {
             declaration.fields.as_slice(),
         ),
         Item::Contribution(contribution) => {
-            collect(None, None, &contribution.value, false, &mut held);
+            if contribution
+                .members
+                .iter()
+                .any(|field| field.public.is_some())
+            {
+                for field in &contribution.members {
+                    collect(None, None, field.public(), false, &mut held);
+                }
+            } else {
+                collect(None, None, &contribution.value, false, &mut held);
+            }
             return held;
         }
         _ => return held,
@@ -2100,7 +2116,7 @@ fn held_references(item: &Item) -> Vec<Held<'_>> {
         collect(
             node,
             Some(field.name.as_str()),
-            &field.value,
+            field.public(),
             false,
             &mut held,
         );

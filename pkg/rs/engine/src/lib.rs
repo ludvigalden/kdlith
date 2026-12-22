@@ -166,7 +166,7 @@ pub use syntax::ParsedDocument;
 pub use typed::{
     Decimal, Declarations, Expression, FieldShape, Fields, FromFields, FromValue, Handler,
     ItemVariant, LogicalType, Mismatch, NodeShape, Nullable, OpenError, OrderedMap, Origin, RawKdl,
-    RawSchema, ReadError, ReadFn, Reading, Ref, ResolveError, Resolved, Shaped, SlotShape,
+    RawSchema, ReadError, ReadFn, Reading, Ref, ResolveError, Resolved, Secret, Shaped, SlotShape,
     TypeShape, TypedItem, TypedReader, ValueExpr, VariantShape, member_value, object_value,
     raw_source, read_fields, reference_value, text_value, variant_value,
 };

@@ -38,7 +38,7 @@ pub use kdlith_typed::{
 pub use kdlith_typed::{
     Asset, Decimal, Declarations, DefinitionKind, Expression, FieldShape, Fields, FromFields,
     FromValue, Handler, ItemVariant, LogicalType, Mismatch, NodeShape, Nullable, OrderedMap,
-    Origin, RawKdl, RawSchema, ReadFn, Ref, Shaped, SlotShape, TypeShape, Value, ValueExpr,
+    Origin, RawKdl, RawSchema, ReadFn, Ref, Secret, Shaped, SlotShape, TypeShape, Value, ValueExpr,
     VariantRead, VariantShape, WireRecord, WireSeq, WireValue, member_value, member_wire,
     object_value, object_wire, read_fields, reference_value, text_value, text_wire, variant_value,
     variant_wire,

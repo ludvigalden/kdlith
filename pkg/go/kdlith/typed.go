@@ -2,6 +2,7 @@ package kdlith
 
 import (
 	"fmt"
+	"io"
 	"strconv"
 )
 
@@ -172,8 +173,38 @@ type Item[T any] struct {
 	// Link is a link item's.
 	Link *Link
 	// Payload is the item's bytes, for the kinds read no further.
-	Payload []byte
+	Payload Payload
 }
+
+// Payload is the bytes of an item read no further: a contribution's hold
+// its secrets where the reading was asked for them (ReadOptions.Secrets).
+// It prints and marshals as its length alone, so an item written to a log
+// shows none; in an unexported field, where fmt calls no method, it prints
+// as an address, as a Secret does.
+type Payload struct {
+	held **[]byte
+}
+
+func newPayload(b []byte) Payload {
+	held := &b
+	return Payload{held: &held}
+}
+
+// Bytes is the item as the wire carries it; nil for an item read further.
+func (p Payload) Bytes() []byte {
+	if p.held == nil {
+		return nil
+	}
+	return **p.held
+}
+
+func (p Payload) String() string { return fmt.Sprintf("[%d bytes]", len(p.Bytes())) }
+
+// Format writes the length under every verb.
+func (p Payload) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, p.String()) }
+
+// MarshalJSON writes the length, as String gives it.
+func (p Payload) MarshalJSON() ([]byte, error) { return []byte(`"` + p.String() + `"`), nil }
 
 // TypedReader reads documents under a schema into a generated reader's
 // types.
@@ -360,7 +391,7 @@ func (s *stream[T]) item(kind uint64, payload []byte, sites bool) (Item[T], erro
 		}
 		item.Link = link
 	default:
-		item.Payload = payload
+		item.Payload = newPayload(payload)
 	}
 	return item, nil
 }

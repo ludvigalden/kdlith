@@ -5,9 +5,10 @@
 //! child's plain field, a name, the parts of an import.
 
 use crate::bind::tables::{self, DeclInfo, Derived, FieldInfo, IdentityBind};
-use crate::bindings::{Effect, FieldBinding, NodeDecl, Role, SetFrom, Source};
+use crate::bindings::{BindingCodec, Effect, FieldBinding, NodeDecl, Role, SetFrom, Source};
 use crate::definition::Definition;
 use crate::diag::{Diagnostics, MALFORMED, Site};
+use crate::link::CHOICES;
 use crate::names::Sym;
 use crate::types::{Sensitivity, TypeExpr, TypeKind};
 use crate::withhold;
@@ -24,6 +25,7 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
     let check = Check { def, infos };
     let mut found = Vec::new();
     check.references(diags, &mut found);
+    check.linked(&mut found);
     for (node, info) in &check.infos {
         check.sets(node, info, &mut found);
         check.children(node, info, &mut found);
@@ -47,6 +49,16 @@ enum Secrecy {
     /// The secret fields of these object types, anywhere within it; of
     /// none where it holds no secret.
     Within(Vec<withhold::Holder>),
+}
+
+/// A field of a declaration that checking a reference to it reads.
+struct Read {
+    /// The types the reference may name; any where they are not written.
+    targets: Option<Vec<Sym>>,
+    member: Sym,
+    what: &'static str,
+    /// Of choices, the field whose kind decides whether they are read.
+    kind: Option<Sym>,
 }
 
 struct Check<'d> {
@@ -359,6 +371,145 @@ impl<'d> Check<'d> {
             for (_, at) in fields {
                 refuse(*at, "part of an identity");
             }
+        }
+    }
+
+    /// What checking a reference reads of the declaration it names is
+    /// quoted, and read as the output shows it, so none is a secret field.
+    fn linked(&self, found: &mut Found) {
+        let mut read: Vec<Read> = Vec::new();
+        for (node, info) in &self.infos {
+            let Some(value) = &node.value else {
+                continue;
+            };
+            let mut members = match value.codec {
+                BindingCodec::FromKind => vec![(value.member, "the kind of a payload", None)],
+                BindingCodec::FromTypeName => vec![(value.member, "the type of a payload", None)],
+                BindingCodec::ArgumentTail | BindingCodec::FixtureValue => continue,
+            };
+            let targets = self.named(node, info, value.target);
+            if value.codec == BindingCodec::FromKind {
+                let choices = value.choices.or_else(|| self.def.names.get(CHOICES));
+                let kind = Some(value.member);
+                members.extend(choices.map(|choices| (choices, "the choices of a payload", kind)));
+            }
+            let members = members.into_iter();
+            read.extend(members.map(|(member, what, kind)| Read {
+                targets: targets.clone(),
+                member,
+                what,
+                kind,
+            }));
+        }
+        for reference in self.def.symbols.references() {
+            let required = reference.qualifiers.iter();
+            let required = required.filter(|rule| rule.required && rule.from_field.is_none());
+            let targets = [reference.target].into_iter();
+            let targets: Vec<Sym> = targets.chain(reference.also_targets.clone()).collect();
+            read.extend(required.map(|rule| Read {
+                targets: Some(targets.clone()),
+                member: rule.name,
+                what: "the qualifier of a reference",
+                kind: None,
+            }));
+            // The declaration the arm asks is named in the data alone.
+            read.extend(reference.open_world.iter().map(|arm| Read {
+                targets: None,
+                member: arm.system_member,
+                what: "what admits an open-world reference",
+                kind: None,
+            }));
+        }
+        for (node, info) in &self.infos {
+            if !matches!(node.role, Some(Role::Declaration)) && !info.registers {
+                continue;
+            }
+            let bound = node.bound_types();
+            let mut told: Vec<Sym> = Vec::new();
+            for Read {
+                targets,
+                member,
+                what,
+                kind,
+            } in &read
+            {
+                let names = targets
+                    .as_ref()
+                    .is_none_or(|targets| targets.iter().any(|target| bound.contains(target)));
+                let unread = kind.is_some_and(|kind| !self.chooses(info, kind));
+                if !names
+                    || unread
+                    || told.contains(member)
+                    || self.held(node, info, *member).is_none()
+                {
+                    continue;
+                }
+                told.push(*member);
+                let mut own = bindings(node, info);
+                let site = own.find(|(_, _, field)| field.name == *member);
+                let site = site.map_or(node.site, |(_, binding, _)| binding.site);
+                let reason = format!(
+                    "has the secret field {} as {what}, which checking the reference would show",
+                    self.name(*member)
+                );
+                found.push((site, self.label(node), reason));
+            }
+        }
+    }
+
+    /// Whether the kind a declaration's field `member` holds may be
+    /// `choice`, the one whose payload is one of its choices: an enum
+    /// without it may not.
+    fn chooses(&self, info: &DeclInfo, member: Sym) -> bool {
+        let mut fields = info.fields.iter().filter(|field| field.name == member);
+        fields.any(|field| {
+            let mut ty = field.ty.as_ref();
+            while let Some(TypeExpr::Optional(inner) | TypeExpr::Nullable(inner)) = ty {
+                ty = Some(inner);
+            }
+            match ty.and_then(|ty| withhold::declared(self.def, ty)) {
+                Some((_, TypeKind::Enum(held))) => {
+                    held.members.iter().any(|member| member.name == "choice")
+                }
+                _ => true,
+            }
+        })
+    }
+
+    /// The types the field `name` of a node refers to, under each type
+    /// the node may bind as; `None` where one is not written.
+    fn named(&self, node: &NodeDecl, info: &DeclInfo, name: Sym) -> Option<Vec<Sym>> {
+        let own = info.fields.iter().filter(|field| field.name == name);
+        let own = own.map(|field| field.ty.as_ref());
+        let bound = node.bound_types().into_iter().filter_map(|owner| {
+            let (_, object) = withhold::object_of(self.def, &TypeExpr::Named(owner))?;
+            let mut fields = object.fields.iter();
+            fields.find(|field| field.name == name)
+        });
+        let mut targets = Vec::new();
+        for ty in own.chain(bound.map(|field| Some(&field.ty))) {
+            targets.extend(self.targets(ty?)?);
+        }
+        Some(targets)
+    }
+
+    /// The types a field of type `ty` refers to; `None` where that is not
+    /// written.
+    fn targets(&self, ty: &TypeExpr) -> Option<Vec<Sym>> {
+        match ty {
+            TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) => {
+                self.targets(inner)
+            }
+            TypeExpr::Ref(inner) => match **inner {
+                TypeExpr::Named(target) => Some(vec![target]),
+                _ => None,
+            },
+            TypeExpr::Named(name) => {
+                let reference = self.def.symbols.reference(*name)?;
+                let targets = [reference.target].into_iter();
+                Some(targets.chain(reference.also_targets.clone()).collect())
+            }
+            _ => None,
         }
     }
 

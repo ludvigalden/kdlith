@@ -216,6 +216,7 @@ decoders, field tables and variant tables are unexported.
 | `ordered-map<K, V>`                     | `kdlith.OrderedMap[K, V]`, in the order written                                        |
 | `nullable<T>`                           | `kdlith.Nullable[T]`                                                                   |
 | `optional<T>`                           | `*T`, or `T` itself where it is a slice or a map                                       |
+| a `sensitivity=secret` field of type T  | `kdlith.Secret[T]`, inside its `optional` where it has one                             |
 | a used schema's type `ns.T`             | the extern package's `T`, read with its `ReadT`                                        |
 
 Every type marshals to the JSON the Rust form's serde serialization
@@ -245,6 +246,8 @@ list element and map entry, by path: `tags`, `tags.0`, `labels.a`, and under `Re
 those of the values within a value, `body.0.para.text`), a
 `Diagnostic`, a `Link`, or any other kind with its payload.
 `WithOptions` and `WithHost` set the reading's options and host;
+a reading checks references unless `ReadOptions{Local: true}`, and
+withholds secrets unless `ReadOptions{Secrets: true}`;
 `Decode(batches, each)` types batches written elsewhere (`vet data
 --format wire`). `Collect` and `CollectSources` read whole with links, and
 `Reading.Resolve(ref)` (or `kdlith.ResolveAs[T]`) resolves a reference

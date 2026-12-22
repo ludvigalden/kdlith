@@ -20,11 +20,17 @@ type ReadOptions struct {
 	ValueSites bool
 	// Origins ends each field block with its fields' origins.
 	Origins bool
-	// Links has the reading's links follow its items; Complete checks
-	// its references, the failed ones following the items as
-	// diagnostics.
-	Links    bool
-	Complete bool
+	// Links has the reading's links follow its items.
+	Links bool
+	// Local leaves the reading's references unchecked, as
+	// `kdlith vet data --scope local` does. Without it each is resolved
+	// across the reading, and one that names nothing fails it, its
+	// diagnostic following the items.
+	Local bool
+	// Secrets hands over the values of sensitivity=secret fields;
+	// without it each Secret is withheld. A core that predates it
+	// withholds them.
+	Secrets bool
 	// HostFS reads every file through the host (Host.FS, else the
 	// operating system through Go) instead of the core's own files.
 	HostFS bool
@@ -101,7 +107,7 @@ func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
 	if options.ValueSites {
 		o.wire |= 1 << 4
 	}
-	if options.Complete {
+	if !options.Local {
 		o.scope = 1
 	}
 	if options.HostFS {
@@ -109,6 +115,9 @@ func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
 	}
 	if options.HostValues {
 		o.flags |= 1 << 1
+	}
+	if options.Secrets {
+		o.flags |= 1 << 2
 	}
 	pin.Pin(o)
 	var handle uintptr

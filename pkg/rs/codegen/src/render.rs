@@ -324,6 +324,31 @@ pub fn rust_type(
     }
 }
 
+/// The Rust type of a field of type `expr`: `T`, or `Secret<T>` within
+/// its `Option` where the schema declares the field secret.
+pub fn field_type(
+    expr: &TypeExpr,
+    secret: bool,
+    names: &Names,
+    instances: &BTreeMap<String, String>,
+    union: &str,
+    spelling: Spelling,
+) -> Result<String, Error> {
+    let render = |expr| rust_type(expr, names, instances, Some(union), spelling);
+    if !secret {
+        return render(expr);
+    }
+    let wrap = |inner: String| format!("{}<{inner}>", spelling.engine("Secret"));
+    Ok(match expr {
+        TypeExpr::Optional(inner) => format!(
+            "{}<{}>",
+            spelling.path("core::option", "Option"),
+            wrap(render(inner)?)
+        ),
+        _ => wrap(render(expr)?),
+    })
+}
+
 /// The name of the enum an inline union in `owner`'s field `key`
 /// renders as.
 pub fn inline_union_name(owner: &str, key: &str) -> String {

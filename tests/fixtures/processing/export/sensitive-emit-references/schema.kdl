@@ -1,0 +1,79 @@
+// References written within secret fields, through types a field's own
+// type names: a union, an object, a map's keys and a type a case selects.
+schema t version="1" {
+    types {
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        object Book {
+            field id String
+        }
+        union Loose {
+            variant n U64
+            variant book BookRef
+        }
+        object Count {
+            field n U64
+        }
+        object Held {
+            field book BookRef
+            field others "optional<map<BookRef, Count>>"
+        }
+        object Shelf {
+            field open "optional<BookRef>"
+            field loose "optional<Loose>" sensitivity=secret
+            field held "optional<Held>" sensitivity=secret
+            field part "optional<Part>"
+        }
+        object Part {
+            field how String
+            field held "optional<Loose>"
+        }
+        object SecretPart {
+            field how String
+            field held "optional<Loose>" sensitivity=secret
+        }
+    }
+    reference BookRef target=Book codec=Name lookup=books qualification=explicit
+    node book role=declaration type=Book {
+        field id arg=0
+        identity {
+            domain books
+            compose qualified-name id
+        }
+    }
+    node shelf role=record type=Shelf {
+        field open property=open
+        field loose property=loose
+        field held {
+            from {
+                child held
+            }
+        }
+        field part {
+            from {
+                child part
+            }
+        }
+    }
+    node held type=Held parent=shelf {
+        field book arg=0
+        field others {
+            from {
+                entries other key="arg(0)" value=Count
+            }
+        }
+    }
+    node other type=Count parent=held {
+        field n arg=1
+    }
+    node part type=Part parent=shelf {
+        field how arg=0
+        field held property=held
+        cases {
+            case property=held equals=never type=Part
+            otherwise type=SecretPart
+        }
+    }
+}

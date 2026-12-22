@@ -29,6 +29,13 @@ Host inputs are builders on the returned reader:
 - `with_handlers` installs the context handlers that handler effects
   run through
 
+A field the schema declares `sensitivity=secret` is a `Secret<T>`,
+within the `Option` of an optional field. A reading withholds it:
+`value()` is `None` until the options hand secrets over
+(`ReadOptions::new().with_output_policy(OutputPolicy::Emit)`). It
+prints and serializes as `[redacted]` even then, so a record logged or
+stored whole shows no secret; `value()` is the one way to the text.
+
 A document no rule or default selects a profile for fails with
 `KDLITH-SCH011` until a profile is named; an invalid source fails
 with `KDLITH-LOC005` before any document is read.

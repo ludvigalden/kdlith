@@ -132,6 +132,89 @@ export class RawKDL {
 	}
 }
 
+/** What a reading gives in place of a secret it withholds, and what a {@link Secret} writes itself as. */
+export const WITHHELD = "[redacted]";
+
+/** The method Node's console.log and util.inspect print a value by. */
+const inspected: unique symbol = Symbol.for("nodejs.util.inspect.custom");
+
+/**
+ * A `sensitivity=secret` field: its value where the reading was asked
+ * for secrets (`ReadOptions.secrets`), else withheld. It prints and
+ * writes as JSON as "[redacted]" either way, so a record written to a
+ * log shows no secret; a document's value spelled just so reads as
+ * withheld.
+ */
+export class Secret<T> {
+	readonly #held: { value: T } | undefined;
+
+	private constructor(held: { value: T } | undefined) {
+		this.#held = held;
+	}
+
+	/** A secret holding `value`. */
+	static of<T>(value: T): Secret<T> {
+		return new Secret({ value });
+	}
+
+	/** A secret the reading withheld. */
+	static withheld<T>(): Secret<T> {
+		return new Secret<T>(undefined);
+	}
+
+	/** Whether the reading withheld the value. */
+	get withheld(): boolean {
+		return this.#held === undefined;
+	}
+
+	/** The value; undefined where it was withheld. */
+	get value(): T | undefined {
+		return this.#held?.value;
+	}
+
+	toJSON(): string {
+		return WITHHELD;
+	}
+
+	toString(): string {
+		return WITHHELD;
+	}
+
+	[inspected](): string {
+		return WITHHELD;
+	}
+}
+
+/**
+ * The bytes of an item read no further: a contribution's hold its secrets
+ * where the reading was asked for them. It prints and stringifies as its
+ * length alone, so an item written to a log shows none.
+ */
+export class Payload {
+	readonly #held: Uint8Array;
+
+	constructor(held: Uint8Array) {
+		this.#held = held;
+	}
+
+	/** The item as the wire carries it. */
+	bytes(): Uint8Array {
+		return this.#held;
+	}
+
+	toJSON(): string {
+		return `[${this.#held.length} bytes]`;
+	}
+
+	toString(): string {
+		return this.toJSON();
+	}
+
+	[inspected](): string {
+		return this.toJSON();
+	}
+}
+
 /** Any single scalar, kept as bound: a number keeps its spelling. */
 export type ValueExpr =
 	| { kind: "null" }

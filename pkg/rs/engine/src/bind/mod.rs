@@ -103,10 +103,12 @@ pub(crate) const CONCEALED: &str = "a withheld sensitive value";
 /// reads as one.
 const UNNAMED: &str = "(name withheld)";
 
-/// What stands in an item for a payload `policy` withholds whole. An item
-/// has a payload, so one that is left out is null.
-fn withheld_whole(policy: OutputPolicy) -> Value {
-    policy.apply(Value::Null).unwrap_or(Value::Null)
+/// `pending` with its sensitive payload as `policy` shows it. An item has
+/// a payload, so one that is left out is null; no message quotes one that
+/// is shown either.
+fn withheld_whole(pending: PendingBinding, policy: OutputPolicy) -> PendingBinding {
+    let shown = policy.apply(pending.payload().clone());
+    pending.with_withheld(shown.unwrap_or(Value::Null))
 }
 
 /// The type of a value that is there: `ty` within what lets it be absent
@@ -833,35 +835,36 @@ impl<'d, 's> Binder<'d, 's> {
         } else {
             decode::found(value)
         };
+        // The rules are the schema's, so a concealed value is told all of
+        // them, and never which one it breaks.
+        let rules = |told: Option<String>| {
+            if conceal {
+                decode::asked(def, ty)
+            } else {
+                told
+            }
+        };
         match decode::mismatch(def, ty, value) {
             Mismatch::Value => {
                 let expected = summary::expr(&def.names, ty);
-                self.diagnose(cx, VALUE_TYPE, span, &[what, &expected, &found]);
+                let notes = self.rule_label(span, rules(None));
+                self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::Member { ty: member_of } => {
-                let note = match (value, conceal) {
-                    (Value::String(text), false) => {
-                        let members = enum_members(def, ty);
+                let members = enum_members(def, ty);
+                let near = match value {
+                    Value::String(text) if !conceal => {
                         self.near_miss_label(span, text, members.iter().copied())
-                            .or_else(|| self.members_label(span, &members))
                     }
                     _ => None,
                 };
+                let note = near.or_else(|| self.members_label(span, &members));
                 let notes = note.into_iter().collect();
                 self.diagnose_labeled(cx, UNKNOWN_MEMBER, span, &[what, &member_of, &found], notes);
             }
             Mismatch::Format { reason } => {
                 let expected = summary::expr(&def.names, ty);
-                // The rule quotes the value, which a concealed one never shows.
-                let notes = if conceal {
-                    Vec::new()
-                } else {
-                    let at = self.locator.locate(span).start;
-                    vec![
-                        Label::new(Some(self.path.clone()), span, reason)
-                            .with_position(at.line, at.column),
-                    ]
-                };
+                let notes = self.rule_label(span, rules(Some(reason)));
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::TypeExpression { reason } => {
@@ -870,9 +873,24 @@ impl<'d, 's> Binder<'d, 's> {
                     Value::String(text) => text.as_str(),
                     _ => "",
                 };
-                self.diagnose(cx, TYPE_EXPRESSION, span, &[text, &reason]);
+                // The parser's reason spells what it met.
+                let reason = if conceal {
+                    "it is not written as a type"
+                } else {
+                    reason.as_str()
+                };
+                self.diagnose(cx, TYPE_EXPRESSION, span, &[text, reason]);
             }
         }
+    }
+
+    /// The rule a value of `span` breaks, as a diagnostic's note.
+    fn rule_label(&self, span: ByteSpan, rule: Option<String>) -> Vec<Label> {
+        let at = self.locator.locate(span).start;
+        let label = |rule| {
+            Label::new(Some(self.path.clone()), span, rule).with_position(at.line, at.column)
+        };
+        rule.map(label).into_iter().collect()
     }
 
     /// What a diagnostic says it found: `value`, unless the node now read
@@ -1229,18 +1247,49 @@ impl<'d, 's> Binder<'d, 's> {
             .unwrap_or_else(|| OutputPolicy::default_for(sensitivity))
     }
 
-    /// Whether the policy withholds a field of a sensitivity.
+    /// Whether a field of a sensitivity is kept from every message, name
+    /// and link: a secret always, as a policy that hands values over
+    /// does so in the items alone, and any other the policy withholds.
     fn concealing(&self) -> impl Fn(Sensitivity) -> bool + use<> {
         let policy = self.output_policy;
-        move |held| policy.unwrap_or_else(|| OutputPolicy::default_for(held)) != OutputPolicy::Emit
+        move |held| {
+            held == Sensitivity::Secret
+                || policy.unwrap_or_else(|| OutputPolicy::default_for(held)) != OutputPolicy::Emit
+        }
     }
 
-    /// Whether a field's value is withheld from output, and so from
-    /// every diagnostic that would otherwise quote it.
+    /// `value` without the secrets a policy hands over, as redacting them
+    /// leaves it: nothing of it where the `whole` field is one, and else
+    /// what every one of `types` leaves; `None` where no secret is handed over with it.
+    fn without_secrets<'t>(
+        &self,
+        value: &Value,
+        whole: bool,
+        types: impl Iterator<Item = (&'t Definition, &'t TypeExpr)>,
+    ) -> Option<Value> {
+        if !self.tables.sensitive || self.policy_for(Sensitivity::Secret) != OutputPolicy::Emit {
+            return None;
+        }
+        if whole {
+            return OutputPolicy::Redact.apply(Value::Null);
+        }
+        let conceals = self.concealing();
+        let policy = |held| match conceals(held) {
+            true => OutputPolicy::Redact,
+            false => OutputPolicy::Emit,
+        };
+        let public = types.fold(value.clone(), |value, (def, ty)| {
+            withhold(def, ty, value, &policy)
+        });
+        (public != *value).then_some(public)
+    }
+
+    /// Whether a field's value is kept from every diagnostic that would
+    /// otherwise quote it.
     fn conceals(&self, owner: NodeDeclId, field: usize) -> bool {
         self.tables.decls[owner.index()].fields[field]
             .sensitivity
-            .is_some_and(|sensitivity| self.policy_for(sensitivity) != OutputPolicy::Emit)
+            .is_some_and(self.concealing())
     }
 
     /// Whether no diagnostic may quote a field's value: the policy
@@ -1683,6 +1732,12 @@ impl<'d, 's> Binder<'d, 's> {
         } else {
             Vec::new()
         };
+        let selected = typed_as.and_then(|ty| Chosen::of(self.def, ty));
+        let conceals = self.concealing();
+        let withheld = |name: Sym| {
+            let chosen = selected.as_ref()?.field(self.name(name))?;
+            chosen.sensitivity.filter(|held| conceals(*held))
+        };
         let origin = OriginId(frame.node.index);
         let scalar = |value: &Value| !matches!(value, Value::Map(_) | Value::Raw(_));
         let mut fields = Vec::new();
@@ -1694,7 +1749,7 @@ impl<'d, 's> Binder<'d, 's> {
                 Value::List(items) => items.iter().all(scalar),
                 value => scalar(value),
             };
-            if plain && !self.conceals(frame.owner, at) {
+            if plain && !self.conceals(frame.owner, at) && withheld(field.name).is_none() {
                 fields.push(Field::new(self.name(field.name), value.clone(), origin));
             }
         }
@@ -3119,22 +3174,26 @@ impl<'d, 's> Binder<'d, 's> {
             )
             .with_choices(dep.choices.map(|choices| self.name(choices)));
         match policy {
-            OutputPolicy::Emit => pending,
-            policy => pending.with_withheld(withheld_whole(policy)),
+            None => pending,
+            Some(policy) => withheld_whole(pending, policy),
         }
     }
 
     /// How much of a pending payload may be shown: the payload is of the
     /// type a member of one of `targets` has or names, which the link stage
     /// reads, so what any such type may withhold withholds the payload
-    /// whole.
-    fn pending_policy(&self, dep: &DependentBinding, targets: &[&ObjectType]) -> OutputPolicy {
+    /// whole; `None` where none may.
+    fn pending_policy(
+        &self,
+        dep: &DependentBinding,
+        targets: &[&ObjectType],
+    ) -> Option<OutputPolicy> {
         if !self.tables.sensitive && !self.hidden {
-            return OutputPolicy::Emit;
+            return None;
         }
         let whole = self.output_policy.unwrap_or(OutputPolicy::Redact);
         if self.hidden {
-            return whole;
+            return Some(whole);
         }
         let conceals = self.concealing();
         let mut members = targets.iter().flat_map(|object| &object.fields);
@@ -3156,7 +3215,7 @@ impl<'d, 's> Binder<'d, 's> {
                         || crate::withhold::holds(self.def, &field.ty, &conceals))
             }),
         };
-        if withheld { whole } else { OutputPolicy::Emit }
+        withheld.then_some(whole)
     }
 
     /// Whether a type one of the node's cases selects, as the subject of a
@@ -3188,7 +3247,7 @@ impl<'d, 's> Binder<'d, 's> {
             return item;
         }
         let policy = self.output_policy.unwrap_or(OutputPolicy::Redact);
-        item.with_withheld(withheld_whole(policy))
+        withheld_whole(item, policy)
     }
 
     /// Bind a value-from-path node's payload: the case-selected subject
@@ -4159,12 +4218,14 @@ impl<'d, 's> Binder<'d, 's> {
             // node's own does.
             let selected = selected.as_ref();
             let chosen = selected.and_then(|held| held.field(self.name(field.name)));
-            let policy = [field.sensitivity, chosen.and_then(|held| held.sensitivity)]
-                .into_iter()
-                .flatten()
+            let sensitivities = [field.sensitivity, chosen.and_then(|held| held.sensitivity)];
+            let sensitivities = sensitivities.into_iter().flatten();
+            let whole = sensitivities.clone().any(self.concealing());
+            let policy = sensitivities
+                .clone()
                 .map(|sensitivity| self.policy_for(sensitivity))
                 .find(|policy| *policy != OutputPolicy::Emit);
-            if policy.is_some()
+            if whole
                 && let Some(kept) = &self.withheld_raw
                 && let Value::Raw(raw) = &value
                 && raw.schema.is_some()
@@ -4187,11 +4248,14 @@ impl<'d, 's> Binder<'d, 's> {
             };
             let own = own.filter(|own| !chosen.is_some_and(|chosen| same(own, &chosen)));
             let types = chosen.into_iter().chain(own).filter(|_| tables.sensitive);
+            let public = self.without_secrets(&value, whole, types.clone());
             let value = types.fold(value, |value, (def, ty)| {
                 withhold(def, ty, value, &|held| self.policy_for(held))
             });
             fields.push(
-                Field::new(self.name(field.name), value, origin).with_provenance(trace, redacted),
+                Field::new(self.name(field.name), value, origin)
+                    .with_provenance(trace, redacted)
+                    .with_public(public),
             );
         }
         // A field only the case-selected type declares rides the payload
@@ -4207,16 +4271,23 @@ impl<'d, 's> Binder<'d, 's> {
             let Some(value) = policy.apply(value.clone()) else {
                 continue;
             };
+            let whole = held
+                .and_then(|(_, held)| held.sensitivity)
+                .is_some_and(self.concealing());
+            let types = held.map(|(def, held)| (def, &held.ty)).into_iter();
+            let public = self.without_secrets(&value, whole, types);
             let value = match held {
                 Some((def, held)) if tables.sensitive => {
                     withhold(def, &held.ty, value, &|held| self.policy_for(held))
                 }
                 _ => value,
             };
-            fields.push(Field::new(*name, value, origin).with_provenance(
-                Trace::derived(Derivation::Default, node_site, Vec::new()),
-                policy == OutputPolicy::Redact,
-            ));
+            let trace = Trace::derived(Derivation::Default, node_site, Vec::new());
+            fields.push(
+                Field::new(*name, value, origin)
+                    .with_provenance(trace, policy == OutputPolicy::Redact)
+                    .with_public(public),
+            );
         }
         let item = match role {
             Role::Record => BoundItem::Record(

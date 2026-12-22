@@ -100,6 +100,7 @@ pub(crate) struct ItemNode<'d> {
 
 /// The model every emitted file is rendered from.
 pub(crate) struct Emission<'d> {
+    pub definition: &'d Definition,
     /// The names table every symbol resolves through.
     pub names: &'d Names,
     /// The package name of the generated crate.
@@ -160,6 +161,12 @@ pub(crate) struct AnnotationConst {
 }
 
 impl<'d> Emission<'d> {
+    /// Whether the generated type of the field `field` of `owner` is a
+    /// secret.
+    pub(crate) fn is_secret(&self, owner: Sym, field: &kdlith_engine::FieldDef) -> bool {
+        self.definition.is_secret_field(owner, field.name)
+    }
+
     pub(crate) fn new(
         definition: &'d Definition,
         crate_name: &str,
@@ -455,6 +462,7 @@ impl<'d> Emission<'d> {
             instances,
             spelling: Spelling::of(definition.kind),
             item_enum: "Item",
+            definition,
             packaging,
             annotations: annotation_constants(definition)?,
             plan,
@@ -1346,7 +1354,7 @@ fn processor_enum(
 /// The names a meta-schema crate spells bare beside its declared types —
 /// prelude items, `Self`, its imported engine items, `BTreeMap` — which
 /// a declared or node-local type taking one would shadow.
-const SHADOWED_IN_META_SCHEMA: [&str; 27] = [
+const SHADOWED_IN_META_SCHEMA: [&str; 28] = [
     "BTreeMap",
     "Decimal",
     "Declarations",
@@ -1365,6 +1373,7 @@ const SHADOWED_IN_META_SCHEMA: [&str; 27] = [
     "OrderedMap",
     "Ref",
     "Result",
+    "Secret",
     "Self",
     "Shaped",
     "SharedContributionResolver",

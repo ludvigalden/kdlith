@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -123,6 +125,146 @@ func copyFields(request kdlith.HandlerRequest) ([]kdlith.Effect, error) {
 		effects = append(effects, kdlith.SetSlot(field.Key, field.Value))
 	}
 	return effects, nil
+}
+
+// secretsTyped reads the entries once as they are and once with
+// ReadOptions.Secrets: a line per secret a record holds, its path and
+// either that it is withheld or its value, and the record as it prints
+// and marshals, which shows no secret either way.
+func secretsTyped[T any](typed *kdlith.TypedReader[T], r *run) ([]string, error) {
+	var lines []string
+	for _, handed := range []bool{false, true} {
+		options := r.options
+		options.Secrets = handed
+		how := "withheld"
+		if handed {
+			how = "handed"
+		}
+		_, err := typed.WithOptions(options).Read(r.Entries, func(item kdlith.Item[T]) error {
+			if item.Kind == kdlith.ItemContribution {
+				if bytes.Contains(item.Payload.Bytes(), []byte("sk-1")) != handed {
+					return fmt.Errorf("a contribution's payload read %s", how)
+				}
+				marshaled, err := json.Marshal(item)
+				if err != nil {
+					return err
+				}
+				if text := string(marshaled); !strings.Contains(text, " bytes]") {
+					return fmt.Errorf("a contribution marshals its payload: %s", text)
+				}
+				hidden := struct{ held any }{item}
+				for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%d", "%x"} {
+					for _, value := range []any{item, item.Payload, hidden} {
+						printed := fmt.Sprintf(verb, value)
+						if strings.Contains(printed, "sk-1") || strings.Contains(printed, "736b2d31") || strings.Contains(printed, "115 107 45 49") {
+							return fmt.Errorf("a contribution prints its secret under %s: %s", verb, printed)
+						}
+					}
+				}
+			}
+			if item.Record == nil {
+				if item.Diagnostic != nil {
+					lines = append(lines, how+" diagnostic "+item.Diagnostic.Code+" "+*item.Diagnostic.Message)
+				}
+				return nil
+			}
+			if item.Record.Err != nil {
+				var mismatch *kdlith.MismatchError
+				if !errors.As(item.Record.Err, &mismatch) || mismatch.Mismatch == nil {
+					return item.Record.Err
+				}
+				lines = append(lines, how+" mismatch "+mismatch.Mismatch.Error())
+				return nil
+			}
+			text, err := line(item.Record)
+			if err != nil {
+				return err
+			}
+			lines = append(lines, how+" "+text)
+			held, err := secretsOf(reflect.ValueOf(item.Record.Value), "")
+			if err != nil {
+				return err
+			}
+			for _, one := range held {
+				lines = append(lines, how+" "+one)
+			}
+			// fmt calls no method of what an unexported field holds.
+			hidden := struct{ held any }{item.Record.Value}
+			for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%d", "%x", "%p", "%w"} {
+				for _, value := range []any{item.Record.Value, hidden} {
+					if printed := fmt.Sprintf(verb, value); strings.Contains(printed, "sk-1") || strings.Contains(printed, "736b2d31") {
+						return fmt.Errorf("a record prints its secret under %s: %s", verb, printed)
+					}
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return lines, nil
+}
+
+// secretsOf finds the secrets a record's value holds, in field order.
+func secretsOf(v reflect.Value, path string) ([]string, error) {
+	for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
+		if v.IsNil() {
+			return nil, nil
+		}
+		v = v.Elem()
+	}
+	if secret, ok := v.Interface().(interface{ Withheld() bool }); ok {
+		if secret.Withheld() {
+			return []string{path + " withheld"}, nil
+		}
+		text, err := kdlith.Marshal(v.MethodByName("Value").Call(nil)[0].Interface())
+		if err != nil {
+			return nil, err
+		}
+		return []string{fmt.Sprintf("%s holds %s", path, text)}, nil
+	}
+	var out []string
+	add := func(v reflect.Value, name string) error {
+		held, err := secretsOf(v, strings.TrimPrefix(path+"."+name, "."))
+		out = append(out, held...)
+		return err
+	}
+	switch v.Kind() {
+	case reflect.Struct:
+		for i := range v.NumField() {
+			name, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ",")
+			if err := add(v.Field(i), name); err != nil {
+				return nil, err
+			}
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			if err := add(v.Index(i), fmt.Sprint(i)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+// secretsCase reads the entries with their secrets withheld and handed
+// over, and judges what each secret field then holds.
+func (r *run) secretsCase() error {
+	p, err := r.pkg()
+	if err != nil {
+		return err
+	}
+	schema, err := p.open()
+	if err != nil {
+		return fmt.Errorf("open: %w", err)
+	}
+	defer schema.Close()
+	lines, err := p.secrets(schema, r)
+	if err != nil {
+		return err
+	}
+	return r.golden("secrets", lines)
 }
 
 func (r *run) handlers() {

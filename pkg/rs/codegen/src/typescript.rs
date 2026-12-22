@@ -210,6 +210,8 @@ enum Shape {
         domain: String,
     },
     Nullable(Box<Shape>),
+    /// A secret field: its value, or withheld.
+    Secret(Box<Shape>),
     List(Box<Shape>),
     Map(Box<Shape>, Box<Shape>, Order),
 }
@@ -221,6 +223,7 @@ impl Shape {
             Shape::Declared { ts, .. } => ts.clone(),
             Shape::Ref { .. } => "k.Ref".to_owned(),
             Shape::Nullable(inner) => format!("{} | null", inner.ts()),
+            Shape::Secret(inner) => format!("k.Secret<{}>", inner.ts()),
             Shape::List(inner) => {
                 let inner = inner.ts();
                 if inner.contains(' ') {
@@ -260,8 +263,8 @@ struct TsUnion {
 /// An object-shaped type: a declared object or a node-local item type.
 struct TsObject {
     ts: String,
-    /// Each field: its key and its type expression.
-    fields: Vec<(String, TypeExpr)>,
+    /// Each field: its key, its type expression, whether secret.
+    fields: Vec<(String, TypeExpr, bool)>,
 }
 
 /// The TypeScript emission of one definition.
@@ -435,8 +438,8 @@ impl<'e, 'd> TsEmission<'e, 'd> {
                     object
                         .fields
                         .into_iter()
-                        .find(|(field, _)| field == key)
-                        .map(|(_, ty)| ty)
+                        .find(|(field, ..)| field == key)
+                        .map(|(_, ty, _)| ty)
                 })
                 .flatten()
         })?;
@@ -461,7 +464,10 @@ impl<'e, 'd> TsEmission<'e, 'd> {
                         fields: object
                             .fields
                             .iter()
-                            .map(|field| (names.resolve(field.name).to_owned(), field.ty.clone()))
+                            .map(|field| {
+                                let key = names.resolve(field.name).to_owned();
+                                (key, field.ty.clone(), self.em.is_secret(decl.name, field))
+                            })
                             .collect(),
                     });
                 }
@@ -476,13 +482,28 @@ impl<'e, 'd> TsEmission<'e, 'd> {
                             field
                                 .ty
                                 .clone()
-                                .map(|ty| (names.resolve(field.name).to_owned(), ty))
+                                .map(|ty| (names.resolve(field.name).to_owned(), ty, false))
                         })
                         .collect(),
                 });
             }
         }
         out
+    }
+
+    /// The shape the field `key` of `owner` reads as.
+    fn field_shape(
+        &self,
+        field: (&str, &str),
+        ty: &TypeExpr,
+        secret: bool,
+    ) -> Result<Shape, Error> {
+        let shape = self.shape(ty, Some(field))?;
+        Ok(if secret {
+            Shape::Secret(Box::new(shape))
+        } else {
+            shape
+        })
     }
 
     /// The shape a type expression reads as, in the field `key` of
@@ -613,6 +634,7 @@ impl<'e, 'd> TsEmission<'e, 'd> {
             Shape::Declared { read, .. } => format!("{read}(d)"),
             Shape::Ref { domain } => format!("d.ref({})", quoted(domain)),
             Shape::Nullable(inner) => format!("d.isNull() ? null : {}", self.read(inner)),
+            Shape::Secret(inner) => format!("d.secret(() => {})", self.read(inner)),
             Shape::List(_) | Shape::Map(..) => format!("{}(d)", self.helper(shape)),
         }
     }
@@ -674,9 +696,9 @@ impl<'e, 'd> TsEmission<'e, 'd> {
 
     fn field_rows(&self, object: &TsObject) -> Result<Vec<String>, Error> {
         let mut rows = Vec::new();
-        for (key, ty) in &object.fields {
+        for (key, ty, secret) in &object.fields {
             let optional = matches!(ty, TypeExpr::Optional(_));
-            let shape = self.shape(ty, Some((&object.ts, key)))?;
+            let shape = self.field_shape((&object.ts, key), ty, *secret)?;
             if optional {
                 rows.push(format!("{}?: {} | undefined;", property(key), shape.ts()));
             } else {
@@ -891,7 +913,7 @@ impl<'e, 'd> TsEmission<'e, 'd> {
         let mut out = TsOut::default();
         let objects = self.objects();
         for object in &objects {
-            let keys: Vec<String> = object.fields.iter().map(|(key, _)| quoted(key)).collect();
+            let keys: Vec<String> = object.fields.iter().map(|(key, ..)| quoted(key)).collect();
             out.line(
                 0,
                 &format!(
@@ -1072,9 +1094,9 @@ impl<'e, 'd> TsEmission<'e, 'd> {
         out.line(0, &format!("function fields{ts}(f: k.Fields): {ts} {{"));
         out.line(1, "const d = f.d;");
         out.line(1, "return {");
-        for (key, ty) in &object.fields {
+        for (key, ty, secret) in &object.fields {
             let optional = matches!(ty, TypeExpr::Optional(_));
-            let shape = self.shape(ty, Some((ts, key)))?;
+            let shape = self.field_shape((ts, key), ty, *secret)?;
             let otherwise = if optional { "undefined" } else { "f.absent()" };
             out.line(
                 2,

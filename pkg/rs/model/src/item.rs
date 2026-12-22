@@ -700,7 +700,8 @@ impl PendingBinding {
         }
     }
 
-    /// Whether the output policy withholds the payload.
+    /// Whether the payload is sensitive: no message quotes it, also where
+    /// the output policy shows it.
     pub fn is_withheld(&self) -> bool {
         self.withheld.is_some()
     }

@@ -18,6 +18,7 @@ error[KDLITH-BND004]: put is missing required x
   help: Add the required field
 error[KDLITH-BND003]: cred.note expects BookRef, found a withheld sensitive value
   --> data.kdl:36:21
+  note: the codec's match is (?<id>[a-z]+), which must match the whole value (data.kdl:36:21)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: pin.pin, part of its identity, expects String, found a withheld sensitive value
   --> data.kdl:40:9

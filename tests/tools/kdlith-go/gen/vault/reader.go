@@ -51,7 +51,10 @@ func fieldsService(f *kdlith.Fields) (out Service) {
 		f.Absent()
 	}
 	if v, ok := f.Next(); ok {
-		out.Token = v.String()
+		out.Token = kdlith.ReadSecret(v, func(v kdlith.Value) string {
+			x2 := v.String()
+			return x2
+		})
 	} else {
 		f.Absent()
 	}

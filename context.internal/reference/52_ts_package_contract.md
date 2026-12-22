@@ -212,6 +212,7 @@ the decoders of node-local types and inline unions, are unexported.
 | `list<T>`                                | `T[]`                                                                                                       |
 | `map<K, V>`, declared map                | `Map<K, V>`, its entries sorted by key as the Rust reader's `BTreeMap` holds them (`sortedMap`)              |
 | `ordered-map<K, V>`                      | `Map<K, V>`, in the order written                                                                           |
+| a `sensitivity=secret` field of type T   | `k.Secret<T>`, inside its `optional` where it has one                                                        |
 | `nullable<T>`                            | `T \| null`                                                                                                 |
 | `optional<T>`                            | an optional property, `key?: T \| undefined`                                                                |
 | a used schema's type `ns.T`              | the extern module's `T`, read with its `readT`                                                              |
@@ -245,7 +246,9 @@ handlers or named sources set). A schema of another digest is refused
 - a link;
 - any other kind, with its payload.
 
-`withOptions` and `withHost` make another reader. `decode(batches,
+`withOptions` and `withHost` make another reader. A reading checks
+references unless `ReadOptions.local`, and withholds secrets unless
+`ReadOptions.secrets`. `decode(batches,
 each)` types batches written elsewhere (`vet data --format wire`).
 `collect` and `collectAsync` read whole with links, and
 `Reading.resolve(ref)` and `Reading.resolveAs(ref, typeName)` resolve a

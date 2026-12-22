@@ -170,7 +170,10 @@ A reader is made under a schema with `kdlith_read_options`: `wire`
 bit and sets no `FLAG_TEXTS`, so a host reads no text from it), `scope` (`KDLITH_SCOPE_COMPLETE` checks references,
 the failed links following the items as diagnostics), `flags`
 (`KDLITH_READ_HOST_FS` reads every file through the host,
-`KDLITH_READ_HOST_VALUES` asks the host for absent computed defaults),
+`KDLITH_READ_HOST_VALUES` asks the host for absent computed defaults,
+`KDLITH_READ_SECRETS` hands over the values of secret fields, which are
+otherwise the string `[redacted]`; a core that predates the bit ignores
+it and withholds them),
 `batch_bytes` (the size a batch gathers before it is handed on; 64 KiB
 by default), the profiles, the project root and the named sources.
 Entries are added by path or as texts, then read once, in one of the

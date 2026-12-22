@@ -1,0 +1,13 @@
+{
+  "description": "A reference that names no declaration, read as a reading reads by itself, as kdlith vet data does: its record, then the diagnostic KDLITH-REF001 once the last document is read, and the reading fails",
+  "case": "typed",
+  "package": "catalog",
+  "dir": "go/unlinked",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/unlinked/typed.golden",
+  "expect": {
+    "failed": true
+  }
+}

@@ -102,7 +102,11 @@ failed, err := reader.Read([]string{"library.kdl"}, func(item kdlith.Item[shelf.
 			fmt.Println(book.Title)
 		}
 	case item.Diagnostic != nil:
-		fmt.Fprintln(os.Stderr, item.Diagnostic.Code, item.Diagnostic.Text())
+		d := item.Diagnostic
+		if d.SourcePath != nil && d.Line != nil {
+			fmt.Fprintf(os.Stderr, "%s:%d: ", *d.SourcePath, *d.Line)
+		}
+		fmt.Fprintln(os.Stderr, d.Code, d.Text())
 	}
 	return nil
 })
@@ -114,25 +118,38 @@ the core wrote them, its `Diagnostics`; `kdlith.StatusOf(err)` reads
 the status. Returning an error from the callback stops the reading and
 returns it (`kdlith.ErrStop` to stop quietly).
 
-**What a reading checks by itself.** `Read` binds and checks each item, as
-`kdlith vet data --scope local` does. A reference that finds nothing
-(`KDLITH-REF001`), a name declared twice (`KDLITH-REF002`) and a
-declaration nothing references (`KDLITH-REF007`) are found by linking,
-which it does only under `WithOptions(kdlith.ReadOptions{Complete: true})`; without it a file `vet data` refuses can
-read as a success. Set it unless the files are vetted elsewhere.
+**What a reading checks.** All that `kdlith vet data` checks: `Read`
+binds and checks each item, and links the reading's references once the
+last document is read. A reference that finds nothing (`KDLITH-REF001`),
+a name declared twice (`KDLITH-REF002`) and a declaration nothing
+references (`KDLITH-REF007`) follow the items as diagnostics, and an
+error among them makes the reading a failed one: take what the callback
+gathered only once `Read` has returned.
+`WithOptions(kdlith.ReadOptions{Local: true})` leaves references
+unchecked, as `--scope local` does: for one file of a set whose others
+declare what it names, or where the files are vetted elsewhere.
 
-**Secrets.** A field with `sensitivity=secret` arrives withheld, as the
-text `[redacted]`; no option of the reader hands over the value. A secret
-whose type does not take that text (a number, a pattern) makes the whole
-value unreadable, and the record comes with `Err`: give such a field a
-plain `String` type, and report that error rather than skip it.
+**Secrets.** A field with `sensitivity=secret` is a `kdlith.Secret[T]`
+of its type (`*kdlith.Secret[T]` where it is optional). A reading
+withholds what it holds: `secret.Withheld()` is true, and
+`secret.Value()` gives the zero value and `false`.
+`ReadOptions{Secrets: true}` hands the values over to a program that
+needs them, and changes nothing else: no diagnostic, link or mismatch
+quotes one, and the verdict is the same. Printing, formatting and
+marshaling a `Secret` write `[redacted]` whether it holds its value or
+not (an address, where `fmt` meets one in an unexported field), so a
+record can be logged; only `Value` gives it. The paths of a record's
+`Sites` name the keys of a secret map. A `Secret` is not comparable
+with `==`: compare what `Value` gives. A document whose value is itself the text
+`[redacted]` reads as withheld. A core older than the option withholds.
 
 - **Items.** Each `kdlith.Item[shelf.Item]` is one of: a document
   starting (`Path`), a `Record` (role, node and type names, identity
   of a declaration, span, `Site`, `Parent`, `Document`, the `Value` as
   the package's type or `Err`), a `Diagnostic` (code, severity,
   message, source, span, line and column, labels, notes), a `Link`, or
-  another kind with its `Payload`. Every item node's type implements
+  another kind with its `Payload`, whose `Bytes` hold a contribution's
+  secrets under `Secrets`, and which prints as its length alone. Every item node's type implements
   the package's `Item` interface (`ItemKind` when the schema has a type
   named `Item`).
 - **Options.** `reader.WithOptions(kdlith.ReadOptions{…})`: `Sites`
@@ -140,7 +157,7 @@ plain `String` type, and report that error rather than skip it.
   list element and map entry, by path: `tags`, `tags.0`, `labels.a`;
   `record.SiteOf("tags", "0")`), `ValueSites` (`Sites`, and the site of
   every value within a value by its path, a union's variant included:
-  `body.0.para.text`), `Links`, `Complete`, `Profiles`,
+  `body.0.para.text`), `Links`, `Local`, `Secrets`, `Profiles`,
   `Root`, `Sources` (named sources a `$NAME/` location addresses),
   `HostFS`, `HostValues`, `Texts` (each document item's `Text`, the
   document's text, as the core read it).

@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,6 +37,49 @@ func (n Nullable[T]) MarshalJSON() ([]byte, error) {
 	}
 	return marshal(n.Value)
 }
+
+// withheldText is what a reading gives in place of a secret it
+// withholds, and what a Secret writes itself as.
+const withheldText = "[redacted]"
+
+// Secret is a sensitivity=secret field: its value where the reading was
+// asked for secrets (ReadOptions.Secrets), else withheld, as its zero
+// value is. It prints and marshals as "[redacted]" either way, so a
+// record written to a log shows no secret; a document's value spelled
+// just so reads as withheld.
+//
+// It is not comparable with ==. fmt calls no method of a value in an
+// unexported field and prints what it is made of, two pointers here, so
+// no secret either.
+type Secret[T any] struct {
+	_    [0]func()
+	held **T
+}
+
+// NewSecret is a secret holding value.
+func NewSecret[T any](value T) Secret[T] {
+	held := &value
+	return Secret[T]{held: &held}
+}
+
+// Value is the secret's value; ok is false where it was withheld.
+func (s Secret[T]) Value() (value T, ok bool) {
+	if s.held == nil {
+		return value, false
+	}
+	return **s.held, true
+}
+
+// Withheld says whether the reading withheld the value.
+func (s Secret[T]) Withheld() bool { return s.held == nil }
+
+func (s Secret[T]) String() string { return withheldText }
+
+// Format writes "[redacted]" under every verb.
+func (s Secret[T]) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, withheldText) }
+
+// MarshalJSON writes "[redacted]".
+func (s Secret[T]) MarshalJSON() ([]byte, error) { return []byte(`"` + withheldText + `"`), nil }
 
 // Entry is one entry of an ordered map.
 type Entry[K, V any] struct {

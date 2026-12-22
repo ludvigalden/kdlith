@@ -19,6 +19,7 @@ mod origin;
 #[doc(hidden)]
 pub mod raw;
 mod roles;
+mod secret;
 #[doc(hidden)]
 pub mod shape;
 #[doc(hidden)]
@@ -30,6 +31,7 @@ pub use links::{ItemVariant, Ref, reference_value};
 pub use origin::Origin;
 pub use raw::{RAW_KDL, RawKdl, RawSchema};
 pub use roles::{DefinitionKind, META_SCHEMA_NAME, Role};
+pub use secret::{Secret, WITHHELD};
 pub use shape::{
     Declarations, Expression, FieldShape, Handler, NodeShape, ReadFn, Shaped, SlotShape, TypeShape,
     VariantShape,
