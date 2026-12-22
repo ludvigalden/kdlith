@@ -29,8 +29,8 @@ use kdlith_runtime::{
 };
 
 use crate::bindings::{
-    BindingCodec, CaseRule, ChildPlan, ContextPolicy, DependentBinding, NodeDeclId, Role, ScopeId,
-    SequenceStep, SetFrom, Source,
+    BindingCodec, CaseRule, ChildPlan, ContextPolicy, DependentBinding, NodeDeclId, Role, Scope,
+    ScopeId, SequenceStep, SetFrom, Source,
 };
 use crate::decode::{self, At, BadPattern, Decoded, Decoder, Mismatch, Texts};
 use crate::definition::{
@@ -2002,39 +2002,55 @@ impl<'d, 's> Binder<'d, 's> {
     /// A field's value as the header knows it: explicit, then context,
     /// then the field's fallback.
     fn header_value(&self, cx: &Cx<'_>, frame: &BindFrame, field: Sym) -> Option<Value> {
+        self.header_held(cx, frame, field).map(Known::into_value)
+    }
+
+    fn header_held(&self, cx: &Cx<'_>, frame: &BindFrame, field: Sym) -> Option<Known> {
         let infos = &self.tables.decls[frame.owner.index()].fields;
         let at = infos.iter().position(|info| info.name == field)?;
         if let Some(supplied) = &frame.fields[at] {
-            return Some(supplied.value.clone());
+            return Some(Known::Read(supplied.value.clone()));
         }
         let info = infos[at].under(self.frame_case(frame));
         info.context
             .and_then(|context| cx.context().get(context.slot))
-            .map(|held| held.value.clone())
+            .map(|held| Known::Read(held.value.clone()))
             .or_else(|| self.fallback(cx, frame, info))
     }
 
     /// What fills a field nothing supplies: the fallback the type a case
     /// selects gives it, else the node's own. A field that type does not
     /// declare takes none.
-    fn fallback(&self, cx: &Cx<'_>, frame: &BindFrame, info: &FieldInfo) -> Option<Value> {
-        let Some(chosen) = self.selects(frame) else {
-            return info.fallback.clone();
+    fn fallback(&self, cx: &Cx<'_>, frame: &BindFrame, info: &FieldInfo) -> Option<Known> {
+        let own = || info.fallback.clone().map(Known::Read);
+        let Some(chosen) = self.selects(cx, frame, info.name) else {
+            return own();
         };
         let field = chosen.field(self.name(info.name))?;
         self.literal_fallback(cx, frame, &chosen, field)
-            .or_else(|| info.fallback.clone())
+            .map(Known::Made)
+            .or_else(own)
     }
 
-    /// The object type `frame`'s case selects, unless it is the node's own
-    /// or the shape of a path's subject.
-    fn selects(&self, frame: &BindFrame) -> Option<Chosen<'d>> {
+    /// The object type `frame`'s case selects, as what fills its field
+    /// `field` asks: none where that is the node's own, the shape of a
+    /// path's subject, or where the case is read from that field.
+    fn selects(&self, cx: &Cx<'_>, frame: &BindFrame, field: Sym) -> Option<Chosen<'d>> {
         let tables: &'d Tables = self.tables;
         let info = &tables.decls[frame.owner.index()];
-        if info.cases.is_empty() || info.path_value.is_some() {
+        if info.cases.is_empty()
+            || info.path_value.is_some()
+            || info.cases.iter().any(|case| case.property == field)
+        {
             return None;
         }
-        let case = self.frame_case(frame).and_then(|at| info.cases.get(at));
+        let at = frame.selected.unwrap_or_else(|| {
+            (info.cases.iter()).position(|case| {
+                let held = self.header_value(cx, frame, case.property);
+                held.as_ref() == Some(&case.equals)
+            })
+        });
+        let case = at.and_then(|at| info.cases.get(at));
         let ty = case.map(|case| &case.ty).or(info.otherwise.as_ref());
         self.chosen(frame.owner, ty)
     }
@@ -2090,7 +2106,19 @@ impl<'d, 's> Binder<'d, 's> {
         if infos.iter().any(keyed) {
             frame.settled = vec![false; count];
         }
-        for at in 0..count {
+        // The fields the cases select by come first: what fills the others
+        // depends on the case.
+        let cases = &tables.decls[owner.index()].cases;
+        let selects = |at: &usize| cases.iter().any(|case| case.property == infos[*at].name);
+        let (first, rest): (Vec<usize>, Vec<usize>) = (0..count).partition(selects);
+        let dispatch = first.len();
+        for (turn, at) in first.into_iter().chain(rest).enumerate() {
+            if turn == dispatch && !cases.is_empty() {
+                frame.selected = Some(cases.iter().position(|case| {
+                    let held = infos.iter().position(|info| info.name == case.property);
+                    held.and_then(|at| values[at].as_ref()) == Some(&case.equals)
+                }));
+            }
             let info = &infos[at];
             if let Some(settled) = frame.settled.get_mut(at) {
                 *settled = true;
@@ -2195,7 +2223,9 @@ impl<'d, 's> Binder<'d, 's> {
             let value = match value {
                 Some(value) => Some(value),
                 None => match self.fallback(cx, frame, info) {
-                    Some(fallback) => {
+                    // Of the selected type already.
+                    Some(Known::Made(value)) => Some(value),
+                    Some(Known::Read(fallback)) => {
                         let fed = self.fed(cx, owner, at, info, fallback, frame.span);
                         if fed.is_none() {
                             frame.rejected.push(at);
@@ -2443,7 +2473,11 @@ impl<'d, 's> Binder<'d, 's> {
             }
             _ => None,
         };
-        let value = derived.or_else(|| self.header_value(cx, frame, key))?;
+        let held = derived.map(Known::Read);
+        let value = match held.or_else(|| self.header_held(cx, frame, key))? {
+            Known::Made(value) => return ordinal_key(value),
+            Known::Read(value) => value,
+        };
         let how = CheckAs {
             conceal: true,
             qualify: info.qualify,
@@ -5480,6 +5514,10 @@ impl<'s> Processor for Binder<'_, 's> {
             (frame.declared() && self.tables.decls[owner.index()].path_value.is_some())
                 .then_some(owner)
         });
+        let in_case = |scope: &Scope, name: Sym| {
+            let case = parent.as_deref().and_then(|frame| self.frame_case(frame));
+            case.is_some_and(|case| scope.case_child(name, case).is_some())
+        };
         if let Some(owner) = payload_parent
             && parent
                 .as_deref()
@@ -5488,7 +5526,7 @@ impl<'s> Processor for Binder<'_, 's> {
                 .and_then(|scope| {
                     def.names
                         .get(&node.name)
-                        .filter(|sym| scope.child(*sym).is_some())
+                        .filter(|sym| scope.child(*sym).is_some() || in_case(scope, *sym))
                 })
                 .is_none()
         {
@@ -6574,6 +6612,22 @@ impl<'d> Chosen<'d> {
 
     fn decoder(&self) -> &'d Decoder {
         &self.def.runtime.get(self.def).decoder
+    }
+}
+
+/// A value a field takes that no document wrote as it stands.
+enum Known {
+    /// Still to be read as the field's type.
+    Read(Value),
+    /// Of the type a case selects already.
+    Made(Value),
+}
+
+impl Known {
+    fn into_value(self) -> Value {
+        match self {
+            Self::Read(value) | Self::Made(value) => value,
+        }
     }
 }
 

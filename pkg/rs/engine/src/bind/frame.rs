@@ -147,6 +147,9 @@ pub struct BindFrame {
     pub(crate) scalar: Option<(Value, ByteSpan)>,
     /// The case that matched, or none, once the node's header is read.
     pub(crate) case: Option<Option<usize>>,
+    /// The case the resolved values select, once those are known: a value
+    /// nothing wrote selects one too, where no case binds anything.
+    pub(crate) selected: Option<Option<usize>>,
     /// Supplies to case-gated fields, parked until the node's case
     /// dispatch resolves them: the value, its span, and what it spells.
     pub(crate) parked: Vec<Parked>,
@@ -240,6 +243,7 @@ impl BindFrame {
             key_rejected: false,
             scalar: None,
             case: None,
+            selected: None,
             parked: Vec::new(),
             payload: Vec::new(),
             structured: Vec::new(),

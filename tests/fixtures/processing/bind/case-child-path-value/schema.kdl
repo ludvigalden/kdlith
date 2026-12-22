@@ -1,0 +1,16 @@
+schema s version="1" {
+    types {
+        object V { field from U64; field to "optional<U64>"; }
+        object M { field code String; field validity "optional<V>"; }
+        object Set { field path String; field kind String; field to "optional<U64>"; }
+    }
+    node set role=record type=Set {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases {
+            case property=kind equals=m type=M
+            case property=kind equals=n type=M { field to { from { child to compact=#true { argument 0; }; }; }; }
+        }
+    }
+}
