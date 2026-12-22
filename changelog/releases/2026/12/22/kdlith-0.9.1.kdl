@@ -10,4 +10,5 @@ release kdlith version="0.9.1" channel=stable {
             names-within-secrets one-error-per-mistake pending-payload-withheld \
             refresh-state-size schema-error-parts schemas-no-document-fits secret-raw-names \
             used-type-and-codec-rules
+    sealed at="e82f1131394e2fc77e65d460f4efc33687cceb74"
 }
