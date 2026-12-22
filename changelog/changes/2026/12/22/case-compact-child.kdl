@@ -1,0 +1,13 @@
+change case-compact-child {
+    summary "A child of a case may be spelled as a property"
+    category fixed
+    impact public
+    touches "context" "input:fixtures" "pkg/rs/engine" "pkg/rs/runtime"
+    commit "1e0bac031be015b801e4f9a830b7a323304d2fcd"
+    commit "dc88c86cde52249c28e786da04f8f0eccf7fdec4"
+    detail """
+        compact=#true on a child source in a case was accepted and did nothing: the \
+        property was refused. A child a case binds on a node with a path-typed value \
+        was read as the payload and refused.
+        """
+}
