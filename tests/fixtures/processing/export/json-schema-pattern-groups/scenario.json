@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A pattern is exported without the names of its groups, which regular expression engines spell apart; an escaped group and one within a class are text",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "R"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
