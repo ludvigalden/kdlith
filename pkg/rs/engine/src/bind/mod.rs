@@ -1258,9 +1258,9 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
-    /// `value` without the secrets a policy hands over: nothing of it
-    /// where the `whole` field is one, and else what every one of `types`
-    /// leaves; `None` where no secret is handed over with it.
+    /// `value` without the secrets a policy hands over, as redacting them
+    /// leaves it: nothing of it where the `whole` field is one, and else
+    /// what every one of `types` leaves; `None` where no secret is handed over with it.
     fn without_secrets<'t>(
         &self,
         value: &Value,
@@ -1271,7 +1271,7 @@ impl<'d, 's> Binder<'d, 's> {
             return None;
         }
         if whole {
-            return Some(Value::Null);
+            return OutputPolicy::Redact.apply(Value::Null);
         }
         let conceals = self.concealing();
         let policy = |held| match conceals(held) {

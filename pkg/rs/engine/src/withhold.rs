@@ -258,7 +258,10 @@ fn unlabelled<'d>(
 
 /// What `ty`, a type of `def` or of a schema it uses, is declared as, with
 /// the definition declaring it.
-fn declared<'d>(def: &'d Definition, ty: &TypeExpr) -> Option<(&'d Definition, &'d TypeKind)> {
+pub(crate) fn declared<'d>(
+    def: &'d Definition,
+    ty: &TypeExpr,
+) -> Option<(&'d Definition, &'d TypeKind)> {
     let (used, id) = match ty {
         TypeExpr::Named(name) => (def, def.types.lookup(*name)?),
         TypeExpr::Foreign(namespace, name) => def.foreign_type(*namespace, *name)?,

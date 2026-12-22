@@ -433,7 +433,7 @@ function secretsCase(run: Run): void {
 			if (item.kind === "diagnostic")
 				lines.push(`${how} diagnostic ${item.diagnostic.code} ${item.diagnostic.message}`);
 			if (item.kind === "other" && item.code === 4) {
-				if (new TextDecoder().decode(item.payload).includes("sk-1") !== secrets)
+				if (new TextDecoder().decode(item.payload.bytes()).includes("sk-1") !== secrets)
 					throw new Error(`a contribution read ${how}`);
 				for (const text of [
 					JSON.stringify(item),

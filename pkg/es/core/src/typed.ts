@@ -226,7 +226,7 @@ class Stream<I extends ItemValue> {
 			case ItemKind.Link:
 				return { kind: "link", link: linkAt(bytes, start, end) };
 			default:
-				return { kind: "other", code: kind, payload: new Payload(bytes.subarray(start, end)) };
+				return { kind: "other", code: kind, payload: new Payload(bytes.slice(start, end)) };
 		}
 	}
 

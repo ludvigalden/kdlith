@@ -190,12 +190,23 @@ export class Secret<T> {
  * where the reading was asked for them. It prints and stringifies as its
  * length alone, so an item written to a log shows none.
  */
-export class Payload extends Uint8Array {
-	toJSON(): string {
-		return `[${this.length} bytes]`;
+export class Payload {
+	readonly #held: Uint8Array;
+
+	constructor(held: Uint8Array) {
+		this.#held = held;
 	}
 
-	override toString(): string {
+	/** The item as the wire carries it. */
+	bytes(): Uint8Array {
+		return this.#held;
+	}
+
+	toJSON(): string {
+		return `[${this.#held.length} bytes]`;
+	}
+
+	toString(): string {
 		return this.toJSON();
 	}
 
