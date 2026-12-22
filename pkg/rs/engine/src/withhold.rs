@@ -11,15 +11,7 @@ use crate::types::{FieldDef, ObjectType, OutputPolicy, Sensitivity, TypeExpr, Ty
 /// Whether some declared type, or some type of a schema `def` uses, has
 /// a sensitive field, so a value may hold one.
 pub(crate) fn declares_sensitive(def: &Definition) -> bool {
-    let own = def.types.iter().any(|(_, decl)| match &decl.kind {
-        TypeKind::Object(object) => object.fields.iter().any(|f| f.sensitivity.is_some()),
-        _ => false,
-    });
-    own || def
-        .uses
-        .iter()
-        .filter_map(|decl| decl.resolved.as_ref())
-        .any(|resolved| declares_sensitive(&resolved.definition))
+    any_holds(def, &|_| true)
 }
 
 /// A type a value may be read as.
@@ -302,6 +294,20 @@ pub(crate) fn field_sensitivity(
     let mut fields = object.fields.iter();
     let field = fields.find(|held| used.names.resolve(held.name) == name)?;
     field.sensitivity
+}
+
+/// Whether a value of some type `def` or a schema it uses declares may
+/// hold a field `conceals` names.
+pub(crate) fn any_holds(def: &Definition, conceals: &dyn Fn(Sensitivity) -> bool) -> bool {
+    let own = def.types.iter().any(|(_, decl)| match &decl.kind {
+        TypeKind::Object(object) => {
+            let mut fields = object.fields.iter();
+            fields.any(|field| field.sensitivity.is_some_and(conceals))
+        }
+        _ => false,
+    });
+    let mut used = def.uses.iter().filter_map(|decl| decl.resolved.as_ref());
+    own || used.any(|resolved| any_holds(&resolved.definition, conceals))
 }
 
 /// Whether a value of the type `ty` may hold a field `conceals` names.

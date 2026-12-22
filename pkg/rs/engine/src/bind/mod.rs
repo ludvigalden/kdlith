@@ -2781,7 +2781,7 @@ impl<'d, 's> Binder<'d, 's> {
             _ => None,
         };
         let Some(target) = target.or_else(|| self.def.names.get(&reference.domain)) else {
-            return Some(self.pending(cx, frame, &dep, reference, None));
+            return Some(self.pending(cx, frame, &dep, reference, &[]));
         };
         let Some(TypeKind::Object(object)) = self
             .def
@@ -2797,9 +2797,23 @@ impl<'d, 's> Binder<'d, 's> {
             .iter()
             .find(|field| field.name == dep.member)?;
         let expected = field.ty.clone();
-        let conceal = field.sensitivity.is_some_and(self.concealing());
+        // The reference may as well name a declaration of another target,
+        // whose member says for itself what is secret.
+        let also = infos.fields[at].reference.iter();
+        let also = also.flat_map(|decl| &decl.also_targets);
+        let named = also.filter_map(|name| {
+            let object = crate::withhold::object_of(self.def, &TypeExpr::Named(*name))?;
+            Some(object.1)
+        });
+        let targets: Vec<&ObjectType> = std::iter::once(object).chain(named).collect();
+        let conceals = self.concealing();
+        let conceal = targets.iter().any(|object| {
+            let mut fields = object.fields.iter();
+            let member = fields.find(|field| field.name == dep.member);
+            member.is_some_and(|field| field.sensitivity.is_some_and(&conceals))
+        });
         if dep.codec != BindingCodec::ArgumentTail {
-            return Some(self.pending(cx, frame, &dep, reference, Some(object)));
+            return Some(self.pending(cx, frame, &dep, reference, &targets));
         }
         let node = self.name(frame.name);
         let payload = std::mem::take(&mut frame.payload);
@@ -2843,9 +2857,9 @@ impl<'d, 's> Binder<'d, 's> {
         frame: &mut BindFrame,
         dep: &DependentBinding,
         against: &Reference,
-        target: Option<&ObjectType>,
+        targets: &[&ObjectType],
     ) -> PendingBinding {
-        let policy = self.pending_policy(dep, target);
+        let policy = self.pending_policy(dep, targets);
         let mut payload: Vec<Value> = std::mem::take(&mut frame.payload)
             .into_iter()
             .map(|(value, _)| value)
@@ -2870,9 +2884,10 @@ impl<'d, 's> Binder<'d, 's> {
     }
 
     /// How much of a pending payload may be shown: the payload is of the
-    /// type a member of `target` has or names, which the link stage reads,
-    /// so what that type may withhold withholds the payload whole.
-    fn pending_policy(&self, dep: &DependentBinding, target: Option<&ObjectType>) -> OutputPolicy {
+    /// type a member of one of `targets` has or names, which the link stage
+    /// reads, so what any such type may withhold withholds the payload
+    /// whole.
+    fn pending_policy(&self, dep: &DependentBinding, targets: &[&ObjectType]) -> OutputPolicy {
         if !self.tables.sensitive && !self.hidden {
             return OutputPolicy::Emit;
         }
@@ -2881,30 +2896,24 @@ impl<'d, 's> Binder<'d, 's> {
             return whole;
         }
         let conceals = self.concealing();
-        let member = target.and_then(|object| {
-            let mut fields = object.fields.iter();
-            fields.find(|field| field.name == dep.member)
-        });
-        let withheld = match (dep.codec, member) {
+        let mut members = targets.iter().flat_map(|object| &object.fields);
+        let withheld = match dep.codec {
             // A choice is one of those another member lists.
-            (BindingCodec::FromKind, Some(_)) => {
+            BindingCodec::FromKind if !targets.is_empty() => {
                 let set = dep.choices.map_or(CHOICES, |set| self.name(set));
-                let mut fields = target.iter().flat_map(|object| &object.fields);
-                let set = fields.find(|field| self.name(field.name) == set);
-                set.and_then(|set| set.sensitivity).is_some_and(conceals)
-            }
-            // The type is one the declaration names, so any a text or a
-            // number may spell.
-            (BindingCodec::FromTypeName, _) | (_, None) => {
-                self.def.types.iter().any(|(_, decl)| {
-                    matches!(decl.kind, TypeKind::Codec(_))
-                        && crate::withhold::holds(self.def, &TypeExpr::Named(decl.name), &conceals)
+                members.any(|field| {
+                    self.name(field.name) == set && field.sensitivity.is_some_and(&conceals)
                 })
             }
-            (_, Some(field)) => {
-                field.sensitivity.is_some_and(&conceals)
-                    || crate::withhold::holds(self.def, &field.ty, &conceals)
+            // The type is one the declaration names, so any there is.
+            _ if dep.codec == BindingCodec::FromTypeName || targets.is_empty() => {
+                crate::withhold::any_holds(self.def, &conceals)
             }
+            _ => members.any(|field| {
+                field.name == dep.member
+                    && (field.sensitivity.is_some_and(&conceals)
+                        || crate::withhold::holds(self.def, &field.ty, &conceals))
+            }),
         };
         if withheld { whole } else { OutputPolicy::Emit }
     }

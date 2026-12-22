@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A payload of a type the declaration names is withheld where a type of a used schema, reached through a union here, holds a secret",
+  "args": [
+    "vet",
+    "data",
+    "--source",
+    "x=x",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

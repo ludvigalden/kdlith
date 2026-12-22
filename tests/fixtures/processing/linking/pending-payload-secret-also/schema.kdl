@@ -1,0 +1,14 @@
+schema s version="1" {
+ types {
+  object Action { field id String; field pin "optional<U64>" }
+  object File { field id String; field pin "optional<U64>" sensitivity=secret }
+  object Put { field target "ActionRef"; }
+  codec Name output=String { match "(?<name>[a-z0-9-]+)"
+   capture name String }
+ }
+ node action role=declaration type=Action { field id arg=0; identity { domain things; compose qualified-name id } }
+ node file role=declaration type=File { field id arg=0; identity { domain things; compose qualified-name id } }
+ node put role=record type=Put { field target arg=0
+  value codec=fixture-value { against target=target member=pin } }
+ reference ActionRef target=Action also-target=File codec=Name lookup=things qualification=explicit
+}

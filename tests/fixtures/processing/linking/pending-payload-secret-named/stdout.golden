@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"declaration","data":{"node":{"source":0,"index":0},"identity":{"domain":"Setting","name":["s"]},"type_name":"Setting","fields":[{"name":"id","value":{"kind":"string","value":"s"},"origin":0},{"name":"shape","value":{"kind":"string","value":"U"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Put","fields":[{"name":"target","value":{"kind":"reference","value":{"domain":"Setting","name":["s"],"qualifiers":[],"written":"s","site":{"source":0,"span":{"start":{"offset":24,"line":2,"column":5},"end":{"offset":26,"line":2,"column":7}}}}},"origin":1}],"origin":1,"validation":"provisional"}}
+{"item":"pending-binding","data":{"node":{"source":0,"index":1},"field":"target","against":{"domain":"Setting","name":["s"],"qualifiers":[],"written":"s","site":{"source":0,"span":{"start":{"offset":24,"line":2,"column":5},"end":{"offset":26,"line":2,"column":7}}}},"raw":{"kind":"string","value":"[redacted]"},"origin":1}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:68ba553eb1396d2fc992f7e13c893a9583521885893aa4f28fa30456bf449d33","overridden":false}]}}

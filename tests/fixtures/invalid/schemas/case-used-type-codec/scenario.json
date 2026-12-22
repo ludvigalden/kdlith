@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A case that selects a type of a used schema whose field a codec reads is refused where the node reads the bare text, as a type of the schema's own is",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "x=x",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

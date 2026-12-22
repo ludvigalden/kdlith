@@ -1,0 +1,6 @@
+schema u version="1" { types {
+ object Login { field user String; field token String sensitivity=secret }
+ codec Pair output=Login { match "(?<user>[a-z]+):(?<token>[a-z-]+)"
+  capture user String
+  capture token String }
+} }

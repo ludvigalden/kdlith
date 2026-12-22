@@ -1,0 +1,13 @@
+schema s version="1" {
+ use "$x/u.kdl" as=probe version="1"
+ types { union U { variant a "probe.Pair" }
+  object Setting { field id String; field shape "String";  }
+  object Put { field target "ref<Setting>"; }
+  codec SettingName output=String { match "(?<name>[a-z0-9-]+)"
+   capture name String }
+ }
+ node setting role=declaration type=Setting { field id arg=0; field shape property=shape }
+ node put role=record type=Put { field target arg=0
+  value codec=from-type-name { against target=target member=shape } }
+ reference SettingRef target=Setting codec=SettingName qualification=explicit
+}

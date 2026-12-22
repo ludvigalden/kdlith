@@ -185,7 +185,8 @@ against the field's type too, so an enum or a pattern may stand there; a
 type of another kind is refused. A capture typed `optional<T>` whose
 group takes no part in the match is absent. An object's `constraints`
 hold for what the codec reads as well: a text that breaks one is not of
-the type, with the constraint in a note. A constraint that only warns
+the type, with the constraint in a note. They are asked of what the
+captures give: a field's `fallback` fills in nothing there. A constraint that only warns
 (`severity=warning`) says nothing there.
 
 A codec name is usable wherever a type expression names a type; the
