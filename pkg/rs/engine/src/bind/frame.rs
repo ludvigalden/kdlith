@@ -88,6 +88,9 @@ pub struct BindFrame {
     pub(crate) parent: Option<NodeId>,
     /// The node is part of a value the output policy withholds.
     pub(crate) hidden: bool,
+    /// A withheld value is read from within the node, beside others: a
+    /// name no binding knows may be that value.
+    pub(crate) veiled: bool,
     /// The declaration whose fields this node's syntax supplies.
     pub(crate) owner: NodeDeclId,
     pub(crate) kind: Kind,
@@ -98,6 +101,9 @@ pub struct BindFrame {
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,
+    /// Whether an argument past the last bound one was reported; those
+    /// after it say nothing new.
+    pub(crate) overfull: bool,
     /// Declared nodes: the owner's fields, by field position.
     pub(crate) fields: Vec<Option<Supplied>>,
     /// Nested and scalar nodes: supplies carried up to the owner.
@@ -166,6 +172,7 @@ pub(crate) struct Opened {
     pub(crate) yields: bool,
     pub(crate) parent: Option<NodeId>,
     pub(crate) hidden: bool,
+    pub(crate) veiled: bool,
     pub(crate) owner: NodeDeclId,
     pub(crate) kind: Kind,
     pub(crate) scope: Option<ScopeId>,
@@ -185,6 +192,7 @@ impl BindFrame {
             yields: opened.yields,
             parent: opened.parent,
             hidden: opened.hidden,
+            veiled: opened.veiled,
             owner: opened.owner,
             kind: opened.kind,
             scope: opened.scope,
@@ -192,6 +200,7 @@ impl BindFrame {
             span: opened.span,
             args: 0,
             props: Vec::new(),
+            overfull: false,
             fields,
             carried: Vec::new(),
             rejected: Vec::new(),

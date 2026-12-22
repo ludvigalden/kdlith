@@ -1,0 +1,7 @@
+schema notes version="1" {
+    types { object Note { field t String }; object Head { field t String } }
+    profile daily { roots { allow Note; allow Head }; match { path-prefix daily } }
+    document { first { exactly-one head }; following note }
+    node head role=record type=Head root=#true { field t arg=0 }
+    node note role=record type=Note root=#true { field t arg=0 }
+}

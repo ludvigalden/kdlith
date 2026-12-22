@@ -1,0 +1,3 @@
+set pin kind=c hunter2=x
+set pin kind=c { x { hunter2 } }
+set pin kind=c { x hunter2=1 hunter2=2 }

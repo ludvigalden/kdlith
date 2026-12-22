@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A case type's fallback outside its bound is no error where the node type's own fallback answers first",
+  "args": [
+    "vet",
+    "schema",
+    "case.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

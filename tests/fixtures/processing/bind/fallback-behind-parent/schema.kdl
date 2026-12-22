@@ -1,0 +1,5 @@
+schema p version="1" {
+ types { object A { field id String }; object B { field code "optional<U64>" { fallback 0 }; constraints { bound code min=1 } }; object C { field code U64 }  }
+ node a role=record type=C root=#true { field code arg=0; children b }
+ node b role=record type=B parent=a { field code { from { parent code } } }
+}

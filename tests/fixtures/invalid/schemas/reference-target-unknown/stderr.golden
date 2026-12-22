@@ -1,0 +1,3 @@
+error[KDLITH-SCH001]: unknown type Tema
+  --> input.kdl:14:5
+  help: Declare the type or import the schema that declares it

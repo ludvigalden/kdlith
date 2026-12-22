@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Where no profile takes the document's path, the one error names the profiles, and nothing is said of root nodes that were not read",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -500,6 +500,7 @@ fn finish<'d>(
                 collect::derived_sources(&mut cx, &bindings, &symbols);
             }
         }
+        collect::reference_targets(&mut cx);
         link::run(&mut cx, &bindings, &symbols);
         if !cx.diags.has_errors() {
             literals::run(&mut cx, &bindings);

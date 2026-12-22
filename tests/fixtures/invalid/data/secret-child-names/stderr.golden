@@ -1,0 +1,15 @@
+error[KDLITH-BND005]: property (name withheld) of password is not bound
+  --> data.kdl:2:14
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: the type annotation of argument 0 of password is not bound
+  --> data.kdl:2:26
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node (name withheld) under password
+  --> data.kdl:3:9
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under password
+  --> data.kdl:8:9
+  help: Remove the node or use one the schema binds here
+error[KDLITH-SYN001]: invalid KDL: a property where a node begins; write it on its node's line, or end the line above with \
+  --> data.kdl:8:18
+  help: Fix the syntax at the reported span

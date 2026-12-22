@@ -1,0 +1,6 @@
+change one-error-per-mistake {
+    summary "Words without quotes, or a missing profile, give one error"
+    touches "input:fixtures" "pkg/rs/cli" "pkg/rs/engine" "pkg/rs/parse"
+    commit "e9920d5f00e29f11df929ea32594fce393bdef31"
+    commit "374c3c69041673e7cf99aa9220addffed87165ca"
+}

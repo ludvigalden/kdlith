@@ -1,0 +1,9 @@
+error[KDLITH-BND005]: property (name withheld) of host is not bound
+  --> data.kdl:1:20
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:2:22
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property (name withheld) of opt is not bound
+  --> data.kdl:3:19
+  help: Remove it, or bind it in the schema

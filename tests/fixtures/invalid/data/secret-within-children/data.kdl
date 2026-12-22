@@ -1,0 +1,3 @@
+db { conn { host h MARK1=x; }; }
+db { conn { host h { MARK2; }; }; }
+db { conn { opt o MARK3=1; }; }

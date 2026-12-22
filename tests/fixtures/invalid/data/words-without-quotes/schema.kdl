@@ -1,0 +1,30 @@
+schema notes version="1" {
+    types {
+        object Note {
+            field kind String
+            field title String
+            field role "optional<String>"
+        }
+    }
+    profile daily {
+        roots {
+            allow Note
+        }
+        match {
+            path-prefix daily
+        }
+    }
+    profile weekly {
+        roots {
+            allow Note
+        }
+        match {
+            path-prefix weekly
+        }
+    }
+    node note role=record type=Note root=#true {
+        field kind property=kind
+        field title arg=0
+        field role property=role
+    }
+}

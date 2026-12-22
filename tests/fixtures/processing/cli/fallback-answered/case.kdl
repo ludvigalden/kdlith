@@ -1,0 +1,6 @@
+schema p version="1" {
+ types {
+ object O { field k String; field a U64 { fallback 5 } }
+ object P { field k String; field a U64 { fallback 0 }; constraints { bound a min=1 } } }
+ node n role=record type=O root=#true { field k property=k; field a property=a; cases { case property=k equals=p type=P; otherwise type=O } }
+}

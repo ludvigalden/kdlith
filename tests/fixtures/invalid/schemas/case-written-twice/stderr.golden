@@ -1,0 +1,3 @@
+error[KDLITH-DLC005]: malformed node job: case kind equals string "web" is written twice; the first takes every node
+  --> input.kdl:15:13
+  help: Spell the construct as the meta-schema declares it

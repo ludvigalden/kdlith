@@ -1,0 +1,9 @@
+error[KDLITH-BND005]: property (name withheld) of set is not bound
+  --> data.kdl:1:16
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node (name withheld) under set
+  --> data.kdl:2:22
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND006]: key (name withheld) of path-value payload given more than once
+  --> data.kdl:3:30
+  help: Keep one entry per key

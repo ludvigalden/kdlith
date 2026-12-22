@@ -10,13 +10,24 @@ use kdlith_parse::{Event, Parser};
 /// `entries` opens with a root node named `schema`: bound as data
 /// against the governing meta-schema, a schema definition fails for the
 /// wrong reason, and so does a data document, for which the hint says how
-/// it was read. `status` returns unchanged.
+/// it was read. A data document given as the schema is told too. `status`
+/// returns unchanged.
 pub(crate) fn on_failure(
     schema: Option<&Path>,
     entries: &[&Path],
     status: ExitStatus,
 ) -> ExitStatus {
-    if schema.is_some() || status == ExitStatus::Success {
+    if status == ExitStatus::Success {
+        return status;
+    }
+    if let Some(path) = schema {
+        if let Some((_, name)) = data_document(&[path]) {
+            eprintln!(
+                "hint: {}, given as --schema, opens with a node {name}, not schema; pass the \
+                 schema as --schema and this file as data",
+                path.display()
+            );
+        }
         return status;
     }
     if let Some(path) = entries.iter().find(|path| opens_with_schema(path)) {
@@ -52,11 +63,12 @@ pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> Ex
 }
 
 /// The first of `entries` that opens with another node than a definition
-/// does, with the node's name.
+/// may, with the node's name.
 fn data_document<'p>(entries: &[&'p Path]) -> Option<(&'p Path, String)> {
     entries.iter().find_map(|path| {
         let name = first_node(path)?;
-        let definition = ["schema", "meta-schema"].contains(&name.as_str());
+        // An import is written at the top of either.
+        let definition = ["schema", "meta-schema", "import"].contains(&name.as_str());
         (!definition).then_some((*path, name))
     })
 }

@@ -1,0 +1,3 @@
+note "Plan" kind=call role=Head of Partnerships
+note "Plan" role: "Head" kind=call
+note "Plan" "Head" "of" kind=call

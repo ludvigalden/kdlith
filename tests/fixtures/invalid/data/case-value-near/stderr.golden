@@ -1,0 +1,5 @@
+error[KDLITH-BND001]: unknown node job under its cases: none of them matches, and it has no otherwise
+  --> data.kdl:1:1
+  note: a case takes kind worker (data.kdl:1:1)
+  note: did you mean worker? (data.kdl:1:5)
+  help: Remove the node or use one the schema binds here

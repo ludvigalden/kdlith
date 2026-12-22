@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Arguments past the last bound one are one error, which says that a text of several words is quoted, or that a property takes an equals sign",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--profile",
+    "daily",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

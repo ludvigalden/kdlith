@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":15,"end":24},"line":1,"col":16,"origin":"data-document","labels":[],"related":[],"correction":"Remove it, or bind it in the schema","message":"property (name withheld) of set is not bound"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":46,"end":53},"line":2,"col":22,"origin":"data-document","labels":[],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node (name withheld) under set"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND006","severity":"error","source_path":"data.kdl","span":{"start":87,"end":96},"line":3,"col":30,"origin":"data-document","labels":[],"related":[],"correction":"Keep one entry per key","message":"key (name withheld) of path-value payload given more than once"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:b985d12221e65f7ddaec0ad9a97a851f363dbdb3c2cf5d073d0ad40278a6802a","overridden":false}]}}

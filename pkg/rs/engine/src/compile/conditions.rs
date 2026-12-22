@@ -1,14 +1,15 @@
 //! When branches of children rules: the disjointness proof applied when
 //! a rule is collected, and the checks needing the schema's types (a
-//! scalar or enum gating field, a decodable `equals`).
+//! scalar or enum gating field, a decodable `equals`), with those of the
+//! values a node's cases take.
 
 use kdlith_model::{Location, Position, SourceId, Span, Value};
 
-use crate::bindings::{BindingCatalog, Condition, NodeDecl, WhenBranch};
+use crate::bindings::{BindingCatalog, CaseRule, Condition, NodeDecl, WhenBranch};
 use crate::compile::Cx;
 use crate::compile::link::unresolved;
 use crate::decode::{self, Decoder};
-use crate::diag::{INVALID_CONDITION_PROPERTY, Site};
+use crate::diag::{INVALID_CONDITION_PROPERTY, Site, near_miss_note, nearest_names};
 use crate::names::Sym;
 use crate::summary;
 use crate::types::{Builtin, TypeExpr, TypeKind};
@@ -111,6 +112,44 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             }
         }
     }
+    for (_, node) in bindings.iter() {
+        let label = cx.names.resolve(node.name).to_owned();
+        for (at, case) in node.cases.iter().enumerate() {
+            let spelled = cx.names.resolve(case.property).to_owned();
+            let shown = decode::found(&case.equals);
+            let same =
+                |held: &&CaseRule| held.property == case.property && held.equals == case.equals;
+            if node.cases[..at].iter().any(|held| same(&held)) {
+                let reason = format!(
+                    "case {spelled} equals {shown} is written twice; the first takes every node"
+                );
+                found.push((
+                    case.site,
+                    Defect::Undecodable(format!("node {label}"), reason),
+                ));
+                continue;
+            }
+            // A field of no plain type is compared as it is.
+            let Some(ty) = field_type(cx, node, case.property).filter(|ty| gateable(cx, ty)) else {
+                continue;
+            };
+            if decoder
+                .decode(&cx.types, &cx.names, &ty, &case.equals, nowhere)
+                .is_none()
+            {
+                let expected = summary::expr(&cx.names, &ty);
+                let mut reason = format!("case {spelled} equals {shown}, which is no {expected}");
+                if let Some(note) = near_member(cx, &ty, &case.equals) {
+                    reason.push_str("; ");
+                    reason.push_str(&note);
+                }
+                found.push((
+                    case.site,
+                    Defect::Undecodable(format!("node {label}"), reason),
+                ));
+            }
+        }
+    }
     for (site, defect) in found {
         match defect {
             Defect::Undeclared(name) => unresolved(cx, site, "field", &name),
@@ -121,6 +160,22 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             Defect::Undecodable(label, reason) => cx.malformed(site, &label, &reason),
         }
     }
+}
+
+/// The members of the enum `ty` near the text `given`, as a note.
+fn near_member(cx: &Cx<'_>, ty: &TypeExpr, given: &Value) -> Option<String> {
+    let mut ty = ty;
+    while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+        ty = inner;
+    }
+    let (TypeExpr::Named(name), Value::String(given)) = (ty, given) else {
+        return None;
+    };
+    let TypeKind::Enum(held) = &cx.types.get(cx.types.lookup(*name)?)?.kind else {
+        return None;
+    };
+    let members = held.members.iter().map(|member| member.name.as_str());
+    near_miss_note(&nearest_names(given, members))
 }
 
 /// One rejected condition leaf.

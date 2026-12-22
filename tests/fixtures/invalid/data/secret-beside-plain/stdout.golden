@@ -1,0 +1,7 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":12,"end":18},"line":1,"col":13,"origin":"data-document","labels":[],"related":[],"correction":"Remove it, or bind it in the schema","message":"property (name withheld) of conn is not bound"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND003","severity":"error","source_path":"data.kdl","span":{"start":45,"end":53},"line":2,"col":13,"origin":"data-document","labels":[],"related":[],"correction":"Supply a value of the declared type","message":"db.port expects U64, found string \"abc\""}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":89,"end":93},"line":3,"col":22,"origin":"data-document","labels":[],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node (name withheld) under conn"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":114,"end":116},"line":4,"col":13,"origin":"data-document","labels":[],"related":[],"correction":"Remove it, or bind it in the schema","message":"argument 0 of conn is not bound"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:8a5a8401eea4a6016a6dc2fc6a69686dcd537bd0bd85f5f604b543718f108508","overridden":false}]}}

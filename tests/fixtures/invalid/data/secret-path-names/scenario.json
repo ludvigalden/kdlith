@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "No name written in the payload of a value-from-path node is printed where the path may select a secret field",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

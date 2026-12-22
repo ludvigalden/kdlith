@@ -47,7 +47,7 @@ pub(crate) fn run(command: SourcesCommand) -> ExitStatus {
     let has_lock = args.locations.lock.is_some();
     if needs_manifest && args.locations.manifest.is_none() && !has_lock {
         return usage::report_invalid_argument(
-            "the sources plan and verify forms need --sources FILE or a kdlith.lock",
+            "the sources plan and verify forms need --sources FILE or a kdlith.lock (--lock FILE or one in the root)",
         );
     }
     let options = args

@@ -160,6 +160,9 @@ impl<'src> Parser<'src> {
                 self.scan.set_skip(hidden);
                 let ty = self.scan.type_annotation()?;
                 self.scan.node_space()?;
+                if self.scan.peek() == Some('{') {
+                    return Err(self.scan.error_here(ErrorKind::BlockAsNode));
+                }
                 let name = self.scan.string()?;
                 if self.scan.peek() == Some('=') {
                     return Err(self.scan.error_here(ErrorKind::PropertyAsNode));

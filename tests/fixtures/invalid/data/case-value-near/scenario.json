@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A node no case matches is told the value probably meant",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

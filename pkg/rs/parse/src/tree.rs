@@ -477,6 +477,9 @@ impl<'src> Builder<'src> {
         let slashdash = self.slashdash(&mut leading)?;
         let ty = self.annotation(&mut leading)?;
         self.node_space(&mut leading)?;
+        if self.scan.peek() == Some('{') {
+            return Err(self.scan.error_here(ErrorKind::BlockAsNode));
+        }
         let name = self.string()?;
         if self.scan.peek() == Some('=') {
             return Err(self.scan.error_here(ErrorKind::PropertyAsNode));
