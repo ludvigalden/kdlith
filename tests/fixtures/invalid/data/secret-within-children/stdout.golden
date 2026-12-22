@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":19,"end":26},"line":1,"col":20,"origin":"data-document","labels":[],"related":[],"correction":"Remove it, or bind it in the schema","message":"property (name withheld) of host is not bound"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":54,"end":59},"line":2,"col":22,"origin":"data-document","labels":[],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node (name withheld) under host"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":87,"end":94},"line":3,"col":19,"origin":"data-document","labels":[],"related":[],"correction":"Remove it, or bind it in the schema","message":"property (name withheld) of opt is not bound"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:824ec96724c54a8d7abc465853d464e4af40f17e5793b64aa2c80fb24dce148c","overridden":false}]}}

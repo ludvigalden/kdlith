@@ -473,13 +473,13 @@ impl<'src> Builder<'src> {
     /// terminator consumed.
     fn node(&mut self, depth: usize) -> Result<(Node<'src>, usize)> {
         let start = self.scan.at();
-        if self.scan.peek() == Some('{') {
-            return Err(self.scan.error_here(ErrorKind::BlockAsNode));
-        }
         let mut leading = Vec::new();
         let slashdash = self.slashdash(&mut leading)?;
         let ty = self.annotation(&mut leading)?;
         self.node_space(&mut leading)?;
+        if self.scan.peek() == Some('{') {
+            return Err(self.scan.error_here(ErrorKind::BlockAsNode));
+        }
         let name = self.string()?;
         if self.scan.peek() == Some('=') {
             return Err(self.scan.error_here(ErrorKind::PropertyAsNode));

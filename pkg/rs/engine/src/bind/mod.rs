@@ -5166,10 +5166,10 @@ impl<'s> Processor for Binder<'_, 's> {
                         fed.any(|(_, bind)| self.unquotable(frame.owner, bind.field))
                     })
             });
-        let veiled = kind == Kind::Nested
-            && parent
-                .as_deref()
-                .is_some_and(|frame| frame.veiled || self.feeds_withheld(frame.owner, sym));
+        let veiled = !yields
+            && parent.as_deref().is_some_and(|frame| {
+                frame.veiled || kind == Kind::Nested && self.feeds_withheld(frame.owner, sym)
+            });
         let bound = Some(Sibling {
             name: sym,
             span,
