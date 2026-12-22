@@ -14,7 +14,7 @@
     "exit": 0,
     "stdout-contains": [
       "ok: schema schema version 0 scope=complete documents=6 ",
-      " digest=8c58e24c04c1ec0b"
+      " digest=76fbc8f0f463a083"
     ]
   }
 }

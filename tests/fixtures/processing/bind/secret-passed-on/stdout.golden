@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Reader","fields":[{"name":"token","value":{"kind":"string","value":"[redacted]"},"origin":2},{"name":"login","value":{"kind":"map","value":[{"key":"user","value":{"kind":"string","value":"ann"}},{"key":"token","value":{"kind":"string","value":"[redacted]"}}]},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Vault","fields":[{"name":"token","value":{"kind":"string","value":"[redacted]"},"origin":3},{"name":"copies","value":{"kind":"list","value":[{"kind":"map","value":[{"key":"token","value":{"kind":"string","value":"[redacted]"}}]}]},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:2e013152082c91de52d3d07e1e283177ee647526a81ed415dc042375c362e115","overridden":false}]}}

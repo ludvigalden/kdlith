@@ -1,0 +1,18 @@
+error[KDLITH-DLC005]: malformed node gate: sets the slot shared from the secret field token, and the field token of node reader reads the slot without being secret: give it sensitivity=secret too
+  --> input.kdl:46:5
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed node gate: sets the slot login from the secret field login, part of which is secret, and the slot's type optional<Alike> does not say so: give the slot the field's type
+  --> input.kdl:46:5
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed node entry: takes its field token from the secret field token of node vault without being secret: give it sensitivity=secret too
+  --> input.kdl:64:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed node numbered: spells its field id with the secret field token as its ordinal's key without being secret: give it sensitivity=secret too
+  --> input.kdl:76:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed node handled: has a handler that may set the slot token from the secret field token, and the field text of node shown reads the slot without being secret: give it sensitivity=secret too
+  --> input.kdl:82:5
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed node handled: has a handler that may set the slot login from the secret field login, part of which is secret, and the slot's type optional<Alike> does not say so: give the slot the field's type
+  --> input.kdl:82:5
+  help: Spell the construct as the meta-schema declares it

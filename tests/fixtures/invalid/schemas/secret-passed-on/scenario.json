@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A schema that hands a secret field to where nothing says it is secret, or makes of it what every reading shows, is refused at each place (KDLITH-DLC005): a slot a plain field reads, a slot that qualifies references, the slots remove-from-args names, a child's plain field, the path, namespace and repeat policy of an import, the layer of a contribution, the argument 0 a declaration is named by, and a secret field that holds a reference",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

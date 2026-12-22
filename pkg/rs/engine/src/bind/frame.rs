@@ -57,6 +57,11 @@ impl Supplied {
             keys: HashSet::new(),
         }
     }
+
+    /// Whether the value is a list of nothing.
+    pub(crate) fn is_empty(&self) -> bool {
+        matches!(&self.value, Value::List(items) if items.is_empty())
+    }
 }
 
 /// Whether `entries` hold `key` already. The keys of a map large enough
@@ -108,9 +113,15 @@ pub struct BindFrame {
     pub(crate) fields: Vec<Option<Supplied>>,
     /// Nested and scalar nodes: supplies carried up to the owner.
     pub(crate) carried: Vec<Carried>,
+    /// Nested nodes: the owner fields whose list was written with nothing
+    /// in it.
+    pub(crate) empty: Vec<(usize, ByteSpan)>,
     /// Owner fields whose supplied value was rejected, so the field is
     /// not also reported missing.
     pub(crate) rejected: Vec<usize>,
+    /// Which owner fields closing the node has come to, kept only where an
+    /// ordinal asks for the value of its key field.
+    pub(crate) settled: Vec<bool>,
     /// The entries-envelope key, once argument `key` arrives.
     pub(crate) key: Option<(String, ByteSpan)>,
     /// The key argument arrived but was rejected, so it is not also
@@ -203,7 +214,9 @@ impl BindFrame {
             overfull: false,
             fields,
             carried: Vec::new(),
+            empty: Vec::new(),
             rejected: Vec::new(),
+            settled: Vec::new(),
             key: None,
             key_rejected: false,
             scalar: None,

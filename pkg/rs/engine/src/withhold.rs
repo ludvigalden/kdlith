@@ -310,14 +310,54 @@ pub(crate) fn any_holds(def: &Definition, conceals: &dyn Fn(Sensitivity) -> bool
     own || used.any(|resolved| any_holds(&resolved.definition, conceals))
 }
 
+/// An object type, by the definition declaring it and its name there.
+pub(crate) type Holder = (*const Definition, Sym);
+
 /// Whether a value of the type `ty` may hold a field `conceals` names.
 pub(crate) fn holds(
     def: &Definition,
     ty: &TypeExpr,
     conceals: &dyn Fn(Sensitivity) -> bool,
 ) -> bool {
+    let mut held = false;
+    objects(def, ty, &mut |_, object| {
+        held |= keeps(object, conceals);
+        held
+    });
+    held
+}
+
+/// The object types with a field `conceals` names that a value of the
+/// type `ty` may hold.
+pub(crate) fn holders(
+    def: &Definition,
+    ty: &TypeExpr,
+    conceals: &dyn Fn(Sensitivity) -> bool,
+) -> Vec<Holder> {
+    let mut held = Vec::new();
+    objects(def, ty, &mut |holder, object| {
+        if keeps(object, conceals) {
+            held.push(holder);
+        }
+        false
+    });
+    held
+}
+
+fn keeps(object: &ObjectType, conceals: &dyn Fn(Sensitivity) -> bool) -> bool {
+    let mut fields = object.fields.iter();
+    fields.any(|field| field.sensitivity.is_some_and(conceals))
+}
+
+/// Give `visit` each object type a value of the type `ty` may hold, once,
+/// until it answers true.
+fn objects<'d>(
+    def: &'d Definition,
+    ty: &'d TypeExpr,
+    visit: &mut dyn FnMut(Holder, &ObjectType) -> bool,
+) {
     let mut open = vec![(def, ty)];
-    let mut seen: Vec<(*const Definition, Sym)> = Vec::new();
+    let mut seen: Vec<Holder> = Vec::new();
     while let Some((def, ty)) = open.pop() {
         let (used, id) = match ty {
             TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) => {
@@ -348,12 +388,17 @@ pub(crate) fn holds(
         seen.push((std::ptr::from_ref(used), decl.name));
         match &decl.kind {
             TypeKind::Object(object) => {
-                if object
-                    .fields
-                    .iter()
-                    .any(|f| f.sensitivity.is_some_and(conceals))
-                {
-                    return true;
+                if visit((std::ptr::from_ref(used), decl.name), object) {
+                    return;
+                }
+                // A node with cases may have bound it as another.
+                let others = |def: &'d Definition, ty: &TypeExpr| {
+                    let held = def.runtime.get(def).decoder.bound_with(ty).iter();
+                    held.map(move |ty| (def, ty))
+                };
+                open.extend(others(def, ty));
+                if !std::ptr::eq(used, def) {
+                    open.extend(others(used, &TypeExpr::Named(decl.name)));
                 }
                 open.extend(object.fields.iter().map(|field| (used, &field.ty)));
             }
@@ -363,5 +408,4 @@ pub(crate) fn holds(
             _ => {}
         }
     }
-    false
 }

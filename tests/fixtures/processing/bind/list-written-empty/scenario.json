@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A child written to hold a list and holding nothing gives an empty list, whether arguments, a child's own children or a nested child spell it, and before a context value the field would inherit; a child not written leaves the field absent, one that spells two lists says of neither that it is empty, and values beside an empty child are all that is kept",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

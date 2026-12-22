@@ -1,0 +1,22 @@
+// The case's type, of another schema, keeps the name secret.
+schema hosts version="1" {
+    use "$safe/safe.kdl" as=safe version="1"
+    types {
+        object Host {
+            field kind String
+            field name "optional<String>"
+        }
+    }
+    node host role=declaration type=Host {
+        field kind property=kind
+        field name property=name
+        cases {
+            case property=kind equals=kept type=safe.Kept
+            otherwise type=Host
+        }
+        identity {
+            domain hosts
+            compose qualified-name name
+        }
+    }
+}

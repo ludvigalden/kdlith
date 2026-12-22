@@ -1,0 +1,23 @@
+schema vaults version="1" {
+    types {
+        object Login {
+            field user "optional<String>"
+            field token "optional<String>" sensitivity=secret
+        }
+    }
+    context {
+        slot user "optional<String>"
+        slot token "optional<String>"
+    }
+    node login role=context-control type=Login {
+        field user property=user
+        field token property=token
+        effects target=following {
+            handler copy-fields
+        }
+    }
+    node reader role=record type=Login {
+        field user context=user
+        field token context=token
+    }
+}

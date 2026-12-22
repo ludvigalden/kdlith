@@ -9,7 +9,7 @@ use kdlith_diagnostic::{DiagnosticRecord, ExitStatus, Severity};
 use kdlith_engine::{
     AccumulateOp, CheckScope, ContextPolicy, DeferredBinding, Definition, EffectStep, EffectSteps,
     EntryContext, Extensions, ImportDecl, LinkOutcome, Names, NodeDecl, ReadOptions, Role, ScopeId,
-    ScopeRules, SetFrom, Site, SlotDecl, SourceRevisions, Sym, TypedItem, list_nodes,
+    ScopeRules, SetFrom, Site, SlotDecl, SlotSecrets, SourceRevisions, Sym, TypedItem, list_nodes,
     list_profiles, list_types,
 };
 use kdlith_model::Location;
@@ -514,6 +514,7 @@ fn context_lines(def: &Definition, contexts: &[EntryContext]) -> Vec<serde_json:
         .iter()
         .filter_map(|slot| Some((def.plan.context.slot(slot.name)?.index(), slot.name)));
     let names = id_names(&def.names, ids);
+    let secrets = SlotSecrets::new(def, None);
     contexts
         .iter()
         .map(|context| {
@@ -522,9 +523,11 @@ fn context_lines(def: &Definition, contexts: &[EntryContext]) -> Vec<serde_json:
                 .iter()
                 .enumerate()
                 .map(|(id, held)| {
+                    let name = names.get(id).map_or("", String::as_str);
+                    let shown = held.as_ref().map(|held| secrets.shown(name, &held.value));
                     json!({
-                        "name": names.get(id).map_or("", String::as_str),
-                        "value": held.as_ref().map(|held| json!(held.value)),
+                        "name": name,
+                        "value": shown.flatten().map(|value| json!(value)),
                         "layer": held.as_ref().and_then(|held| held.layer.as_deref()),
                     })
                 })

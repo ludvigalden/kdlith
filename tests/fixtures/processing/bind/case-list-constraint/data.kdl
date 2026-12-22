@@ -1,0 +1,5 @@
+rule kind=net {
+    ports 1 2
+}
+rule kind=web url="https://x.example"
+rule kind=web

@@ -1,0 +1,91 @@
+// Ways to hand a secret on that are easy to miss.
+schema vaults version="1" {
+    types {
+        object Gate {
+            field token String sensitivity=secret
+            field login "optional<Login>"
+        }
+        object Plain {
+            field kind String
+            field token "optional<String>"
+        }
+        object Kept {
+            field kind String
+            field token "optional<String>" sensitivity=secret
+        }
+        object Login {
+            field user "optional<String>"
+            field token "optional<String>" sensitivity=secret
+        }
+        object Alike {
+            field user "optional<String>"
+            field token "optional<String>"
+        }
+        object Numbered {
+            field token String sensitivity=secret
+            field id "optional<String>"
+        }
+        object Shown {
+            field text "optional<String>"
+        }
+    }
+    context {
+        slot shared "optional<String>" duplicates=last-wins
+        slot login "optional<Alike>" duplicates=last-wins
+        slot token "optional<String>" duplicates=last-wins
+    }
+    // One case keeps the field secret, the other does not.
+    node reader role=record type=Plain {
+        field kind property=kind
+        field token context=shared
+        cases {
+            case property=kind equals=kept type=Kept
+            otherwise type=Plain
+        }
+    }
+    node gate role=context-control type=Gate {
+        field token property=token
+        field login child=login
+        effects target=following {
+            set shared field=token
+            set login field=login
+        }
+    }
+    node login type=Login parent=gate {
+        field user property=user
+        field token property=token
+    }
+    node vault role=container type=Gate {
+        field token property=token
+        children entry
+    }
+    node entry role=record type=Plain parent=vault {
+        field kind property=kind
+        field token {
+            from {
+                parent token
+            }
+        }
+        cases {
+            case property=kind equals=kept type=Kept
+            otherwise type=Plain
+        }
+    }
+    node numbered role=record type=Numbered {
+        field token property=token
+        field id {
+            from {
+                ordinal key=token
+            }
+        }
+    }
+    node handled role=context-control type=Gate {
+        field token property=token
+        effects target=following {
+            handler copy-fields
+        }
+    }
+    node shown role=record type=Shown {
+        field text context=token
+    }
+}

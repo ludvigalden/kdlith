@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A field only a case binds is bound where its type declares it ahead of the field the case is selected by: from a child, a property, an ordinal counted by a later field, and left out where another case holds",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

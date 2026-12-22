@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An ordinal keyed by a field only some case binds spells what the case bound, wherever the type declares the fields the cases select by, and none where the case is another",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

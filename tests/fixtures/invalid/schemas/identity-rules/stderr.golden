@@ -7,7 +7,7 @@ error[KDLITH-DLC005]: malformed node third: gives the identity domain parts anot
 error[KDLITH-DLC005]: malformed node loose: no reference type looks up the identity domain loose, so none can reference it
   --> input.kdl:48:5
   help: Spell the construct as the meta-schema declares it
-error[KDLITH-DLC005]: malformed node entry: a node of the role record registers no identity
+error[KDLITH-DLC005]: malformed node entry: composes an identity, and a node of the role record registers none: only one of the role declaration, or of no role, does
   --> input.kdl:56:5
   help: Spell the construct as the meta-schema declares it
 error[KDLITH-DLC005]: malformed string Unknown: references Part, which is no declared reference type

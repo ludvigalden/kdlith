@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A slot typed by a codec takes what a field of that codec read, and gives it to a field of it, which the text of neither is read for again",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

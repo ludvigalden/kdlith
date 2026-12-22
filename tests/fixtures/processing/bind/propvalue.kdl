@@ -33,14 +33,10 @@ schema propvalue version="1" {
     node entry role=record {
         field id String arg=0
         field target "ref<PropertyDef>" property=of
-        identity {
-            domain entries
-            compose qualified-name id
-        }
         value codec=from-type-name {
             against target=target member=value-type
         }
     }
-    reference PropRef target=PropertyDef codec=PropName lookup=properties \
+    reference PropRef target=PropertyDef codec=PropName \
             qualification=explicit
 }

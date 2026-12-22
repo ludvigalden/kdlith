@@ -12,6 +12,13 @@ schema config version="1" {
             capture local String
         }
     }
+    node config-var role=declaration type=ConfigVarDef {
+        field name arg=0
+        identity {
+            domain config-vars
+            compose qualified-name name
+        }
+    }
     node use role=record type=Use {
         field target arg=0
     }

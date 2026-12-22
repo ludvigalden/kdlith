@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A reference type that looks names up in a domain no node registers a name in can never resolve, and is refused with the domains there are (KDLITH-DLC005): a lookup= spelled wrong, and none given where the target's identity names another domain",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

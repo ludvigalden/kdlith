@@ -32,6 +32,7 @@ mod pattern;
 mod plan;
 mod raw_check;
 mod resolution;
+mod slot_secrets;
 mod snapshot_store;
 mod snapshots;
 mod source_context;
@@ -148,6 +149,7 @@ pub use plan::{
 };
 pub use raw_check::{RawPolicy, unresolved_raw_uses};
 pub use resolution::{ResolutionError, SharedContributionResolver, resolve};
+pub use slot_secrets::SlotSecrets;
 pub use snapshot_store::{SnapshotLoad, encode_snapshot_entry, load_snapshot};
 pub use snapshots::{
     ContextSnapshot, SNAPSHOT_MISMATCH, SnapshotError, SnapshotIndex, SnapshotIndexEntry,

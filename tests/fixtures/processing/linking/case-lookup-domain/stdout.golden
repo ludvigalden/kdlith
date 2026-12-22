@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"declaration","data":{"node":{"source":0,"index":0},"identity":{"domain":"Special","name":["x"]},"type_name":"Special","fields":[{"name":"id","value":{"kind":"string","value":"x"},"origin":0},{"name":"kind","value":{"kind":"string","value":"special"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Use","fields":[{"name":"to","value":{"kind":"reference","value":{"domain":"Special","name":["x"],"qualifiers":[],"written":"x","site":{"source":0,"span":{"start":{"offset":24,"line":2,"column":5},"end":{"offset":25,"line":2,"column":6}}}}},"origin":1}],"origin":1,"validation":"provisional"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:c6e40acc79503fd5cecd6bc57caf34108757d93951775f2bde7a40f19b338627","overridden":false}]}}

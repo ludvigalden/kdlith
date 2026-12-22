@@ -47,6 +47,13 @@ schema demo version="1" {
         }
     }
     reference ItemRef target=Item codec=Name lookup=items qualification=explicit
+    node named role=declaration type=Item {
+        identity {
+            domain items
+            compose qualified-name same
+        }
+        field same arg=0
+    }
     node item role=record type=Item {
         field value property=value
         field tied property=tied

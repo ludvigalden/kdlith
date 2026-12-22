@@ -14,6 +14,10 @@ absence, null, and an empty list are distinct states. A list or map field
 fed by children, arguments or entries holds an empty one where none is
 written, so requiring it asks for nothing: bound the children
 (`children label min-occurs=1`) or the list (`length labels min=1`).
+Typed `optional<list<…>>` it is absent where none is written, and
+empty where the child that spells the list is written with nothing in
+it: under `from { child ports { args } }`, `ports` alone gives an empty
+list and no `ports` gives none.
 Only a type a case selects is held to it: where the node's own type has
 the list optional and the case's requires it, one not written is missing
 (`KDLITH-BND004`).
@@ -287,7 +291,10 @@ neither end, is `KDLITH-DLC005`). Each of the seven may carry
 warning, the node binds, and the run passes unless `--warnings-as-errors`
 is given. `severity=error` is what a constraint says without it. A field
 holds a value once anything binds it — written, from context, a
-literal fallback, or `#null`; only a field holding none is absent.
+literal fallback, or `#null`; only a field holding none is absent. A
+list or map that no `optional` wraps is never absent, so one of the
+five that names it is `KDLITH-DLC005`: type it `optional<list<…>>`.
+One that only a case binds is absent under the others, and may be named.
 
 A logical field may carry `sensitivity=secret` or
 `sensitivity=reference`: `secret` marks a resolved sensitive value,
@@ -295,6 +302,30 @@ A logical field may carry `sensitivity=secret` or
 diagnostic surface applies an explicit output policy — emit, omit, or
 redact — and a `secret` field is never emitted unless the policy
 explicitly says emit.
+
+What a secret field holds stays secret wherever the schema hands it on,
+and a schema that would show it is `KDLITH-DLC005`:
+
+- A field that reads a context slot a secret field sets (`set token
+  field=token`), takes it with `from { parent token }` or spells it into
+  an ordinal (`ordinal key=token`) is `sensitivity=secret` too, under
+  every type the `cases` of its node may select.
+- A slot set from an object with a secret field has the object's type,
+  not one that looks like it without saying which field is secret.
+- A `handler` is given every field in the clear, and is taken to set the
+  slot of each field's name, as `copy-fields` does. One that sets another
+  slot from a secret field answers for it itself.
+- No name is made of one: not an identity, a declaration's `arg=0`
+  where it has no identity block, an import's path, `as=`,
+  `repeated=` or `project`, a `value-from-path` path, a contribution's `layer` or `scope`, the
+  slots `remove-from-args` names, or a slot that qualifies references.
+- What a secret field decides still shows: the type a `case` on it
+  selects tells that the value is the one the schema writes there.
+- A raw block is text to this schema: write `sensitivity=secret` on the
+  field that holds it where the schema it names has a secret field.
+- It holds no reference: nothing within a secret is linked, so one that
+  names nothing would pass unsaid. Type it as text, or leave out the
+  sensitivity.
 
 `documented-default` is metadata only; `fallback VALUE`, a child of the
 type's field as above (a node's own `field` takes none), supplies an

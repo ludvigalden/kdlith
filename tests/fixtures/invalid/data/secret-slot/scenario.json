@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The value of a secret field its slot does not hold (KDLITH-BND003) and a key it brings a merging slot twice (KDLITH-BND006) are reported without quoting either",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

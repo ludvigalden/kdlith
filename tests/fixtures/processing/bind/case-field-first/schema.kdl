@@ -1,0 +1,35 @@
+// The type declares the fields a case binds ahead of the one the case is
+// selected by.
+schema steps version="1" {
+    types {
+        object Step {
+            field ports "optional<list<U64>>"
+            field size "optional<U64>"
+            field id "optional<String>"
+            field name "optional<String>"
+            field kind String
+        }
+    }
+    node step role=record type=Step {
+        field name property=name
+        field kind property=kind
+        cases {
+            case property=kind equals=net type=Step {
+                field ports {
+                    from {
+                        child ports {
+                            args
+                        }
+                    }
+                }
+                field size property=size
+                field id {
+                    from {
+                        ordinal key=name
+                    }
+                }
+            }
+            otherwise type=Step
+        }
+    }
+}

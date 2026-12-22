@@ -382,7 +382,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "a location's $name/ prefix names no source the reading registered",
         message_template: "location <location> names unknown source <source>: <reason>",
-        correction: "Register the source (--source NAME=DIR, or a source the host provides), or correct its name",
+        correction: "Register the source (--source NAME=DIR, a manifest of sources with --sources FILE, or a source the host provides), or correct its name",
         retired: false,
     },
     CodeDefinition {

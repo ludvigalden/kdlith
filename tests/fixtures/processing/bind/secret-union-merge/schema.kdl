@@ -1,0 +1,31 @@
+schema layers version="1" {
+    types {
+        object Patch {
+            field target String
+            field layer "optional<String>"
+            field keys "optional<list<String>>" sensitivity=secret merge=union
+            field tags "optional<list<String>>" merge=union
+        }
+    }
+    resolution resolver=layered selection=union {
+        layers user base
+    }
+    node patch role=contribution type=Patch {
+        field target arg=0
+        field layer property=layer
+        field keys {
+            from {
+                children key {
+                    argument 0
+                }
+            }
+        }
+        field tags {
+            from {
+                children tag {
+                    argument 0
+                }
+            }
+        }
+    }
+}

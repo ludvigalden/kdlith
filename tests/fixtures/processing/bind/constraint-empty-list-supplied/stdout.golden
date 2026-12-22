@@ -1,5 +1,7 @@
 {"item":"document","data":{"source":0,"path":"data.kdl"}}
-{"item":"diagnostic","data":{"code":"KDLITH-BND011","severity":"error","source_path":"data.kdl","span":{"start":0,"end":6},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Supply the absent field, or remove the field that requires it","message":"tagged violates requires tags note of Tagged: tags is supplied but note is absent"}}
-{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Tagged","fields":[{"name":"tags","value":{"kind":"list","value":[]},"origin":1},{"name":"note","value":{"kind":"string","value":"n"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Tagged","fields":[],"origin":0,"validation":"valid"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND011","severity":"error","source_path":"data.kdl","span":{"start":7,"end":13},"line":2,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Supply the absent field, or remove the field that requires it","message":"tagged violates requires tags note of Tagged: tags is supplied but note is absent"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Tagged","fields":[{"name":"tags","value":{"kind":"list","value":[]},"origin":3},{"name":"note","value":{"kind":"string","value":"n"},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND011","severity":"error","source_path":"data.kdl","span":{"start":56,"end":62},"line":8,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Supply the absent field, or remove the field that requires it","message":"tagged violates requires tags note of Tagged: tags is supplied but note is absent"}}
 {"item":"scope-complete","data":{"source":0,"scope":null}}
-{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:db1e4b6be095d6e7f2bfbf568ea763f7ee3db4da91d6a239d5d445570957e1bc","overridden":false}]}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:164fd99f29ef699b2a661a3bf6d7b9a9ae014fd468fb44b5e5574633ddbea796","overridden":false}]}}

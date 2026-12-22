@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A secret field handed on to fields that are secret too binds, and is withheld at each: through a context slot, within an object a slot carries, and from the enclosing node",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

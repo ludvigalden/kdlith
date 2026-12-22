@@ -1,0 +1,43 @@
+schema spots version="1" {
+    types {
+        object Loose {
+            field name String
+            field at U64
+        }
+        object Strict {
+            field name String
+            field at U64
+            constraints {
+                bound at min=1 max=3
+            }
+        }
+        codec LooseText output=Loose {
+            match "(?<name>[a-z]+)/(?<at>[0-9]+)"
+            capture name String
+            capture at U64
+        }
+        codec StrictText output=Strict {
+            match "(?<name>[a-z]+)/(?<at>[0-9]+)"
+            capture name String
+            capture at U64
+        }
+        object Give {
+            field spot LooseText
+        }
+        object Take {
+            field spot "optional<StrictText>"
+        }
+    }
+    context {
+        slot spot "optional<LooseText>" duplicates=last-wins
+    }
+    node give role=context-control type=Give {
+        field spot arg=0
+        effects target=following {
+            set spot field=spot
+        }
+    }
+    node take role=record type=Take {
+        field spot context=spot
+    }
+}

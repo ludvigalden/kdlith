@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "A slot a context handler filled from a secret field is withheld in the context view, as one a set fills is",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "context",
+    "--handler",
+    "copy-fields",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

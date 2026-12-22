@@ -36,6 +36,14 @@ schema host version="1" {
         }
         children mapping
     }
+    node foo role=declaration type=FooDef root=#true {
+        field code arg=0
+        field system context=system
+        identity {
+            domain foos
+            compose qualified-name code
+        }
+    }
     node mapping role=declaration type=Mapping parent=group {
         field id arg=0 {
             from {

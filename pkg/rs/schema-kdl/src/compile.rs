@@ -843,7 +843,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
         Constraint::Requires(requires) => (
             ConstraintInput::Requires {
                 field: requires.field.as_str().to_owned(),
-                required: requires.required.as_str().to_owned(),
+                required: requires.other_field.as_str().to_owned(),
             },
             requires.severity,
         ),

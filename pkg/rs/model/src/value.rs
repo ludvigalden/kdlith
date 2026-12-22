@@ -6,6 +6,9 @@ use crate::identity::Reference;
 use crate::origin::{OriginId, Trace};
 use crate::source::{Location, SourceId, Span};
 
+/// What an output policy that redacts puts in a sensitive value's place.
+pub const WITHHELD: &str = "[redacted]";
+
 /// A bound value. Numbers keep their exact source spelling, never a
 /// binary float; maps keep declaration order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

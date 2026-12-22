@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "never-cache-secrets extends to snapshots: one refresh with --resolve-from over secret.kdl (its credential leaves the secret token absent, so the value resolver supplies it from the vault key and the following set copies it into the token slot) and plain.kdl (its credential writes the token, so nothing is resolved). The companion plain.kdl writes its cache entry and its snapshot entry, both pinned byte for byte, which proves the writer ran; secret.kdl gets neither — its snapshot key (recomputed outside the binary from the documented key construction) is pinned absent, and the stdout golden, one line per written entry, lists no snapshot for it. Writing the snapshot regardless puts the clear-text secret into a slot line, which these pins reject; the provider is never executed",
+  "description": "never-cache-secrets extends to snapshots: one refresh with --resolve-from over secret.kdl (its credential leaves the secret token absent, so the value resolver supplies it from the vault key and the following set copies it into the token slot), written.kdl (its credential writes the token, so nothing is resolved and the slot holds the secret all the same) and plain.kdl (no credential). plain.kdl writes its snapshot entry, pinned byte for byte, which proves the writer ran; secret.kdl and written.kdl get none — their snapshot keys are pinned absent, and the stdout golden, one line per written entry, lists no snapshot for them. Writing one regardless puts the clear-text secret into a slot line, which these pins reject; the provider is never executed",
   "args": [
     "cache",
     "refresh",
@@ -11,18 +11,22 @@
     "--resolve-from",
     "values.kdl",
     "secret.kdl",
+    "written.kdl",
     "plain.kdl"
   ],
   "expect": {
     "exit": 0,
     "files": {
-      "state/75225ee5c89ca6ac.kdlith-cache": "expected/75225ee5c89ca6ac.kdlith-cache",
-      "state/593152c2df0677cb.kdlith-snapshot": "expected/593152c2df0677cb.kdlith-snapshot"
+      "state/0458220b06b1c04c.kdlith-cache": "expected/0458220b06b1c04c.kdlith-cache",
+      "state/6bb26e205ac4832b.kdlith-snapshot": "expected/6bb26e205ac4832b.kdlith-snapshot",
+      "state/75225ee5c89ca6ac.kdlith-cache": "expected/75225ee5c89ca6ac.kdlith-cache"
     },
     "absent": [
       "state/6cb9bcc2e712ef28.kdlith-snapshot",
+      "state/fe6c7b5bf5ceaf2e.kdlith-snapshot",
       "state/.6cb9bcc2e712ef28.kdlith-snapshot-part",
-      "state/.593152c2df0677cb.kdlith-snapshot-part",
+      "state/.0458220b06b1c04c.kdlith-cache-part",
+      "state/.6bb26e205ac4832b.kdlith-snapshot-part",
       "state/.75225ee5c89ca6ac.kdlith-cache-part",
       "provider-executed"
     ],

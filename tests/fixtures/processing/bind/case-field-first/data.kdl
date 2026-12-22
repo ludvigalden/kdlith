@@ -1,0 +1,7 @@
+step kind=net size=4 name=a {
+    ports 1 2
+}
+step kind=net name=a {
+    ports
+}
+step kind=file name=a

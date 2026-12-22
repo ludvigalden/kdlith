@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use kdlith_model::{
     BoundContribution, DuplicateTreatment, Entry, FieldMerge, MissingRequirement, OriginId,
-    QualifiedName, Reference, ResolutionSelection, ResolvedContribution, Value,
+    QualifiedName, Reference, ResolutionSelection, ResolvedContribution, Value, WITHHELD,
 };
 
 /// One preserved contribution record, as the resolver receives it:
@@ -345,6 +345,11 @@ impl Merge<'_> {
                     }
                 }
             }
+            // The policy withheld the list, so what the lists come to is
+            // withheld too.
+            (MergeShape::Append, held, incoming) if withheld(held) || withheld(incoming) => {
+                *held = Value::String(WITHHELD.to_owned());
+            }
             // A schema-driven reading only appends to list-typed fields;
             // a hand-built policy is refused rather than overwritten.
             (MergeShape::Append, ..) => {
@@ -368,6 +373,11 @@ impl Merge<'_> {
         }
         Ok(())
     }
+}
+
+/// Whether an output policy put its marker in a value's place.
+fn withheld(value: &Value) -> bool {
+    matches!(value, Value::String(text) if text == WITHHELD)
 }
 
 /// Whether two map entries spell one key: references by target

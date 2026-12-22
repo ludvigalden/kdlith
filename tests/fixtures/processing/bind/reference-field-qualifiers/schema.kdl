@@ -13,6 +13,9 @@ schema tools version="1" {
             capture tool String
         }
     }
+    node tool role=declaration type=ToolDef {
+        field name arg=0
+    }
     node run role=record type=Run {
         field tool arg=0
     }

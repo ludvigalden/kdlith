@@ -1,0 +1,95 @@
+// Lists a child spells, each written with nothing in it, or not at all.
+schema lists version="1" {
+    types {
+        object Item {
+            field args "optional<list<U64>>"
+            field deep "optional<list<String>>"
+            field tags "optional<list<String>>"
+            field preset "optional<list<U64>>"
+            field inherited "optional<list<U64>>"
+            field left "optional<list<U64>>"
+            field right "optional<list<U64>>"
+            field all "list<U64>"
+            constraints {
+                length all min=1 severity=warning
+            }
+        }
+        object Defaults {
+            field sizes "list<U64>"
+        }
+    }
+    context {
+        slot sizes "list<U64>"
+    }
+    node defaults role=context-control type=Defaults {
+        field sizes {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            set sizes field=sizes
+        }
+    }
+    node item role=record type=Item {
+        field args {
+            from {
+                child args {
+                    args
+                }
+            }
+        }
+        field deep {
+            from {
+                child wrap {
+                    child deep {
+                        args
+                    }
+                }
+            }
+        }
+        field tags {
+            from {
+                child tags {
+                    children tag {
+                        argument 0
+                    }
+                }
+            }
+        }
+        field inherited {
+            from {
+                child inherited {
+                    args
+                }
+                context sizes policy=fallback
+            }
+        }
+        // One child that spells two lists says of neither that it is empty.
+        field left {
+            from {
+                child sides {
+                    children left {
+                        args
+                    }
+                }
+            }
+        }
+        field right {
+            from {
+                child sides {
+                    children right {
+                        args
+                    }
+                }
+            }
+        }
+        field all {
+            from {
+                children all {
+                    args
+                }
+            }
+        }
+    }
+}

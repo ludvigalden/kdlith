@@ -71,10 +71,6 @@ schema qualify version="1" {
         field target arg=2
         field alt property=alt qualify-from=target
         field plain property=plain
-        identity {
-            domain claims
-            compose qualified-name id
-        }
     }
     reference SourceRef target=ConceptDef codec=Endpoint lookup=concepts \
             qualification=explicit-or-context qualify-from=source {

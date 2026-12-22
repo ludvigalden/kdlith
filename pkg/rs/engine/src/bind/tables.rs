@@ -8,8 +8,8 @@ use kdlith_model::Value;
 use kdlith_runtime::SlotId;
 
 use crate::bindings::{
-    CaseRule, ChildPlan, ContextPolicy, DependentBinding, FieldBinding, NodeDecl, NodeDeclId,
-    PathValueBinding, Role, ScopeId, Source,
+    CaseRule, ChildPlan, ContextPolicy, DependentBinding, Effect, FieldBinding, NodeDecl,
+    NodeDeclId, PathValueBinding, Role, ScopeId, SetFrom, Source,
 };
 use crate::definition::{Definition, ReferenceDecl};
 use crate::names::Sym;
@@ -166,6 +166,9 @@ pub(crate) struct Table {
     pub(crate) rest: Option<Bind>,
     pub(crate) props: Vec<(Sym, Bind)>,
     pub(crate) children: Vec<(Sym, Bind)>,
+    /// The one field everything in the scope is gathered into, where it
+    /// is: a node that holds nothing gives it an empty list.
+    pub(crate) gathers: Option<usize>,
 }
 
 impl Table {
@@ -241,12 +244,14 @@ pub(crate) struct SlotInfo {
     pub(crate) duplicates: crate::definition::SlotDuplicates,
     /// The layer order of a layered slot, highest precedence first.
     pub(crate) layers: Vec<String>,
+    /// The sensitivities of the fields that set it.
+    pub(crate) sensitivities: Vec<Sensitivity>,
 }
 
 /// The context slot naming the qualifier source in effect at a position
 /// when nothing more specific names one: the default a reference type's
 /// or a field's `qualify-from` overrides.
-const NAMESPACE_SLOT: &str = "namespace";
+pub(crate) const NAMESPACE_SLOT: &str = "namespace";
 
 /// One binding source and the owner field it supplies.
 type Use<'d> = (usize, &'d Source);
@@ -293,6 +298,7 @@ pub(crate) fn build(def: &Definition) -> Tables {
                                 .collect()
                         })
                         .unwrap_or_default(),
+                    sensitivities: Vec::new(),
                 }
             })
             .collect(),
@@ -306,6 +312,7 @@ pub(crate) fn build(def: &Definition) -> Tables {
             .map(|case| supplies(&info, &case.fields))
             .collect();
         uses.extend(cases.iter().flatten().copied());
+        mark(&mut tables.slots, decl, &info);
         tables.decls.push(info);
         if let Some(scope) = def.bindings.decl_scope(id) {
             fill(def, &mut tables.scopes, scope, &uses, false);
@@ -320,6 +327,35 @@ pub(crate) fn build(def: &Definition) -> Tables {
         }
     }
     tables
+}
+
+/// Say of each slot a field of the node sets what the field is.
+fn mark(slots: &mut [SlotInfo], decl: &NodeDecl, info: &DeclInfo) {
+    let mut give = |slot: Sym, field: Sym| {
+        let field = info.fields.iter().find(|held| held.name == field);
+        let slot = slots.iter_mut().find(|held| held.name == slot);
+        if let (Some(field), Some(slot)) = (field, slot) {
+            let said = field.sensitivity.iter().chain(&field.cased);
+            slot.sensitivities.extend(said);
+        }
+    };
+    for effect in decl.effects.iter().flat_map(|group| &group.effects) {
+        match effect {
+            Effect::Set {
+                slot,
+                from: SetFrom::Field(name),
+                ..
+            } => give(*slot, *name),
+            // What a handler sets is its own to say; it is taken to set
+            // the slot of each field's name, as `copy-fields` does.
+            Effect::Handler { .. } => {
+                for field in &info.fields {
+                    give(field.name, field.name);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// The sources of field bindings, each with the owner field it supplies.
@@ -368,6 +404,15 @@ fn descend(
     }
 }
 
+/// The one field `uses` all gather a scope's arguments or children into.
+fn gathers(uses: &[Use<'_>]) -> Option<usize> {
+    let (field, _) = *uses.first()?;
+    let into = |&(at, source): &Use<'_>| {
+        at == field && matches!(source, Source::Args | Source::Children { .. })
+    };
+    uses.iter().all(into).then_some(field)
+}
+
 /// One scope's table from the sources selecting from it, and the nested
 /// sources left for its children.
 fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
@@ -377,6 +422,7 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
         rest: None,
         props: Vec::new(),
         children: Vec::new(),
+        gathers: gathers(uses),
     };
     let mut nested: Nested<'d> = BTreeMap::new();
     for &(field, source) in uses {
@@ -437,7 +483,7 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
     (table, nested)
 }
 
-fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
+pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
     let object = decl
         .ty
         .and_then(|ty| def.types.lookup(ty))

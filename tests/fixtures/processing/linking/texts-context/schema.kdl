@@ -32,6 +32,13 @@ schema shelves version="1" {
             set shelf field=name
         }
     }
+    node book-entry role=declaration type=Book {
+        field id arg=0
+        identity {
+            domain books
+            compose qualified-name id
+        }
+    }
     node page role=record type=Page {
         field book child=book
         field text child=text

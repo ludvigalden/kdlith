@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A value a slot took from one codec is judged by the rules of the codec that reads the slot",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

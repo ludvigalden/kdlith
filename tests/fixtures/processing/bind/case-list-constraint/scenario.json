@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A list only one case binds is absent under the others, so a rule on which fields are there may name it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

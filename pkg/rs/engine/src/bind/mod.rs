@@ -6,7 +6,7 @@ pub(crate) mod bound;
 mod frame;
 mod source;
 mod spelling;
-mod tables;
+pub(crate) mod tables;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
@@ -1118,18 +1118,6 @@ impl<'d, 's> Binder<'d, 's> {
         format!("{node}.{}", self.name(field))
     }
 
-    /// Check a scalar against `ty`, reporting a mismatch.
-    fn check(
-        &mut self,
-        cx: &mut Cx<'_>,
-        ty: Option<&TypeExpr>,
-        what: &str,
-        value: Value,
-        span: ByteSpan,
-    ) -> Option<Value> {
-        self.check_as(cx, ty, What::Named(what), value, span, CheckAs::PLAIN)
-    }
-
     /// The qualifier source in effect at this position, never a later
     /// one: the field's chosen slot, else the definition's default.
     fn qualifier<'c>(&self, cx: &'c Cx<'_>, how: CheckAs) -> Option<&'c str> {
@@ -1338,6 +1326,21 @@ impl<'d, 's> Binder<'d, 's> {
         })
     }
 
+    /// Whether `value`, which a field or a slot held, is what a codec of
+    /// `ty` made of a text: `ty` reads the text, not the object.
+    fn made(
+        &self,
+        cx: &Cx<'_>,
+        ty: &TypeExpr,
+        value: &Value,
+        span: ByteSpan,
+        how: CheckAs,
+    ) -> bool {
+        matches!(value, Value::Map(_) | Value::List(_))
+            && self.decoded(cx, ty, value, span, how).is_none()
+            && (self.decoder).stands(&self.def.types, &self.def.names, ty, value)
+    }
+
     /// Decode a context- or fallback-fed value against field `at`'s own
     /// type, as an explicit supply is; a `list<T>` field fed one `T`
     /// holds it as its one element.
@@ -1358,6 +1361,9 @@ impl<'d, 's> Binder<'d, 's> {
             conceal: self.unquotable(owner, at),
             qualify: info.qualify,
         };
+        if self.made(cx, ty, &value, span, how) {
+            return Some(value);
+        }
         let mut bare = ty;
         while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = bare {
             bare = inner;
@@ -1715,6 +1721,9 @@ impl<'d, 's> Binder<'d, 's> {
         let owner = target.owner;
         let node = self.name(target.name);
         let slot = &mut target.fields[bind.field];
+        if bind.mode == Mode::Append && slot.as_ref().is_some_and(Supplied::is_empty) {
+            *slot = None;
+        }
         match bind.mode {
             Mode::Single => match slot {
                 None => *slot = Some(Supplied::new(value, span)),
@@ -1801,22 +1810,40 @@ impl<'d, 's> Binder<'d, 's> {
         let tables: &'d Tables = self.tables;
         let infos = &tables.decls[owner.index()].fields;
         let count = infos.len();
-        let mut values = Vec::with_capacity(count);
-        let mut traces = Vec::with_capacity(count);
+        let mut values: Vec<Option<Value>> = vec![None; count];
+        let mut traces = vec![Trace::default(); count];
         let site = self.location(frame.span);
         // A case-level field resolves only while its case matches. The
-        // dispatch is read once, from the common values that precede
-        // every case field, and the supplies parked against gated fields
-        // resolve with it before any gated field finalizes.
+        // dispatch is read once, from the common values its cases select
+        // by, which are finished ahead of the first case field where the
+        // type declares one after it; every other field keeps its place.
+        // The supplies parked against gated fields resolve with it before
+        // any gated field finalizes.
         let mut matched: Option<Option<usize>> = None;
-        for (at, info) in infos.iter().enumerate() {
+        let mut order: Vec<usize> = (0..count).collect();
+        let cases = &tables.decls[owner.index()].cases;
+        if let Some(gated) = infos.iter().position(|info| info.case.is_some()) {
+            let selects = |at: usize| {
+                let info = &infos[at];
+                info.case.is_none() && cases.iter().any(|case| case.property == info.name)
+            };
+            order[gated..].sort_by_key(|at| !selects(*at));
+        }
+        let keyed =
+            |info: &FieldInfo| matches!(info.derived, Some(Derived::Ordinal { key: Some(_) }));
+        if infos.iter().any(keyed) {
+            frame.settled = vec![false; count];
+        }
+        for at in order {
+            let info = &infos[at];
+            if let Some(settled) = frame.settled.get_mut(at) {
+                *settled = true;
+            }
             if info.case.is_some() && matched.is_none() {
                 matched = Some(self.case_index(frame, &values));
                 self.resolve_parked(cx, frame, matched.flatten());
             }
             if info.case.is_some() && matched != Some(info.case) {
-                values.push(None);
-                traces.push(Trace::default());
                 continue;
             }
             let explicit = frame.fields[at].take();
@@ -1856,8 +1883,6 @@ impl<'d, 's> Binder<'d, 's> {
                     {
                         let slot = self.name(context.name);
                         self.diagnose(cx, CONTEXT_UNAVAILABLE, frame.span, &[slot]);
-                        values.push(None);
-                        traces.push(Trace::default());
                         continue;
                     }
                     match held {
@@ -1868,8 +1893,6 @@ impl<'d, 's> Binder<'d, 's> {
                             ),
                             None => {
                                 frame.rejected.push(at);
-                                values.push(None);
-                                traces.push(Trace::default());
                                 continue;
                             }
                         },
@@ -1975,11 +1998,9 @@ impl<'d, 's> Binder<'d, 's> {
                 }
                 other => other,
             };
-            traces.push(if value.is_some() {
-                trace
-            } else {
-                Trace::default()
-            });
+            if value.is_some() {
+                traces[at] = trace;
+            }
             if value.is_none() && info.required && !frame.rejected.contains(&at) {
                 let node = self.name(frame.name);
                 let field = self.written(owner, info.name);
@@ -1987,7 +2008,7 @@ impl<'d, 's> Binder<'d, 's> {
                 let notes = note.into_iter().collect();
                 self.diagnose_labeled(cx, MISSING_FIELD, frame.span, &[node, &field], notes);
             }
-            values.push(value);
+            values[at] = value;
         }
         frame.traces = traces;
         values
@@ -2145,8 +2166,8 @@ impl<'d, 's> Binder<'d, 's> {
     ) -> Option<String> {
         let fields = &self.tables.decls[frame.owner.index()].fields;
         let at = fields.iter().position(|info| info.name == key)?;
-        if let Some(value) = values.get(at) {
-            return ordinal_key(value.clone()?);
+        if frame.settled.get(at) == Some(&true) {
+            return ordinal_key(values.get(at)?.clone()?);
         }
         if let Some(supplied) = &frame.fields[at] {
             return ordinal_key(supplied.value.clone());
@@ -3211,7 +3232,7 @@ impl<'d, 's> Binder<'d, 's> {
         let (def, expected, withheld) = match self.resolve_path_value(subject, &path) {
             Ok(expected) => expected,
             Err(what) => {
-                let what = if self.hidden {
+                let what = if self.hidden || self.unquotable(frame.owner, at) {
                     format!("its path is {CONCEALED} that names no field of the type")
                 } else {
                     what
@@ -3727,9 +3748,20 @@ impl<'d, 's> Binder<'d, 's> {
                 continue;
             };
             let what = format!("context {}", self.name(info.name));
-            let Some(decoded) = self.check(cx, Some(&info.ty), &what, value.value.clone(), span)
-            else {
-                continue;
+            let how = CheckAs {
+                conceal: info.sensitivities.iter().copied().any(self.concealing()),
+                ..CheckAs::PLAIN
+            };
+            let value_of = value.value.clone();
+            let ty = Some(&info.ty);
+            let decoded = if self.made(cx, &info.ty, &value_of, span, how) {
+                value_of
+            } else {
+                let what = What::Named(&what);
+                let Some(decoded) = self.check_as(cx, ty, what, value_of, span, how) else {
+                    continue;
+                };
+                decoded
             };
             let held = match written.get(&slot) {
                 Some(held) => held.clone(),
@@ -3904,7 +3936,10 @@ impl<'d, 's> Binder<'d, 's> {
                         Some(existing) => match info.merge_duplicates {
                             MergeDuplicates::LastWins => existing.value = entry.value,
                             _ => {
-                                self.diagnose(cx, DUPLICATE_KEY, span, &[&entry.key, &label]);
+                                let secret =
+                                    info.sensitivities.iter().copied().any(self.concealing());
+                                let key = if secret { CONCEALED } else { &entry.key };
+                                self.diagnose(cx, DUPLICATE_KEY, span, &[key, &label]);
                                 return None;
                             }
                         },
@@ -4815,7 +4850,17 @@ impl<'d, 's> Binder<'d, 's> {
                 // A nested scope's node holds no values of its own, so no
                 // branch can match: its base bounds apply.
                 self.conditional_bounds(cx, &frame, state.as_ref(), |_| None);
+                let gathers = frame.table(self.tables).and_then(|table| table.gathers);
+                if let Some(field) = gathers
+                    && frame.carried.is_empty()
+                    && !frame.rejected.contains(&field)
+                {
+                    frame.empty.push((field, frame.span));
+                }
                 if let Some(parent) = parent.as_deref_mut() {
+                    for (field, span) in std::mem::take(&mut frame.empty) {
+                        gathered_none(parent, field, span);
+                    }
                     for (bind, value, span) in std::mem::take(&mut frame.carried) {
                         self.route(cx, parent, bind, value, span);
                     }
@@ -5625,6 +5670,20 @@ fn active_profiles(def: &Definition, members: &[Sym]) -> (Vec<Sym>, Option<Vec<S
         };
     }
     (chain, roots)
+}
+
+/// Give the owner's `field` the empty list the node at `span` was written
+/// to hold, where nothing else fills it, or carry that up when `target` is
+/// a nested part of the owner.
+fn gathered_none(target: &mut BindFrame, field: usize, span: ByteSpan) {
+    if !target.declared() {
+        target.empty.push((field, span));
+        return;
+    }
+    let slot = &mut target.fields[field];
+    if slot.is_none() {
+        *slot = Some(Supplied::new(Value::List(Vec::new()), span));
+    }
 }
 
 /// What asking the value resolver for one absent field came to.

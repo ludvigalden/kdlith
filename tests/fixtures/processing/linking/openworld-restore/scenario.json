@@ -18,8 +18,8 @@
     "stdout-golden": "stdout.golden",
     "stderr-golden": "stderr.golden",
     "files": {
-      "state/037349a5aeee7085.kdlith-cache": "state/037349a5aeee7085.kdlith-cache",
-      "state/7db56d16116d30d3.kdlith-cache": "state/7db56d16116d30d3.kdlith-cache",
+      "state/5aaa641ac5c4cb4e.kdlith-cache": "state/5aaa641ac5c4cb4e.kdlith-cache",
+      "state/5b167411fc31e358.kdlith-cache": "state/5b167411fc31e358.kdlith-cache",
       "state/cfda2eff8750de0d.kdlith-snapshot": "state/cfda2eff8750de0d.kdlith-snapshot",
       "state/f7bdde8eed64b78c.kdlith-snapshot": "state/f7bdde8eed64b78c.kdlith-snapshot"
     }

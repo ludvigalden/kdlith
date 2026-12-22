@@ -1,0 +1,64 @@
+// A secret field handed on to fields that are secret too: through a
+// context slot, within an object, and from the enclosing node.
+schema vaults version="1" {
+    types {
+        object Login {
+            field user "optional<String>"
+            field token "optional<String>" sensitivity=secret
+        }
+        object Gate {
+            field token "optional<String>" sensitivity=secret
+            field login "optional<Login>"
+        }
+        object Reader {
+            field token "optional<String>" sensitivity=secret
+            field login "optional<Login>"
+        }
+        object Copy {
+            field token "optional<String>" sensitivity=secret
+        }
+        object Vault {
+            field token "optional<String>" sensitivity=secret
+            field copies "list<Copy>"
+        }
+    }
+    context {
+        slot shared "optional<String>"
+        slot login "optional<Login>"
+    }
+    node gate role=context-control type=Gate {
+        field token property=token
+        field login {
+            from {
+                child login
+            }
+        }
+        effects target=following {
+            set shared field=token
+            set login field=login
+        }
+    }
+    node login type=Login parent=gate {
+        field user property=user
+        field token property=token
+    }
+    node reader role=record type=Reader {
+        field token context=shared
+        field login context=login
+    }
+    node vault role=record type=Vault {
+        field token property=token
+        field copies {
+            from {
+                children copy
+            }
+        }
+    }
+    node copy type=Copy parent=vault {
+        field token {
+            from {
+                parent token
+            }
+        }
+    }
+}

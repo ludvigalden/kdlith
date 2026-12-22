@@ -24,7 +24,7 @@
       "exercise": {
         "command": ["cargo", "run", "--offline", "--quiet", "--manifest-path", "ws/rs/exercise/Cargo.toml", "--", "processing/bind/reference-field/schema.kdl", "processing/bind/reference-field/data.kdl"],
         "stdout-contains": [
-          "schema ok digest=44a145e159bda8a6\nreference-type ConfigVarRef lookup=config-vars qualifiers=[\"scope\"]\nread errors=false references=1\nuse domain=config-vars name=region qualifiers=[scope=stock] written=stock.region\n"
+          "schema ok digest=e89dc4f96bab51df\nreference-type ConfigVarRef lookup=config-vars qualifiers=[\"scope\"]\nread errors=false references=1\nuse domain=config-vars name=region qualifiers=[scope=stock] written=stock.region\n"
         ]
       }
     }

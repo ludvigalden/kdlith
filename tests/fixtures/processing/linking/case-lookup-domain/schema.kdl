@@ -1,0 +1,31 @@
+schema items version="1" {
+    types {
+        object Base {
+            field id String
+            field kind String
+        }
+        object Special {
+            field id String
+            field kind String
+        }
+        object Use {
+            field to SpecialRef
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+    }
+    reference SpecialRef target=Special codec=Name qualification=explicit
+    node item role=declaration type=Base {
+        field id arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=special type=Special
+            otherwise type=Base
+        }
+    }
+    node use role=record type=Use {
+        field to arg=0
+    }
+}

@@ -1,0 +1,29 @@
+schema ports version="1" {
+    types {
+        object Rule {
+            field kind String
+            field ports "list<U64>"
+            field url "optional<String>"
+            constraints {
+                exactly-one-field ports url
+            }
+        }
+    }
+    node rule role=record type=Rule {
+        field kind property=kind
+        cases {
+            case property=kind equals=net type=Rule {
+                field ports {
+                    from {
+                        child ports {
+                            args
+                        }
+                    }
+                }
+            }
+            case property=kind equals=web type=Rule {
+                field url property=url
+            }
+        }
+    }
+}

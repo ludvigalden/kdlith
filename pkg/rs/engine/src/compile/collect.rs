@@ -2,7 +2,7 @@
 //! declaration, already validated by binding, so only the rules the
 //! meta-schema's declarations cannot state are checked here.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kdlith_diagnostic::Severity;
 use kdlith_model::{FieldMerge, Value};
@@ -2286,19 +2286,19 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             continue;
         }
         if let Some(role) = node.role.filter(|role| *role != Role::Declaration) {
-            // Such a node registers nothing, so what its block says of
-            // the domain would hold for nothing.
-            if identity.scope != DomainScope::default() || identity.referenced.is_some() {
-                let reason = format!("a node of the role {} registers no identity", role.name());
-                cx.malformed(identity.site, &label, &reason);
-            }
+            // Such a node registers nothing, so its block holds for
+            // nothing, and a reference to its domain never resolves.
+            let reason = format!(
+                "composes an identity, and a node of the role {} registers none: only one of \
+                 the role declaration, or of no role, does",
+                role.name()
+            );
+            cx.malformed(identity.site, &label, &reason);
             continue;
         }
-        // The name an item carries for a node within it is printed, so
-        // none is made of what may not be.
-        if node.role.is_none()
-            && let Some(secret) = secret_part(cx, node)
-        {
+        // The name of an item, and the one it carries for a node within
+        // it, is printed, so none is made of what may not be.
+        if let Some(secret) = secret_part(cx, node) {
             let secret = cx.names.resolve(secret).to_owned();
             cx.malformed(
                 identity.site,
@@ -2430,13 +2430,61 @@ pub(crate) fn open_world_arms(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
 }
 
 /// The types a reference type names as its targets are declared: no
-/// declaration could be of another.
-pub(crate) fn reference_targets(cx: &mut Cx<'_>) {
+/// declaration could be of another. The domain it looks names up in is
+/// one some node registers in: it would resolve nothing otherwise.
+pub(crate) fn reference_targets(
+    cx: &mut Cx<'_>,
+    bindings: &BindingCatalog,
+    symbols: &SymbolCatalog,
+) {
     let mut missing = Vec::new();
+    let mut empty = Vec::new();
+    let mut domains: BTreeSet<Sym> = symbols
+        .declarations()
+        .iter()
+        .chain(symbols.nested())
+        .map(|declared| declared.domain)
+        .collect();
+    // A declaration without an identity block registers under the type
+    // its case selects.
+    for declared in symbols.declarations() {
+        if declared.identity.is_none()
+            && let Some(node) = bindings.get(declared.node)
+        {
+            domains.extend(node.bound_types());
+        }
+    }
     for reference in &cx.references {
         let targets = std::iter::once(&reference.target).chain(&reference.also_targets);
         for target in targets.filter(|target| cx.types.lookup(**target).is_none()) {
             missing.push((reference.site, cx.names.resolve(*target).to_owned()));
+        }
+        let domain = reference.lookup.unwrap_or(reference.target);
+        if !domains.contains(&domain) {
+            empty.push((reference.site, reference.name, domain));
+        }
+    }
+    if missing.is_empty() {
+        let mut known: Vec<&str> = domains.iter().map(|name| cx.names.resolve(*name)).collect();
+        known.sort_unstable();
+        let known = match known.as_slice() {
+            [] => "no node registers a name in any".to_owned(),
+            known => format!("nodes register in: {}", known.join(", ")),
+        };
+        let empty: Vec<_> = empty
+            .into_iter()
+            .map(|(site, name, domain)| {
+                let label = format!("reference {}", cx.names.resolve(name));
+                let domain = cx.names.resolve(domain);
+                let reason = format!(
+                    "looks names up in the domain {domain}, which no node registers a name \
+                     in ({known})"
+                );
+                (site, label, reason)
+            })
+            .collect();
+        for (site, label, reason) in empty {
+            cx.malformed(site, &label, &reason);
         }
     }
     for (site, name) in missing {

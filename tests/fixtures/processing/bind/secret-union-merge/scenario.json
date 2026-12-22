@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A secret list that contributions merge by union is withheld as a whole once merged, beside a plain one that holds both layers",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
