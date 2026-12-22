@@ -1,0 +1,10 @@
+schema v version="1" {
+    types {
+        object L {
+            field token String sensitivity=secret
+        }
+    }
+    node login role=record type=L {
+        field token property=token
+    }
+}

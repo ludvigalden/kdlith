@@ -248,6 +248,9 @@ variant may carry `prefix="…"`: for a union bound from a scalar
 value, the variant is selected when the value's text starts with the
 prefix, and a scalar no prefix selects binds as the first
 un-prefixed variant, in declaration order, whose type accepts it.
+The prefix stays in the text the variant's type reads: a pattern or codec
+no text beginning with it can match, or an object, is `KDLITH-DLC005`,
+unless a child of the variant's name or a node of its type gives the value.
 A scalar spelling routed into a reference-typed variant binds as the
 decoded reference, which a generated typed reader decodes into that
 variant exactly as binding routed it.
@@ -324,8 +327,10 @@ and a schema that would show it is `KDLITH-DLC005`:
   required `qualifier`, or an `open-world` arm's `system-member`.
 - What a secret field decides still shows: the type a `case` on it
   selects tells that the value is the one the schema writes there.
-- A raw block is text to this schema: write `sensitivity=secret` on the
-  field that holds it where the schema it names has a secret field.
+- A raw block is text to this schema: the field that keeps it is
+  `sensitivity=secret` where the schema it names has a secret field.
+  `vet schema` refuses it otherwise, and `vet data` where it reads that
+  schema for the first time; every other reading keeps the text as is.
 - It holds no reference: nothing within a secret is linked, so one that
   names nothing would pass unsaid. Type it as text, or leave out the
   sensitivity.

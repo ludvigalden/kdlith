@@ -1,0 +1,33 @@
+// Which fields may keep the text of a raw block.
+schema host version="1" {
+    use "$lib/plain.kdl" as=plain version="1"
+    use "$lib/vault.kdl" as=vault version="1"
+    types {
+        object Shown {
+            field name String
+            field body raw-kdl
+        }
+        object Kept {
+            field name String
+            field body raw-kdl sensitivity=secret
+        }
+    }
+    node shown role=record type=Shown {
+        field name arg=0
+        raw body {
+            schema vault
+        }
+    }
+    node kept role=record type=Kept {
+        field name arg=0
+        raw body {
+            schema vault
+        }
+    }
+    node plain role=record type=Shown {
+        field name arg=0
+        raw body {
+            schema plain
+        }
+    }
+}

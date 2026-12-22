@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The text of a raw block shows every value in it, so the field that keeps one written in a schema with a secret field is secret itself; one of a schema without a secret need not be",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "lib=lib",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,12 @@
+schema vault version="1" {
+    types {
+        object Key {
+            field name String
+            field code String sensitivity=secret
+        }
+    }
+    node key role=record type=Key {
+        field name arg=0
+        field code property=code
+    }
+}

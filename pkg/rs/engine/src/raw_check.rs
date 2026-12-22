@@ -7,15 +7,19 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label, Severity};
-use kdlith_model::{DocumentPlace, Field, Item, RawSubtree, RawValidated, SourceId, Value};
+use kdlith_model::{
+    DocumentPlace, Field, Item, RawSubtree, RawValidated, SourceId, Value, WITHHELD,
+};
 use kdlith_runtime::NormPath;
 
 use crate::bindings::Source as FieldSource;
+use crate::compile::secrets::quoting;
 use crate::data::{DataReader, ReadOptions, SourceHome};
 use crate::definition::Definition;
-use crate::diag::{RAW_UNAVAILABLE, RAW_UNVALIDATED, UNRESOLVED_SCHEMA, record};
+use crate::diag::{MALFORMED, RAW_UNAVAILABLE, RAW_UNVALIDATED, UNRESOLVED_SCHEMA, record};
 use crate::link::{LinkInputs, check_reading};
 use crate::typed::{FromValue, RawKdl};
+use crate::types::Sensitivity;
 
 const ORIGIN: &str = "data-document";
 
@@ -207,6 +211,20 @@ impl<'o> RawCheck<'o> {
                     found.extend(self.unquoted(node, &field.name, raw, &path));
                     continue;
                 }
+                // Compiling the definition refuses this where it reads the
+                // used schema; a reading that alone does so refuses it here.
+                let namespace = raw.schema.clone().unwrap_or_default();
+                if self.shows_secrets(&namespace) {
+                    let reason = quoting(&field.name, &namespace);
+                    let told = record(MALFORMED, &[&format!("node {node}"), &reason], ORIGIN);
+                    found.push(told.with_source(path.as_str()).with_span(
+                        ByteSpan::new(raw.span.start.offset, raw.span.end.offset),
+                        Some(raw.span.start.line),
+                        Some(raw.span.start.column),
+                    ));
+                    field.value = Value::String(WITHHELD.to_owned());
+                    continue;
+                }
                 found.extend(match self.validate(node, &field.name, raw) {
                     Ok(records) => records,
                     Err(record) => vec![*record],
@@ -218,6 +236,17 @@ impl<'o> RawCheck<'o> {
             found.extend(self.unquoted(node, &field, &mut raw, &path));
         }
         found
+    }
+
+    /// Whether the used schema `namespace` names has a secret field.
+    fn shows_secrets(&mut self, namespace: &str) -> bool {
+        if !self.schemas.contains_key(namespace) {
+            let looked = self.lookup(namespace);
+            self.schemas.insert(namespace.to_owned(), looked);
+        }
+        self.schemas[namespace].as_ref().is_ok_and(|foreign| {
+            crate::withhold::any_holds(&foreign.definition, &|held| held == Sensitivity::Secret)
+        })
     }
 
     /// Check a secret raw field: each fault keeps its code and its place,

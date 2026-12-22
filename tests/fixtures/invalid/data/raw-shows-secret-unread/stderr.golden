@@ -1,0 +1,3 @@
+error[KDLITH-DLC005]: malformed node check: keeps the text of its raw block in the field body, and the schema v it is written in has a secret field, which the text would show: give the field sensitivity=secret too
+  --> data.kdl:1:10
+  help: Change the construct as the message says
