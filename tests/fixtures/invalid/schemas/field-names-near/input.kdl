@@ -1,0 +1,17 @@
+schema s version="1" {
+    types {
+        object Host {
+            field name String
+            field kind String
+            field ports U64
+        }
+    }
+    node host type=Host {
+        field name arg=0
+        field kind property=kind
+        field ports property=ports
+        cases {
+            case property=kindd equals=a type=Host
+        }
+    }
+}

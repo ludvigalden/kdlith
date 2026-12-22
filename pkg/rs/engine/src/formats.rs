@@ -508,12 +508,7 @@ pub(crate) fn regex(text: &str) -> Check {
         return Err(reason);
     }
     crate::pattern::compile(text).map(|_| ()).map_err(|error| {
-        let message = error.to_string();
-        let detail = message
-            .lines()
-            .rev()
-            .find_map(|line| line.trim().strip_prefix("error: "))
-            .unwrap_or(message.trim());
+        let detail = crate::pattern::fault(&error);
         let reason = format!("the regular expression does not compile: {detail}");
         LAST_REGEX_FAILURE
             .with(|last| *last.borrow_mut() = Some((text.to_owned(), reason.clone())));

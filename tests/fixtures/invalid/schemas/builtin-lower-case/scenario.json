@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A built-in type in lower case gets its name",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

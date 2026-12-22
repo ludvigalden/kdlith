@@ -2,7 +2,7 @@
 //! grammar inside a quoted string, compiled once to a [`TypeExpr`].
 
 use crate::names::Names;
-use crate::types::{RAW_KDL, TypeExpr};
+use crate::types::{Builtin, RAW_KDL, TypeExpr};
 
 /// Constructors nest at most this deep; deeper input fails closed.
 const MAX_DEPTH: usize = 32;
@@ -144,8 +144,12 @@ fn build(
         "union" => None,
         _ => {
             if !is_type_name(head) {
+                let mut known = Builtin::ALL.iter().map(|held| held.name());
+                let meant = known.find(|held| held.eq_ignore_ascii_case(head));
+                let meant = meant.map(|held| format!(": did you mean {held}?"));
                 return Err(ExprError::Syntax(format!(
-                    "{head} is neither a constructor nor a type name"
+                    "{head} is neither a constructor nor a type name{}",
+                    meant.unwrap_or_default()
                 )));
             }
             return Ok(match args {

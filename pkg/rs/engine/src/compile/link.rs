@@ -95,6 +95,29 @@ fn profiles(cx: &mut Cx<'_>) {
 /// A name used in several places is one mistake: its later uses are notes
 /// on the first.
 pub(crate) fn unresolved(cx: &mut Cx<'_>, site: Site, kind: &str, name: &str) {
+    unresolved_near(cx, site, kind, name, &[]);
+}
+
+/// The fields of the type `node` binds as that are named much like `name`.
+pub(crate) fn near_fields(cx: &Cx<'_>, node: &NodeDecl, name: Sym) -> Vec<String> {
+    let declared = node
+        .ty
+        .and_then(|ty| cx.types.iter().find(|(_, held)| held.name == ty));
+    let Some(TypeKind::Object(object)) = declared.map(|(_, held)| &held.kind) else {
+        return Vec::new();
+    };
+    let known = object.fields.iter().map(|held| cx.names.resolve(held.name));
+    nearest_names(cx.names.resolve(name), known)
+}
+
+/// As [`unresolved`], with the names `near` that may have been meant.
+pub(crate) fn unresolved_near(
+    cx: &mut Cx<'_>,
+    site: Site,
+    kind: &str,
+    name: &str,
+    near: &[String],
+) {
     let code = match cx.kind {
         DefinitionKind::MetaSchema => UNRESOLVED_META_SCHEMA,
         DefinitionKind::Schema if kind == "type" => UNKNOWN_TYPE,
@@ -117,7 +140,7 @@ pub(crate) fn unresolved(cx: &mut Cx<'_>, site: Site, kind: &str, name: &str) {
             let known = declared.chain(cx.references.iter().map(|held| held.name));
             nearest_names(name, known.map(|name| cx.names.resolve(name)))
         }
-        _ => Vec::new(),
+        _ => near.to_vec(),
     };
     let note = near_miss_note(&near).map(|note| (site.span, note));
     cx.diags.noted(code, site, values, note);
@@ -720,7 +743,8 @@ fn node_refs(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCatalog
     for case in &node.cases {
         let Some(binding) = node.fields.iter().find(|f| f.name == case.property) else {
             let spelled = format!("{} of node {label}", cx.names.resolve(case.property));
-            unresolved(cx, case.site, "field", &spelled);
+            let near = near_fields(cx, node, case.property);
+            unresolved_near(cx, case.site, "field", &spelled, &near);
             continue;
         };
         let from_property = binding

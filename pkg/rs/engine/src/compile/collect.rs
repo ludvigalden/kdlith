@@ -2281,8 +2281,9 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
         let label = format!("node {}", cx.names.resolve(node.name));
         let domain = cx.names.resolve(identity.domain).to_owned();
         if whole && let Some(part) = unknown_part(cx, node) {
+            let near = super::link::near_fields(cx, node, part);
             let part = format!("{} of the identity of {label}", cx.names.resolve(part));
-            super::link::unresolved(cx, identity.site, "field", &part);
+            super::link::unresolved_near(cx, identity.site, "field", &part, &near);
             continue;
         }
         if let Some(role) = node.role.filter(|role| *role != Role::Declaration) {
@@ -2361,7 +2362,10 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                     format!("references {ty}, which declares no codec to read a spelling with")
                 }
                 Some(_) => match regex::Regex::new(&reference.pattern) {
-                    Err(error) => format!("the match of {ty} is no pattern: {error}"),
+                    Err(error) => {
+                        let fault = crate::pattern::fault_in(&reference.pattern, &error);
+                        format!("the match of {ty} is no pattern: {fault}")
+                    }
                     Ok(pattern) if pattern.is_match("") => {
                         format!("the match of {ty} admits an empty text")
                     }

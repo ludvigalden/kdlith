@@ -19,6 +19,27 @@ pub(crate) fn compile(pattern: &str) -> Result<Regex, regex::Error> {
     Regex::new(pattern)
 }
 
+/// What is wrong with a pattern, in one line: the error itself shows the
+/// pattern as it is compiled, over several.
+pub(crate) fn fault(error: &regex::Error) -> String {
+    let message = error.to_string();
+    let mut lines = message.lines().rev();
+    let said = lines.find_map(|line| line.trim().strip_prefix("error: "));
+    said.unwrap_or(message.trim()).to_owned()
+}
+
+/// As [`fault`], of the `pattern` as a schema writes it, with the place.
+pub(crate) fn fault_in(pattern: &str, error: &regex::Error) -> String {
+    match regex_syntax::parse(pattern) {
+        Err(regex_syntax::Error::Parse(error)) => {
+            let before = pattern.get(..error.span().start.offset);
+            let at = before.map_or(0, |before| before.chars().count()) + 1;
+            format!("{}, at character {at} of the pattern", error.kind())
+        }
+        _ => fault(error),
+    }
+}
+
 /// Whether `line` matches `pattern` in full: the pattern must cover the
 /// whole line, never a fragment, exactly as the engine's pattern
 /// constraints require. A pattern that fails to compile matches nothing.

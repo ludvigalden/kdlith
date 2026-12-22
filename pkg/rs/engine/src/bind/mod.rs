@@ -221,6 +221,9 @@ impl<'s> EntryValue<'s> {
     }
 }
 
+/// Where a node stands that none of its cases is for.
+const NO_CASE: &str = "its cases: none of them matches, and it has no otherwise";
+
 /// Positional arguments a dependent payload may hold at most; more
 /// fails closed rather than growing without bound.
 const MAX_PAYLOAD: usize = 32;
@@ -388,7 +391,7 @@ pub struct Binder<'d, 's> {
     /// Where the braces of the document stop matching its indentation,
     /// where they do not balance; asked for at the first error.
     unbalanced: Option<Option<u32>>,
-    /// Where the last withheld entry of the document ends.
+    /// Where the line of the last withheld entry of the document ends.
     withheld_to: Option<u32>,
 }
 
@@ -541,10 +544,7 @@ impl<'d, 's> Binder<'d, 's> {
     ) {
         // After a `;` on the line of a withheld value, a node may be the
         // rest of it.
-        let rest = self.withheld_to.is_some_and(|end| {
-            let between = self.text.get(end as usize..span.start as usize);
-            between.is_some_and(|text| !text.contains(is_newline))
-        });
+        let rest = self.withheld_to.is_some_and(|end| span.start < end);
         if self.veiled || rest {
             let note = admitted_note(&self.admitted_children(scope)).map(|message| {
                 let at = self.locator.locate(span).start;
@@ -1053,6 +1053,9 @@ impl<'d, 's> Binder<'d, 's> {
         if let Some(definition) = lookup(code) {
             record = record.with_message(render(definition.message_template, values));
         }
+        if values.last() == Some(&NO_CASE) {
+            record = record.with_correction("Give the node a value one of its cases takes");
+        }
         let at = self.locator.locate(span).start;
         let record = record
             .with_source(self.path.clone())
@@ -1434,7 +1437,8 @@ impl<'d, 's> Binder<'d, 's> {
         if self.veiled || written.trim() != word {
             return None;
         }
-        let named = self.def.names.get(word.trim_end_matches(':'))?;
+        // `name:value` and `name: value` are other languages' spelling.
+        let named = self.def.names.get(word.split(':').next()?)?;
         let bound = frame.table(self.tables)?.prop(named).is_some();
         let takes = bound || self.admits_compact(frame, named);
         (takes && !frame.props.contains(&named)).then(|| {
@@ -2658,11 +2662,10 @@ impl<'d, 's> Binder<'d, 's> {
             },
             None => {
                 let node = self.name(frame.name);
-                let place = "its cases: none of them matches, and it has no otherwise";
                 let mut notes =
                     self.selecting(frame.span, "a case takes", frame.owner, &info.cases);
                 notes.extend(self.near_case(frame, values, &info.cases));
-                self.diagnose_labeled(cx, UNKNOWN_NODE, frame.span, &[node, place], notes);
+                self.diagnose_labeled(cx, UNKNOWN_NODE, frame.span, &[node, NO_CASE], notes);
                 CaseSelection::Unmatched
             }
         }
@@ -5560,8 +5563,10 @@ impl<'s> Processor for Binder<'_, 's> {
                 None => true,
             };
             frame.tail = Some((span.end, withheld));
-            if withheld {
-                self.withheld_to = Some(span.end);
+            if withheld && self.withheld_to.is_none_or(|end| end < span.end) {
+                let after = self.text.get(span.end as usize..).unwrap_or_default();
+                let left = after.find(is_newline).unwrap_or(after.len());
+                self.withheld_to = u32::try_from(span.end as usize + left).ok();
             }
         }
         let node = self.name(frame.name);

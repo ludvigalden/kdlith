@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A case naming a field much like a declared one gets that name",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

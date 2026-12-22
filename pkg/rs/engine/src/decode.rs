@@ -196,7 +196,7 @@ impl Decoder {
                             .push((reference.ty, regex)),
                         Err(error) => bad.push(BadPattern {
                             ty: id,
-                            reason: error.to_string(),
+                            reason: crate::pattern::fault_in(&reference.pattern, &error),
                         }),
                     }
                 }
@@ -222,7 +222,7 @@ impl Decoder {
                 }
                 Err(error) => bad.push(BadPattern {
                     ty: id,
-                    reason: error.to_string(),
+                    reason: crate::pattern::fault_in(pattern, &error),
                 }),
             }
         }

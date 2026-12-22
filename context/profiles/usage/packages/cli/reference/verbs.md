@@ -4,7 +4,8 @@
 
 `kdlith vet schema FILES...` compiles schema-definition documents
 under the bundled meta-schema, or under the one `--meta-schema FILE`
-names. The meta-schema itself, the schema named `schema`, is vetted
+names. A document another one imports is not named beside it: that
+imports it twice (`KDLITH-IMP003`). The meta-schema itself, the schema named `schema`, is vetted
 the same way and is recognised by its root: `kdlith vet schema
 pkg/kdl/schemas/schema/schema.kdl`. Compilation resolves imports,
 links every reference, and walks the documents through the

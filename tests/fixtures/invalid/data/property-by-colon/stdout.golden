@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND005","severity":"error","source_path":"data.kdl","span":{"start":11,"end":19},"line":1,"col":12,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":11,"end":19},"line":1,"col":12,"message":"a property is written env=VALUE"}],"related":[],"correction":"Remove it, or bind it in the schema","message":"argument 1 of host is not bound"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:0fdad359c0c4792bf8a1235c4efbbe1137ffef0eb5a0c093eb1e770b5f2faea5","overridden":false}]}}

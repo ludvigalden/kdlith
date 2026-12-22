@@ -1,0 +1,10 @@
+schema s version="1" {
+    types {
+        object Host {
+            field name string
+        }
+    }
+    node host role=record type=Host {
+        field name arg=0
+    }
+}
