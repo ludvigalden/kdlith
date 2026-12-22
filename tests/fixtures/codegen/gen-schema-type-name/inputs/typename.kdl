@@ -27,6 +27,5 @@ schema typename version="1" {
             against target=target member=value-type
         }
     }
-    reference PropRef target=PropertyDef codec=PropName lookup=properties \
-            qualification=explicit
+    reference PropRef target=PropertyDef codec=PropName qualification=explicit
 }

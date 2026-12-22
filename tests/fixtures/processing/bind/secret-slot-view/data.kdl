@@ -1,0 +1,7 @@
+gate token=hush-one {
+    login user=ann token=hush-two
+}
+reader
+vault token=hush-three {
+    copy
+}

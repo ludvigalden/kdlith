@@ -7,8 +7,8 @@
     "--view",
     "context",
     "--schema",
-    "{fx-suite}/processing/bind/secret-passed-on/schema.kdl",
-    "{fx-suite}/processing/bind/secret-passed-on/data.kdl"
+    "schema.kdl",
+    "data.kdl"
   ],
   "expect": {
     "exit": 0,

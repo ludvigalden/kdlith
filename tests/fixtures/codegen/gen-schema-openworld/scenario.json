@@ -57,7 +57,7 @@
           "inputs/data.kdl"
         ],
         "stdout-contains": [
-          "schema ok digest=e1c0cabc4d754b6e documents=1\n",
+          "schema ok digest=b5ab836fb444984b documents=1\n",
           "read ok mentions=3 declarations=4\n",
           "linked failed=false\n",
           "mention id=resolved LOCAL:alpha -> LOCAL.alpha\n",
