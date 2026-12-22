@@ -27,6 +27,7 @@ schema accounts version="1" {
         object Setting {
             field kind String
             field value String
+            field seal "optional<String>"
         }
         object HiddenSetting {
             field kind String

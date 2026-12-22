@@ -1,0 +1,12 @@
+row kind=strict tag=t:low stamp=v5 small=s:high {
+    held low a
+    one high
+}
+row kind=loose tag=t:middling stamp=#null
+row kind=strict tag=t:middling
+row kind=strict stamp=#null
+row kind=strict small=s:middling
+row kind=strict {
+    held middling a
+    one middling
+}

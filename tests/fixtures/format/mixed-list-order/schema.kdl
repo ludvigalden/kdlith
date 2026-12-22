@@ -1,0 +1,30 @@
+schema demo version="1" {
+    types {
+        object Row {
+            field xs "list<U64>"
+            field note "optional<String>"
+            field sub "list<U64>"
+        }
+    }
+    node row role=record type=Row {
+        field xs {
+            from {
+                args
+                children x compact=#true {
+                    argument 0
+                }
+            }
+        }
+        field note property=note
+        field sub {
+            from {
+                child sub {
+                    args
+                    children x compact=#true {
+                        argument 0
+                    }
+                }
+            }
+        }
+    }
+}

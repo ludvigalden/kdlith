@@ -1,0 +1,23 @@
+doc footer="Nothing to cite." {
+    title "Before any licence."
+}
+licence "Under [^terms]."
+doc aside="note: after [^aside]" quote="As [^said] once -- anna" {
+    title """
+        Over \
+            two [^\u{74}itle] lines,
+        """
+    term "by [^key]" meaning="as [^value]"
+    figure kind=chart "caption" = "Raw \\ [^\u{63}hart]"
+    figure kind=plain caption="[^not-a-reference]"
+    figure kind=chart caption="[^chart]"
+    source house
+    source terms
+    source aside
+    source said
+    source title
+    source key
+    source value
+    source chart
+    source unused
+}

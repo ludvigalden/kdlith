@@ -11,7 +11,7 @@
   "expect": {
     "exit": 1,
     "stdout-contains": [
-      "{\"item\":\"diagnostic\",\"data\":{\"code\":\"KDLITH-BND004\",\"severity\":\"error\",\"source_path\":\"data.kdl\",\"span\":{\"start\":0,\"end\":4},\"line\":1,\"col\":1,\"origin\":\"data-document\",\"labels\":[],\"related\":[],\"correction\":\"Add the required field\",\"message\":\"conf is missing required retries\"}}\n"
+      "{\"item\":\"diagnostic\",\"data\":{\"code\":\"KDLITH-BND004\",\"severity\":\"error\",\"source_path\":\"data.kdl\",\"span\":{\"start\":0,\"end\":4},\"line\":1,\"col\":1,\"origin\":\"data-document\",\"labels\":[],\"related\":[],\"correction\":\"Add the required field\",\"message\":\"conf is missing required property retries\"}}\n"
     ],
     "stderr-golden": "stderr.golden"
   }

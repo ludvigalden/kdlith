@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A property spelled where one of the node's cases binds a child of that name says to write the child",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

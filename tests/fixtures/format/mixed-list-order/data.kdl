@@ -1,0 +1,4 @@
+row x=3 1
+row note=a 1 2 {
+    sub x=3 1
+}

@@ -79,6 +79,12 @@ node env type=EnvVar parent=service {
 }
 ```
 
+What a source gathers decides the type its field needs: `args` and
+`children` gather a list, `entries` a map, and one `child` hands over one
+value. A field that holds no such value is refused (`KDLITH-SCH020`), as
+is a field fed by a child one of whose cases binds a type the field does
+not hold.
+
 A map from a name to a bare scalar has no such spelling: the value is an
 object with one field.
 
@@ -93,6 +99,22 @@ node service role=record type=Service {
         from {
             child ports {
                 args
+            }
+        }
+    }
+}
+```
+
+One value on each of several children fills a list too, here
+`approver ada` and `approver lin`:
+
+```kdl
+node step role=record type=Step {
+    // In the type: field approvers "list<String>"
+    field approvers {
+        from {
+            children approver {
+                argument 0
             }
         }
     }
@@ -175,6 +197,13 @@ absent values on the matched instance as the node's own do — a
 fallback on a field the node declares fills it, and a field only the
 selected type declares rides the record with its fallback value —
 while another case's or `otherwise` instance gets neither.
+
+A node's values are read once, as its own type has them. Where the
+selected type gives a field another type, such as an enum for a string,
+the value is judged against that too (`KDLITH-BND003`, `KDLITH-BND008`)
+and stands as it was read. A type no such value can have is refused at
+compile (`KDLITH-SCH020`): a number for a string, or a codec or an asset
+for one, since the text was never read through it.
 
 A case body may also carry `field` and `children` binding
 declarations, of fields the node's own `type=` declares, adding to the node's common ones exactly while that

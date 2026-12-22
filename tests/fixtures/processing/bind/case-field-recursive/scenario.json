@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "Forty nodes within each other, each of which either of two recursive types may hold, are judged against a selected type's wider union in time that grows with the depth; maps and unions that hold each other are compared, and a type passed over while another is asked is asked again",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

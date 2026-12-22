@@ -1,10 +1,10 @@
 //! The binding state of one open node, kept on the session's bounded
 //! frame stack until the node closes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use kdlith_diagnostic::ByteSpan;
-use kdlith_model::{NodeId, Trace, Value, Within};
+use kdlith_model::{Entry, NodeId, Trace, Value, Within};
 
 use crate::bindings::{NodeDeclId, ScopeId};
 use crate::names::Sym;
@@ -44,6 +44,8 @@ pub(crate) struct Supplied {
     pub(crate) value: Value,
     pub(crate) span: ByteSpan,
     pub(crate) more: Vec<ByteSpan>,
+    /// The keys a large map holds.
+    pub(crate) keys: HashSet<String>,
 }
 
 impl Supplied {
@@ -52,8 +54,23 @@ impl Supplied {
             value,
             span,
             more: Vec::new(),
+            keys: HashSet::new(),
         }
     }
+}
+
+/// Whether `entries` hold `key` already. The keys of a map large enough
+/// to be slow to search are kept in `keys`, and `key` among them.
+pub(crate) fn repeats(entries: &[Entry], keys: &mut HashSet<String>, key: &str) -> bool {
+    /// The largest map searched entry by entry.
+    const SEARCHED: usize = 32;
+    if entries.len() < SEARCHED {
+        return entries.iter().any(|held| held.key == key);
+    }
+    if keys.is_empty() {
+        keys.extend(entries.iter().map(|held| held.key.clone()));
+    }
+    !keys.insert(key.to_owned())
 }
 
 /// A supply on its way up to the declared node owning the field.

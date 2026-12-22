@@ -2,6 +2,7 @@
 //! The seed bootstrap (`compile_meta_schema`) reads syntax directly and
 //! compiles only the canonical meta-schema; see context.internal/reference/40_engine_contract.md
 
+mod agree;
 mod annotations;
 mod collect;
 mod conditions;
@@ -505,6 +506,7 @@ fn finish<'d>(
             annotations::run(&mut cx, &bindings);
             conditions::run(&mut cx, &bindings);
             feed::run(&mut cx, &bindings);
+            agree::run(&mut cx, &bindings);
         }
     }
     if cx.diags.has_errors() {

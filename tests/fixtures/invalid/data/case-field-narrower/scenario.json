@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A value read as the node's type is checked against the narrower type the selected case gives the field, and a secret one is not quoted",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

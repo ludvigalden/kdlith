@@ -1,0 +1,37 @@
+schema demo version="1" {
+    types {
+        enum Env {
+            member dev
+            member prod
+        }
+        object Held {
+            field size U64
+        }
+        map ByEnv {
+            key-type Env
+            value-type Held
+        }
+        object Service {
+            field envs ByEnv
+            field hidden ByEnv sensitivity=secret
+        }
+    }
+    node service role=record type=Service {
+        field envs {
+            from {
+                entries env key="arg(0)" value=Held
+            }
+        }
+        field hidden {
+            from {
+                entries secret key="arg(0)" value=Held
+            }
+        }
+    }
+    node secret parent=service type=Held {
+        field size arg=1
+    }
+    node env parent=service type=Held {
+        field size arg=1
+    }
+}

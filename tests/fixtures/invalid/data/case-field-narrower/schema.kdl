@@ -1,0 +1,44 @@
+schema demo version="1" {
+    types {
+        enum Level {
+            member low
+            member high
+        }
+        string Short {
+            min-length 3
+        }
+        union Label {
+            variant short Short prefix="s:"
+            variant level Level
+        }
+        object Base {
+            field kind String
+            field label "optional<String>"
+            field level "optional<nullable<String>>"
+            field tags "optional<list<String>>"
+            field token "optional<String>" sensitivity=secret
+        }
+        object Strict {
+            field kind String
+            field label "optional<Label>"
+            field level "optional<Level>"
+            field tags "optional<list<Level>>"
+            field token "optional<Level>" sensitivity=secret
+        }
+    }
+    node rule role=record type=Base {
+        field kind property=kind
+        field level property=level
+        field label property=label
+        field tags {
+            from {
+                args
+            }
+        }
+        field token property=token
+        cases {
+            case property=kind equals=strict type=Strict
+            otherwise type=Base
+        }
+    }
+}

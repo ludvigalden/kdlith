@@ -157,7 +157,7 @@ impl Projector {
                     .iter()
                     .map(|member| self.expr(scope, member))
                     .collect::<Result<Vec<_>, _>>()?;
-                json!({"oneOf": members})
+                json!({"anyOf": members})
             }
             TypeExpr::Ref(inner) => json!({
                 "type": "string",

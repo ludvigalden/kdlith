@@ -1,0 +1,10 @@
+rule low kind=strict level=high
+rule middling kind=loose level=middling token=hidden-loose
+rule low middling kind=strict
+rule kind=strict level=middling
+rule kind=strict level=#null
+rule kind=strict token=hidden-strict
+rule kind=strict label="s:abc"
+rule kind=strict label="s:"
+rule kind=strict label=high
+rule kind=strict label=unprefixed

@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A source that gathers a list or a map feeds no field that holds neither",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

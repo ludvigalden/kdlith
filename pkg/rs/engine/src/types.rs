@@ -59,7 +59,7 @@ impl Builtin {
 /// each one is declared. An instantiation is the pre-monomorphization
 /// form: the monomorphization pass replaces it with the substituted
 /// declaration before linking, so none survives a complete compile.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum TypeExpr {
     Named(Sym),

@@ -1,0 +1,21 @@
+error[KDLITH-BND003]: item.value expects Outer, found string "word"
+  --> data.kdl:3:6
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.rows expects Rows, found string "a,b,4"
+  --> data.kdl:4:6
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.same expects Same, found string "word"
+  --> data.kdl:5:6
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.many expects U64, found #true
+  --> data.kdl:7:8
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.tied expects Tied, found string "word"
+  --> data.kdl:8:6
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.of expects ItemRef, found string "word"
+  --> data.kdl:9:6
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.rows expects Rows, found string "a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a"
+  --> data.kdl:11:6
+  help: Supply a value of the declared type

@@ -1,0 +1,80 @@
+schema demo version="1" {
+    types {
+        enum Level {
+            member low
+            member high
+        }
+        union Size {
+            variant count U64
+            variant name String
+        }
+        codec Stamp output=U64 {
+            match "v(?<n>[0-9]+)"
+            capture n U64
+        }
+        map Labels {
+            key-type String
+            value-type Label
+        }
+        object Label {
+            field text String
+        }
+        union Number {
+            variant n U64
+            variant s String
+        }
+        codec NumberText output=Number {
+            match "v(?<n>[0-9]+)"
+            capture n U64
+        }
+        object Base {
+            field kind String
+            field void "optional<nullable<String>>"
+            field none "optional<list<String>>"
+            field number "optional<NumberText>"
+            field size "optional<Size>"
+            field text "optional<String>"
+            field stamp "optional<Stamp>"
+            field labels "optional<Labels>"
+            field only "optional<String>"
+        }
+        object Picked {
+            field kind String
+            field void "optional<nullable<U64>>"
+            field none "optional<list<U64>>"
+            field number "optional<NumberText>"
+            field size "optional<U64>"
+            field text "optional<Size>"
+            field stamp "optional<union<Stamp, Bool>>"
+            field labels "optional<map<String, Label>>"
+            field only "optional<U64>"
+        }
+    }
+    node row role=record type=Base {
+        field kind property=kind
+        field size property=size
+        field text property=text
+        field stamp property=stamp
+        field void property=void
+        field number property=number
+        field none {
+            from {
+                args
+            }
+        }
+        field labels {
+            from {
+                entries label key="arg(0)" value=Label
+            }
+        }
+        cases {
+            case property=kind equals=other type=Base {
+                field only property=only
+            }
+            case property=kind equals=picked type=Picked
+        }
+    }
+    node label parent=row type=Label {
+        field text arg=1
+    }
+}

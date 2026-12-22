@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A case type may spell a field's type otherwise: a union's member, an inline union or map, a union around a codec, a type for a field only another case binds, and one sharing only #null or the empty list; a decoded value is not decoded again",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "--emit",
+    "roots",
+    "--format",
+    "ndjson",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A codec writes an object only when its captures make one: each captured field is declared with the capture's type, and each required field captured",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Action","fields":[{"name":"kind","value":{"kind":"string","value":"action"},"origin":0},{"name":"with","value":{"kind":"map","value":[{"key":"node","value":{"kind":"map","value":[{"key":"value","value":{"kind":"string","value":"20"}}]}},{"key":"cache","value":{"kind":"map","value":[{"key":"value","value":{"kind":"string","value":"pnpm"}}]}}]},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Shell","fields":[{"name":"kind","value":{"kind":"string","value":"shell"},"origin":3},{"name":"run","value":{"kind":"string","value":"pnpm test"},"origin":3},{"name":"tags","value":{"kind":"list","value":[{"kind":"string","value":"slow"},{"kind":"string","value":"web"}]},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":7},"type_name":"Step","fields":[{"name":"kind","value":{"kind":"string","value":"manual"},"origin":7}],"origin":7,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:11b3c1e4e60d422647d365020048a41191bb4f0afe4a65dea187656288b4fa51","overridden":false}]}}

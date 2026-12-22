@@ -1,0 +1,38 @@
+schema demo version="1" {
+    types {
+        object Book {
+            field id String
+        }
+        codec BookName output=String {
+            match "ref:(?<id>[a-z0-9-]+)"
+            capture id String
+        }
+        union Src {
+            variant book BookRef prefix="ref:"
+            variant page U64
+        }
+        object Cite {
+            field src Src
+            field note String
+        }
+        codec CiteText output=Cite {
+            match "(?<src>[^ ]+) (?<note>.*)"
+            capture src Src
+            capture note String
+        }
+        object Item {
+            field v "optional<CiteText>"
+        }
+    }
+    reference BookRef target=Book codec=BookName lookup=books qualification=explicit
+    node book role=declaration type=Book {
+        field id arg=0
+        identity {
+            domain books
+            compose qualified-name id
+        }
+    }
+    node item role=record type=Item {
+        field v property=v
+    }
+}

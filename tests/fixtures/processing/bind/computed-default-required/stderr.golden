@@ -1,3 +1,3 @@
-error[KDLITH-BND004]: conf is missing required retries
+error[KDLITH-BND004]: conf is missing required property retries
   --> data.kdl:1:1
   help: Add the required field

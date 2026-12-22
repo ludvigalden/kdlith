@@ -2,7 +2,8 @@
 //! binder runs on every bound scalar and the compiler runs on every
 //! literal a definition writes.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashSet};
 use std::iter;
 use std::sync::Arc;
 
@@ -16,8 +17,8 @@ use crate::pattern::anchored;
 use crate::syntax::parse_u64;
 use crate::type_expr::{self, ExprError};
 use crate::types::{
-    Builtin, CodecDecl, FieldDef, ObjectType, Sensitivity, StringType, TypeCatalog, TypeExpr,
-    TypeId, TypeKind, UnionType,
+    Builtin, CodecDecl, FieldDef, ObjectType, Sensitivity, StringType, TypeCatalog, TypeDecl,
+    TypeExpr, TypeId, TypeKind, UnionType, Variant,
 };
 pub(crate) use kdlith_typed::number::{Class, class, found};
 
@@ -71,6 +72,71 @@ struct CaptureSyntax {
 pub(crate) struct At<'a> {
     pub(crate) site: &'a dyn Fn() -> Location,
     pub(crate) context: Option<&'a str>,
+    /// How many unions, codecs and references read the value, one within
+    /// another.
+    pub(crate) depth: u16,
+    /// What they asked so far, once one of them did.
+    pub(crate) asked: Option<&'a RefCell<Asked>>,
+    /// The first of them, each still being asked.
+    pub(crate) open: Option<&'a Open<'a>>,
+}
+
+/// A question being asked, and the one it was asked within.
+pub(crate) struct Open<'a> {
+    id: TypeId,
+    reads: Reads,
+    value: &'a Value,
+    outer: Option<&'a Open<'a>>,
+}
+
+/// The most unions, codecs and references that read one text, one within
+/// another. A codec may read its own captures, as a list's tail is a
+/// list, and each takes stack.
+const NESTED: u16 = 128;
+
+/// The most questions one value is asked. A text read at a depth asks one
+/// at each; only types that lead back to themselves in several ways ask
+/// more.
+const ASKED: u32 = 1 << 16;
+
+/// How deep questions are kept in [`Open`] alone, which takes no memory:
+/// few values are read deeper.
+const KEPT_OPEN: u16 = 2;
+
+/// What reading one value asked of its unions, codecs and references.
+/// They may name each other: one asked again of the same text while it is
+/// being asked, or once it refused it, holds it no more than before.
+#[derive(Debug, Default)]
+pub(crate) struct Asked {
+    held: HashSet<Question>,
+    /// The questions held, in the order asked.
+    order: Vec<Question>,
+    count: u32,
+    /// Whether the value nests deeper, or asks more, than is read.
+    spent: bool,
+}
+
+/// A type, how it is asked, and the scalar it is asked of.
+type Question = (TypeId, Reads, String);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Reads {
+    Text,
+    Number,
+    Bool,
+    Reference,
+}
+
+impl Reads {
+    /// How a union reads `value`, when it is a scalar.
+    fn of(value: &Value) -> Option<Self> {
+        match value {
+            Value::String(_) => Some(Self::Text),
+            Value::Number(_) => Some(Self::Number),
+            Value::Bool(_) => Some(Self::Bool),
+            _ => None,
+        }
+    }
 }
 
 /// What checking one value against a type came to.
@@ -298,7 +364,22 @@ impl Decoder {
         let at = At {
             site: &|| site,
             context: None,
+            depth: 0,
+            asked: None,
+            open: None,
         };
+        self.decode_at(types, names, ty, value, at)
+    }
+
+    /// [`Self::decode`], of a value within the one read at `at`.
+    fn decode_at(
+        &self,
+        types: &TypeCatalog,
+        names: &Names,
+        ty: &TypeExpr,
+        value: &Value,
+        at: At<'_>,
+    ) -> Option<Value> {
         Some(match self.check(types, names, ty, value, at)? {
             Decoded::Same => value.clone(),
             Decoded::Changed(decoded) => decoded,
@@ -398,6 +479,11 @@ impl Decoder {
             TypeExpr::Foreign(namespace, name) => {
                 let (foreign, sym) = self.foreign.get(&(*namespace, *name))?;
                 let runtime = foreign.runtime.get(foreign);
+                let at = At {
+                    asked: None,
+                    open: None,
+                    ..at
+                };
                 runtime.decoder.check(
                     &foreign.types,
                     &foreign.names,
@@ -548,14 +634,12 @@ impl Decoder {
             }
             return;
         }
-        let start = kdlith_model::Position::new(0, 0, 0);
-        let nowhere = Location::new(
-            kdlith_model::SourceId(0),
-            kdlith_model::Span::new(start, start),
-        );
         let at = At {
-            site: &|| nowhere,
+            site: &nowhere,
             context: None,
+            depth: 0,
+            asked: None,
+            open: None,
         };
         let mut members = members;
         let accepts = |member: &&TypeExpr| self.check(types, names, member, value, at).is_some();
@@ -680,6 +764,75 @@ impl Decoder {
         out[first..].sort_by_key(|found| (found.range.start, found.range.end));
     }
 
+    /// Ask `ask` of `value`, once: a type being asked of it, or that
+    /// refused it, is not asked again.
+    fn asking<T>(
+        &self,
+        (id, reads): (TypeId, Reads),
+        value: &Value,
+        at: At<'_>,
+        ask: impl FnOnce(At<'_>) -> Option<T>,
+    ) -> Option<T> {
+        let own = RefCell::default();
+        let asked: &RefCell<Asked> = at.asked.unwrap_or(&own);
+        let mut open = at.open;
+        while let Some(question) = open {
+            if (question.id, question.reads) == (id, reads) && question.value == value {
+                return None;
+            }
+            open = question.outer;
+        }
+        let first = {
+            let mut asked = asked.borrow_mut();
+            asked.count += 1;
+            asked.spent |= at.depth == NESTED || asked.count > ASKED;
+            if asked.spent {
+                return None;
+            }
+            let first = asked.order.len();
+            if at.depth >= KEPT_OPEN {
+                let text = match value {
+                    Value::String(text) | Value::Number(text) => text.clone(),
+                    value => String::from(if *value == Value::Bool(true) { "1" } else { "" }),
+                };
+                let question = (id, reads, text);
+                if !asked.held.insert(question.clone()) {
+                    return None;
+                }
+                asked.order.push(question);
+            }
+            first
+        };
+        let open = Open {
+            id,
+            reads,
+            value,
+            outer: at.open,
+        };
+        let found = ask(At {
+            depth: at.depth + 1,
+            asked: Some(asked),
+            open: if at.depth < KEPT_OPEN {
+                Some(&open)
+            } else {
+                at.open
+            },
+            ..at
+        });
+        let mut asked = asked.borrow_mut();
+        if asked.spent {
+            return None;
+        }
+        // One refused while this was being asked may hold it after all.
+        if found.is_some() {
+            let Asked { held, order, .. } = &mut *asked;
+            for question in order.drain(first..) {
+                held.remove(&question);
+            }
+        }
+        found
+    }
+
     fn named(
         &self,
         types: &TypeCatalog,
@@ -718,27 +871,30 @@ impl Decoder {
             // A prefix selects its variant with no fallback on failure; a
             // scalar no prefix selects binds as the first un-prefixed
             // variant, in declaration order, whose type accepts it.
-            (TypeKind::Union(union), Value::String(_) | Value::Number(_) | Value::Bool(_)) => {
-                if let Value::String(text) = value
-                    && let Some(variant) = union.variants.iter().find(|variant| {
-                        variant
-                            .prefix
-                            .as_deref()
-                            .is_some_and(|prefix| text.starts_with(prefix))
-                    })
-                {
-                    return self.check(types, names, &variant.ty, value, at);
-                }
-                union
-                    .variants
-                    .iter()
-                    .filter(|variant| variant.prefix.is_none())
-                    .find_map(|variant| self.check(types, names, &variant.ty, value, at))
-            }
+            (TypeKind::Union(union), Value::String(_) | Value::Number(_) | Value::Bool(_)) => self
+                .asking((id, Reads::of(value)?), value, at, |at| {
+                    if let Value::String(text) = value
+                        && let Some(variant) = union.variants.iter().find(|variant| {
+                            variant
+                                .prefix
+                                .as_deref()
+                                .is_some_and(|prefix| text.starts_with(prefix))
+                        })
+                    {
+                        return self.check(types, names, &variant.ty, value, at);
+                    }
+                    union
+                        .variants
+                        .iter()
+                        .filter(|variant| variant.prefix.is_none())
+                        .find_map(|variant| self.check(types, names, &variant.ty, value, at))
+                }),
             // A codec decodes a matching string in the stream; the
             // decoded value carries the output type.
             (TypeKind::Codec(codec), Value::String(text)) => self
-                .codec(types, names, id, codec, text, (at.site)())
+                .asking((id, Reads::Text), value, at, |at| {
+                    self.codec(types, names, (id, codec), text, at)
+                })
                 .map(Decoded::Changed),
             // An asset's spelling binds as written; the reading resolves
             // it in the source of the document that wrote it.
@@ -754,6 +910,245 @@ impl Decoder {
                 Some(Decoded::Same)
             }
             _ => None,
+        }
+    }
+
+    /// Whether `value`, bound as some type, is one of `ty` as it stands:
+    /// what a codec wrote is judged by what it writes, and nothing is
+    /// decoded.
+    pub(crate) fn stands(
+        &self,
+        types: &TypeCatalog,
+        names: &Names,
+        ty: &TypeExpr,
+        value: &Value,
+    ) -> bool {
+        self.judge(types, names, ty, value, &mut Judged::default())
+    }
+
+    /// [`Self::stands`], of a value within the one now judged.
+    fn judge_within(
+        &self,
+        types: &TypeCatalog,
+        names: &Names,
+        ty: &TypeExpr,
+        value: &Value,
+        judged: &mut Judged,
+    ) -> bool {
+        let (seen, cut) = (std::mem::take(&mut judged.seen), judged.cut);
+        let stands = self.judge(types, names, ty, value, judged);
+        (judged.seen, judged.cut) = (seen, cut);
+        stands
+    }
+
+    fn judge(
+        &self,
+        types: &TypeCatalog,
+        names: &Names,
+        ty: &TypeExpr,
+        value: &Value,
+        judged: &mut Judged,
+    ) -> bool {
+        let id = match ty {
+            TypeExpr::Optional(inner) => return self.judge(types, names, inner, value, judged),
+            TypeExpr::Nullable(inner) => {
+                return *value == Value::Null || self.judge(types, names, inner, value, judged);
+            }
+            TypeExpr::Ref(inner) => {
+                return matches!((inner.as_ref(), value),
+                    (TypeExpr::Named(target), Value::Reference(reference))
+                        if reference.domain == names.resolve(*target));
+            }
+            TypeExpr::List(inner) => {
+                return matches!(value, Value::List(items)
+                    if items.iter().all(|item| self.judge_within(types, names, inner, item, judged)));
+            }
+            TypeExpr::Map(key, inner) | TypeExpr::OrderedMap(key, inner) => {
+                return matches!(value, Value::Map(entries) if entries.iter().all(|entry| {
+                    self.judge_within(types, names, key, &entry.key_value(), judged) && self.judge_within(types, names, inner, &entry.value, judged)
+                }));
+            }
+            TypeExpr::Union(members) => {
+                let mut members = members.iter();
+                return members.any(|member| self.judge(types, names, member, value, judged));
+            }
+            TypeExpr::Instantiation(..) => return true,
+            TypeExpr::Foreign(namespace, name) => {
+                let Some((foreign, sym)) = self.foreign.get(&(*namespace, *name)) else {
+                    return true;
+                };
+                let (types, names) = (&foreign.types, &foreign.names);
+                let decoder = &foreign.runtime.get(foreign).decoder;
+                return decoder.stands(types, names, &TypeExpr::Named(*sym), value);
+            }
+            TypeExpr::Named(name) => {
+                if let Some(syntax) = self.references.get(name) {
+                    return matches!(value, Value::Reference(reference)
+                        if reference.domain == syntax.domain);
+                }
+                types.lookup(*name)
+            }
+        };
+        let Some((id, decl)) = id.and_then(|id| Some((id, types.get(id)?))) else {
+            return true;
+        };
+        // Each type of a union within a union's may ask for the same again.
+        let asked = (id, std::ptr::from_ref(value).addr());
+        let kept = matches!(value, Value::Map(_));
+        if let Some(stands) = judged.maps.get(&asked).filter(|_| kept) {
+            return *stands;
+        }
+        if judged.seen.contains(&id) {
+            judged.cut = true;
+            return false;
+        }
+        judged.seen.push(id);
+        let cut = std::mem::take(&mut judged.cut);
+        let stands = self.judge_declared(types, names, (id, decl), value, judged);
+        // A type found not to hold the value while another is still being
+        // asked may hold it as that one.
+        if kept && (stands || !judged.cut) {
+            judged.maps.insert(asked, stands);
+        }
+        judged.cut |= cut;
+        stands
+    }
+
+    fn judge_declared(
+        &self,
+        types: &TypeCatalog,
+        names: &Names,
+        (id, decl): (TypeId, &TypeDecl),
+        value: &Value,
+        judged: &mut Judged,
+    ) -> bool {
+        match (&decl.kind, value) {
+            (TypeKind::Object(object), Value::Map(entries)) => {
+                let named = |name: Sym| {
+                    let name = names.resolve(name);
+                    entries.iter().find(|entry| entry.key == name)
+                };
+                let held = object
+                    .fields
+                    .iter()
+                    .filter(|f| named(f.name).is_some())
+                    .count();
+                held == entries.len()
+                    && object.fields.iter().all(|field| match named(field.name) {
+                        Some(entry) => {
+                            self.judge_within(types, names, &field.ty, &entry.value, judged)
+                        }
+                        None => matches!(field.ty, TypeExpr::Optional(_)),
+                    })
+            }
+            (TypeKind::Map(map), Value::Map(entries)) => entries.iter().all(|entry| {
+                self.judge_within(types, names, &map.key, &entry.key_value(), judged)
+                    && self.judge_within(types, names, &map.value, &entry.value, judged)
+            }),
+            (TypeKind::Codec(codec), value) => {
+                self.judge(types, names, &codec.output, value, judged)
+            }
+            (TypeKind::Union(union), value) => {
+                let kind = |ty: &TypeExpr| match ty {
+                    TypeExpr::Named(name) => {
+                        let decl = types.lookup(*name).and_then(|id| types.get(id));
+                        decl.map(|decl| &decl.kind)
+                    }
+                    _ => None,
+                };
+                let object = |ty: &TypeExpr| matches!(kind(ty), Some(TypeKind::Object(_)));
+                // A text's prefix selects its variant, save where a codec
+                // wrote the text.
+                let prefixed = |v: &&Variant| {
+                    let prefix = v.prefix.as_deref();
+                    matches!((prefix, value), (Some(prefix), Value::String(text))
+                        if text.starts_with(prefix))
+                };
+                let selected = union.variants.iter().find(prefixed);
+                let passed = |v: &Variant| {
+                    matches!(value, Value::String(_))
+                        && selected
+                            .map_or(v.prefix.is_some(), |selected| !std::ptr::eq(selected, v))
+                        && self.as_written(types, &v.ty, 0)
+                };
+                // An object stands under its variant's name.
+                let labelled = match value {
+                    Value::Map(entries)
+                        if entries.len() == 1
+                            && matches!(entries[0].value, Value::Map(_) | Value::List(_)) =>
+                    {
+                        union
+                            .variants
+                            .iter()
+                            .find(|v| names.resolve(v.discriminator) == entries[0].key)
+                            .is_some_and(|v| {
+                                self.judge_within(types, names, &v.ty, &entries[0].value, judged)
+                            })
+                    }
+                    _ => false,
+                };
+                labelled
+                    || (union
+                        .variants
+                        .iter()
+                        .filter(|v| !object(&v.ty) && !passed(v)))
+                    .any(|v| self.judge(types, names, &v.ty, value, judged))
+            }
+            (
+                TypeKind::Builtin(_)
+                | TypeKind::String(_)
+                | TypeKind::Enum(_)
+                | TypeKind::Asset(_)
+                | TypeKind::RawKdl,
+                Value::Null
+                | Value::Bool(_)
+                | Value::Number(_)
+                | Value::String(_)
+                | Value::Asset(_)
+                | Value::Raw(_),
+            ) => {
+                let site = &nowhere;
+                let at = At {
+                    site,
+                    context: None,
+                    depth: 0,
+                    asked: None,
+                    open: None,
+                };
+                let asset = matches!(decl.kind, TypeKind::Asset(_));
+                !(asset && matches!(value, Value::String(_)))
+                    && self.named(types, names, id, value, at).is_some()
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a value of `ty` is the scalar the document wrote: no codec,
+    /// reference or asset made it.
+    fn as_written(&self, types: &TypeCatalog, ty: &TypeExpr, depth: u8) -> bool {
+        /// The deepest a union is followed into its variants.
+        const FOLLOWED: u8 = 4;
+        let written = |ty: &TypeExpr| self.as_written(types, ty, depth + 1);
+        match present(ty) {
+            _ if depth > FOLLOWED => false,
+            TypeExpr::Union(members) => members.iter().all(written),
+            TypeExpr::Named(name) if !self.references.contains_key(name) => {
+                match types.lookup(*name).and_then(|id| types.get(id)) {
+                    Some(decl) => match &decl.kind {
+                        TypeKind::Union(union) => union.variants.iter().all(|v| written(&v.ty)),
+                        kind => !matches!(kind, TypeKind::Codec(_) | TypeKind::Asset(_)),
+                    },
+                    None => false,
+                }
+            }
+            TypeExpr::Foreign(namespace, name) => {
+                let foreign = self.foreign.get(&(*namespace, *name));
+                foreign.is_some_and(|(foreign, sym)| {
+                    let decoder = &foreign.runtime.get(foreign).decoder;
+                    decoder.as_written(&foreign.types, &TypeExpr::Named(*sym), depth + 1)
+                })
+            }
+            _ => false,
         }
     }
 
@@ -775,6 +1170,21 @@ impl Decoder {
             }
             _ => return None,
         };
+        self.asking((syntax.codec, Reads::Reference), value, at, |at| {
+            self.spelled(types, names, syntax, text, at)
+        })
+        .map(Decoded::Changed)
+    }
+
+    /// The reference `text` spells in `syntax`.
+    fn spelled(
+        &self,
+        types: &TypeCatalog,
+        names: &Names,
+        syntax: &ReferenceSyntax,
+        text: &str,
+        at: At<'_>,
+    ) -> Option<Value> {
         let TypeKind::Codec(codec) = &types.get(syntax.codec)?.kind else {
             return None;
         };
@@ -809,14 +1219,14 @@ impl Decoder {
         let mut reference = Reference::new(
             syntax.domain.clone(),
             QualifiedName(segments),
-            text.clone(),
+            text.to_owned(),
             (at.site)(),
         );
         reference.qualifiers = qualifiers;
         if syntax.contextual {
             reference.context = at.context.map(Box::from);
         }
-        Some(Decoded::Changed(Value::Reference(reference)))
+        Some(Value::Reference(reference))
     }
 
     /// Decode a string through a codec: the whole-string match, each
@@ -826,38 +1236,52 @@ impl Decoder {
         &self,
         types: &TypeCatalog,
         names: &Names,
-        id: TypeId,
-        codec: &CodecDecl,
+        (id, codec): (TypeId, &CodecDecl),
         text: &str,
-        site: Location,
+        at: At<'_>,
     ) -> Option<Value> {
+        let at = At {
+            context: None,
+            ..at
+        };
         let regex = self.codecs.get(&id)?;
         let captures = regex.captures(text)?;
         let mut entries = Vec::with_capacity(codec.captures.len());
         for capture in &codec.captures {
-            let raw = captures
-                .name(&capture.name)
+            let raw = captures.name(&capture.name);
+            // An optional capture whose group took no part is absent.
+            let ty = match &capture.ty {
+                TypeExpr::Optional(_) if raw.is_none() => continue,
+                ty => present(ty),
+            };
+            let raw = raw
                 .map(|found| found.as_str().to_owned())
                 .unwrap_or_default();
             // A capture's text decodes as its declared type: a numeric
             // capture carries its text as the number it spells.
-            let value = match numeric_builtin(types, &capture.ty) {
+            let value = match numeric_builtin(types, ty) {
                 Some(_) => Value::Number(raw),
                 None => Value::String(raw),
             };
-            let decoded = self.decode(types, names, &capture.ty, &value, site)?;
+            let decoded = self.decode_at(types, names, ty, &value, at)?;
             entries.push(Entry::new(capture.name.clone(), decoded));
         }
         let decoded = Value::Map(entries);
-        if let Some(value) = self.decode(types, names, &codec.output, &decoded, site) {
-            return Some(value);
+        // The object may ask more of a field than its capture does.
+        let make = |value: &Value| {
+            let made = self.decode_at(types, names, &codec.output, value, at);
+            made.filter(|value| self.stands(types, names, &codec.output, value))
+        };
+        let made = make(&decoded);
+        if made.is_some() {
+            return made;
         }
         // A single capture may decode straight into a scalar output.
         if codec.captures.len() == 1
             && let Value::Map(mut pair) = decoded
             && let Some(entry) = pair.pop()
         {
-            return self.decode(types, names, &codec.output, &entry.value, site);
+            return make(&entry.value);
         }
         None
     }
@@ -975,6 +1399,36 @@ fn unmatched(what: &str, pattern: &str, text: &str) -> Option<String> {
     let misses = !anchored(pattern).ok()?.is_match(text);
     (misses && pattern.chars().count() <= QUOTED_PATTERN)
         .then(|| format!("{what} is {pattern}, which must match the whole value"))
+}
+
+/// A type without its optional and nullable wrappers.
+fn present(mut ty: &TypeExpr) -> &TypeExpr {
+    while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+        ty = inner;
+    }
+    ty
+}
+
+/// What judging one bound value has found so far.
+#[derive(Default)]
+struct Judged {
+    /// The declared types asked of the value now judged: each does not
+    /// hold it, or is being asked.
+    seen: Vec<TypeId>,
+    /// One of `seen` was asked again.
+    cut: bool,
+    /// Whether an object or a map within the value, by its address, is of
+    /// a declared type.
+    maps: std::collections::HashMap<(TypeId, usize), bool>,
+}
+
+/// The site of a value checked where no reference keeps it.
+fn nowhere() -> Location {
+    let start = kdlith_model::Position::new(0, 0, 0);
+    Location::new(
+        kdlith_model::SourceId(0),
+        kdlith_model::Span::new(start, start),
+    )
 }
 
 /// The numeric builtin a type expression names, if any: a codec capture

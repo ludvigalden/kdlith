@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A codec's output field typed by a union whose prefix selects a reference: the reference made of the text is the variant's, though it no longer begins with the prefix",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

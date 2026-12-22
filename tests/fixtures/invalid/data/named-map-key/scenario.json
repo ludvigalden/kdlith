@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "The keys of a declared map are checked against its key type, as an inline map's are; those of a secret map are not quoted",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

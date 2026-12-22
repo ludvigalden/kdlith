@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "An optional capture whose group takes no part is absent, and a numeric one that does is a number",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "--emit",
+    "roots",
+    "--format",
+    "ndjson",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

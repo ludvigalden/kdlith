@@ -1,0 +1,102 @@
+schema demo version="1" {
+    types {
+        enum First {
+            member a
+        }
+        enum Second {
+            member b
+        }
+        object One {
+            field next "optional<union<One, Two>>"
+            field v First
+        }
+        object Two {
+            field next "optional<union<One, Two>>"
+            field v Second
+        }
+        map Tree {
+            key-type String
+            value-type "optional<Tree>"
+        }
+        map Bush {
+            key-type String
+            value-type "optional<Bush>"
+        }
+        object Leaf {
+            field n U64
+        }
+        map Leaves {
+            key-type String
+            value-type Leaf
+        }
+        union Outer {
+            variant inner Inner
+            variant leaves Leaves
+        }
+        union Inner {
+            variant outer Outer
+            variant text String
+        }
+        object Held {
+            field leaves Leaves
+            field v String
+        }
+        object HeldOne {
+            field leaves Outer
+            field v First
+        }
+        object HeldTwo {
+            field leaves Inner
+            field v Second
+        }
+        object Base {
+            field kind String
+            field tree "optional<Tree>"
+            field held "optional<Held>"
+            field chain "optional<union<One, Two>>"
+        }
+        object Wider {
+            field kind String
+            field tree "optional<Bush>"
+            field held "optional<union<HeldOne, HeldTwo>>"
+            field chain "optional<union<One, Two, Bool>>"
+        }
+    }
+    node row role=record type=Base {
+        field kind property=kind
+        field chain {
+            from {
+                child next
+            }
+        }
+        field held {
+            from {
+                child held
+            }
+        }
+        cases {
+            case property=kind equals=wider type=Wider
+            otherwise type=Base
+        }
+    }
+    node held parent=row type=Held {
+        field v arg=0
+        field leaves {
+            from {
+                entries leaf key="arg(0)" value=Leaf
+            }
+        }
+    }
+    node leaf parent=held type=Leaf {
+        field n arg=1
+    }
+    node next type=Two {
+        parents row next
+        field v arg=0
+        field next {
+            from {
+                child next
+            }
+        }
+    }
+}

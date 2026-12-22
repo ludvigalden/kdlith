@@ -1,0 +1,9 @@
+error[KDLITH-DLC005]: malformed codec PairText: it captures n as String, but its output Pair declares U64
+  --> schema.kdl:11:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed codec PairText: its output Pair requires must, which it does not capture
+  --> schema.kdl:11:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed codec EitherText: its output Either holds objects under their variants' names, which no capture gives; write an object
+  --> schema.kdl:23:9
+  help: Spell the construct as the meta-schema declares it

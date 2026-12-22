@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Unions that name each other, codecs that read their own captures by one way or two, and a reference whose name is one: each ends. A value none of them holds is reported, a shrinking text decodes, one that never shrinks is refused, as is one nested past the limit; what args gather for a union with one list is held to that list's type",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden",
+    "stdout-golden": "stdout.golden"
+  }
+}
