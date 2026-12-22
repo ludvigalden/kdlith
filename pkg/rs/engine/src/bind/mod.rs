@@ -375,6 +375,9 @@ pub struct Binder<'d, 's> {
     skips: Option<std::sync::Arc<[bool]>>,
     /// Whether the node now read is part of a withheld value.
     hidden: bool,
+    /// Whether a name no binding knows, within the node now read, may be
+    /// a withheld value.
+    veiled: bool,
     errors: u64,
 }
 
@@ -488,6 +491,7 @@ impl<'d, 's> Binder<'d, 's> {
             skips: None,
             resolved_secret: false,
             hidden: false,
+            veiled: false,
             errors: 0,
         }
     }
@@ -521,7 +525,7 @@ impl<'d, 's> Binder<'d, 's> {
         previous: Option<Sibling>,
         scope: Option<ScopeId>,
     ) {
-        if self.hidden {
+        if self.veiled {
             let note = admitted_note(&self.admitted_children(scope)).map(|message| {
                 let at = self.locator.locate(span).start;
                 Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
@@ -1261,27 +1265,50 @@ impl<'d, 's> Binder<'d, 's> {
             || info.cased.iter().any(|held| self.concealing()(*held))
     }
 
-    /// What an unbound argument written without quotes was probably meant
-    /// as: a property of the node, or one word of a longer text.
-    fn unquoted_label(&self, frame: &BindFrame, span: ByteSpan, value: &Value) -> Option<Label> {
+    fn labelled(&self, span: ByteSpan, message: String) -> Label {
+        let at = self.locator.locate(span).start;
+        Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
+    }
+
+    /// The property, or the child spelled as one, that an unbound argument
+    /// written without quotes names and the node does not have yet.
+    fn meant_label(&self, frame: &BindFrame, span: ByteSpan, value: &Value) -> Option<Label> {
         let Value::String(word) = value else {
             return None;
         };
         let written = self.text.get(span.start as usize..span.end as usize)?;
-        if self.hidden || written.trim() != word {
+        if self.veiled || written.trim() != word {
             return None;
         }
-        let named = self.def.names.get(word.trim_end_matches(':'));
-        let property = named.filter(|sym| {
-            let table = frame.table(self.tables);
-            table.is_some_and(|table| table.prop(*sym).is_some())
-        });
-        let message = match property {
-            Some(sym) => format!("a property is written {}=VALUE", self.name(sym)),
-            None => "a text of several words is written in double quotes".to_owned(),
+        let named = self.def.names.get(word.trim_end_matches(':'))?;
+        let bound = frame.table(self.tables)?.prop(named).is_some();
+        let takes = bound || self.admits_compact(frame, named);
+        (takes && !frame.props.contains(&named)).then(|| {
+            let message = format!("a property is written {}=VALUE", self.name(named));
+            self.labelled(span, message)
+        })
+    }
+
+    /// Whether the argument `at`, written at `span`, and the word before
+    /// it both lack quotes, as the words of one text would.
+    fn splits_a_text(&self, span: ByteSpan, at: u64) -> bool {
+        let bare = |word: &str| {
+            let value = word.rsplit('=').next().unwrap_or(word);
+            let begins = value.starts_with(|ch: char| ch.is_alphabetic() || ch == '\'');
+            begins && !value.contains(['"', '#', '{', '}', ';'])
         };
-        let at = self.locator.locate(span).start;
-        Some(Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column))
+        let (Some(before), Some(written)) = (
+            self.text.get(..span.start as usize),
+            self.text.get(span.start as usize..span.end as usize),
+        ) else {
+            return false;
+        };
+        let line = before.rsplit('\n').next().unwrap_or(before);
+        let word = line.split_whitespace().next_back();
+        // The word before a node's first argument is its name, unless it
+        // is a property.
+        bare(written.trim())
+            && word.is_some_and(|word| bare(word) && (at > 0 || word.contains('=')))
     }
 
     /// Whether a field no diagnostic may quote reads from within a child
@@ -4739,6 +4766,7 @@ impl<'d, 's> Binder<'d, 's> {
         following: Option<&mut FollowingEffects<'_>>,
     ) -> Completion {
         self.hidden = frame.hidden;
+        self.veiled = frame.hidden || frame.veiled;
         let def = self.def;
         let state = frame.state.take();
         let subtree = state
@@ -4875,6 +4903,7 @@ impl<'d, 's> Binder<'d, 's> {
         Processor::entry(self, cx, &mut child, EntryValue::new(None, false, value));
         self.close_frame(cx, Some(&mut *frame), child, None);
         self.hidden = frame.hidden;
+        self.veiled = frame.hidden || frame.veiled;
     }
 
     fn close_scalar(
@@ -4918,6 +4947,7 @@ impl<'s> Processor for Binder<'_, 's> {
         node: NodeStart<'s>,
     ) -> Disposition<BindFrame> {
         self.hidden = parent.as_ref().is_some_and(|frame| frame.hidden);
+        self.veiled = (parent.as_ref()).is_some_and(|frame| frame.hidden || frame.veiled);
         // A raw-bound node's children are its text, never bound: each is
         // passed over, numbered as binding it would number it.
         if parent
@@ -4949,6 +4979,9 @@ impl<'s> Processor for Binder<'_, 's> {
             self.title_pending = true;
         } else {
             self.title_pending = false;
+        }
+        if parent.is_none() && self.unselected {
+            return Disposition::Skip;
         }
         if parent.is_none() && !self.profile_reported {
             // A schema that declares profiles must have exactly one
@@ -5004,14 +5037,14 @@ impl<'s> Processor for Binder<'_, 's> {
             let enclosing = parent.as_deref().and_then(|frame| frame.enclosing());
             // The path that says whether the payload is withheld may not
             // be read yet.
-            let hidden =
-                self.tables.sensitive || parent.as_deref().is_some_and(|frame| frame.hidden);
+            let hidden = self.subjects_withhold(owner);
             return Disposition::Bind(BindFrame::new(Opened {
                 name,
                 node: cx.node(),
                 yields: false,
                 parent: enclosing,
                 hidden,
+                veiled: hidden,
                 owner,
                 kind: Kind::Payload,
                 scope: None,
@@ -5132,8 +5165,11 @@ impl<'s> Processor for Binder<'_, 's> {
                         let mut fed = table.children.iter().filter(|(name, _)| *name == sym);
                         fed.any(|(_, bind)| self.unquotable(frame.owner, bind.field))
                     })
-                    || kind == Kind::Nested && self.feeds_withheld(frame.owner, sym)
             });
+        let veiled = kind == Kind::Nested
+            && parent
+                .as_deref()
+                .is_some_and(|frame| frame.veiled || self.feeds_withheld(frame.owner, sym));
         let bound = Some(Sibling {
             name: sym,
             span,
@@ -5149,6 +5185,7 @@ impl<'s> Processor for Binder<'_, 's> {
             yields,
             parent: enclosing,
             hidden,
+            veiled,
             owner,
             kind,
             scope: inner,
@@ -5161,6 +5198,7 @@ impl<'s> Processor for Binder<'_, 's> {
 
     fn entry(&mut self, cx: &mut Cx<'_>, frame: &mut BindFrame, entry: EntryValue<'s>) {
         self.hidden = frame.hidden;
+        self.veiled = frame.hidden || frame.veiled;
         let span = cx.span();
         if self.title_pending && entry.name.is_none() {
             self.title_pending = false;
@@ -5171,7 +5209,7 @@ impl<'s> Processor for Binder<'_, 's> {
         let node = self.name(frame.name);
         if entry.annotated {
             let what = match &entry.name {
-                Some(_) if self.hidden => {
+                Some(_) if self.veiled => {
                     format!("the type annotation of property {UNNAMED}")
                 }
                 Some(name) => format!("the type annotation of property {name}"),
@@ -5219,12 +5257,18 @@ impl<'s> Processor for Binder<'_, 's> {
                         frame.payload.push((entry.value, span));
                         return;
                     }
-                    if std::mem::replace(&mut frame.overfull, true) {
+                    let meant = self.meant_label(frame, span, &entry.value);
+                    let first = !std::mem::replace(&mut frame.overfull, true);
+                    if !first && meant.is_none() {
                         return;
                     }
                     let what = format!("argument {at}");
-                    let notes = self.unquoted_label(frame, span, &entry.value);
-                    let notes = notes.into_iter().collect();
+                    let words = first && meant.is_none() && self.splits_a_text(span, at);
+                    let words = words.then(|| {
+                        let message = "a text of several words is written in double quotes";
+                        self.labelled(span, message.to_owned())
+                    });
+                    let notes = meant.into_iter().chain(words).collect();
                     self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
                 }
             }
@@ -5235,7 +5279,7 @@ impl<'s> Processor for Binder<'_, 's> {
             // properties compose the structured payload.
             let owned = name.to_string();
             if frame.structured.iter().any(|(held, _, _)| *held == owned) {
-                let key = if self.hidden { UNNAMED } else { owned.as_str() };
+                let key = if self.veiled { UNNAMED } else { owned.as_str() };
                 self.diagnose(cx, DUPLICATE_KEY, span, &[key, "path-value payload"]);
                 return;
             }
@@ -5264,10 +5308,10 @@ impl<'s> Processor for Binder<'_, 's> {
                 frame.props.push(sym);
                 self.compact_child(cx, frame, name, entry.value);
             }
-            _ if self.hidden
-                || self.tables.sensitive
-                    && frame.declared()
-                    && self.tables.decls[frame.owner.index()].path_value.is_some() =>
+            _ if self.veiled
+                || frame.declared()
+                    && self.tables.decls[frame.owner.index()].path_value.is_some()
+                    && self.subjects_withhold(frame.owner) =>
             {
                 let what = format!("property {UNNAMED}");
                 self.diagnose(cx, UNBOUND_ENTRY, span, &[&what, node]);
@@ -5335,6 +5379,7 @@ impl<'s> Processor for Binder<'_, 's> {
         following: &mut FollowingEffects<'_>,
     ) -> Completion {
         self.hidden = frame.hidden;
+        self.veiled = frame.hidden || frame.veiled;
         if let Some(open) = frame.raw_open.take() {
             self.raw(cx, &mut frame, open);
         }

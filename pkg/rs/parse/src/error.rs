@@ -31,6 +31,9 @@ pub enum ErrorKind {
     Unterminated(Construct),
     /// A `=` after a node's name: a property on a line of its own.
     PropertyAsNode,
+    /// A `{` where a node begins: a block on a line of its own, or opened
+    /// twice.
+    BlockAsNode,
     /// Whitespace is required before an argument or property.
     ExpectedSpace,
     /// A node name, type annotation, or property key must be a string.
@@ -155,10 +158,10 @@ impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ErrorKind::DisallowedCharacter(ch) => write!(f, "disallowed character {ch:?}"),
-            ErrorKind::UnexpectedCharacter('{') => f.write_str("unexpected character '{'; a node's block opens once, on the line of its name"),
             ErrorKind::UnexpectedCharacter(ch) => write!(f, "unexpected character {ch:?}"),
             ErrorKind::UnexpectedEnd => f.write_str("unexpected end of input"),
             ErrorKind::Unterminated(construct) => write!(f, "unterminated {}", construct.name()),
+            ErrorKind::BlockAsNode => f.write_str("unexpected character '{' where a node begins; a node's block opens once, on the line of its name"),
             ErrorKind::PropertyAsNode => f.write_str("a property where a node begins; write it on its node's line, or end the line above with \\"),
             ErrorKind::ExpectedSpace => f.write_str("expected whitespace before entry; a string before it may lack its closing quote"),
             ErrorKind::ExpectedString => f.write_str("expected a string"),

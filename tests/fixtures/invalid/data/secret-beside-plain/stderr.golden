@@ -1,0 +1,12 @@
+error[KDLITH-BND005]: property (name withheld) of conn is not bound
+  --> data.kdl:1:13
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND003]: db.port expects U64, found string "abc"
+  --> data.kdl:2:13
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node (name withheld) under conn
+  --> data.kdl:3:22
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: argument 0 of conn is not bound
+  --> data.kdl:4:13
+  help: Remove it, or bind it in the schema

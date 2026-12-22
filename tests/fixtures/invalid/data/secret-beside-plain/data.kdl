@@ -1,0 +1,4 @@
+db a { conn hots=x password=y; }
+db b { conn port=abc password=y; }
+db c { conn host=x { prot 1; }; }
+db d { conn x host=h; }

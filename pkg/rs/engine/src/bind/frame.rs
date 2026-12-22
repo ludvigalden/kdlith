@@ -88,6 +88,9 @@ pub struct BindFrame {
     pub(crate) parent: Option<NodeId>,
     /// The node is part of a value the output policy withholds.
     pub(crate) hidden: bool,
+    /// A withheld value is read from within the node, beside others: a
+    /// name no binding knows may be that value.
+    pub(crate) veiled: bool,
     /// The declaration whose fields this node's syntax supplies.
     pub(crate) owner: NodeDeclId,
     pub(crate) kind: Kind,
@@ -169,6 +172,7 @@ pub(crate) struct Opened {
     pub(crate) yields: bool,
     pub(crate) parent: Option<NodeId>,
     pub(crate) hidden: bool,
+    pub(crate) veiled: bool,
     pub(crate) owner: NodeDeclId,
     pub(crate) kind: Kind,
     pub(crate) scope: Option<ScopeId>,
@@ -188,6 +192,7 @@ impl BindFrame {
             yields: opened.yields,
             parent: opened.parent,
             hidden: opened.hidden,
+            veiled: opened.veiled,
             owner: opened.owner,
             kind: opened.kind,
             scope: opened.scope,

@@ -42,4 +42,5 @@ error[KDLITH-BND006]: key a withheld sensitive value of n.all given more than on
   help: Keep one entry per key
 error[KDLITH-BND005]: argument 1 of cred is not bound
   --> data.kdl:57:14
+  note: a text of several words is written in double quotes (data.kdl:57:14)
   help: Remove it, or bind it in the schema

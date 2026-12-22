@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use kdlith_model::{Location, Position, SourceId, Span, Value};
 
-use crate::bindings::{BindingCatalog, Effect, SetFrom};
+use crate::bindings::{BindingCatalog, Effect, SetFrom, Source};
 use crate::compile::Cx;
 use crate::decode::{self, Decoder};
 use crate::definition::DefinitionKind;
@@ -126,7 +126,8 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
 
 /// The fields, by type, whose fallback a node that leaves them out holds.
 /// A node's own type answers before the one a case selects, and a type no
-/// node binds as fills in nothing.
+/// node binds as fills in nothing. A field that also reads its parent or
+/// a context slot may never want for a value.
 fn filling(cx: &Cx<'_>, bindings: &BindingCatalog) -> HashSet<(Sym, Sym)> {
     let object = |name: Sym| match &cx.types.get(cx.types.lookup(name)?)?.kind {
         TypeKind::Object(object) => Some(object),
@@ -147,7 +148,15 @@ fn filling(cx: &Cx<'_>, bindings: &BindingCatalog) -> HashSet<(Sym, Sym)> {
                     let mut fields = own.fields.iter();
                     fields.any(|own| own.name == field.name && own.fallback.is_some())
                 });
-                if Some(name) == node.ty || !answered {
+                let cased = node.cases.iter().flat_map(|case| &case.fields);
+                let mut bound = node.fields.iter().chain(cased);
+                let supplied = bound.any(|bound| {
+                    bound.name == field.name
+                        && bound.sources.iter().any(|source| {
+                            matches!(source, Source::Parent { .. } | Source::Context { .. })
+                        })
+                });
+                if !supplied && (Some(name) == node.ty || !answered) {
                     held.insert((name, field.name));
                 }
             }

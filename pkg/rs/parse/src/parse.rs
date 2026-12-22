@@ -155,6 +155,9 @@ impl<'src> Parser<'src> {
             }
             Some('}') => self.close(start),
             Some(_) => {
+                if self.scan.peek() == Some('{') {
+                    return Err(self.scan.error_here(ErrorKind::BlockAsNode));
+                }
                 let slashdashed = self.scan.slashdash()?;
                 let hidden = slashdashed || self.hidden_scope();
                 self.scan.set_skip(hidden);

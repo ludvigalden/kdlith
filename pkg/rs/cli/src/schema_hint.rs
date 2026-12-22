@@ -63,11 +63,12 @@ pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> Ex
 }
 
 /// The first of `entries` that opens with another node than a definition
-/// does, with the node's name.
+/// may, with the node's name.
 fn data_document<'p>(entries: &[&'p Path]) -> Option<(&'p Path, String)> {
     entries.iter().find_map(|path| {
         let name = first_node(path)?;
-        let definition = ["schema", "meta-schema"].contains(&name.as_str());
+        // An import is written at the top of either.
+        let definition = ["schema", "meta-schema", "import"].contains(&name.as_str());
         (!definition).then_some((*path, name))
     })
 }

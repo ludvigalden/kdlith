@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A child that feeds a secret field and plain ones has the names nobody binds withheld, and the values of the plain ones quoted",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

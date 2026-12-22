@@ -1,0 +1,7 @@
+schema m version="1" {
+    types { object Db { field name String; field host "optional<String>"; field port "optional<U64>"; field password "optional<String>" sensitivity=secret } }
+    node db role=record type=Db root=#true { field name arg=0
+      field host { from { child conn { property host } } }
+      field port { from { child conn { property port } } }
+      field password { from { child conn { property password } } } }
+}

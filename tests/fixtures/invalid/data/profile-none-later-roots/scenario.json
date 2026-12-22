@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Without a profile the document's later root nodes are not judged against its order rule",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
