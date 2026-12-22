@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Take","fields":[{"name":"spot","value":{"kind":"map","value":[{"key":"name","value":{"kind":"string","value":"a"}},{"key":"at","value":{"kind":"number","value":"2"}}]},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND003","severity":"error","source_path":"data.kdl","span":{"start":27,"end":31},"line":4,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Supply a value of the declared type","message":"take.spot expects optional<StrictText>, found a node with fields"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:79371217dfda8b56ce193ede2501a19b7771435f6c7e2b79b065846f0936cef3","overridden":false}]}}

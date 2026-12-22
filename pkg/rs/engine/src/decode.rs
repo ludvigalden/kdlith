@@ -1048,7 +1048,8 @@ impl Decoder {
                     && self.judge_within(types, names, &map.value, &entry.value, judged)
             }),
             (TypeKind::Codec(codec), value) => {
-                self.judge(types, names, &codec.output, value, judged)
+                breach(types, names, codec, value).is_none()
+                    && self.judge(types, names, &codec.output, value, judged)
             }
             (TypeKind::Union(union), value) => {
                 let kind = |ty: &TypeExpr| match ty {

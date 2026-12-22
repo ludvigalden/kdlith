@@ -1814,18 +1814,20 @@ impl<'d, 's> Binder<'d, 's> {
         let mut traces = vec![Trace::default(); count];
         let site = self.location(frame.span);
         // A case-level field resolves only while its case matches. The
-        // dispatch is read once, from the common values, which are all
-        // finished first where the type declares a case field ahead of one
-        // its cases select by; and the supplies parked against gated
-        // fields resolve with it before any gated field finalizes.
+        // dispatch is read once, from the common values its cases select
+        // by, which are finished ahead of the first case field where the
+        // type declares one after it; every other field keeps its place.
+        // The supplies parked against gated fields resolve with it before
+        // any gated field finalizes.
         let mut matched: Option<Option<usize>> = None;
         let mut order: Vec<usize> = (0..count).collect();
-        let mut selecting = tables.decls[owner.index()].cases.iter();
-        let gated = infos.iter().position(|info| info.case.is_some());
-        if let Some(gated) = gated
-            && selecting.any(|case| infos.iter().skip(gated).any(|f| f.name == case.property))
-        {
-            order.sort_by_key(|at| infos[*at].case.is_some());
+        let cases = &tables.decls[owner.index()].cases;
+        if let Some(gated) = infos.iter().position(|info| info.case.is_some()) {
+            let selects = |at: usize| {
+                let info = &infos[at];
+                info.case.is_none() && cases.iter().any(|case| case.property == info.name)
+            };
+            order[gated..].sort_by_key(|at| !selects(*at));
         }
         let keyed =
             |info: &FieldInfo| matches!(info.derived, Some(Derived::Ordinal { key: Some(_) }));

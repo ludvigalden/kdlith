@@ -16,6 +16,7 @@ mod link;
 mod literals;
 mod mono;
 mod nodes;
+mod presence;
 mod raw;
 mod reader;
 mod scopes;
@@ -543,6 +544,7 @@ fn finish<'d>(
         runtime: crate::bind::RuntimeCell::default(),
     };
     if cx.scope == CheckScope::Complete {
+        presence::run(&mut cx.diags, &definition);
         secrets::run(&mut cx.diags, &definition);
         let describing = governing.unwrap_or(&definition);
         conform::run(&mut cx.diags, cx.kind, describing, documents);

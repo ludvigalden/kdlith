@@ -1,0 +1,3 @@
+error[KDLITH-BND003]: take.spot expects optional<StrictText>, found a node with fields
+  --> data.kdl:4:1
+  help: Supply a value of the declared type

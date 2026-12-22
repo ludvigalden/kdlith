@@ -1,0 +1,43 @@
+schema rules version="1" {
+    types {
+        object Rule {
+            field kind "optional<String>"
+            field name "optional<String>"
+            field mode "optional<String>"
+            field id "optional<String>"
+        }
+        object Home {
+            field to String
+        }
+    }
+    context {
+        slot place "optional<String>"
+    }
+    node home role=context-control type=Home {
+        field to arg=0
+        effects target=following {
+            set place field=to
+        }
+    }
+    node rule role=record type=Rule {
+        field kind property=kind
+        field mode property=mode
+        field id {
+            from {
+                ordinal key=name
+            }
+        }
+        cases {
+            case property=kind equals=net type=Rule {
+                field name {
+                    from {
+                        property name
+                        context place policy=fallback
+                    }
+                }
+            }
+            case property=mode equals=x type=Rule
+            otherwise type=Rule
+        }
+    }
+}

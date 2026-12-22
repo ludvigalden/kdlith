@@ -1010,15 +1010,6 @@ fn check_constraints(
                 }
             }
         }
-        if let Some((kind, always)) = always_held(cx, fields, constraint.severity().0) {
-            let ty = crate::summary::expr(&cx.names, &always.ty);
-            let reason = format!(
-                "{kind} names field {}, a {ty} that is there, empty, where none is written: \
-                 it is never absent unless it is optional<{ty}>",
-                cx.names.resolve(always.name)
-            );
-            cx.malformed(site, label, &reason);
-        }
         let (kind, list) = match constraint.severity().0 {
             Constraint::AllOrNone(list) => ("all-or-none", list),
             Constraint::AtMostOne(list) => ("at-most-one", list),
@@ -1046,43 +1037,6 @@ fn check_constraints(
             }
         }
     }
-}
-
-/// The first field that `constraint`, a rule on which fields are there,
-/// names and that always is: a list or a map no `optional` wraps.
-fn always_held<'f>(
-    cx: &Cx<'_>,
-    fields: &'f [FieldDef],
-    constraint: &Constraint,
-) -> Option<(&'static str, &'f FieldDef)> {
-    let kind = match constraint {
-        Constraint::AllOrNone(_) => "all-or-none",
-        Constraint::AtMostOne(_) => "at-most-one",
-        Constraint::ExactlyOneField(_) => "exactly-one-field",
-        Constraint::AtLeastOneField(_) => "at-least-one-field",
-        Constraint::Requires { .. } => "requires",
-        _ => return None,
-    };
-    let collects = |mut ty: &TypeExpr| {
-        while let TypeExpr::Nullable(inner) = ty {
-            ty = inner;
-        }
-        match ty {
-            TypeExpr::List(_) | TypeExpr::Map(..) | TypeExpr::OrderedMap(..) => true,
-            TypeExpr::Named(name) => {
-                let decl = cx.types.lookup(*name).and_then(|id| cx.types.get(id));
-                matches!(decl.map(|decl| &decl.kind), Some(TypeKind::Map(_)))
-            }
-            _ => false,
-        }
-    };
-    let named = constraint.fields();
-    let mut named = named
-        .iter()
-        .filter_map(|name| fields.iter().find(|f| f.name == *name));
-    named
-        .find(|field| collects(&field.ty))
-        .map(|field| (kind, field))
 }
 
 fn check_bound(

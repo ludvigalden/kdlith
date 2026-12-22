@@ -351,6 +351,10 @@ impl<'d> Check<'d> {
             }
             _ => {}
         }
+        if let Some(path) = &node.path_value {
+            let at = info.fields.iter().position(|own| own.name == path.field);
+            refuse(at, "the path of a value-from-path");
+        }
         if let IdentityBind::Composed { fields, .. } = &info.identity {
             for (_, at) in fields {
                 refuse(*at, "part of an identity");

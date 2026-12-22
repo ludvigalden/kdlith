@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "A secret field that spells a value-from-path path which names no field is reported without its text (KDLITH-BND015)",
+  "description": "A value a slot took from one codec is judged by the rules of the codec that reads the slot",
   "args": [
     "vet",
     "data",

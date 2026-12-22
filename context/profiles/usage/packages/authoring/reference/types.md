@@ -294,6 +294,7 @@ holds a value once anything binds it — written, from context, a
 literal fallback, or `#null`; only a field holding none is absent. A
 list or map that no `optional` wraps is never absent, so one of the
 five that names it is `KDLITH-DLC005`: type it `optional<list<…>>`.
+One that only a case binds is absent under the others, and may be named.
 
 A logical field may carry `sensitivity=secret` or
 `sensitivity=reference`: `secret` marks a resolved sensitive value,
@@ -316,8 +317,12 @@ and a schema that would show it is `KDLITH-DLC005`:
   slot from a secret field answers for it itself.
 - No name is made of one: not an identity, a declaration's `arg=0`
   where it has no identity block, an import's path, `as=`,
-  `repeated=` or `project`, a contribution's `layer` or `scope`, the
+  `repeated=` or `project`, a `value-from-path` path, a contribution's `layer` or `scope`, the
   slots `remove-from-args` names, or a slot that qualifies references.
+- What a secret field decides still shows: the type a `case` on it
+  selects tells that the value is the one the schema writes there.
+- A raw block is text to this schema: write `sensitivity=secret` on the
+  field that holds it where the schema it names has a secret field.
 - It holds no reference: nothing within a secret is linked, so one that
   names nothing would pass unsaid. Type it as text, or leave out the
   sensitivity.

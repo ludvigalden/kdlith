@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Rule","fields":[{"name":"kind","value":{"kind":"string","value":"net"},"origin":0},{"name":"ports","value":{"kind":"list","value":[{"kind":"number","value":"1"},{"kind":"number","value":"2"}]},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Rule","fields":[{"name":"kind","value":{"kind":"string","value":"web"},"origin":2},{"name":"url","value":{"kind":"string","value":"https://x.example"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND013","severity":"error","source_path":"data.kdl","span":{"start":70,"end":74},"line":5,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Give a value to as many of the listed fields as the constraint asks for","message":"rule violates exactly-one-field ports url of Rule: fields holding a value: none"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:6268a05f917c0a1f182cce2cb6bd8f950bfbbab56c8463485695004f70f83d56","overridden":false}]}}

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A secret field is no path of a value-from-path, whose payload's item shows the path",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
