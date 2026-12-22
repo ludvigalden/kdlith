@@ -1,0 +1,5 @@
+change schema-error-parts {
+    summary "A schema error points at the part of the declaration that is wrong"
+    touches "input:fixtures" "pkg/rs/cli" "pkg/rs/engine" "pkg/rs/parse"
+    commit "9ee2475f706980116f07b02142073f38bcd9fa00"
+}

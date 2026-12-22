@@ -1,0 +1,5 @@
+change refresh-state-size {
+    summary "A cache refresh writes state in proportion to the files it reads"
+    touches "context" "input:fixtures" "pkg/rs/engine" "pkg/rs/runtime"
+    commit "2d6fdd80d37eb855f73fbf141200c9d12ec60a48"
+}
