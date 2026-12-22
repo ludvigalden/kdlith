@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A $probe/ use of a source the host registers as a whole checkout is read under the path= of its kdlith.lock entry, where the store reads it and the pin covers it",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=probe",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

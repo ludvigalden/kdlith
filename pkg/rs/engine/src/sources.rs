@@ -57,9 +57,11 @@ pub(crate) struct Entry {
     /// Declared by a `kdlith.lock`, not the sources manifest.
     pub(crate) locked: bool,
     /// The pin a `kdlith.lock` declares for the name of a source the
-    /// host registers, with the entry's origin `path`: a use reading that
-    /// source checks the registered tree at that path against the pin.
-    host_pin: Option<(String, String)>,
+    /// host registers: a use reading that source checks the registered
+    /// tree at `host_path` against it.
+    host_pin: Option<String>,
+    /// The origin `path` of that entry of the lock.
+    host_path: Option<String>,
 }
 
 /// An origin source's tree in the store.
@@ -273,8 +275,8 @@ impl Sources {
                             // checked against the lock's pin where a use
                             // reads it.
                             Some(entry) if entry.spot.is_none() => {
-                                entry.host_pin =
-                                    pinned.map(|pin| (pin, tree.path.clone().unwrap_or_default()));
+                                entry.host_pin = pinned;
+                                entry.host_path = tree.path.clone();
                                 continue;
                             }
                             Some(entry) if entry.locked => "the source is declared more than once",
@@ -457,9 +459,16 @@ impl Sources {
     }
 
     /// The pin the lock declares for `name`, a source the host
-    /// registers, and the path in the registered tree the pin covers.
-    pub(crate) fn host_pin(&self, name: &str) -> Option<(String, String)> {
+    /// registers.
+    pub(crate) fn host_pin(&self, name: &str) -> Option<String> {
         self.named.get(name)?.host_pin.clone()
+    }
+
+    /// The path the lock's entry for `name`, a source the host registers,
+    /// gives its origin: where its pin covers the registered tree, and
+    /// where a use reads it.
+    pub(crate) fn host_path(&self, name: &str) -> Option<String> {
+        self.named.get(name)?.host_path.clone()
     }
 
     /// Origin source `name`'s tree at its unpinned store path,
@@ -550,6 +559,7 @@ impl Entry {
             identity: OnceCell::new(),
             locked: false,
             host_pin: None,
+            host_path: None,
         }
     }
 

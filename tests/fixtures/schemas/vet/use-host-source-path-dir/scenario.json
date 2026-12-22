@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A registered directory that is the lock entry's path= itself, not the checkout above it, is read and checked against the pin from its own root",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "probe=probe/schema",
+    "host.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

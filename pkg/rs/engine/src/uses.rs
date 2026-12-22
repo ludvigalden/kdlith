@@ -528,10 +528,7 @@ fn find(
             }
             match tree.filter(|tree| is_file(tree.as_ref(), &full)) {
                 Some(tree) => {
-                    let pin = matched
-                        .as_ref()
-                        .and_then(|_| sources.host_pin(&name))
-                        .map(|(pin, _)| pin);
+                    let pin = matched.as_ref().and_then(|_| sources.host_pin(&name));
                     let target = format!("${name}");
                     let registration = (!sub.is_empty()).then(|| subtree(&registration, &sub));
                     let entry = entry(
@@ -705,22 +702,39 @@ fn named(
         )]);
     };
     // A registered tree stands for its repository, as on the module-path
-    // spelling: the lock's pin covers it at the entry's origin path.
-    let (pin, digest_root) = match sources.host_pin(name) {
-        Some((pin, sub)) => (
-            Some(pin),
-            NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root()),
-        ),
-        None => (None, NormPath::root()),
+    // spelling: the document is read under the entry's origin path, where
+    // the store reads it and the lock's pin covers it. A path from the
+    // repository's root is read there, and a tree that has no such
+    // directory is taken for the directory itself.
+    let sub = sources.host_path(name).unwrap_or_default();
+    let sub_path = NormPath::parse(&sub).unwrap_or_else(|_| NormPath::root());
+    let full = join(&sub, rel_path.as_str());
+    let leaves = |at: &NormPath| {
+        tree.kind(at)
+            .is_err_and(|failure| failure.kind == FsErrorKind::Outside)
+    };
+    if leaves(&sub_path) || leaves(&full) {
+        return Err(outside(path, name));
+    }
+    let beneath = !sub.is_empty() && is_file(tree.as_ref(), &full);
+    let registered = options.registered().iter();
+    let registration = registered
+        .filter(|_| beneath)
+        .find(|(registered, _)| *registered == name)
+        .map(|(_, tree)| subtree(tree, &sub));
+    let digest_root = match tree.kind(&sub_path) {
+        Ok(EntryKind::Dir) => sub_path,
+        _ => NormPath::root(),
     };
     let entry = entry(
         name,
         &tree,
-        (&rel_path, rel_path.as_str()),
+        (if beneath { &full } else { &rel_path }, rel_path.as_str()),
         UseVia::Source,
         digest_root,
-        None,
+        registration,
     )?;
+    let pin = sources.host_pin(name);
     let target = format!("${name}");
     if honour_pin && let Some(pin) = &pin {
         check_pin(&entry, name, pin, &target)?;

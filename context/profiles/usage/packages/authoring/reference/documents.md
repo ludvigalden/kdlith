@@ -99,7 +99,11 @@ directory, and the store through `kdlith.lock`; kdlith never fetches.
 The used schema's source is the repository's tree at the lock entry's
 `path=`, else at the directory `PATH` names before its file
 (`schema/probe.kdl` is rooted at `schema`), on all three layers; its `/`
-imports resolve there.
+imports resolve there. A `$name/rel` use of a source the host registers
+is read under the lock entry's `path=` too, so that `--source
+name=CHECKOUT` reads what the store would; where no such file is there,
+`rel` is read from the root of the registered directory, which may be
+the checkout or the directory at `path=` itself.
 `version=` is the used schema's root version this schema was written
 against (a difference is `KDLITH-USE002`); `as=` is a free alias, a
 kebab name unique among the schema's uses. Both are required. A path
