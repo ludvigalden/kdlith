@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A node a case binds as a type of a used schema is checked against that type as against one of the schema's own: its required fields, constraints, closed shape, values and paths",
+  "args": [
+    "vet",
+    "data",
+    "--source",
+    "x=x",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

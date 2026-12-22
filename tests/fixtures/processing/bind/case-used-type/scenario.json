@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A case that selects a type of a used schema supplies its fallbacks, withholds its secret fields, lands under the union's variant of that type and types the paths of a value-from-path node",
+  "args": [
+    "vet",
+    "data",
+    "--source",
+    "x=x",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

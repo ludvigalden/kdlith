@@ -12,6 +12,7 @@ use kdlith_model::{
     Reference, SourceId, Value, Within,
 };
 
+use crate::bind::CONCEALED;
 use crate::bindings::{BindingCodec, DomainScope, NodeDecl};
 use crate::decode::{Decoder, found};
 use crate::definition::{Definition, OpenWorldDecl, Qualification, ReferenceDecl};
@@ -37,7 +38,7 @@ const ORIGIN: &str = "data-document";
 pub(crate) const PATH_VALUE_CODEC: &str = "value-from-path";
 /// The member a `from-kind` payload reads its choice set from when its
 /// binding names none.
-const CHOICES: &str = "choices";
+pub(crate) const CHOICES: &str = "choices";
 /// No declaration: the end of a chain of index positions.
 const NONE: u32 = u32::MAX;
 
@@ -1153,7 +1154,7 @@ fn payload_fits(
     expected: &TypeExpr,
     pending: &PendingBinding,
 ) -> Result<(), String> {
-    let values: Vec<&Value> = match &pending.raw {
+    let values: Vec<&Value> = match pending.payload() {
         Value::List(values) => values.iter().collect(),
         value => vec![value],
     };
@@ -1162,7 +1163,7 @@ fn payload_fits(
         let names = &definition.names;
         match decoder.decode(types, names, ty, value, pending.against.site) {
             Some(_) => Ok(()),
-            None => Err(found(value)),
+            None => Err(seen(pending, value)),
         }
     };
     let (optional, ty) = match expected {
@@ -1291,7 +1292,7 @@ fn choice_fits(choices: Option<&Value>, pending: &PendingBinding) -> Result<(), 
     } else {
         format!("one of {}", spelled.join(", "))
     };
-    let value = match &pending.raw {
+    let value = match pending.payload() {
         Value::List(values) => match values.as_slice() {
             [] => return Err((expected, "no value".to_owned())),
             [value] => value,
@@ -1303,7 +1304,17 @@ fn choice_fits(choices: Option<&Value>, pending: &PendingBinding) -> Result<(), 
     if scalar && choices.contains(&value) {
         Ok(())
     } else {
-        Err((expected, found(value)))
+        Err((expected, seen(pending, value)))
+    }
+}
+
+/// What a message says of a value of a payload, which it does not quote
+/// where the output policy withholds the payload.
+fn seen(pending: &PendingBinding, value: &Value) -> String {
+    if pending.is_withheld() {
+        CONCEALED.to_owned()
+    } else {
+        found(value)
     }
 }
 

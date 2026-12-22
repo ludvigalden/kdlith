@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A text whose codec reads an object that breaks the object's constraints is not of the codec's type, KDLITH-BND003 with the constraint in a note, unless the constraint only warns; a union reads it as its next variant",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

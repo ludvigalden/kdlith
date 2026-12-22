@@ -1,0 +1,9 @@
+item kind=page url="a:b" pin=hush n=3
+holder {
+    part kind=page url="a:b" pin=hush
+    part kind=own url="a:b"
+}
+put pin hush kind=small
+put n 3 kind=small
+put at.pin hush kind=small
+put at.url "a:b" kind=small

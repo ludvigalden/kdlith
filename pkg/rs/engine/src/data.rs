@@ -2724,7 +2724,7 @@ fn remap(item: &mut Item, source: SourceId) {
             let from = pending.node.source;
             pending.node.source = source;
             pending.against.site.relocate(from, source);
-            relocate_value(&mut pending.raw, from, source);
+            relocate_value(pending.payload_mut(), from, source);
         }
         Item::Expansion(expansion) => {
             let from = expansion.node.source;

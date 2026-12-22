@@ -12,10 +12,17 @@ enum Whole {
     Huge,
 }
 
+/// Whether a number's spelling lies in the inclusive range. One with no
+/// finite value lies in every range.
+pub(crate) fn within(text: &str, min: Option<u64>, max: Option<u64>) -> bool {
+    !min.is_some_and(|min| compare(text, min) == Some(Ordering::Less))
+        && !max.is_some_and(|max| compare(text, max) == Some(Ordering::Greater))
+}
+
 /// How a number's spelling compares with `bound`, exactly; `None` for a
 /// spelling with no finite value (`#inf`, `#-inf`, `#nan`) or one that
 /// is not a number.
-pub(super) fn compare(text: &str, bound: u64) -> Option<Ordering> {
+fn compare(text: &str, bound: u64) -> Option<Ordering> {
     if text.starts_with('#') {
         return None;
     }

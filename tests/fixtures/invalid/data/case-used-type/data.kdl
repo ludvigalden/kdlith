@@ -1,0 +1,11 @@
+item kind=page
+item kind=page url="a:b" n=9
+item kind=page url="a:b" extra=1
+item kind=page url=nocolon
+holder {
+    part kind=page
+}
+put n oops kind=small
+put at.pin 7777 kind=small
+put at.url nocolon kind=small
+put nope 3 kind=small

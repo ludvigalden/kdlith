@@ -281,7 +281,10 @@ fn decodes(def: &Definition, ty: &TypeExpr) -> bool {
 }
 
 /// The object type `ty` names, with the definition declaring it.
-fn object_of<'d>(def: &'d Definition, ty: &TypeExpr) -> Option<(&'d Definition, &'d ObjectType)> {
+pub(crate) fn object_of<'d>(
+    def: &'d Definition,
+    ty: &TypeExpr,
+) -> Option<(&'d Definition, &'d ObjectType)> {
     match declared(def, ty)? {
         (used, TypeKind::Object(object)) => Some((used, object)),
         _ => None,

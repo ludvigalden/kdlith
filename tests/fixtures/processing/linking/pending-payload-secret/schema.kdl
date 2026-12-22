@@ -1,0 +1,73 @@
+schema s version="1" {
+    types {
+        object Setting {
+            field id String
+            field pin "optional<U64>" sensitivity=secret
+            field plain "optional<U64>"
+            field login "optional<Login>"
+            field kind "optional<String>"
+            field choices "optional<list<String>>"
+            field sets "optional<list<String>>" sensitivity=secret
+            field shape "optional<String>"
+        }
+        object Login {
+            field user String
+            field token String sensitivity=secret
+        }
+        codec Pair output=Login {
+            match "(?<user>[a-z]+):(?<token>[a-z-]+)"
+            capture user String
+            capture token String
+        }
+        codec SettingName output=String {
+            match "(?<name>[a-z0-9-]+)"
+            capture name String
+        }
+        object Put {
+            field target "ref<Setting>"
+            field path "optional<String>"
+            field kind "optional<String>"
+        }
+    }
+    node setting role=declaration type=Setting {
+        field id arg=0
+        field kind property=kind
+        field shape property=shape
+        field choices {
+            from {
+                args
+            }
+        }
+    }
+    node put-pin role=record type=Put {
+        field target arg=0
+        value codec=fixture-value {
+            against target=target member=pin
+        }
+    }
+    node put-plain role=record type=Put {
+        field target arg=0
+        value codec=fixture-value {
+            against target=target member=plain
+        }
+    }
+    node put-login role=record type=Put {
+        field target arg=0
+        value codec=fixture-value {
+            against target=target member=login
+        }
+    }
+    node put-kind role=record type=Put {
+        field target arg=0
+        value codec=from-kind {
+            against target=target member=kind
+        }
+    }
+    node put-shape role=record type=Put {
+        field target arg=0
+        value codec=from-type-name {
+            against target=target member=shape
+        }
+    }
+    reference SettingRef target=Setting codec=SettingName qualification=explicit
+}

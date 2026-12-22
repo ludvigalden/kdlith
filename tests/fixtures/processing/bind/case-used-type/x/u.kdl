@@ -1,0 +1,24 @@
+schema u version="1" {
+    types {
+        object Page {
+            field kind String
+            field url Url
+            field lang "optional<String>" {
+                fallback en
+            }
+            field pin "optional<String>" sensitivity=secret
+            field n "optional<U64>"
+            constraints {
+                bound n max=5
+            }
+        }
+        string Url {
+            pattern "[a-z]+:.*"
+        }
+        object Small {
+            field at "optional<Page>"
+            field pin "optional<String>" sensitivity=secret
+            field n U64
+        }
+    }
+}

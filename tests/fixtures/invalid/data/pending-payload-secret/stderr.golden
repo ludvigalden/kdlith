@@ -1,0 +1,18 @@
+error[KDLITH-REF005]: pending payload of put-pin under codec fixture-value does not match optional<U64>: found a withheld sensitive value
+  --> data.kdl:2:9
+  help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one
+error[KDLITH-REF005]: pending payload of put-pin under codec fixture-value does not match optional<U64>: found 2 values
+  --> data.kdl:3:9
+  help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one
+error[KDLITH-REF005]: pending payload of put-plain under codec fixture-value does not match optional<U64>: found string "oops"
+  --> data.kdl:4:11
+  help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one
+error[KDLITH-REF005]: pending payload of put-login under codec fixture-value does not match optional<Login>: found a withheld sensitive value
+  --> data.kdl:5:11
+  help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one
+error[KDLITH-REF005]: pending payload of put-kind under codec from-kind does not match one of string "a", string "b": found string "c"
+  --> data.kdl:6:10
+  help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one
+error[KDLITH-REF005]: pending payload of put-shape under codec from-type-name does not match Pair: found a withheld sensitive value
+  --> data.kdl:7:11
+  help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one

@@ -124,7 +124,10 @@ foreign type a foreign node binds (directly or through its fields), a
 generic one, one whose texts hold the used schema's references, or `ref<>`
 to one is `KDLITH-USE006`. A value of a foreign
 type is decoded by the used schema's own rules, so an unknown enum
-member is `KDLITH-BND008` with the type shown `probe.Viewport`.
+member is `KDLITH-BND008` with the type shown `probe.Viewport`. A case
+may select one: the node is then held to its fields, constraints and
+fallbacks and withholds its secrets, while its item keeps the type name
+of the node's own `type=`.
 
 A use a type names resolves whenever the schema loads; one no type names
 resolves only under `kdlith vet schema`, which resolves every use,

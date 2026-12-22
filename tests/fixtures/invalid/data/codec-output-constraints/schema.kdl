@@ -1,0 +1,40 @@
+schema s version="1" {
+    types {
+        object Pair {
+            field port "optional<U64>"
+            field low "optional<U64>"
+            field host "optional<String>"
+            constraints {
+                bound port max=5
+                requires host port
+                at-most-one low port severity=warning
+            }
+        }
+        codec PairText output=Pair {
+            match "(p(?<port>[0-9]+))?(l(?<low>[0-9]+))?(@(?<host>[a-z]+))?"
+            capture port "optional<U64>"
+            capture low "optional<U64>"
+            capture host "optional<String>"
+        }
+        union Mix {
+            variant pair PairText
+            variant text String
+        }
+        object R {
+            field a "optional<PairText>"
+            field b "optional<list<PairText>>"
+            field c "optional<Mix>"
+            field pin "optional<PairText>" sensitivity=secret
+        }
+    }
+    node r role=record type=R {
+        field a property=a
+        field b {
+            from {
+                args
+            }
+        }
+        field c property=c
+        field pin property=pin
+    }
+}
