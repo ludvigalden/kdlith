@@ -24,6 +24,18 @@ type Limit struct {
 	At uint64 `json:"at"`
 }
 
+// Login is the object type Login.
+type Login struct {
+	How  string                 `json:"how"`
+	With *kdlith.Secret[string] `json:"with,omitempty"`
+}
+
+// TokenLogin is the object type TokenLogin.
+type TokenLogin struct {
+	How  string                 `json:"how"`
+	With *kdlith.Secret[string] `json:"with,omitempty"`
+}
+
 // Account is the object type Account.
 type Account struct {
 	ID     string                                  `json:"id"`
@@ -36,6 +48,7 @@ type Account struct {
 	Mark   *kdlith.Secret[AccountMark]             `json:"mark,omitempty"`
 	Hint   *string                                 `json:"hint,omitempty"`
 	Owners []Owner                                 `json:"owners"`
+	Login  *Login                                  `json:"login,omitempty"`
 }
 
 // AccountMark is the inline union<U64, String>: one member is set.

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "What checking a reference reads of the declaration it names is quoted, and would be read as the output shows it, so a schema whose linking reads a secret field is refused: the kind and the choices of a from-kind payload, the type of a from-type-name payload, a required qualifier, and the member of an open-world arm. A type of another declaration may have a secret field of the same name",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

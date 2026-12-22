@@ -873,7 +873,13 @@ impl<'d, 's> Binder<'d, 's> {
                     Value::String(text) => text.as_str(),
                     _ => "",
                 };
-                self.diagnose(cx, TYPE_EXPRESSION, span, &[text, &reason]);
+                // The parser's reason spells what it met.
+                let reason = if conceal {
+                    "it is not written as a type"
+                } else {
+                    reason.as_str()
+                };
+                self.diagnose(cx, TYPE_EXPRESSION, span, &[text, reason]);
             }
         }
     }
@@ -1700,6 +1706,12 @@ impl<'d, 's> Binder<'d, 's> {
         } else {
             Vec::new()
         };
+        let selected = typed_as.and_then(|ty| Chosen::of(self.def, ty));
+        let conceals = self.concealing();
+        let withheld = |name: Sym| {
+            let chosen = selected.as_ref()?.field(self.name(name))?;
+            chosen.sensitivity.filter(|held| conceals(*held))
+        };
         let origin = OriginId(frame.node.index);
         let scalar = |value: &Value| !matches!(value, Value::Map(_) | Value::Raw(_));
         let mut fields = Vec::new();
@@ -1711,7 +1723,7 @@ impl<'d, 's> Binder<'d, 's> {
                 Value::List(items) => items.iter().all(scalar),
                 value => scalar(value),
             };
-            if plain && !self.conceals(frame.owner, at) {
+            if plain && !self.conceals(frame.owner, at) && withheld(field.name).is_none() {
                 fields.push(Field::new(self.name(field.name), value.clone(), origin));
             }
         }

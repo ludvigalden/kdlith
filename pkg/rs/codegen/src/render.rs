@@ -349,11 +349,6 @@ pub fn field_type(
     })
 }
 
-/// Whether a field's value is a secret, so its generated type is one.
-pub fn is_secret(field: &kdlith_engine::FieldDef) -> bool {
-    field.sensitivity == Some(kdlith_engine::Sensitivity::Secret)
-}
-
 /// The name of the enum an inline union in `owner`'s field `key`
 /// renders as.
 pub fn inline_union_name(owner: &str, key: &str) -> String {

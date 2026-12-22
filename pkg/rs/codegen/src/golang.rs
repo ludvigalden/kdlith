@@ -16,7 +16,7 @@ use kdlith_engine::{Definition, DefinitionKind, ReferenceDecl, Sym, TypeDecl, Ty
 use crate::foreign::{Backend, Embedded, ForeignPackage, Settings};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Emission, ItemNode};
-use crate::render::{enum_variant, is_secret, pascal};
+use crate::render::{enum_variant, pascal};
 use crate::{Error, GeneratedTree, Language, Packaging};
 
 /// The exact first line of every generated Go file, in the form Go's
@@ -590,7 +590,7 @@ impl<'e, 'd> GoEmission<'e, 'd> {
                                     key.clone(),
                                     go_name(&key),
                                     field.ty.clone(),
-                                    is_secret(field),
+                                    self.em.is_secret(decl.name, field),
                                 )
                             })
                             .collect(),

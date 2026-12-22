@@ -16,7 +16,11 @@ var ownerFields = []string{"name", "code"}
 
 var limitFields = []string{"at"}
 
-var accountFields = []string{"id", "key", "pin", "tier", "words", "limits", "answer", "mark", "hint", "owners"}
+var loginFields = []string{"how", "with"}
+
+var tokenLoginFields = []string{"how", "with"}
+
+var accountFields = []string{"id", "key", "pin", "tier", "words", "limits", "answer", "mark", "hint", "owners", "login"}
 
 var tierMembers = []string{"basic", "premium"}
 
@@ -60,6 +64,54 @@ func fieldsLimit(f *kdlith.Fields) (out Limit) {
 		out.At = v.Uint64()
 	} else {
 		f.Absent()
+	}
+	return out
+}
+
+func readLogin(v kdlith.Value) Login {
+	f := v.Fields(loginFields)
+	out := fieldsLogin(&f)
+	f.End()
+	return out
+}
+
+func fieldsLogin(f *kdlith.Fields) (out Login) {
+	if v, ok := f.Next(); ok {
+		out.How = v.String()
+	} else {
+		f.Absent()
+	}
+	if v, ok := f.Next(); ok {
+		var x kdlith.Secret[string]
+		x = kdlith.ReadSecret(v, func(v kdlith.Value) string {
+			x2 := v.String()
+			return x2
+		})
+		out.With = &x
+	}
+	return out
+}
+
+func readTokenLogin(v kdlith.Value) TokenLogin {
+	f := v.Fields(tokenLoginFields)
+	out := fieldsTokenLogin(&f)
+	f.End()
+	return out
+}
+
+func fieldsTokenLogin(f *kdlith.Fields) (out TokenLogin) {
+	if v, ok := f.Next(); ok {
+		out.How = v.String()
+	} else {
+		f.Absent()
+	}
+	if v, ok := f.Next(); ok {
+		var x kdlith.Secret[string]
+		x = kdlith.ReadSecret(v, func(v kdlith.Value) string {
+			x2 := v.String()
+			return x2
+		})
+		out.With = &x
 	}
 	return out
 }
@@ -173,6 +225,10 @@ func fieldsAccount(f *kdlith.Fields) (out Account) {
 	} else {
 		f.Absent()
 	}
+	if v, ok := f.Next(); ok {
+		x := readLogin(v)
+		out.Login = &x
+	}
 	return out
 }
 
@@ -229,6 +285,18 @@ func ReadOwner(v kdlith.Value) Owner {
 // from a schema that uses this one.
 func ReadLimit(v kdlith.Value) Limit {
 	return readLimit(v)
+}
+
+// ReadLogin reads v as the type Login: for a package generated
+// from a schema that uses this one.
+func ReadLogin(v kdlith.Value) Login {
+	return readLogin(v)
+}
+
+// ReadTokenLogin reads v as the type TokenLogin: for a package generated
+// from a schema that uses this one.
+func ReadTokenLogin(v kdlith.Value) TokenLogin {
+	return readTokenLogin(v)
 }
 
 // ReadAccount reads v as the type Account: for a package generated

@@ -1,0 +1,109 @@
+// Each secret field here is read when a reference to its declaration is
+// checked.
+schema linked version="1" {
+    types {
+        object Setting {
+            field id String
+            field kind "optional<String>" sensitivity=secret
+            field options "optional<list<String>>" sensitivity=secret
+            field shape "optional<String>" sensitivity=secret
+        }
+        object Tool {
+            field id String
+            field contract String sensitivity=secret
+        }
+        object Safe {
+            field id String
+            field kind "optional<String>" sensitivity=secret
+            field contract "optional<String>" sensitivity=secret
+        }
+        object System {
+            field name String
+            field origin String sensitivity=secret
+        }
+        object Concept {
+            field system String
+            field code String
+        }
+        object Put {
+            field target SettingRef
+        }
+        object Uses {
+            field target ToolRef
+        }
+        object Mention {
+            field concept ConceptRef
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        codec ToolName output=String {
+            match "(?<id>[a-z]+)@(?<contract>[a-z0-9]+)"
+            capture id String
+            capture contract String
+        }
+        codec Coded output=String {
+            match "(?<system>[a-z]+):(?<code>[a-z0-9]+)"
+            capture system String
+            capture code String
+        }
+    }
+    node setting role=declaration type=Setting {
+        field id arg=0
+        field kind property=kind
+        field shape property=shape
+        field options {
+            from {
+                args
+            }
+        }
+    }
+    node tool role=declaration type=Tool {
+        field id arg=0
+        field contract property=contract
+    }
+    node safe role=declaration type=Safe {
+        field id arg=0
+        field kind property=kind
+        field contract property=contract
+    }
+    node system role=declaration type=System {
+        field name arg=0
+        field origin property=origin
+    }
+    node concept role=declaration type=Concept {
+        field system arg=0
+        field code arg=1
+        identity {
+            domain concepts
+            compose qualified-name system code
+        }
+    }
+    node put role=record type=Put {
+        field target arg=0
+        value codec=from-kind {
+            against target=target member=kind choices=options
+        }
+    }
+    node shaped role=record type=Put {
+        field target arg=0
+        value codec=from-type-name {
+            against target=target member=shape
+        }
+    }
+    node uses role=record type=Uses {
+        field target arg=0
+    }
+    node mention role=record type=Mention {
+        field concept arg=0
+    }
+    reference SettingRef target=Setting codec=Name qualification=explicit
+    reference ToolRef target=Tool codec=ToolName qualification=explicit {
+        qualifier contract String
+    }
+    reference ConceptRef target=Concept codec=Coded lookup=concepts \
+            qualification=explicit {
+        open-world system-member=origin values="external"
+    }
+}

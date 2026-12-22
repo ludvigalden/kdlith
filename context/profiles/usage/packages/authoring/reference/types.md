@@ -319,6 +319,9 @@ and a schema that would show it is `KDLITH-DLC005`:
   where it has no identity block, an import's path, `as=`,
   `repeated=` or `project`, a `value-from-path` path, a contribution's `layer` or `scope`, the
   slots `remove-from-args` names, or a slot that qualifies references.
+- No link reads one of the declaration it names: not the kind, the
+  choices or the type of a `from-kind` or `from-type-name` payload, a
+  required `qualifier`, or an `open-world` arm's `system-member`.
 - What a secret field decides still shows: the type a `case` on it
   selects tells that the value is the one the schema writes there.
 - A raw block is text to this schema: write `sensitivity=secret` on the

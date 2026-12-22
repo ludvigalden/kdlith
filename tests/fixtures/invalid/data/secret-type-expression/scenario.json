@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A secret that is no type expression is refused without a word of it: the parser's reason, which spells what it met, is left out",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -13,7 +13,7 @@ use crate::layout::{Expr, assignment, use_list, version_order};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Document, Emission, InlineUnion, ItemNode, kind_name};
 use crate::render::{
-    Spelling, engine_names, enum_variant, field_name, field_type, inline_union_name, is_secret,
+    Spelling, engine_names, enum_variant, field_name, field_type, inline_union_name,
     named_references, pascal, rust_type, spells_btree_map,
 };
 use crate::{Backend, Error, Language, Packaging};
@@ -650,7 +650,7 @@ fn cargo_env(name: &str) -> OsString {{
         for decl in &doc.types {
             let name = self.names.resolve(decl.name);
             if let TypeKind::Object(object) = &decl.kind
-                && object.fields.iter().any(is_secret)
+                && (object.fields.iter()).any(|field| self.is_secret(decl.name, field))
             {
                 push_unique(&mut engine, "Secret");
             }
@@ -931,7 +931,7 @@ fn cargo_env(name: &str) -> OsString {{
                             field_name(key),
                             field_type(
                                 &field.ty,
-                                is_secret(field),
+                                self.is_secret(decl.name, field),
                                 self.names,
                                 &self.instances,
                                 &inline_union_name(&name, key),

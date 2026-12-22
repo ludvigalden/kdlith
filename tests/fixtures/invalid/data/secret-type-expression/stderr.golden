@@ -1,0 +1,12 @@
+error[KDLITH-DLC007]: invalid type expression a withheld sensitive value: it is not written as a type
+  --> data.kdl:1:5
+  help: Write a declared type, a built-in scalar, or a constructor applied to its arguments
+error[KDLITH-DLC007]: invalid type expression plain: plain is neither a constructor nor a type name
+  --> data.kdl:1:12
+  help: Write a declared type, a built-in scalar, or a constructor applied to its arguments
+error[KDLITH-DLC007]: invalid type expression a withheld sensitive value: it is not written as a type
+  --> data.kdl:2:5
+  help: Write a declared type, a built-in scalar, or a constructor applied to its arguments
+error[KDLITH-DLC007]: invalid type expression a withheld sensitive value: it is not written as a type
+  --> data.kdl:3:5
+  help: Write a declared type, a built-in scalar, or a constructor applied to its arguments

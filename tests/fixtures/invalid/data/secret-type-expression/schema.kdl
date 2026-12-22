@@ -1,0 +1,15 @@
+schema tags version="1" {
+    types {
+        string Tag {
+            validator type-expression
+        }
+        object Row {
+            field tag Tag sensitivity=secret
+            field open "optional<Tag>"
+        }
+    }
+    node row role=record type=Row {
+        field tag arg=0
+        field open property=open
+    }
+}

@@ -10,7 +10,7 @@ import "github.com/ludvigalden/kdlith/pkg/go/kdlith"
 
 // SchemaDigest is the digest of the compiled schema this package's types
 // read.
-const SchemaDigest uint64 = 0x0bec85e86afb5f0e
+const SchemaDigest uint64 = 0x8f6363704f1fd0d2
 
 // schemaName is the first entry document's name, relative to the
 // directory every document of the schema lies under.
@@ -30,6 +30,16 @@ schema accounts version="1" {
         object Limit {
             field at U64
         }
+        // What a node reads as a Login is a TokenLogin where its case
+        // says so, which the value does not name.
+        object Login {
+            field how String
+            field with "optional<String>"
+        }
+        object TokenLogin {
+            field how String
+            field with "optional<String>" sensitivity=secret
+        }
         object Account {
             field id String
             field key String sensitivity=secret
@@ -41,6 +51,7 @@ schema accounts version="1" {
             field mark "optional<union<U64, String>>" sensitivity=secret
             field hint "optional<String>" sensitivity=reference
             field owners "list<Owner>"
+            field login "optional<Login>"
         }
     }
     node account role=record type=Account {
@@ -67,6 +78,19 @@ schema accounts version="1" {
             from {
                 children owner
             }
+        }
+        field login {
+            from {
+                child login
+            }
+        }
+    }
+    node login parent=account type=Login {
+        field how property=how
+        field with property=with
+        cases {
+            case property=how equals=token type=TokenLogin
+            otherwise type=Login
         }
     }
     node limit parent=account type=Limit {

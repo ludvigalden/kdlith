@@ -22,6 +22,18 @@ export interface Limit {
 	at: number;
 }
 
+/** The object type Login. */
+export interface Login {
+	how: string;
+	with?: k.Secret<string> | undefined;
+}
+
+/** The object type TokenLogin. */
+export interface TokenLogin {
+	how: string;
+	with?: k.Secret<string> | undefined;
+}
+
 /** The object type Account. */
 export interface Account {
 	id: string;
@@ -34,6 +46,7 @@ export interface Account {
 	mark?: k.Secret<AccountMark> | undefined;
 	hint?: string | undefined;
 	owners: Owner[];
+	login?: Login | undefined;
 }
 
 /** The inline union<U64, String>: one member, as itself. */
