@@ -1,6 +1,6 @@
 {
 	"name": "@kdlith/core",
-	"version": "0.9.1",
+	"version": "0.10.0",
 	"description": "The kdlith reading core as WebAssembly, and the runtime generated TypeScript readers read through",
 	"license": "MIT",
 	"repository": {
