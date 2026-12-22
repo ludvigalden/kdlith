@@ -1,8 +1,10 @@
 //! The binding state of one open node, kept on the session's bounded
 //! frame stack until the node closes.
 
+use std::collections::BTreeMap;
+
 use kdlith_diagnostic::ByteSpan;
-use kdlith_model::{NodeId, Trace, Value};
+use kdlith_model::{NodeId, Trace, Value, Within};
 
 use crate::bindings::{NodeDeclId, ScopeId};
 use crate::names::Sym;
@@ -116,6 +118,26 @@ pub struct BindFrame {
     /// The children block of a node that admits no child, while no node
     /// has opened inside it: reported when the node closes.
     pub(crate) leaf_block: Option<ByteSpan>,
+    /// The identities and text references bound within the node, on
+    /// their way to the item they stand in.
+    pub(crate) within: Option<Box<Within>>,
+    /// The same of the nodes within it, by the field each feeds, until
+    /// the type it binds as says which are withheld.
+    pub(crate) handed: Vec<(usize, Box<Within>)>,
+    /// Where the texts of the node's fields were read, by the start of
+    /// the value or entry each came with, where that says more than the
+    /// value does.
+    pub(crate) texts: BTreeMap<u32, TextSite>,
+}
+
+/// Where and under what a value that may hold references was read.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct TextSite {
+    /// The key of an entry, spelled apart from the entry's node.
+    pub(crate) key: Option<ByteSpan>,
+    /// The qualifier in effect at the value, by the reference type that
+    /// takes it.
+    pub(crate) qualifiers: Vec<(Sym, String)>,
 }
 
 /// What a new frame is made of.
@@ -164,6 +186,9 @@ impl BindFrame {
             last_child: None,
             raw_open: None,
             leaf_block: None,
+            within: None,
+            handed: Vec::new(),
+            texts: BTreeMap::new(),
         }
     }
 

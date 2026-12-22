@@ -1,0 +1,13 @@
+note "One" {
+    section intro {
+        para "Says[^acme] and [^missing]."
+        section detail see=nowhere {
+            section intro
+        }
+    }
+    source acme "Annual report" publisher="Acme"
+    source unused "Register" publisher="Bolag"
+}
+note "Two" {
+    section other see=intro
+}

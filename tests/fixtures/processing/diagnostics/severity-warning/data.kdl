@@ -1,0 +1,15 @@
+source "neither" date="2026"
+source "both" publisher="p" author="a" date="2026" accessed="2026"
+source "pages" publisher="p" date="2026" pages=901 {
+    tags a b c
+}
+section "empty"
+section "two" {
+    table "t"
+    figure "f"
+    figure "g"
+}
+section "right" {
+    text "x"
+    table "t"
+}

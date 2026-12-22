@@ -92,7 +92,11 @@ func (r *run) cli(include string) ([]cliItem, error) {
 // judgeSites requires every record's sites, in order, to be the ones
 // the CLI decodes for it.
 func (r *run) judgeSites(sites [][]kdlith.Site) error {
-	items, err := r.cli("sites")
+	include := "sites"
+	if r.ValueSites {
+		include = "value-sites"
+	}
+	items, err := r.cli(include)
 	if err != nil {
 		return err
 	}

@@ -24,6 +24,8 @@ pub const FLAG_ORIGINS: u16 = 1 << 1;
 pub const FLAG_CONTEXT: u16 = 1 << 2;
 /// Header flag: each document item ends with the document's text.
 pub const FLAG_TEXTS: u16 = 1 << 3;
+/// Header flag: the values within a value carry their sites too.
+pub const FLAG_VALUE_SITES: u16 = 1 << 4;
 
 /// Item kinds, the first integer of every item.
 pub mod kind {

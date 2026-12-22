@@ -1,0 +1,6 @@
+note "One" {
+    section intro {
+        para "Says[^acme]."
+    }
+    source acme "Annual report"
+}

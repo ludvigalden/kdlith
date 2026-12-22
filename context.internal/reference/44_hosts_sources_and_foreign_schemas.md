@@ -605,8 +605,9 @@ from; the host's reader checks that (see the as-built list in 7.1).
 name, and `as=` namespaces gate references, not type names, so they do
 not clash either. Typed reuse in the first release covers foreign value
 types: scalars, enums, and objects bound as values or properties. A
-foreign type that carries node bindings is not usable by typed reuse;
-the host uses a raw node. A type expression naming such a type is
+foreign type that carries node bindings, or whose texts hold references
+to the foreign schema's declarations, is not usable by typed reuse; the
+host uses a raw node. A type expression naming such a type is
 `KDLITH-USE006`.
 
 **Source path.** A module path `HOST/OWNER/REPO/PATH` is first
@@ -729,9 +730,9 @@ that note; the provenance origin enum is not changed.
 | `KDLITH-USE003` | A foreign type named without its namespace                                                       |
 | `KDLITH-USE004` | A `use` cycle: schemas that use each other                                                       |
 | `KDLITH-USE005` | `vet schema --check-use`: a foreign schema's digest differs from the pin (warning, `use-digest-drift`) |
-| `KDLITH-USE006` | A type expression names a foreign type typed reuse cannot carry: one a foreign node binds (directly or through its fields), a generic one, or a `ref<>` to one |
+| `KDLITH-USE006` | A type expression names a foreign type typed reuse cannot carry: one a foreign node binds (directly or through its fields), one whose texts hold the foreign schema's references, a generic one, or a `ref<>` to one |
 
-A code's severity is fixed for life (`registry.rs`), so the drift
+No schema sets this code's severity (`registry.rs`), so the drift
 warning has a code of its own. The `USE` area is new in
 `pkg/rs/diagnostic/src/registry.rs` and needs an `AreaDefinition` there
 (name, owner, scope); the current ceilings are `LOC010`, `IMP008`, and
@@ -1146,7 +1147,7 @@ reference to the foreign crate (item E), never as a regenerated copy.
 | `KDLITH-RAW003` | The used schema is unavailable when `vet data` validates (error)                  |
 | `KDLITH-RAW004` | The used schema is unavailable under `--allow-unvalidated-raw` (note)             |
 
-A code's severity is fixed for life, so the error and its note are two
+No schema sets their severity, so the error and its note are two
 codes, each with its own fixture. The `RAW` area is new in
 `registry.rs` and needs an `AreaDefinition` (name, owner, scope).
 

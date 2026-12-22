@@ -1,0 +1,4 @@
+note "One" {
+    section intro
+    source acme "Annual report" publisher="Acme"
+}

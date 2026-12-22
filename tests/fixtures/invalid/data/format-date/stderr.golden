@@ -1,0 +1,28 @@
+error[KDLITH-BND003]: entry.day expects Day, found string "2023-02-29"
+  --> data.kdl:1:7
+  note: day 29 is outside 01-28 for 2023-02 (data.kdl:1:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.day expects Day, found string "1900-02-29"
+  --> data.kdl:2:7
+  note: day 29 is outside 01-28 for 1900-02 (data.kdl:2:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.day expects Day, found string "2026-12"
+  --> data.kdl:3:7
+  note: a date is written YYYY-MM-DD (data.kdl:3:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.month expects Month, found string "2026"
+  --> data.kdl:4:7
+  note: a date is written YYYY-MM or YYYY-MM-DD (data.kdl:4:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.year expects Year, found string "2026-13"
+  --> data.kdl:5:7
+  note: month 13 is outside 01-12 (data.kdl:5:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.year expects Year, found string "2026-1"
+  --> data.kdl:6:7
+  note: a date is written YYYY, YYYY-MM or YYYY-MM-DD (data.kdl:6:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.year expects Year, found string "2026-12-21T10:00:00Z"
+  --> data.kdl:7:7
+  note: a date is written YYYY, YYYY-MM or YYYY-MM-DD (data.kdl:7:7)
+  help: Supply a value of the declared type

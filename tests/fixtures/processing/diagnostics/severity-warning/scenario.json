@@ -1,0 +1,24 @@
+{
+  "binary": "kdlith",
+  "description": "severity=warning on an object constraint, exactly-one or at-least-one reports the breach under the same code as a warning: every node still binds and the run exits 0",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"value\":\"neither\"",
+      "\"value\":\"both\"",
+      "\"value\":\"pages\"",
+      "\"value\":\"empty\"",
+      "\"value\":\"two\"",
+      "\"value\":\"g\"",
+      "\"value\":\"right\""
+    ],
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "One identity domain has one scope and one referenced rule; a domain that demands references is one a reference type looks up; a node of another role than declaration registers nothing, so its block says nothing of the domain; and a text's references name a declared reference type with a codec, by a pattern that matches some text",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

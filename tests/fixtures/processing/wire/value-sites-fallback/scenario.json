@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "With value sites, a field only the case-selected type declares, filled by its fallback, carries its node's site as every other fallback does",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--include",
+    "value-sites",
+    "--schema",
+    "{fx-suite}/processing/linking/texts.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -7,9 +7,9 @@ use kdlith_engine::{
 };
 
 use super::{
-    ContextPolicy, DescendantRule, EffectGroup, ExactlyOneGroup, FieldName, IdentityBlock,
-    MemberName, NamespaceName, NodeName, ProfileName, SequenceRule, SlotName, TypeExpression,
-    TypeName,
+    AtLeastOneGroup, ContextPolicy, DescendantRule, EffectGroup, ExactlyOneGroup, FieldName,
+    IdentityBlock, MemberName, NamespaceName, NodeName, ProfileName, SequenceRule, SlotName,
+    TypeExpression, TypeName,
 };
 
 enum_type! {
@@ -41,6 +41,7 @@ object_type! {
         "children-groups" => children_groups: OrderedMap<NodeGroupName, ChildRule>,
         "effects" => effects: Vec<EffectGroup>,
         "groups" => groups: Vec<ExactlyOneGroup>,
+        "at-least-one" => at_least_one: Option<Vec<AtLeastOneGroup>>,
         "descendants" => descendants: Vec<DescendantRule>,
         "sequence" => sequence: Option<SequenceRule>,
         "value" => value: Option<DependentBinding>,

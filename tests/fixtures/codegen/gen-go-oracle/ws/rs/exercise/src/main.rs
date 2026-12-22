@@ -136,6 +136,12 @@ fn main() {
         lines!(constructs_proc, Item, constructs, reader, ["data.kdl"])
     });
 
+    let notes = load!(notes_proc, [at("processing/linking/notes.kdl")], &plain, options());
+    judge("notes", "processing/linking/nested-identities", &|| {
+        let reader = notes_proc::reader(&notes).unwrap_or_else(|_| std::process::exit(1));
+        lines!(notes_proc, Item, notes, reader, ["one.kdl", "two.kdl"])
+    });
+
     let probes = load!(
         probes_proc,
         [at("codegen/gen-schema-union-scalar/inputs/probes.kdl")],

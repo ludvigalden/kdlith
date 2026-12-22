@@ -99,6 +99,17 @@ with conditional bounds (minted once per offending rule at compile).
 `REF006` joins with the sibling-field reference qualifier (one
 diagnostic per disagreeing qualifier window); its declaration-time
 misuses reuse `DLC005`.
+`REF007` joins with `referenced` in an identity block: a declaration no
+reference resolves to.
+
+A code's severity is what its breach reports unless the schema says
+otherwise: `severity=warning` on an object constraint (`BND011` to
+`BND013`), on `exactly-one` and `at-least-one` (`BND002`), and on
+`referenced` (`REF007`) reports the same code as a warning. The code
+names the rule broken, which is the same rule either way; a second code
+per rule would say nothing the severity does not. Whatever no schema
+sets keeps the severity the registry gives it.
+
 The shipped resolver adds `DLC010` (a resolver refusal), leaving
 `DLC006` the not-installed and no-policy cases.
 The `FMT` area joins with `kdlith fmt`: `FMT001` an unformatted
@@ -109,7 +120,7 @@ code of their own: an unknown order or text layout is `BND008` and a
 second rule `BND002`, where the meta-schema binds them.
 The `USE` area joins with schema uses: `USE001`–`USE004` and `USE006`
 (errors) and `USE005` (the `--check-use` drift warning, a code of its
-own because a code's severity is fixed); the `use` node's malformed
+own because its severity is not the schema author's to set); the `use` node's malformed
 forms reuse `BND003`/`BND004`, an unknown namespace or foreign name
 `SCH001`, a use path leaving its tree `LOC002` (on both spellings: one
 code for one rejected construct), and the lock's refusals

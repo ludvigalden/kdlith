@@ -1,0 +1,6 @@
+note "Two" day="2026-12-14" {
+    section intro {
+        para "Only this[^acme]."
+    }
+    source acme "Another report" url="https://example.com/r"
+}

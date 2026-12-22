@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A URL of a scheme the rule does not name is refused, https alone refusing http and an absent schemes= refusing mailto as before; a mailto URL without an address and a tel URL without a digit break their own grammar",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

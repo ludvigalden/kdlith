@@ -1,0 +1,13 @@
+{
+  "description": "A reading whose diagnostics are warnings alone, read through the generated Go package in every form: the diagnostics arrive and the reading has not failed",
+  "case": "typed",
+  "package": "notes",
+  "dir": "processing/linking/notes-warning",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/notes-warning/typed.golden",
+  "expect": {
+    "failed": false
+  }
+}

@@ -311,11 +311,19 @@ impl Walk<'_> {
                 let expected = format!("at least {min}");
                 Finding::new(span, CARDINALITY, &[&what, &count.to_string(), &expected])
             }
-            Violation::GroupRepeated { child, .. } => {
+            Violation::GroupRepeated { child, count, .. } => {
                 let what = format!("the exactly-one group of {}", under(*child));
-                Finding::new(span, CARDINALITY, &[&what, "2", "exactly 1"])
+                Finding::new(span, CARDINALITY, &[&what, &count.to_string(), "exactly 1"])
             }
-            Violation::GroupMissing { group } => {
+            Violation::GroupEmpty { members, .. } => {
+                let members: Vec<&str> = members.iter().map(|m| names.resolve(*m)).collect();
+                let what = format!(
+                    "the at-least-one group of {} under {owner}",
+                    members.join(", ")
+                );
+                Finding::new(span, CARDINALITY, &[&what, "0", "at least 1"])
+            }
+            Violation::GroupMissing { group, .. } => {
                 let what = format!("exactly-one group {} under {owner}", group + 1);
                 Finding::new(span, CARDINALITY, &[&what, "0", "exactly 1"])
             }

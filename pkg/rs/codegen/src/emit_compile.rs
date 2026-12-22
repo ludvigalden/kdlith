@@ -721,49 +721,76 @@ fn default(spec: &DefaultSpec) -> DefaultInput {
 
 const CONSTRAINT: &str = r##"
 fn constraint(constraint: &Constraint) -> ConstraintInput {
-    match constraint {
-        Constraint::AllOrNone(all_or_none) => ConstraintInput::AllOrNone {
-            fields: all_or_none
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
+    let (input, severity) = match constraint {
+        Constraint::AllOrNone(all_or_none) => (
+            ConstraintInput::AllOrNone {
+                fields: all_or_none
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            all_or_none.severity,
+        ),
+        Constraint::Requires(requires) => (
+            ConstraintInput::Requires {
+                field: requires.field.as_str().to_owned(),
+                required: requires.required.as_str().to_owned(),
+            },
+            requires.severity,
+        ),
+        Constraint::Bound(bound) => (
+            ConstraintInput::Bound {
+                field: bound.field.as_str().to_owned(),
+                min: bound.min,
+                max: bound.max,
+            },
+            bound.severity,
+        ),
+        Constraint::Length(length) => (
+            ConstraintInput::Length {
+                field: length.field.as_str().to_owned(),
+                min: length.min,
+                max: length.max,
+            },
+            length.severity,
+        ),
+        Constraint::AtMostOne(at_most_one) => (
+            ConstraintInput::AtMostOne {
+                fields: at_most_one
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            at_most_one.severity,
+        ),
+        Constraint::ExactlyOneField(exactly_one_field) => (
+            ConstraintInput::ExactlyOneField {
+                fields: exactly_one_field
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            exactly_one_field.severity,
+        ),
+        Constraint::AtLeastOneField(at_least_one_field) => (
+            ConstraintInput::AtLeastOneField {
+                fields: at_least_one_field
+                    .fields
+                    .iter()
+                    .map(|field| field.as_str().to_owned())
+                    .collect(),
+            },
+            at_least_one_field.severity,
+        ),
+    };
+    match severity {
+        Some(RuleSeverity::Warning) => ConstraintInput::Warning {
+            constraint: Box::new(input),
         },
-        Constraint::Requires(requires) => ConstraintInput::Requires {
-            field: requires.field.as_str().to_owned(),
-            required: requires.required.as_str().to_owned(),
-        },
-        Constraint::Bound(bound) => ConstraintInput::Bound {
-            field: bound.field.as_str().to_owned(),
-            min: bound.min,
-            max: bound.max,
-        },
-        Constraint::Length(length) => ConstraintInput::Length {
-            field: length.field.as_str().to_owned(),
-            min: length.min,
-            max: length.max,
-        },
-        Constraint::AtMostOne(at_most_one) => ConstraintInput::AtMostOne {
-            fields: at_most_one
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
-        },
-        Constraint::ExactlyOneField(exactly_one_field) => ConstraintInput::ExactlyOneField {
-            fields: exactly_one_field
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
-        },
-        Constraint::AtLeastOneField(at_least_one_field) => ConstraintInput::AtLeastOneField {
-            fields: at_least_one_field
-                .fields
-                .iter()
-                .map(|field| field.as_str().to_owned())
-                .collect(),
-        },
+        _ => input,
     }
 }
 "##;
@@ -870,7 +897,18 @@ fn node_input(node: NodeDef) -> NodeInput {
         groups: node
             .groups
             .iter()
-            .map(|group| group.nodes.iter().map(|n| n.as_str().to_owned()).collect())
+            .map(|group| (GroupKind::ExactlyOne, &group.nodes, group.severity))
+            .chain(
+                node.at_least_one
+                    .iter()
+                    .flatten()
+                    .map(|group| (GroupKind::AtLeastOne, &group.nodes, group.severity)),
+            )
+            .map(|(kind, nodes, severity)| ChildGroupInput {
+                kind,
+                nodes: nodes.iter().map(|n| n.as_str().to_owned()).collect(),
+                severity: severity.map(|severity| severity.member().to_owned()),
+            })
             .collect(),
         descendants: node
             .descendants
@@ -900,6 +938,7 @@ fn node_input(node: NodeDef) -> NodeInput {
                         .unwrap_or_default(),
                     min: step.min_occurs,
                     max: step.max_occurs,
+                    unbounded: step.unbounded.unwrap_or(false),
                 })
                 .collect(),
         }),
@@ -909,6 +948,10 @@ fn node_input(node: NodeDef) -> NodeInput {
         otherwise,
         identity: node.identity.as_ref().map(|identity| IdentityInput {
             domain: identity.domain.name.as_str().to_owned(),
+            scope: identity.domain.scope.map(|scope| scope.member().to_owned()),
+            referenced: identity.referenced.as_ref().map(|rule| ReferencedInput {
+                severity: rule.severity.map(|severity| severity.member().to_owned()),
+            }),
             form: identity.compose.form.member().to_owned(),
             fields: identity
                 .compose

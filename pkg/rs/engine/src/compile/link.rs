@@ -2,6 +2,8 @@
 //! definition references must be declared, prefixes must be
 //! unambiguous, and dependent targets must resolve.
 
+use std::collections::BTreeSet;
+
 use crate::bindings::{
     BindingCatalog, Effect, EffectTarget, NodeDecl, NodeDeclId, Role, SetFrom, Source,
 };
@@ -14,10 +16,11 @@ use crate::diag::{
 use crate::names::Sym;
 use crate::summary::expr as expr_name;
 use crate::symbols::SymbolCatalog;
-use crate::types::{Builtin, TypeExpr, TypeKind};
+use crate::types::{Builtin, TextLayout, TypeExpr, TypeKind};
 
 pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCatalog) {
     types(cx, symbols);
+    text_unions(cx);
     references(cx, symbols);
     prefixes(cx);
     expansions(cx, bindings);
@@ -136,6 +139,160 @@ fn types(cx: &mut Cx<'_>, symbols: &SymbolCatalog) {
     for (site, ty, params) in found {
         expr(cx, symbols, site, &ty, &params);
     }
+}
+
+/// A union of texts that hold references has no member that reads one
+/// text as another: a codec, or a `layout prose` text beside another
+/// member. What such a member read no longer tells which one it was, and
+/// so not whose references it holds.
+fn text_unions(cx: &mut Cx<'_>) {
+    let holds =
+        |kind: &TypeKind| matches!(kind, TypeKind::String(text) if !text.references.is_empty());
+    if !cx.types.iter().any(|(_, decl)| holds(&decl.kind)) {
+        return;
+    }
+    let mut wrong: Vec<(Site, Sym)> = Vec::new();
+    for (_, decl) in cx.types.iter() {
+        let Some(site) = decl.site else { continue };
+        let exprs: Vec<&TypeExpr> = match &decl.kind {
+            TypeKind::Object(object) => object.fields.iter().map(|f| &f.ty).collect(),
+            TypeKind::Union(union) => {
+                let members: Vec<&TypeExpr> = union.variants.iter().map(|v| &v.ty).collect();
+                if undecidable(cx, &members) {
+                    wrong.push((site, decl.name));
+                    continue;
+                }
+                members
+            }
+            TypeKind::Map(map) => vec![&map.key, &map.value],
+            TypeKind::Codec(codec) => std::iter::once(&codec.output)
+                .chain(codec.captures.iter().map(|capture| &capture.ty))
+                .collect(),
+            _ => continue,
+        };
+        if exprs.into_iter().any(|ty| holds_undecidable(cx, ty)) {
+            wrong.push((site, decl.name));
+        }
+    }
+    for slot in &cx.slots {
+        if holds_undecidable(cx, &slot.ty) {
+            wrong.push((slot.site, slot.name));
+        }
+    }
+    for (site, name) in wrong {
+        let name = cx.names.resolve(name).to_owned();
+        cx.malformed(
+            site,
+            &name,
+            "a union with a text that holds references has a member that rewrites what it \
+             reads, a codec or a layout prose text beside another, so a value may not tell \
+             which member read it",
+        );
+    }
+}
+
+/// Whether `ty` writes a union [`text_unions`] refuses.
+fn holds_undecidable(cx: &Cx<'_>, ty: &TypeExpr) -> bool {
+    match ty {
+        TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) => {
+            holds_undecidable(cx, inner)
+        }
+        TypeExpr::Map(key, value) | TypeExpr::OrderedMap(key, value) => {
+            holds_undecidable(cx, key) || holds_undecidable(cx, value)
+        }
+        TypeExpr::Union(members) => {
+            undecidable(cx, &members.iter().collect::<Vec<_>>())
+                || members.iter().any(|member| holds_undecidable(cx, member))
+        }
+        _ => false,
+    }
+}
+
+/// Whether some of `members` reaches a text that holds references and
+/// some rewrites a text itself, rather than in a field of an object.
+fn undecidable(cx: &Cx<'_>, members: &[&TypeExpr]) -> bool {
+    let (mut texts, mut codecs, mut folds) = (false, false, false);
+    // The members that read a text, numbers and objects left out.
+    let mut plain = 0usize;
+    let mut seen = BTreeSet::new();
+    let mut open: Vec<(&TypeExpr, bool)> = members.iter().map(|ty| (*ty, false)).collect();
+    while let Some((ty, in_object)) = open.pop() {
+        match ty {
+            TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) => {
+                open.push((inner, in_object));
+            }
+            TypeExpr::Map(key, value) | TypeExpr::OrderedMap(key, value) => {
+                open.extend([(key.as_ref(), in_object), (value.as_ref(), in_object)]);
+            }
+            TypeExpr::Union(members) => open.extend(members.iter().map(|ty| (ty, in_object))),
+            TypeExpr::Foreign(namespace, name) => {
+                plain += usize::from(!in_object);
+                codecs |= !in_object && foreign_codec(cx, *namespace, *name);
+            }
+            TypeExpr::Named(name) => {
+                let decl = cx.types.lookup(*name).and_then(|id| cx.types.get(id));
+                let Some(decl) = decl else {
+                    // A reference type reads a text too.
+                    plain += usize::from(!in_object);
+                    continue;
+                };
+                if !seen.insert((*name, in_object)) {
+                    continue;
+                }
+                let number = matches!(
+                    decl.kind,
+                    TypeKind::Builtin(
+                        Builtin::Bool | Builtin::Integer | Builtin::Decimal | Builtin::U64
+                    )
+                );
+                plain += usize::from(!in_object && !number);
+                match &decl.kind {
+                    TypeKind::String(text) => {
+                        texts |= !text.references.is_empty();
+                        folds |= !in_object && text.layout == Some(TextLayout::Prose);
+                    }
+                    TypeKind::Codec(codec) => {
+                        codecs |= !in_object;
+                        open.push((&codec.output, in_object));
+                    }
+                    TypeKind::Union(union) => {
+                        plain -= usize::from(!in_object);
+                        open.extend(union.variants.iter().map(|v| (&v.ty, in_object)));
+                    }
+                    TypeKind::Map(map) => {
+                        plain -= usize::from(!in_object);
+                        open.extend([(&map.key, in_object), (&map.value, in_object)]);
+                    }
+                    TypeKind::Object(object) => {
+                        plain -= usize::from(!in_object);
+                        open.extend(object.fields.iter().map(|field| (&field.ty, true)));
+                    }
+                    _ => {}
+                }
+            }
+            TypeExpr::Instantiation(..) | TypeExpr::Ref(_) => {}
+        }
+    }
+    texts && (codecs || (folds && plain > 1))
+}
+
+/// Whether a used schema's type may decode a text to another: anything
+/// but a plain text, scalar or object of its own.
+fn foreign_codec(cx: &Cx<'_>, namespace: Sym, name: Sym) -> bool {
+    let used = cx.uses.iter().find(|decl| decl.namespace == namespace);
+    let Some(resolved) = used.and_then(|decl| decl.resolved.as_ref()) else {
+        return false;
+    };
+    let foreign = resolved.definition.as_ref();
+    let declared = foreign.names.get(cx.names.resolve(name));
+    let decl = declared
+        .and_then(|name| foreign.types.lookup(name))
+        .and_then(|id| foreign.types.get(id));
+    decl.is_some_and(|decl| match &decl.kind {
+        TypeKind::String(text) => text.layout == Some(TextLayout::Prose),
+        TypeKind::Enum(_) | TypeKind::Builtin(_) | TypeKind::Object(_) => false,
+        _ => true,
+    })
 }
 
 /// A declared reference type names the codec that parses its spelling;

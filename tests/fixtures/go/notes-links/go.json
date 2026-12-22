@@ -1,0 +1,12 @@
+{
+  "description": "Nested identities read whole through the generated Go package with links: a reference to a section resolves to the record that holds it, two documents' equal names each to their own, the links the texts hold and the nested fields', and the reading's diagnostics",
+  "case": "collect",
+  "package": "notes",
+  "dir": "processing/linking/nested-identities",
+  "entries": [
+    "one.kdl",
+    "two.kdl"
+  ],
+  "schema": "processing/linking/notes.kdl",
+  "golden": "go/notes-links/resolved.golden"
+}

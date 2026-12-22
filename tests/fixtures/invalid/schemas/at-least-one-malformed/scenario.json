@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "An at-least-one group names at least two children, each once, all of them permitted in the node",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,6 @@
+error[KDLITH-BND002]: row under table occurs step 3 times; expected a position the ordered sequence admits
+  --> data.kdl:5:5
+  help: Adjust the occurrences to the declared cardinality
+error[KDLITH-BND002]: the ordered sequence under table occurs stopped at step 3 times; expected every step within its bounds
+  --> data.kdl:7:1
+  help: Adjust the occurrences to the declared cardinality

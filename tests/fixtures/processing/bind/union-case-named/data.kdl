@@ -1,0 +1,9 @@
+drawing {
+    circle kind=round size="wide"
+    circle kind=square size="4"
+    disc kind=round
+    disc kind=square size="2"
+    frame kind=square size="1"
+    mark kind=round
+    mark kind=square
+}

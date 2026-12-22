@@ -1,0 +1,6 @@
+entry link="mailto:anna@example.org" secure="https://example.org/a" plain="http://example.org"
+entry link="mailto:a@example.org,b@example.org?subject=hi%20there&cc=c@example.org"
+entry link="mailto:?subject=hello"
+entry link="tel:+46-8-123.45(67);ext=12"
+entry link="tel:112"
+entry link="http://example.org/a?b#c"

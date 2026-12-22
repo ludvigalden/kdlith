@@ -72,6 +72,26 @@ enum_type! {
         "regex" => Regex,
         "timestamp" => Timestamp,
         "selector" => Selector,
+        "date" => Date,
+    }
+}
+
+enum_type! {
+    /// The least precise form a `date` format admits; each admits the more
+    /// precise ones too.
+    pub enum DatePrecision {
+        "year" => Year,
+        "month" => Month,
+        "day" => Day,
+    }
+}
+
+enum_type! {
+    /// What a broken rule reports: an error rejects the node, a warning
+    /// lets it bind.
+    pub enum RuleSeverity {
+        "error" => Error,
+        "warning" => Warning,
     }
 }
 
@@ -113,11 +133,21 @@ union_type! {
 }
 
 object_type! {
+    pub struct TextReference {
+        "type" => ty: TypeName,
+        "match" => r#match: String,
+    }
+}
+
+object_type! {
     pub struct StringType {
         "name" => name: TypeName,
         "parameters" => parameters: Option<Vec<TypeName>>,
         "format" => format: Option<StringFormat>,
         "width" => width: Option<u64>,
+        "precision" => precision: Option<DatePrecision>,
+        "schemes" => schemes: Option<String>,
+        "references" => references: Option<Vec<TextReference>>,
         "pattern" => pattern: Option<String>,
         "validator" => validator: Option<ValidatorName>,
         "validator-version" => validator_version: Option<String>,
@@ -288,6 +318,7 @@ union_type! {
 object_type! {
     pub struct AllOrNone {
         "fields" => fields: Vec<FieldName>,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
@@ -295,6 +326,7 @@ object_type! {
     pub struct Requires {
         "field" => field: FieldName,
         "required" => required: FieldName,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
@@ -305,24 +337,28 @@ object_type! {
         "field" => field: FieldName,
         "min" => min: Option<u64>,
         "max" => max: Option<u64>,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
 object_type! {
     pub struct AtMostOne {
         "fields" => fields: Vec<FieldName>,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
 object_type! {
     pub struct ExactlyOneField {
         "fields" => fields: Vec<FieldName>,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
 object_type! {
     pub struct AtLeastOneField {
         "fields" => fields: Vec<FieldName>,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
@@ -333,6 +369,7 @@ object_type! {
         "field" => field: FieldName,
         "min" => min: Option<u64>,
         "max" => max: Option<u64>,
+        "severity" => severity: Option<RuleSeverity>,
     }
 }
 
@@ -347,10 +384,13 @@ pub(crate) const TYPES: &[TypeShape] = &[
     BuiltinType::SHAPE,
     TypeConstructor::SHAPE,
     StringFormat::SHAPE,
+    DatePrecision::SHAPE,
+    RuleSeverity::SHAPE,
     TextLayout::SHAPE,
     Sensitivity::SHAPE,
     MergePolicy::SHAPE,
     TypeDef::SHAPE,
+    TextReference::SHAPE,
     StringType::SHAPE,
     EnumType::SHAPE,
     EnumMember::SHAPE,

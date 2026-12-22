@@ -239,7 +239,8 @@ handlers or named sources set). A schema of another digest is refused
   site, parent node, document, the `Item` spread into it (its
   `typeName` narrows its `value`) or its `error` as a `MismatchError`, and, under `ReadOptions.sites`, the site of
   each field value and of each list element and map entry, by path:
-  `tags`, `tags.0`, `labels.a`; `k.siteOf(record, "tags", "0")`);
+  `tags`, `tags.0`, `labels.a`; `k.siteOf(record, "tags", "0")`, and under `valueSites` those of the
+  values within a value, `body.0.para.text`);
 - a diagnostic;
 - a link;
 - any other kind, with its payload.

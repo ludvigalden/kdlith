@@ -313,7 +313,7 @@ pub struct Reading<T> {
     /// fallback feeds share their node's site, so the site alone does
     /// not tell them apart, and what each names does.
     shared: HashMap<Location, Vec<(u32, u32)>>,
-    /// Each typed declaration's item, by node.
+    /// Each typed item an identity may stand in, by node.
     declarations: HashMap<NodeId, usize>,
     /// The source set the reading resolved its assets against.
     assets: Option<AssetSet>,
@@ -335,7 +335,7 @@ impl<T> Reading<T> {
                     documents.insert(*source, path.clone());
                 }
                 TypedItem::Diagnostic(record) => diagnostics.push((**record).clone()),
-                TypedItem::Declaration { node, .. } => {
+                TypedItem::Declaration { node, .. } | TypedItem::Record { node, .. } => {
                     declarations.insert(*node, at);
                 }
                 _ => {}
@@ -520,7 +520,9 @@ impl<T> Reading<T> {
             .get(&target.node)
             .ok_or(ResolveError::NotOfType)?;
         match &self.items[*at] {
-            TypedItem::Declaration { value, .. } => value.variant().ok_or(ResolveError::NotOfType),
+            TypedItem::Declaration { value, .. } | TypedItem::Record { value, .. } => {
+                value.variant().ok_or(ResolveError::NotOfType)
+            }
             _ => Err(ResolveError::NotOfType),
         }
     }

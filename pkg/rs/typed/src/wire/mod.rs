@@ -20,8 +20,8 @@ pub(crate) mod typed;
 
 pub use decode::{Batch, Decoded, document};
 pub use format::{
-    CONTRACT, Cursor, FLAG_CONTEXT, FLAG_ORIGINS, FLAG_SITES, FLAG_TEXTS, HEADER_LEN, MAGIC,
-    RawValue, VERSION, WireError, kind, tag,
+    CONTRACT, Cursor, FLAG_CONTEXT, FLAG_ORIGINS, FLAG_SITES, FLAG_TEXTS, FLAG_VALUE_SITES,
+    HEADER_LEN, MAGIC, RawValue, VERSION, WireError, kind, tag,
 };
 pub use layout::{LAYOUT_MAGIC, LAYOUT_VERSION};
 pub use schema::{WireSchema, WireTables};

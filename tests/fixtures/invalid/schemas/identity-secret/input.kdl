@@ -1,0 +1,63 @@
+// Which identities may not be composed of a secret.
+schema vaults version="1" {
+    types {
+        object Vault {
+            field keys "list<Key>"
+            field seals "list<Seal>"
+        }
+        object Key {
+            field code String sensitivity=secret
+        }
+        object Seal {
+            field kind String
+            field code String
+        }
+        object Hidden {
+            field kind String
+            field code String sensitivity=secret
+        }
+        object Owner {
+            field code String sensitivity=secret
+        }
+    }
+    node vault role=record type=Vault {
+        field keys {
+            from {
+                children key
+            }
+        }
+        field seals {
+            from {
+                children seal
+            }
+        }
+    }
+    node key type=Key {
+        parents vault
+        field code arg=0
+        identity {
+            domain keys
+            compose qualified-name code
+        }
+    }
+    node seal type=Seal {
+        parents vault
+        field kind property=kind
+        field code arg=0
+        identity {
+            domain seals
+            compose qualified-name code
+        }
+        cases {
+            case property=kind equals=hidden type=Hidden
+            otherwise type=Seal
+        }
+    }
+    node owner role=declaration type=Owner {
+        field code arg=0
+        identity {
+            domain owners
+            compose qualified-name code
+        }
+    }
+}

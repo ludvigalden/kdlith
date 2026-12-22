@@ -68,6 +68,15 @@ schema schema version="0" {
         // completion.
         object ExactlyOneGroup {
             field nodes "list<NodeName>"
+            field severity "optional<RuleSeverity>"
+        }
+
+        // At least one node out of a group of child names must appear
+        // within the scope that declares the group; checked at scope
+        // completion.
+        object AtLeastOneGroup {
+            field nodes "list<NodeName>"
+            field severity "optional<RuleSeverity>"
         }
 
         // How a source repeated in one processing session is handled.
@@ -197,8 +206,8 @@ schema schema version="0" {
 
         // An ordered sequence the declaring node's immediate children
         // must match: steps naming nodes, or alternatives of nodes.
-        // Repetition stays with the step's occurrence bounds; there are
-        // no unbounded-repetition groups.
+        // Repetition stays with the step's occurrence bounds; a group
+        // of steps never repeats.
         object SequenceRule {
             field steps "list<SequenceStep>"
         }
@@ -207,12 +216,14 @@ schema schema version="0" {
         // alternatives group, with occurrence bounds. Absent bounds mean
         // exactly once; min-occurs=0 makes the step optional (with no
         // max-occurs it then admits one occurrence), and a max-occurs of
-        // 0 is refused, as the step would admit nothing.
+        // 0 is refused, as the step would admit nothing. unbounded=#true
+        // lifts the upper bound and is never given beside max-occurs.
         object SequenceStep {
             field name "optional<NodeName>"
             field alternatives "optional<AlternativesRule>"
             field min-occurs "optional<U64>"
             field max-occurs "optional<U64>"
+            field unbounded "optional<Bool>"
         }
 
         // The nodes an alternatives step admits, in any order among
@@ -246,11 +257,29 @@ schema schema version="0" {
         object IdentityBlock {
             field domain DomainDecl
             field compose ComposeRule
+            field referenced "optional<ReferencedRule>"
         }
 
-        // The identity domain a declaration registers its symbol in.
+        // The identity domain a declaration registers its symbol in, and
+        // how far its names reach: over the whole reading, as when it
+        // says nothing, or within the document that declares them. Every
+        // identity block of one domain gives it the same scope.
         object DomainDecl {
             field name DomainName
+            field scope "optional<DomainScope>"
+        }
+
+        enum DomainScope {
+            member reading \
+                    description="A name is unique in the reading, and referenced from all of it"
+            member document \
+                    description="A name is unique in its document, and referenced only from there"
+        }
+
+        // The rule that some reference resolves to every declaration of
+        // the domain; a declaration none resolves to breaks it.
+        object ReferencedRule {
+            field severity "optional<RuleSeverity>"
         }
 
         // How a qualified name composes. The only defined form lists the
@@ -462,6 +491,16 @@ schema schema version="0" {
                 args
             }
         }
+        field severity property=severity
+    }
+
+    node at-least-one type=AtLeastOneGroup parent=node {
+        field nodes {
+            from {
+                args
+            }
+        }
+        field severity property=severity
     }
 
     // Imports.
@@ -559,6 +598,7 @@ schema schema version="0" {
         field name arg=0
         field min-occurs property=min-occurs
         field max-occurs property=max-occurs
+        field unbounded property=unbounded
         field alternatives child=alternatives
         children alternatives max-occurs=1
     }
@@ -607,12 +647,19 @@ schema schema version="0" {
     node identity type=IdentityBlock parent=node {
         field domain child=domain
         field compose child=compose
+        field referenced child=referenced
         children domain min-occurs=1 max-occurs=1
         children compose min-occurs=1 max-occurs=1
+        children referenced max-occurs=1
+    }
+
+    node referenced type=ReferencedRule parent=identity {
+        field severity property=severity
     }
 
     node domain type=DomainDecl parent=identity {
         field name arg=0
+        field scope property=scope
     }
 
     node compose type=ComposeRule parent=identity {

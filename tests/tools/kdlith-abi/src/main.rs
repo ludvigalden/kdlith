@@ -299,6 +299,7 @@ impl Run {
                 "sites" => ReadOptions::SITES,
                 "origins" => ReadOptions::ORIGINS,
                 "links" => ReadOptions::LINKS,
+                "value-sites" => ReadOptions::VALUE_SITES,
                 "texts" => ReadOptions::TEXTS,
                 _ => 0,
             };

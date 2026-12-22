@@ -24,12 +24,12 @@ use kdlith_model::{
 use kdlith_runtime::{ContextLayout, NamespaceId, SlotId};
 
 use crate::bindings::{
-    Arity, BindingCatalog, BindingCodec, CaseRule, ChildPlan, ChildRule, Collision, Condition,
-    ContextPolicy, DependentBinding, DescendantRule, DuplicateKeys, Effect, EffectGroup,
-    EffectTarget, FieldBinding, GroupSourceKind, IdentityDecl, LayoutDecl, LayoutOrder,
-    NodeAnnotation, NodeDecl, NodeDeclId, ParentKey, PathValueBinding, PendingGroupSource,
-    Placement, Role, Scope, ScopeId, SequenceDecl, SequenceStep, SetFrom, Source as FieldSource,
-    WhenBranch,
+    Arity, BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildPlan, ChildRule, Collision,
+    Condition, ContextPolicy, DependentBinding, DescendantRule, DomainScope, DuplicateKeys, Effect,
+    EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl, LayoutDecl,
+    LayoutOrder, NodeAnnotation, NodeDecl, NodeDeclId, ParentKey, PathValueBinding,
+    PendingGroupSource, Placement, Role, Scope, ScopeId, SequenceDecl, SequenceStep, SetFrom,
+    Source as FieldSource, WhenBranch,
 };
 use crate::definition::{
     AccumulateOp, AnnotationDecl, CheckScope, Definition, DefinitionKind, DocumentRule, ImportDecl,
@@ -42,15 +42,15 @@ use crate::names::{Names, Sym};
 use crate::plan::{
     ContextPlan, ContextRead, DeferredBinding, EffectStep, EffectSteps, NodePlan, ProcessingPlan,
 };
-use crate::structure::{Occurs, OrderRule, ScopeRules};
+use crate::structure::{Occurs, OrderRule, ScopeGroup, ScopeRules};
 use crate::symbols::{
     ContributionDescriptor, DeclarationDescriptor, ReferencePolicy, SymbolCatalog,
 };
 use crate::types::{
-    AssetBase, AssetDecl, AssetKind, Builtin, CaptureDef, CodecDecl, Constraint, DefaultSpec,
-    EnumMember, EnumType, ExpandedGroup, FieldDef, FormatRule, MapType, ObjectType, Sensitivity,
-    StringFormat, StringType, TextLayout, TypeCatalog, TypeDecl, TypeExpr, TypeId, TypeKind,
-    UnionType, ValidatorUse, Variant,
+    AssetBase, AssetDecl, AssetKind, Builtin, CaptureDef, CodecDecl, Constraint, DatePrecision,
+    DefaultSpec, EnumMember, EnumType, ExpandedGroup, FieldDef, FormatRule, MapType, ObjectType,
+    Sensitivity, StringFormat, StringType, TextLayout, TextReference, TypeCatalog, TypeDecl,
+    TypeExpr, TypeId, TypeKind, UnionType, UrlScheme, ValidatorUse, Variant,
 };
 
 /// The image format's own number, raised by hand when the encoding
@@ -761,8 +761,9 @@ structs! {
     AssetDecl { kind, extensions, base, patterns, digest }
     CodecDecl { output, pattern, captures, namespace }
     CaptureDef { name, ty }
-    StringType { format, pattern, validator, min_length, layout }
-    FormatRule { format, width }
+    StringType { format, pattern, validator, min_length, layout, references }
+    TextReference { ty, pattern }
+    FormatRule { format, width, precision, schemes }
     ValidatorUse { name, version }
     EnumType { members }
     EnumMember { name, description }
@@ -777,9 +778,10 @@ structs! {
     LayoutDecl { width, content_width, order }
     NodeAnnotation { name, value }
     DescendantRule { name, min, max, site }
+    ChildGroup { kind, members, severity }
     SequenceDecl { steps, site }
     SequenceStep { alternatives, min, max, site }
-    IdentityDecl { domain, fields, site }
+    IdentityDecl { domain, scope, fields, referenced, site }
     DependentBinding { target, member, choices, codec, site }
     PathValueBinding { field, site }
     CaseRule { property, equals, ty, fields, children, children_groups, site }
@@ -798,8 +800,9 @@ structs! {
     ProcessingPlan { context, nodes }
     DeclarationDescriptor { node, domain, identity, identity_fields, policy }
     ContributionDescriptor { node, target }
-    SymbolCatalog { declarations, contributions, references }
+    SymbolCatalog { declarations, nested, contributions, references }
     ScopeRules { counters, by_name, groups, order, sequence, descendants, conditional }
+    ScopeGroup { kind, members, severity }
     Occurs { name, min, max }
     OrderRule { first, following }
 }
@@ -807,6 +810,7 @@ structs! {
 enums! {
     DefinitionKind { 0 MetaSchema, 1 Schema }
     CheckScope { 0 Local, 1 Complete }
+    DomainScope { 0 Reading, 1 Document }
     SlotDuplicates { 0 Reject, 1 RejectDifferent, 2 LastWins, 3 Layered }
     MergeDuplicates { 0 Reject, 1 LastWins }
     AccumulateOp { 0 Append, 1 Merge }
@@ -843,7 +847,10 @@ enums! {
     StringFormat {
         0 KebabCase, 1 CamelCase, 2 LowerSnake, 3 UpperSnake, 4 Uuid, 5 ZeroPadded, 6 Duration,
         7 ByteSize, 8 Url, 9 HttpMethod, 10 Glob, 11 Regex, 12 Timestamp, 13 Selector,
+        14 Date,
     }
+    DatePrecision { 0 Year, 1 Month, 2 Day }
+    UrlScheme { 0 Http, 1 Https, 2 Mailto, 3 Tel }
     DefaultSpec { 0 Literal(a), 1 Computed { dependencies } }
     Sensitivity { 0 Secret, 1 Reference }
     Constraint {
@@ -854,7 +861,9 @@ enums! {
         4 ExactlyOneField(a),
         5 AtLeastOneField(a),
         6 Length { field, min, max },
+        7 Warning(a),
     }
+    GroupKind { 0 ExactlyOne, 1 AtLeastOne }
     Role { 0 Record, 1 Declaration, 2 Contribution, 3 ContextControl, 4 SourceImport, 5 Container }
     Placement { 0 Root, 1 Under(a), 2 RootAndUnder(a) }
     ParentKey { 0 Root, 1 Under(a) }

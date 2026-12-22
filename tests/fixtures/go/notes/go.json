@@ -1,0 +1,13 @@
+{
+  "description": "Nested values read through the generated Go package in every form: sections within sections, a union's paragraphs and figures, records as the Rust static reader reads them, and with value-sites the site of every value within a value, by field, position and variant, as the CLI decodes them",
+  "case": "typed",
+  "package": "notes",
+  "dir": "processing/linking/nested-identities",
+  "entries": [
+    "one.kdl",
+    "two.kdl"
+  ],
+  "schema": "processing/linking/notes.kdl",
+  "value-sites": true,
+  "golden": "go/notes/typed.golden"
+}

@@ -1,0 +1,13 @@
+schema demo version="1" {
+    types {
+        string F {
+            format date precision=hour
+        }
+        object Entry {
+            field f "optional<F>"
+        }
+    }
+    node entry role=record type=Entry {
+        field f property=f
+    }
+}

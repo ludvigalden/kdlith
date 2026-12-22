@@ -54,10 +54,11 @@ decode batches as they arrive.
 | 1   | `FLAG_ORIGINS` | each field block ends with its fields' origins                  |
 | 2   | `FLAG_CONTEXT` | reserved for captured context; no writer sets it yet            |
 | 3   | `FLAG_TEXTS`   | each document item ends with the document's text (a string)     |
+| 4   | `FLAG_VALUE_SITES` | the values within a value are wrapped in their sites as well; set only beside `FLAG_SITES` |
 
 Each is a reader's opt-in (`WireOptions::with_sites`,
-`with_origins`, `with_texts`; `kdlith vet data --format wire --include
-sites|origins|texts`). A batch without them is what a typed reading needs
+`with_value_sites`, `with_origins`, `with_texts`; `kdlith vet data --format wire --include
+sites|value-sites|origins|texts`). A batch without them is what a typed reading needs
 and no more.
 
 `FLAG_TEXTS` carries each document's text, the bytes its items were bound
@@ -195,7 +196,14 @@ decoded from the wire is opened through the reading that wrote it.
 With `FLAG_SITES` each field's value is wrapped in `SITE` with the
 location of its trace's root, and a list or map gathered from several
 supplies wraps each element in its own; a value nested deeper takes the
-nearest site around it. A decoder that does not want them steps over
+nearest site around it. With `FLAG_VALUE_SITES` those are wrapped too:
+each field of a nested object, each element of a list within one, and the
+value a union's variant holds, wherever a node or an entry of its own
+spelled it. A path names them by field, position or key, and by the
+discriminator of a variant a child node spells (`body.0.para.text`). It
+is a flag of its own because it changes the bytes of the batches that
+set it. A reader that lists sites by path spells every path out, so what
+it holds grows with depth times the number of values. A decoder that does not want them steps over
 the wrapper (`Cursor::value`); `inspect wire` lists them under a
 record's `sites` (path, source, span, line, column).
 

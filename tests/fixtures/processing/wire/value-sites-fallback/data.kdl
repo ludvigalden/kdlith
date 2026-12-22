@@ -1,0 +1,4 @@
+doc {
+    figure kind=chart
+    source house
+}

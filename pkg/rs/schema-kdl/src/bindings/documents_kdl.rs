@@ -14,6 +14,9 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("exactly-one")
         .under(&["node"])
         .ty("ExactlyOneGroup"),
+    NodeShape::new("at-least-one")
+        .under(&["node"])
+        .ty("AtLeastOneGroup"),
     NodeShape::new("import")
         .under(&["schema"])
         .source_import()
@@ -68,6 +71,9 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("identity")
         .under(&["node"])
         .ty("IdentityBlock"),
+    NodeShape::new("referenced")
+        .under(&["identity"])
+        .ty("ReferencedRule"),
     NodeShape::new("domain")
         .under(&["identity"])
         .ty("DomainDecl"),

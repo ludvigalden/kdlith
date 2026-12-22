@@ -8,6 +8,9 @@ pub(crate) const NODES: &[NodeShape] = &[
         .under(&["types"])
         .declaration()
         .ty("StringType"),
+    NodeShape::new("references")
+        .under(&["string"])
+        .ty("TextReference"),
     NodeShape::new("enum")
         .under(&["types"])
         .declaration()

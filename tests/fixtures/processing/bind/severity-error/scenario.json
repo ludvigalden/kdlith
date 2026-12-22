@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "severity=error is what a rule says when it gives none: the node is refused",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "error[KDLITH-BND002]"
+    ]
+  }
+}

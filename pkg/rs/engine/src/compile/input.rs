@@ -4,6 +4,8 @@
 use kdlith_diagnostic::ByteSpan;
 use kdlith_model::Value;
 
+use crate::bindings::GroupKind;
+
 /// One definition's documents, as a reader collected them.
 #[derive(Clone, Debug, Default)]
 pub struct DefinitionInput {
@@ -81,6 +83,7 @@ pub enum TypeInput {
         min_length: Option<u64>,
         /// The `TextLayout` member the type's `layout` names.
         layout: Option<String>,
+        references: Vec<TextReferenceInput>,
     },
     Enum {
         name: String,
@@ -161,11 +164,14 @@ pub struct CaseInput {
     pub children_groups: Vec<ChildRuleInput>,
 }
 
-/// A built-in string format and its width, as declared.
-#[derive(Clone, Debug)]
+/// A built-in string format and its parameters, as declared.
+#[derive(Clone, Debug, Default)]
 pub struct FormatInput {
     pub format: String,
     pub width: Option<u64>,
+    pub precision: Option<String>,
+    /// The admitted url schemes, separated by spaces.
+    pub schemes: Option<String>,
 }
 
 /// A registered validator a string type names.
@@ -264,11 +270,24 @@ pub enum ConstraintInput {
         min: Option<u64>,
         max: Option<u64>,
     },
+    /// A constraint declared with `severity=warning`.
+    Warning {
+        constraint: Box<ConstraintInput>,
+    },
+}
+
+/// A group rule over a node's children, `exactly-one` or
+/// `at-least-one`, as declared.
+#[derive(Clone, Debug)]
+pub struct ChildGroupInput {
+    pub kind: GroupKind,
+    pub nodes: Vec<String>,
+    pub severity: Option<String>,
 }
 
 /// A node declaration: its first name and the alias spellings after it
 /// (every spelling binds the same body), role, type, placement, profile,
-/// field bindings, child rules, effect groups, exactly-one groups,
+/// field bindings, child rules, effect groups, child groups,
 /// descendant rules, the ordered sequence, and the identity,
 /// dependent-value, path-value, and case-dispatch blocks it declares.
 #[derive(Clone, Debug, Default)]
@@ -294,7 +313,7 @@ pub struct NodeInput {
     /// expands to one children rule per member.
     pub children_groups: Vec<ChildRuleInput>,
     pub effects: Vec<EffectGroupInput>,
-    pub groups: Vec<Vec<String>>,
+    pub groups: Vec<ChildGroupInput>,
     pub descendants: Vec<DescendantRuleInput>,
     pub sequence: Option<SequenceInput>,
     pub value: Option<DependentInput>,
@@ -638,12 +657,31 @@ pub struct StepInput {
     pub alternatives: Vec<String>,
     pub min: Option<u64>,
     pub max: Option<u64>,
+    /// `unbounded=#true` lifts the upper bound.
+    pub unbounded: bool,
+}
+
+/// A `referenced` rule, as declared: the `RuleSeverity` member it names.
+#[derive(Clone, Debug, Default)]
+pub struct ReferencedInput {
+    pub severity: Option<String>,
+}
+
+/// A reference written inside a string type's text, as declared.
+#[derive(Clone, Debug)]
+pub struct TextReferenceInput {
+    pub ty: String,
+    pub pattern: String,
 }
 
 /// The identity block of a node declaration, as declared.
 #[derive(Clone, Debug)]
 pub struct IdentityInput {
     pub domain: String,
+    /// The `DomainScope` member the domain names.
+    pub scope: Option<String>,
+    /// The rule that every declaration of the domain is referenced.
+    pub referenced: Option<ReferencedInput>,
     /// The composition form; `qualified-name` is the only defined one.
     pub form: String,
     pub fields: Vec<String>,

@@ -39,7 +39,8 @@ declares (name it `NAMESPACE.TypeName`); `USE004` schemas that use each
 other, or a use chain deeper than 32; `USE005` (warning, `vet schema
 --check-use`) a used tree that digests other than its `kdlith.lock`
 pin; `USE006` a foreign type typed reuse cannot carry: one a foreign
-node binds, a generic one, or a `ref<>` to one.
+node binds, one whose texts hold the foreign schema's references, a
+generic one, or a `ref<>` to one.
 
 ## RAW — raw subtrees
 
@@ -70,7 +71,12 @@ confinement and alias faults.
 alias namespace when gating hid the match); `REF002` duplicate
 identity; `REF003` ambiguous; `REF004`
 unmet required qualifier; `REF005` a pending payload that does not
-fit its declaration.
+fit its declaration; `REF007` a declaration nothing references where its
+identity block says `referenced`.
+
+A schema may set `severity=warning` on an object constraint
+(`BND011`-`BND013`), on `exactly-one` and `at-least-one` (`BND002`) and
+on `referenced` (`REF007`): the code stays, the run passes.
 
 ## CTX, SRC, CAC, GEN, CLI, SYN, EXP, CHG, FMT, WIR — the rest
 

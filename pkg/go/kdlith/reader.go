@@ -13,6 +13,11 @@ type ReadOptions struct {
 	// Sites wraps each field value in its site, so a record can say
 	// where each of its values was written.
 	Sites bool
+	// ValueSites wraps the values within a field value in their sites
+	// too: each field of a nested value, and each element of its lists
+	// and maps. It asks for Sites as well. A core that predates it gives
+	// the sites Sites gives.
+	ValueSites bool
 	// Origins ends each field block with its fields' origins.
 	Origins bool
 	// Links has the reading's links follow its items; Complete checks
@@ -81,7 +86,7 @@ func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
 	}
 	o.profiles, o.profilesLen = strsOf(&pin, options.Profiles)
 	o.sources, o.sourcesLen = pairsOf(&pin, names, dirs)
-	if options.Sites {
+	if options.Sites || options.ValueSites {
 		o.wire |= 1
 	}
 	if options.Origins {
@@ -92,6 +97,9 @@ func (s *Schema) NewReader(options ReadOptions) (*Reader, error) {
 	}
 	if options.Texts {
 		o.wire |= 1 << 3
+	}
+	if options.ValueSites {
+		o.wire |= 1 << 4
 	}
 	if options.Complete {
 		o.scope = 1

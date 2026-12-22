@@ -79,10 +79,10 @@ schema schema version="0" {
 
         // Built-in string formats. Each has a precisely documented grammar;
         // zero-padded with width=2 is a two-character digit string, not an
-        // integer that loses its leading zeros. The last eight are
-        // semantic: a duration, a byte size, an http(s) URL, an HTTP method,
-        // a glob, a regular expression, an RFC 3339 timestamp, and a CSS
-        // selector list.
+        // integer that loses its leading zeros. The last nine are
+        // semantic: a duration, a byte size, a URL, an HTTP method, a
+        // glob, a regular expression, an RFC 3339 timestamp, a CSS
+        // selector list, and a calendar date.
         enum StringFormat {
             member kebab-case
             member camel-case
@@ -98,6 +98,24 @@ schema schema version="0" {
             member regex
             member timestamp
             member selector
+            member date
+        }
+
+        // The least precise form a `date` format admits: `day` admits
+        // YYYY-MM-DD alone, `month` a YYYY-MM as well, and `year` a YYYY
+        // too. Absent means `day`.
+        enum DatePrecision {
+            member year
+            member month
+            member day
+        }
+
+        // What a broken rule reports: an `error` rejects the node, as
+        // every rule does when it says nothing; a `warning` reports the
+        // same code and lets the node bind.
+        enum RuleSeverity {
+            member error
+            member warning
         }
 
         // How a string type's values are written when a document is
@@ -147,6 +165,14 @@ schema schema version="0" {
             variant asset AssetType
         }
 
+        // A reference written inside a text: every match of `match` in a
+        // value is a reference of the named reference type, spelled by the
+        // pattern's first group, or by the whole match when it has none.
+        object TextReference {
+            field type TypeName
+            field match String
+        }
+
         // A string type: a pattern validates the whole string; a format
         // outside StringFormat, such as a locale tag, uses a registered
         // validator rather than an approximate pattern.
@@ -155,6 +181,12 @@ schema schema version="0" {
             field parameters "optional<list<TypeName>>"
             field format "optional<StringFormat>"
             field width "optional<U64>"
+            field precision "optional<DatePrecision>"
+            // The schemes a `url` format admits, separated by spaces;
+            // absent means http and https.
+            field schemes "optional<String>"
+            // The references a value holds inside its text.
+            field references "optional<list<TextReference>>"
             field pattern "optional<String>"
             field validator "optional<ValidatorName>"
             field validator-version "optional<String>"
@@ -278,7 +310,8 @@ schema schema version="0" {
 
         // Declarative constraints over an object's fields. They are
         // enforceable policies an author states explicitly, never rules
-        // extracted from descriptions.
+        // extracted from descriptions. Each may carry the severity its
+        // breach reports.
         union Constraint {
             variant all-or-none AllOrNone
             variant requires Requires
@@ -291,11 +324,13 @@ schema schema version="0" {
 
         object AllOrNone {
             field fields "list<FieldName>"
+            field severity "optional<RuleSeverity>"
         }
 
         object Requires {
             field field FieldName
             field required FieldName
+            field severity "optional<RuleSeverity>"
         }
 
         // An inclusive range over a numeric field's value; either end
@@ -304,22 +339,26 @@ schema schema version="0" {
             field field FieldName
             field min "optional<U64>"
             field max "optional<U64>"
+            field severity "optional<RuleSeverity>"
         }
 
         // Exclusivity over an object's fields, however each binds: at
         // most one of the listed fields holds a value.
         object AtMostOne {
             field fields "list<FieldName>"
+            field severity "optional<RuleSeverity>"
         }
 
         // Exactly one of the listed fields holds a value.
         object ExactlyOneField {
             field fields "list<FieldName>"
+            field severity "optional<RuleSeverity>"
         }
 
         // At least one of the listed fields holds a value.
         object AtLeastOneField {
             field fields "list<FieldName>"
+            field severity "optional<RuleSeverity>"
         }
 
         // An inclusive bound on how many elements a list field holds,
@@ -329,6 +368,7 @@ schema schema version="0" {
             field field FieldName
             field min "optional<U64>"
             field max "optional<U64>"
+            field severity "optional<RuleSeverity>"
         }
     }
 
@@ -356,6 +396,25 @@ schema schema version="0" {
                 child format {
                     property width
                 }
+            }
+        }
+        field precision {
+            from {
+                child format {
+                    property precision
+                }
+            }
+        }
+        field schemes {
+            from {
+                child format {
+                    property schemes
+                }
+            }
+        }
+        field references {
+            from {
+                children references
             }
         }
         field pattern child=pattern
@@ -387,6 +446,12 @@ schema schema version="0" {
         children min-length max-occurs=1
         children layout max-occurs=1
         children parameter
+        children references
+    }
+
+    node references type=TextReference parent=string {
+        field type arg=0
+        field match property=match
     }
 
     node enum role=declaration type=EnumType parent=types {
@@ -492,17 +557,20 @@ schema schema version="0" {
                 args
             }
         }
+        field severity property=severity
     }
 
     node requires type=Requires parent=constraints {
         field field arg=0
         field required arg=1
+        field severity property=severity
     }
 
     node bound type=Bound parent=constraints {
         field field arg=0
         field min property=min
         field max property=max
+        field severity property=severity
     }
 
     node at-most-one type=AtMostOne parent=constraints {
@@ -511,6 +579,7 @@ schema schema version="0" {
                 args
             }
         }
+        field severity property=severity
     }
 
     node exactly-one-field type=ExactlyOneField parent=constraints {
@@ -519,12 +588,14 @@ schema schema version="0" {
                 args
             }
         }
+        field severity property=severity
     }
 
     node length type=Length parent=constraints {
         field field arg=0
         field min property=min
         field max property=max
+        field severity property=severity
     }
 
     node at-least-one-field type=AtLeastOneField parent=constraints {
@@ -533,6 +604,7 @@ schema schema version="0" {
                 args
             }
         }
+        field severity property=severity
     }
 
     node union role=declaration type=UnionType parent=types {

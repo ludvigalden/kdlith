@@ -21,8 +21,9 @@ use crate::definition::Definition;
 use crate::diag::UNKNOWN_TYPE;
 use crate::names::Sym;
 use crate::types::{
-    AssetDecl, Builtin, CodecDecl, Constraint, FormatRule, ObjectType, RAW_KDL, Sensitivity,
-    StringFormat, StringType, TextLayout, TypeDecl, TypeExpr, TypeId, TypeKind, UnionType,
+    AssetDecl, Builtin, CodecDecl, Constraint, DatePrecision, FormatRule, ObjectType, RAW_KDL,
+    Sensitivity, StringFormat, StringType, TextLayout, TypeDecl, TypeExpr, TypeId, TypeKind,
+    UnionType,
 };
 
 /// The dialect a projection declares in `$schema`.
@@ -476,6 +477,7 @@ fn string_schema(string: &StringType) -> Json {
         (None, pattern) => {
             if string
                 .format
+                .as_ref()
                 .is_some_and(|rule| rule.format == StringFormat::ZeroPadded && rule.width.is_none())
             {
                 // A zero-padded format with no width: the engine rejects
@@ -566,6 +568,29 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
             None,
             "^(?:GET|HEAD|POST|PUT|DELETE|CONNECT|OPTIONS|TRACE|PATCH)$",
         ),
+        StringFormat::Url if !rule.schemes.is_empty() => {
+            let schemes: Vec<&str> = rule.schemes.iter().map(|s| s.name()).collect();
+            FormatProjection {
+                format: Some("uri"),
+                pattern: Some(format!("^(?:{}):", schemes.join("|"))),
+                note: Some(format!(
+                    "A URL of scheme {}, lowercase, checked by the scheme's own grammar (kdlith format url).",
+                    schemes.join(", ")
+                )),
+            }
+        }
+        StringFormat::Date => {
+            let (format, pattern) = match rule.precision.unwrap_or(DatePrecision::Day) {
+                DatePrecision::Year => (None, "^[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?$"),
+                DatePrecision::Month => (None, "^[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?$"),
+                DatePrecision::Day => (Some("date"), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+            };
+            FormatProjection {
+                format,
+                pattern: Some(pattern.to_owned()),
+                note: Some("A date of the Gregorian calendar (kdlith format date).".to_owned()),
+            }
+        }
         StringFormat::Url => named(
             Some("uri"),
             "An absolute http or https URL with a host and no user information (kdlith format url).",
@@ -724,7 +749,8 @@ fn wrapped(name: &str, schema: Json) -> Json {
 /// field's number (or on each element of a list), `dependentRequired`
 /// for `requires` and `all-or-none`, and `allOf` entries over
 /// `required` for `at-most-one`, `exactly-one-field` and
-/// `at-least-one-field`.
+/// `at-least-one-field`. A constraint that only warns is left out: a
+/// JSON Schema can only refuse.
 fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Json>) {
     let name = |sym: &Sym| scope.def.names.resolve(*sym).to_owned();
     let mut dependent: Map<String, Json> = Map::new();
@@ -746,6 +772,7 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
         .collect();
     for constraint in &object.constraints {
         match constraint {
+            Constraint::Warning(_) => {}
             Constraint::AllOrNone(fields) => {
                 let names: Vec<String> = fields
                     .iter()

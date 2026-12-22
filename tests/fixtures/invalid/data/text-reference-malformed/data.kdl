@@ -1,0 +1,7 @@
+note "One" {
+    section intro {
+        para "Says[^acme] and [^Not good]."
+        para "Nothing [^]."
+    }
+    source acme "Annual report" publisher="Acme"
+}

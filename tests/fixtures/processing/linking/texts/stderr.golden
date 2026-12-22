@@ -1,0 +1,15 @@
+error[KDLITH-REF001]: reference gone-aside in sources held by doc.aside does not resolve
+  --> data.kdl:5:39
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-title in sources held by doc.title does not resolve
+  --> data.kdl:10:15
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-key in sources held by doc.terms does not resolve
+  --> data.kdl:13:16
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference gone-chart in sources held by figure.caption does not resolve
+  --> data.kdl:16:45
+  help: Declare the target or import the document that declares it
+warning[KDLITH-REF007]: no reference resolves to sources unused
+  --> data.kdl:25:5
+  help: Reference the declaration, or remove it

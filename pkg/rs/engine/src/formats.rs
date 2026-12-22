@@ -1,11 +1,13 @@
 //! The grammars of the semantic string formats: `duration`,
-//! `byte-size`, `url`, `http-method`, `glob`, `regex`, `timestamp`, and
-//! `selector`. Each checker is a small hand parser with no dependency
+//! `byte-size`, `url`, `http-method`, `glob`, `regex`, `timestamp`,
+//! `selector`, and `date`. Each checker is a small hand parser with no dependency
 //! beyond the regex crate the engine's patterns already use, and
 //! returns the first rule a value breaks, in words that name the rule
 //! and the offending byte offset where there is one. The grammars are
 //! stated in `context/profiles/usage/packages/authoring/reference/types.md`;
 //! this file is their implementation, and the two move together.
+
+use crate::types::{DatePrecision, UrlScheme};
 
 /// The shape every checker returns: `Ok` when the whole text follows
 /// the grammar, else the rule that failed.
@@ -111,16 +113,96 @@ pub(crate) fn http_method(text: &str) -> Check {
     }
 }
 
-/// `http://` or `https://`, a host, an optional port, then an optional
-/// path, query, and fragment.
-pub(crate) fn url(text: &str) -> Check {
-    let rest = if let Some(rest) = text.strip_prefix("https://") {
-        rest
-    } else if let Some(rest) = text.strip_prefix("http://") {
-        rest
-    } else {
-        return Err("a url starts with http:// or https:// (lowercase)".to_owned());
+/// A URL of one of `schemes`, each in lowercase and checked by its own
+/// grammar.
+pub(crate) fn url(text: &str, schemes: &[UrlScheme]) -> Check {
+    let opened = |scheme: &UrlScheme| match scheme {
+        UrlScheme::Http => "http://",
+        UrlScheme::Https => "https://",
+        UrlScheme::Mailto => "mailto:",
+        UrlScheme::Tel => "tel:",
     };
+    for scheme in schemes {
+        let Some(rest) = text.strip_prefix(opened(scheme)) else {
+            continue;
+        };
+        return match scheme {
+            UrlScheme::Http | UrlScheme::Https => web_url(text, rest),
+            UrlScheme::Mailto => mailto(rest),
+            UrlScheme::Tel => tel(rest),
+        };
+    }
+    let spelled: Vec<&str> = schemes.iter().map(opened).collect();
+    Err(format!(
+        "a url starts with {} (lowercase)",
+        spelled.join(" or ")
+    ))
+}
+
+/// The rest of a `mailto` URL (RFC 6068): addresses separated by commas,
+/// then optional header fields after `?`. The addresses may be left out
+/// when header fields follow.
+fn mailto(rest: &str) -> Check {
+    let (addresses, fields) = match rest.split_once('?') {
+        Some((addresses, fields)) => (addresses, Some(fields)),
+        None => (rest, None),
+    };
+    if let Some(fields) = fields {
+        uri_text(fields, true, "header fields")?;
+        if let Some(bad) = fields.split('&').find(|field| !field.contains('=')) {
+            return Err(format!("the header field {bad:?} is not name=value"));
+        }
+    }
+    if addresses.is_empty() && fields.is_some() {
+        return Ok(());
+    }
+    for address in addresses.split(',') {
+        let Some((local, host)) = address.rsplit_once('@') else {
+            return Err(format!("{address:?} is not an address (name@host)"));
+        };
+        if local.is_empty() {
+            return Err("an address has a name before the @".to_owned());
+        }
+        if let Some(bad) = local.chars().find(|c| matches!(c, '@' | '/')) {
+            return Err(format!(
+                "{bad:?} is not allowed in an address (percent-encode it)"
+            ));
+        }
+        uri_text(local, false, "address")?;
+        hostname(host)?;
+    }
+    Ok(())
+}
+
+/// The rest of a `tel` URL (RFC 3966): an optional `+`, digits with the
+/// visual separators `-` `.` `(` `)`, then `;name=value` parameters. A
+/// local number needs no `phone-context`, so `tel:112` is one.
+fn tel(rest: &str) -> Check {
+    let mut parts = rest.split(';');
+    let number = parts.next().unwrap_or_default();
+    let digits = number.strip_prefix('+').unwrap_or(number);
+    if let Some(bad) = digits
+        .chars()
+        .find(|c| !(c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')')))
+    {
+        return Err(format!("{bad:?} is not allowed in a telephone number"));
+    }
+    if !digits.bytes().any(|b| b.is_ascii_digit()) {
+        return Err("a telephone number has at least one digit".to_owned());
+    }
+    for parameter in parts {
+        let name = parameter.split('=').next().unwrap_or_default();
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            return Err(format!("{parameter:?} is not a parameter (;name=value)"));
+        }
+        uri_text(parameter, false, "parameter")?;
+    }
+    Ok(())
+}
+
+/// What follows `http://` or `https://`: a host, an optional port, then
+/// an optional path, query, and fragment.
+fn web_url(text: &str, rest: &str) -> Check {
     let base = text.len() - rest.len();
     let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let authority = &rest[..authority_end];
@@ -439,6 +521,58 @@ pub(crate) fn regex(text: &str) -> Check {
     })
 }
 
+/// The month, and the day if one is given, are ones the Gregorian
+/// calendar has.
+fn calendar(year: u32, month: u32, day: Option<u32>) -> Check {
+    if !(1..=12).contains(&month) {
+        return Err(format!("month {month:02} is outside 01-12"));
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let longest = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    match day {
+        Some(day) if !(1..=longest).contains(&day) => Err(format!(
+            "day {day:02} is outside 01-{longest} for {year:04}-{month:02}"
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// A calendar date: `YYYY-MM-DD`, or as short as `precision` admits.
+pub(crate) fn date(text: &str, precision: DatePrecision) -> Check {
+    let forms = match precision {
+        DatePrecision::Year => "YYYY, YYYY-MM or YYYY-MM-DD",
+        DatePrecision::Month => "YYYY-MM or YYYY-MM-DD",
+        DatePrecision::Day => "YYYY-MM-DD",
+    };
+    let shape = || format!("a date is written {forms}");
+    let mut parts = Vec::new();
+    for (at, part) in text.split('-').enumerate() {
+        let width = if at == 0 { 4 } else { 2 };
+        if at > 2 || part.len() != width || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(shape());
+        }
+        parts.push(part.parse::<u32>().map_err(|_| shape())?);
+    }
+    let least = match precision {
+        DatePrecision::Year => 1,
+        DatePrecision::Month => 2,
+        DatePrecision::Day => 3,
+    };
+    if parts.len() < least {
+        return Err(shape());
+    }
+    match parts[..] {
+        [year, month] => calendar(year, month, None),
+        [year, month, day] => calendar(year, month, Some(day)),
+        _ => Ok(()),
+    }
+}
+
 /// RFC 3339 `date-time` with a mandatory offset: `YYYY-MM-DDTHH:MM:SS`,
 /// an optional `.` and one or more fraction digits, then `Z` or
 /// `+hh:mm` / `-hh:mm`.
@@ -472,21 +606,7 @@ pub(crate) fn timestamp(text: &str) -> Check {
     let minute = number(14, 2, "minute")?;
     expect(16, b':')?;
     let second = number(17, 2, "second")?;
-    if !(1..=12).contains(&month) {
-        return Err(format!("month {month:02} is outside 01-12"));
-    }
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let longest = match month {
-        2 if leap => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    if !(1..=longest).contains(&day) {
-        return Err(format!(
-            "day {day:02} is outside 01-{longest} for {year:04}-{month:02}"
-        ));
-    }
+    calendar(year, month, Some(day))?;
     if hour > 23 {
         return Err(format!("hour {hour:02} is outside 00-23"));
     }

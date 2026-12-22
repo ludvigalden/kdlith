@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "vet data --format wire --include value-sites writes a site for every value within a value, one of a nested object's fields, a union's variant and a gathered list's element among them, as kdlith-wire/1 batches, byte for byte",
+  "args": [
+    "vet",
+    "data",
+    "--format",
+    "wire",
+    "--include",
+    "value-sites",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -270,9 +270,9 @@ fn walk(
 }
 
 /// Why the type `name` of the used schema `foreign` cannot be reused as
-/// a value type, if it cannot: written under `ref<...>`, generic, or
-/// bound by one of the used schema's nodes, itself or through a type it
-/// reaches.
+/// a value type, if it cannot: written under `ref<...>`, generic, or,
+/// itself or through a type it reaches, bound by one of the used
+/// schema's nodes or a text whose references are the used schema's.
 fn not_reusable(foreign: &Definition, name: Sym, ns: &str, referenced: bool) -> Option<String> {
     if referenced {
         return Some("a reference to a foreign declaration".to_owned());
@@ -284,11 +284,25 @@ fn not_reusable(foreign: &Definition, name: Sym, ns: &str, referenced: bool) -> 
     not_reusable_reached(foreign, name, ns, 0)
 }
 
-/// The node-binding test of [`not_reusable`] over every type `name`
+/// The test [`not_reusable`] makes over every type `name`
 /// reaches in `foreign`, continuing into the schemas `foreign` itself
 /// uses through the qualified names it reaches.
 fn not_reusable_reached(foreign: &Definition, name: Sym, ns: &str, depth: usize) -> Option<String> {
     let (reached, nested) = reachable(foreign, name);
+    for held in &reached {
+        let decl = foreign
+            .types
+            .lookup(*held)
+            .and_then(|id| foreign.types.get(id));
+        if let Some(TypeKind::String(string)) = decl.map(|decl| &decl.kind)
+            && !string.references.is_empty()
+        {
+            let held = foreign.names.resolve(*held);
+            return Some(format!(
+                "a text of {ns}.{held} holds references to that schema's declarations"
+            ));
+        }
+    }
     for (_, node) in foreign.bindings.iter() {
         // The bound type as the message spells it: this schema's own, or
         // one of a schema it uses that a case of its node selects.

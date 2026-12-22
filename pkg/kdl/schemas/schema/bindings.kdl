@@ -58,6 +58,7 @@ schema schema version="0" {
             field children-groups "ordered-map<NodeGroupName, ChildRule>"
             field effects "list<EffectGroup>"
             field groups "list<ExactlyOneGroup>"
+            field at-least-one "optional<list<AtLeastOneGroup>>"
             field descendants "list<DescendantRule>"
             field sequence "optional<SequenceRule>"
             field value "optional<DependentBinding>"
@@ -458,6 +459,11 @@ schema schema version="0" {
         field groups {
             from {
                 children exactly-one
+            }
+        }
+        field at-least-one {
+            from {
+                children at-least-one
             }
         }
         field identity child=identity

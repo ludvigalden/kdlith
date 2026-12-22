@@ -1,0 +1,3 @@
+error[KDLITH-REF007]: no reference resolves to parts unused
+  --> data.kdl:2:1
+  help: Reference the declaration, or remove it

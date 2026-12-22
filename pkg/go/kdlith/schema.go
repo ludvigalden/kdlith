@@ -3,6 +3,7 @@ package kdlith
 import (
 	"fmt"
 	"runtime"
+	"strconv"
 	"sync"
 	"unsafe"
 )
@@ -298,6 +299,15 @@ func (l *Layout) Object(ty uint32) []Field {
 		return l.Types[ty].Fields
 	}
 	return nil
+}
+
+// discriminator is the discriminator of variant at of the union type at
+// ty, "#at" when the layout has none.
+func (l *Layout) discriminator(ty, at int) string {
+	if ty < len(l.Types) && at < len(l.Types[ty].Variants) {
+		return l.Types[ty].Variants[at].Discriminator
+	}
+	return "#" + strconv.Itoa(at)
 }
 
 // BlockFields is the fields a record's field block is written in: its

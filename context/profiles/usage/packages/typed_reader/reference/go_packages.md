@@ -125,7 +125,9 @@ returns it (`kdlith.ErrStop` to stop quietly).
 - **Options.** `reader.WithOptions(kdlith.ReadOptions{…})`: `Sites`
   (each record's `Sites`, the site of every field value and of each
   list element and map entry, by path: `tags`, `tags.0`, `labels.a`;
-  `record.SiteOf("tags", "0")`), `Links`, `Complete`, `Profiles`,
+  `record.SiteOf("tags", "0")`), `ValueSites` (`Sites`, and the site of
+  every value within a value by its path, a union's variant included:
+  `body.0.para.text`), `Links`, `Complete`, `Profiles`,
   `Root`, `Sources` (named sources a `$NAME/` location addresses),
   `HostFS`, `HostValues`, `Texts` (each document item's `Text`, the
   document's text, as the core read it).

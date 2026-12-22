@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, mpsc};
 
-use kdlith_diagnostic::DiagnosticRecord;
+use kdlith_diagnostic::{DiagnosticRecord, Severity};
 use kdlith_model::{ImportRequest, Item, SourceDocument, SourceId};
 use kdlith_runtime::{
     Admission, Context, ContributionRecord, Derivation, Handlers, HostFs, ImportFailure,
@@ -77,6 +77,7 @@ pub struct ReadOptions {
     raw_policy: RawPolicy,
     raw_uses: Vec<(String, RawUse)>,
     document_texts: bool,
+    value_sites: bool,
 }
 
 /// The host backing a reading's options name, held as the options are
@@ -148,6 +149,15 @@ impl ReadOptions {
     #[must_use]
     pub fn with_document_texts(mut self) -> Self {
         self.document_texts = true;
+        self
+    }
+
+    /// Keep where every value within an item was written
+    /// ([`kdlith_model::Within::nodes`]), which
+    /// [`crate::wire::WireOptions::with_value_sites`] writes.
+    #[must_use]
+    pub fn with_value_sites(mut self) -> Self {
+        self.value_sites = true;
         self
     }
 
@@ -279,6 +289,7 @@ impl ReadOptions {
             raw_policy: RawPolicy::Off,
             raw_uses: Vec::new(),
             document_texts: false,
+            value_sites: false,
         }
     }
 
@@ -1032,6 +1043,7 @@ impl<'d> DataReader<'d> {
             (record.node, scope, enclosing),
         )
         .under_policy(options.output_policy)
+        .keeping_sites(options.value_sites)
         .with_resolver(self.resolver.clone());
         let mut failed = before.failed;
         // The restored record's assets resolve in its document's source,
@@ -1055,7 +1067,7 @@ impl<'d> DataReader<'d> {
                         &shown,
                         &mut item,
                     );
-                    failed |= matches!(item, Item::Diagnostic(_)) || !failures.is_empty();
+                    failed |= is_error(&item) || !failures.is_empty();
                     sink(item);
                     for failure in failures {
                         sink(Item::Diagnostic(Box::new(failure)));
@@ -1146,6 +1158,7 @@ impl<'d> DataReader<'d> {
     ) -> Result<Outcome, ReadError> {
         let mode = Mode {
             texts: mode.texts || options.document_texts,
+            value_sites: options.value_sites,
             ..mode
         };
         if options.raw_policy == RawPolicy::Off || !binds_raw(self.def) {
@@ -1525,6 +1538,8 @@ struct Mode {
     records: bool,
     /// Whether each document item carries the document's text.
     texts: bool,
+    /// Whether the site of every value within an item is kept.
+    value_sites: bool,
 }
 
 impl Mode {
@@ -1537,6 +1552,7 @@ impl Mode {
             contexts: false,
             records: false,
             texts: false,
+            value_sites: false,
         }
     }
 }
@@ -1583,6 +1599,8 @@ struct Prebinding<'a> {
     selection: ProfileSelection,
     output_policy: Option<OutputPolicy>,
     skips: Option<Arc<[bool]>>,
+    /// Whether the site of every value within an item is kept.
+    value_sites: bool,
     /// Whether each record carries the context it bound under.
     records: bool,
     /// Whether each record and declaration carries it.
@@ -1607,6 +1625,7 @@ impl Prebinding<'_> {
             Handlers::new(),
         )
         .under_policy(self.output_policy)
+        .keeping_sites(self.value_sites)
         .skipping(self.skips);
         let mut items = Vec::new();
         let mut broken = None;
@@ -1862,7 +1881,7 @@ impl Reading<'_, '_> {
     }
 
     fn emit(&mut self, item: Item) {
-        if matches!(item, Item::Diagnostic(_)) {
+        if is_error(&item) {
             self.failed = true;
         }
         (self.sink)(item);
@@ -2067,6 +2086,7 @@ impl Reading<'_, '_> {
             self.handlers.clone(),
         )
         .under_policy(self.output_policy)
+        .keeping_sites(self.mode.value_sites)
         .with_resolver(self.reader.resolver.clone())
         .skipping(self.skips.clone());
         while self.broken.is_none() {
@@ -2429,6 +2449,7 @@ impl Reading<'_, '_> {
                             selection: self.selection.clone(),
                             output_policy: self.output_policy,
                             skips: self.skips.clone(),
+                            value_sites: self.mode.value_sites,
                             records: self.mode.records,
                             contexts: self.entering.is_some(),
                         })
@@ -2598,6 +2619,12 @@ fn relocate(
     }
 }
 
+/// Whether an item is an error diagnostic: a warning leaves the reading
+/// standing.
+fn is_error(item: &Item) -> bool {
+    matches!(item, Item::Diagnostic(record) if record.severity == Severity::Error)
+}
+
 /// Every reference site within a bound value moved, map keys included:
 /// a replayed reference is written where the replaying document wrote it.
 fn relocate_value(value: &mut kdlith_model::Value, from: SourceId, to: SourceId) {
@@ -2623,6 +2650,18 @@ fn relocate_value(value: &mut kdlith_model::Value, from: SourceId, to: SourceId)
     }
 }
 
+/// What stands within an item moved with it.
+fn relocate_within(within: &mut Option<Box<kdlith_model::Within>>, from: SourceId, to: SourceId) {
+    if let Some(within) = within {
+        within.relocate(from, to);
+        for held in &mut within.identities {
+            for field in &mut held.fields {
+                relocate_value(&mut field.value, from, to);
+            }
+        }
+    }
+}
+
 /// Move an item to a new source identity: the one identity a replay
 /// changes, so a replayed document's items — and the provenance
 /// locations within that document — attribute to the invocation that
@@ -2637,6 +2676,7 @@ fn remap(item: &mut Item, source: SourceId) {
                 parent.source = source;
             }
             relocate(&mut record.fields, &mut record.site, from, source);
+            relocate_within(&mut record.within, from, source);
         }
         Item::Declaration(declaration) => {
             let from = declaration.node.source;
@@ -2645,6 +2685,7 @@ fn remap(item: &mut Item, source: SourceId) {
                 parent.source = source;
             }
             relocate(&mut declaration.fields, &mut declaration.site, from, source);
+            relocate_within(&mut declaration.within, from, source);
         }
         Item::Contribution(contribution) => {
             let from = contribution.node.source;
@@ -2657,6 +2698,7 @@ fn remap(item: &mut Item, source: SourceId) {
                 from,
                 source,
             );
+            relocate_within(&mut contribution.within, from, source);
         }
         Item::Import(request) => {
             let from = request.node.source;

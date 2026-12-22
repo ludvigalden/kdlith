@@ -5,7 +5,7 @@
 # the repository root manifest.
 [workspace]
 resolver = "2"
-members = ["asset-proc", "bind-proc", "checks-proc", "constructs-proc", "diagnostic", "engine", "entries-proc", "exercise", "expressions-proc", "model", "parse", "probe-proc", "probes-proc", "runtime", "schema-kdl", "stamp-proc", "typed"]
+members = ["asset-proc", "bind-proc", "checks-proc", "constructs-proc", "diagnostic", "engine", "entries-proc", "exercise", "expressions-proc", "model", "notes-proc", "parse", "probe-proc", "probes-proc", "runtime", "schema-kdl", "stamp-proc", "typed"]
 
 [workspace.package]
 version = "0.1.0"

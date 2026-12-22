@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A step with unbounded=#true admits any number of its node from its minimum up: columns, then no row or many, then two notes or more",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"value\":\"6\"",
+      "\"value\":\"b\""
+    ]
+  }
+}

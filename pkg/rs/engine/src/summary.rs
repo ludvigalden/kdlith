@@ -4,9 +4,11 @@
 
 use std::fmt::Write as _;
 
+use kdlith_diagnostic::Severity;
+
 use crate::bindings::{
-    Condition, ContextPolicy, Effect, EffectTarget, FieldBinding, NodeDecl, Placement, Role,
-    SetFrom, Source,
+    Condition, ContextPolicy, Effect, EffectTarget, FieldBinding, GroupKind, NodeDecl, Placement,
+    Role, SetFrom, Source,
 };
 use crate::definition::{Definition, MergeDuplicates, SlotDuplicates};
 use crate::names::{Names, Sym};
@@ -228,14 +230,40 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
         TypeKind::Builtin(builtin) => format!("builtin {}", builtin.name()),
         TypeKind::RawKdl => "builtin raw-kdl".to_owned(),
         TypeKind::String(string) => {
-            let mut line = format!(
-                "string format={:?} pattern={:?} validator={:?} min-length={:?}",
-                string.format, string.pattern, string.validator, string.min_length
-            );
-            // Written only when declared, so a type without one keeps
+            // The rule's first two members are spelled as they always
+            // were; what a format gained later, and the layout, are
+            // written only when declared, so a type without them keeps
             // its summary line and digest.
+            let format = match &string.format {
+                Some(rule) => format!(
+                    "Some(FormatRule {{ format: {:?}, width: {:?} }})",
+                    rule.format, rule.width
+                ),
+                None => "None".to_owned(),
+            };
+            let mut line = format!(
+                "string format={format} pattern={:?} validator={:?} min-length={:?}",
+                string.pattern, string.validator, string.min_length
+            );
+            if let Some(rule) = &string.format {
+                if let Some(precision) = rule.precision {
+                    let _ = write!(line, " precision={}", precision.name());
+                }
+                if !rule.schemes.is_empty() {
+                    let schemes: Vec<&str> = rule.schemes.iter().map(|s| s.name()).collect();
+                    let _ = write!(line, " schemes=[{}]", schemes.join(","));
+                }
+            }
             if let Some(layout) = string.layout {
                 let _ = write!(line, " layout={}", layout.name());
+            }
+            for reference in &string.references {
+                let _ = write!(
+                    line,
+                    " references {} match={:?}",
+                    n.resolve(reference.ty),
+                    reference.pattern
+                );
             }
             line
         }
@@ -266,33 +294,7 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
             let constraints: Vec<String> = object
                 .constraints
                 .iter()
-                .map(|c| match c {
-                    Constraint::AllOrNone(fields) => format!("all-or-none{}", list(n, fields)),
-                    Constraint::Requires { field, required } => {
-                        format!("requires {} {}", n.resolve(*field), n.resolve(*required))
-                    }
-                    Constraint::Bound { field, min, max } => {
-                        let end = |key: &str, end: &Option<u64>| {
-                            end.map(|end| format!(" {key} {end}")).unwrap_or_default()
-                        };
-                        let (min, max) = (end("min", min), end("max", max));
-                        format!("bound {}{min}{max}", n.resolve(*field))
-                    }
-                    Constraint::Length { field, min, max } => {
-                        let end = |key: &str, end: &Option<u64>| {
-                            end.map(|end| format!(" {key} {end}")).unwrap_or_default()
-                        };
-                        let (min, max) = (end("min", min), end("max", max));
-                        format!("length {}{min}{max}", n.resolve(*field))
-                    }
-                    Constraint::AtMostOne(fields) => format!("at-most-one{}", list(n, fields)),
-                    Constraint::ExactlyOneField(fields) => {
-                        format!("exactly-one-field{}", list(n, fields))
-                    }
-                    Constraint::AtLeastOneField(fields) => {
-                        format!("at-least-one-field{}", list(n, fields))
-                    }
-                })
+                .map(|c| constraint(n, c))
                 .collect();
             format!(
                 "object [{}] constraints [{}]",
@@ -341,6 +343,37 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
     }
 }
 
+fn constraint(n: &Names, held: &Constraint) -> String {
+    match held {
+        Constraint::AllOrNone(fields) => format!("all-or-none{}", list(n, fields)),
+        Constraint::Requires { field, required } => {
+            format!("requires {} {}", n.resolve(*field), n.resolve(*required))
+        }
+        Constraint::Bound { field, min, max } => {
+            let end = |key: &str, end: &Option<u64>| {
+                end.map(|end| format!(" {key} {end}")).unwrap_or_default()
+            };
+            let (min, max) = (end("min", min), end("max", max));
+            format!("bound {}{min}{max}", n.resolve(*field))
+        }
+        Constraint::Length { field, min, max } => {
+            let end = |key: &str, end: &Option<u64>| {
+                end.map(|end| format!(" {key} {end}")).unwrap_or_default()
+            };
+            let (min, max) = (end("min", min), end("max", max));
+            format!("length {}{min}{max}", n.resolve(*field))
+        }
+        Constraint::AtMostOne(fields) => format!("at-most-one{}", list(n, fields)),
+        Constraint::ExactlyOneField(fields) => {
+            format!("exactly-one-field{}", list(n, fields))
+        }
+        Constraint::AtLeastOneField(fields) => {
+            format!("at-least-one-field{}", list(n, fields))
+        }
+        Constraint::Warning(inner) => format!("{} warning", constraint(n, inner)),
+    }
+}
+
 fn node_line(n: &Names, node: &NodeDecl) -> String {
     let role = node.role.map_or("-", Role::name);
     let ty = node.ty.map_or("-", |ty| n.resolve(ty));
@@ -381,7 +414,22 @@ fn node_line(n: &Names, node: &NodeDecl) -> String {
             format!("{target}[{}]", steps.join(","))
         })
         .collect();
-    let groups: Vec<String> = node.groups.iter().map(|g| list(n, g)).collect();
+    let groups: Vec<String> = node
+        .groups
+        .iter()
+        .map(|group| {
+            // An exactly-one group that errs is written as its members
+            // alone, as before the others existed.
+            let mut line = match group.kind {
+                GroupKind::ExactlyOne => list(n, &group.members),
+                kind => format!("{}{}", kind.name(), list(n, &group.members)),
+            };
+            if group.severity == Severity::Warning {
+                line.push_str(" warning");
+            }
+            line
+        })
+        .collect();
     let value = node.value.as_ref().map_or_else(
         || "-".to_owned(),
         |value| {
@@ -430,7 +478,8 @@ fn node_line(n: &Names, node: &NodeDecl) -> String {
                 .map(|step| {
                     let alternatives: Vec<&str> =
                         step.alternatives.iter().map(|a| n.resolve(*a)).collect();
-                    format!("{}..{} {}", step.min, step.max, alternatives.join("|"))
+                    let max = step.max.map_or("*".to_owned(), |max| max.to_string());
+                    format!("{}..{max} {}", step.min, alternatives.join("|"))
                 })
                 .collect();
             steps.join(";")
@@ -440,11 +489,20 @@ fn node_line(n: &Names, node: &NodeDecl) -> String {
         || "-".to_owned(),
         |identity| {
             let fields: Vec<&str> = identity.fields.iter().map(|f| n.resolve(*f)).collect();
-            format!(
+            let mut line = format!(
                 "{} qualified-name [{}]",
                 n.resolve(identity.domain),
                 fields.join(",")
-            )
+            );
+            // The scope and the rule are written only when declared, so
+            // an identity without them keeps its line and digest.
+            if identity.scope != crate::bindings::DomainScope::Reading {
+                let _ = write!(line, " scope={}", identity.scope.name());
+            }
+            if let Some(severity) = identity.referenced {
+                let _ = write!(line, " referenced={severity:?}");
+            }
+            line
         },
     );
     // Metadata is written only when declared, so every node carrying

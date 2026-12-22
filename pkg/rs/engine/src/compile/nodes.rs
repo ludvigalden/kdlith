@@ -1,12 +1,14 @@
 //! Reading `node` declarations: roles, placement, field bindings and
 //! their sources, child rules, effect groups, and exactly-one groups.
 
+use kdlith_diagnostic::Severity;
 use kdlith_model::Value;
 
 use crate::bindings::{
-    BindingCodec, CaseRule, ChildRule, Collision, ContextPolicy, DependentBinding, DuplicateKeys,
-    Effect, EffectGroup, EffectTarget, FieldBinding, GroupSourceKind, NodeAnnotation, NodeDecl,
-    PathValueBinding, PendingGroupSource, Placement, Role, SetFrom, Source,
+    BindingCodec, CaseRule, ChildGroup, ChildRule, Collision, ContextPolicy, DependentBinding,
+    DuplicateKeys, Effect, EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind,
+    NodeAnnotation, NodeDecl, PathValueBinding, PendingGroupSource, Placement, Role, SetFrom,
+    Source,
 };
 use crate::compile::Cx;
 use crate::compile::reader::Construct;
@@ -70,7 +72,7 @@ pub(crate) fn declaration(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) {
     let mut fields: Vec<FieldBinding> = Vec::new();
     let mut children: Vec<ChildRule> = Vec::new();
     let mut effects: Vec<EffectGroup> = Vec::new();
-    let mut groups: Vec<Vec<Sym>> = Vec::new();
+    let mut groups: Vec<ChildGroup> = Vec::new();
     let mut value = None;
     let mut value_site = None;
     let mut path_value = None;
@@ -156,7 +158,11 @@ pub(crate) fn declaration(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) {
                     cx.malformed(child_site, &label, "exactly-one names a child twice");
                     continue;
                 }
-                groups.push(members);
+                groups.push(ChildGroup {
+                    kind: GroupKind::ExactlyOne,
+                    members,
+                    severity: Severity::Error,
+                });
             }
             "annotation" => {
                 let mut part = Construct::new(cx, doc, child);

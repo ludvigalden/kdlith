@@ -1,0 +1,13 @@
+{
+  "description": "Nested values with their sites (KDLITH_WIRE_VALUE_SITES), read through the C ABI in both callback forms, from disk and through the host's files: the batches vet data --format wire --include value-sites wrote, byte for byte",
+  "case": "golden",
+  "schema": "processing/linking/notes.kdl",
+  "dir": "processing/wire/value-sites",
+  "entries": [
+    "data.kdl"
+  ],
+  "wire": [
+    "value-sites"
+  ],
+  "golden": "processing/wire/value-sites/stdout.golden"
+}

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "inspect wire reads processing/wire/value-sites-fallback's batches back (batches.wire, its golden)",
+  "args": [
+    "inspect",
+    "wire",
+    "--schema",
+    "{fx-suite}/processing/linking/texts.kdl",
+    "-"
+  ],
+  "stdin": "batches.wire",
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -4,9 +4,10 @@
 
 use std::collections::BTreeMap;
 
+use kdlith_diagnostic::Severity;
 use kdlith_model::Value;
 
-use crate::bindings::{Condition, SequenceStep, WhenBranch};
+use crate::bindings::{ChildGroup, Condition, GroupKind, SequenceStep, WhenBranch};
 use crate::names::Sym;
 
 /// Occurrence bounds for one child name; `max: None` is unbounded.
@@ -28,15 +29,33 @@ pub struct OrderRule {
     pub following: Vec<Sym>,
 }
 
+/// A child group over a scope's counters.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ScopeGroup {
+    pub kind: GroupKind,
+    /// The counters of its members, in written order.
+    pub members: Vec<usize>,
+    pub severity: Severity,
+}
+
+impl ScopeGroup {
+    /// Whether a second member is refused as it arrives. A group that
+    /// only warns lets it bind and is judged when the scope closes.
+    fn refuses(&self) -> bool {
+        self.kind == GroupKind::ExactlyOne && self.severity == Severity::Error
+    }
+}
+
 /// The compiled rules of one scope: a counter per permitted child name,
-/// exactly-one groups over those counters, an optional order rule, the
+/// child groups over those counters, an optional order rule, the
 /// ordered sequence immediate children must match, and occurrence bounds
 /// over the owning node's whole subtree.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScopeRules {
     pub(crate) counters: Vec<Occurs>,
     pub(crate) by_name: BTreeMap<Sym, usize>,
-    pub(crate) groups: Vec<Vec<usize>>,
+    pub(crate) groups: Vec<ScopeGroup>,
     pub(crate) order: Option<OrderRule>,
     /// The ordered sequence; `None` when the scope declares none.
     pub(crate) sequence: Option<Vec<SequenceStep>>,
@@ -91,10 +110,18 @@ pub enum Violation {
     GroupRepeated {
         group: usize,
         child: Sym,
+        count: u64,
+        severity: Severity,
     },
     /// No member of an exactly-one group appeared.
     GroupMissing {
         group: usize,
+        severity: Severity,
+    },
+    /// No member of an at-least-one group appeared.
+    GroupEmpty {
+        members: Vec<Sym>,
+        severity: Severity,
     },
     /// The first node is not one the order rule lists.
     FirstNotAllowed {
@@ -130,6 +157,17 @@ impl Violation {
             _ => "KDLITH-BND002",
         }
     }
+
+    /// The severity it is reported with: a warning only where a group
+    /// rule declares one.
+    pub fn severity(&self) -> Severity {
+        match self {
+            Violation::GroupRepeated { severity, .. }
+            | Violation::GroupMissing { severity, .. }
+            | Violation::GroupEmpty { severity, .. } => *severity,
+            _ => Severity::Error,
+        }
+    }
 }
 
 impl ScopeRules {
@@ -148,18 +186,22 @@ impl ScopeRules {
         self.permit(occurs);
     }
 
-    /// Add an exactly-one group; returns the names that are not permitted.
-    pub(crate) fn group(&mut self, members: &[Sym]) -> Vec<Sym> {
+    /// Add a child group; returns the names that are not permitted.
+    pub(crate) fn group(&mut self, group: &ChildGroup) -> Vec<Sym> {
         let mut counters = Vec::new();
         let mut missing = Vec::new();
-        for member in members {
+        for member in &group.members {
             match self.by_name.get(member) {
                 Some(&at) => counters.push(at),
                 None => missing.push(*member),
             }
         }
         if missing.is_empty() {
-            self.groups.push(counters);
+            self.groups.push(ScopeGroup {
+                kind: group.kind,
+                members: counters,
+                severity: group.severity,
+            });
         }
         missing
     }
@@ -182,7 +224,7 @@ impl ScopeRules {
         &self.counters
     }
 
-    pub fn groups(&self) -> &[Vec<usize>] {
+    pub fn groups(&self) -> &[ScopeGroup] {
         &self.groups
     }
 
@@ -272,9 +314,17 @@ impl ScopeRules {
         {
             return Err(Violation::TooMany { child, count, max });
         }
-        for (group, members) in self.groups.iter().enumerate() {
-            if members.contains(&at) && members.iter().any(|m| state.counts[*m] > 0) {
-                return Err(Violation::GroupRepeated { group, child });
+        for (group, rule) in self.groups.iter().enumerate() {
+            if rule.refuses()
+                && rule.members.contains(&at)
+                && rule.members.iter().any(|m| state.counts[*m] > 0)
+            {
+                return Err(Violation::GroupRepeated {
+                    group,
+                    child,
+                    count: 2,
+                    severity: rule.severity,
+                });
             }
         }
         state.counts[at] = count;
@@ -284,7 +334,7 @@ impl ScopeRules {
         Ok(())
     }
 
-    /// Check minimums, exactly-one groups, the required first node, and
+    /// Check minimums, child groups, the required first node, and
     /// the ordered sequence and descendant bounds when the scope closes.
     pub fn complete(&self, state: &ScopeState) -> Vec<Violation> {
         let mut violations = Vec::new();
@@ -301,9 +351,34 @@ impl ScopeRules {
                 });
             }
         }
-        for (group, members) in self.groups.iter().enumerate() {
-            if members.iter().all(|m| state.counts[*m] == 0) {
-                violations.push(Violation::GroupMissing { group });
+        for (group, rule) in self.groups.iter().enumerate() {
+            let severity = rule.severity;
+            let held = |m: &&usize| state.counts[**m] > 0;
+            let count = rule
+                .members
+                .iter()
+                .fold(0u64, |sum, m| sum.saturating_add(state.counts[*m]));
+            match (rule.kind, rule.members.iter().rfind(held)) {
+                (GroupKind::ExactlyOne, None) => {
+                    violations.push(Violation::GroupMissing { group, severity });
+                }
+                (GroupKind::ExactlyOne, Some(&last)) if count > 1 => {
+                    violations.push(Violation::GroupRepeated {
+                        group,
+                        child: self.counters[last].name,
+                        count,
+                        severity,
+                    });
+                }
+                (GroupKind::AtLeastOne, None) => violations.push(Violation::GroupEmpty {
+                    members: rule
+                        .members
+                        .iter()
+                        .map(|m| self.counters[*m].name)
+                        .collect(),
+                    severity,
+                }),
+                _ => {}
             }
         }
         if let Some(steps) = &self.sequence
@@ -419,7 +494,8 @@ fn holds<'v>(condition: &Condition, held: &impl Fn(Sym) -> Option<&'v Value>) ->
 /// has matched, the ones between by admitting nothing.
 fn sequence_position(steps: &[SequenceStep], state: &ScopeState, child: Sym) -> Option<usize> {
     let current = steps.get(state.step)?;
-    if current.alternatives.contains(&child) && state.step_count < current.max {
+    if current.alternatives.contains(&child) && current.max.is_none_or(|max| state.step_count < max)
+    {
         return Some(state.step);
     }
     if state.step_count < current.min {

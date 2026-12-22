@@ -1,0 +1,27 @@
+// Every declared part is used somewhere, whichever way it is named.
+schema parts version="1" {
+    types {
+        object Part {
+            field id String
+        }
+        object Use {
+            field part PartRef
+        }
+        codec Name output=String {
+            match #"(?<id>\S+)"#
+            capture id String
+        }
+    }
+    reference PartRef target=Part codec=Name lookup=parts qualification=explicit
+    node part role=declaration type=Part {
+        field id arg=0
+        identity {
+            domain parts
+            compose qualified-name id
+            referenced
+        }
+    }
+    node use role=record type=Use {
+        field part arg=0
+    }
+}

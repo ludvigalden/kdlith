@@ -177,7 +177,7 @@ func (r *run) typedCase() error {
 	if r.Expect.Failed != nil && first.failed != *r.Expect.Failed {
 		return fmt.Errorf("the reading failed=%v; the scenario expects %v", first.failed, *r.Expect.Failed)
 	}
-	if r.Sites {
+	if r.Sites || r.ValueSites {
 		return r.judgeSites(first.sites)
 	}
 	return nil

@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "--warnings-as-errors makes a breach of a severity=warning rule fail the run, the items still printed",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--warnings-as-errors",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-contains": [
+      "\"value\":\"empty\""
+    ],
+    "stderr-contains": [
+      "warning[KDLITH-BND002]"
+    ]
+  }
+}

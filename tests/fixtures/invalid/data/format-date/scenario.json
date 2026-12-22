@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "format date refuses a day the calendar has not, a century that is no leap year, a form less precise than the rule admits, a short month, and trailing text, each naming the rule it breaks",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

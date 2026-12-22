@@ -1,0 +1,18 @@
+error[KDLITH-DLC005]: malformed string A: format timestamp takes no precision
+  --> input.kdl:3:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed string B: format uuid takes no schemes
+  --> input.kdl:6:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed string C: "gopher" is not a url scheme; the schemes are http, https, mailto, tel
+  --> input.kdl:9:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed string D: schemes names https twice
+  --> input.kdl:12:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed string E: schemes names no scheme
+  --> input.kdl:15:9
+  help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed string G: format date takes no width
+  --> input.kdl:18:9
+  help: Spell the construct as the meta-schema declares it

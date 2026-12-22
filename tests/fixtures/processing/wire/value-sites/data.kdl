@@ -1,0 +1,17 @@
+// Both documents declare `intro` and `acme`: each name reaches no
+// further than its own document, so neither repeats the other.
+note "One" day="2026-12" {
+    section intro lead="Näe \"så\"[^acme]." {
+        para "As Acme says[^acme], and [^acme] again."
+        figure "https://example.com/a.png" alt="Sales[^bolag]"
+        section detail see=outro
+    }
+    section outro see=detail {
+        para """
+            Two lines, the second
+            citing [^bolag].
+            """
+    }
+    source acme "Annual report" publisher="Acme"
+    source bolag "Register" url="mailto:register@example.com"
+}

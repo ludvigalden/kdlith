@@ -1,0 +1,33 @@
+schema demo version="1" {
+    types {
+        string Day {
+            format date
+        }
+        string Month {
+            format date precision=month
+        }
+        string Year {
+            format date precision=year
+        }
+        string Link {
+            format url schemes="http https mailto tel"
+        }
+        string Secure {
+            format url schemes=https
+        }
+        object Entry {
+            field day "optional<Day>"
+            field month "optional<Month>"
+            field year "optional<Year>"
+            field link "optional<Link>"
+            field secure "optional<Secure>"
+        }
+    }
+    node entry role=record type=Entry {
+        field day property=day
+        field month property=month
+        field year property=year
+        field link property=link
+        field secure property=secure
+    }
+}

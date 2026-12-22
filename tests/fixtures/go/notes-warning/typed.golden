@@ -1,0 +1,2 @@
+diagnostic KDLITH-BND013
+record note Note {"title":"One","sections":[{"id":"intro","body":[{"para":{"text":"Says[^acme]."}}]}],"sources":[{"id":"acme","title":"Annual report"}]}

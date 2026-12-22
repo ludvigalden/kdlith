@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "The name of a node within an item is printed with the item, so an identity composed of a secret field is refused, under the node's own type and under one a case selects; a declaration's is not judged",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

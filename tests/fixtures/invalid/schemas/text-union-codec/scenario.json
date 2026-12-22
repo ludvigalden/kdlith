@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A union with a text that holds references has no codec and no layout prose text beside another among its members, written in a field, declared, or in a slot; a codec in a field of an object member is no member",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -63,7 +63,7 @@ a property, a child) never show; only the type does.
   an existing pattern through `allOf`.
 - **Constraints.** `bound` is `minimum`/`maximum` on the field (on
   `items` for a list), merged with a built-in's own range;
-  `requires` and `all-or-none` are `dependentRequired`, without the fields that have a fallback; a bound on a nullable list reaches `items` inside its `anyOf`; `length` is `minItems`/`maxItems` on the array; `exactly-one-field`,
+  `requires` and `all-or-none` are `dependentRequired`, without the fields that have a fallback; a bound on a nullable list reaches `items` inside its `anyOf`; `length` is `minItems`/`maxItems` on the array; a constraint of `severity=warning` projects to nothing, since a JSON Schema can only refuse; `exactly-one-field`,
   `at-least-one-field` (an `anyOf`) and `at-most-one` are `allOf` entries over `required`. `U64` has
   `maximum: 18446744073709551615`. `Integer` accepts `1.0` in 2020-12, a
   known limit.
@@ -75,7 +75,7 @@ a property, a child) never show; only the type does.
 - **Patterns.** A string or codec pattern is wrapped `^(?:…)$`, as the
   engine matches it, so the JSON Schema's unanchored search agrees.
   The case formats and zero-padded width become the pattern that
-  spells them (they match the byte rules of `StringFormat::matches`);
+  spells them, and so does `date`, with `format: date` where only whole days are admitted (they match the byte rules of `StringFormat::matches`);
   `uuid` maps to `format` and also carries its hex pattern, since a validator need not enforce `format`. A declared reference type keeps its syntax codec's pattern. A string type with both a format pattern and
   its own pattern keeps its own in `pattern` and the format's under
   `allOf`. The semantic formats: `duration`, `byte-size`, and
@@ -83,7 +83,7 @@ a property, a child) never show; only the type does.
   alternative per first unit, so it is non-empty without a lookahead);
   `url` is `format: uri` and `timestamp` `format: date-time`, each with a
   `description` that says what kdlith checks beyond the JSON Schema
-  format (an http or https URL without user information; seconds and an
+  format (a URL of the admitted schemes without user information, the schemes as a `pattern` when declared; seconds and an
   uppercase `T` and `Z`). `regex` has no `format`, a decision made
   on evidence: JSON Schema's `regex` means ECMA-262, and kdlith accepts
   the Rust regex crate's dialect, a different language rather than a

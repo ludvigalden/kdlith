@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "What the names of nested nodes report: a section repeated at another depth, labelled at the first written; a reference and a mark naming nothing; and a source no reference names, a warning that leaves the others to decide the exit. A name reaches the whole document, so a second item's reference to the first's section resolves",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "references",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

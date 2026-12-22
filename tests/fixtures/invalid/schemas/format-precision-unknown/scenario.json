@@ -1,0 +1,12 @@
+{
+  "binary": "kdlith",
+  "description": "An unknown precision of a date is refused with the members it may have (KDLITH-BND008)",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

@@ -5,8 +5,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bindings::{
-    Arity, BindingCatalog, ChildPlan, ChildRule, Condition, DescendantRule, FieldBinding, NodeDecl,
-    NodeDeclId, ParentKey, Scope, ScopeId, SequenceDecl, SequenceStep, Source, WhenBranch,
+    Arity, BindingCatalog, ChildGroup, ChildPlan, ChildRule, Condition, DescendantRule,
+    FieldBinding, NodeDecl, NodeDeclId, ParentKey, Scope, ScopeId, SequenceDecl, SequenceStep,
+    Source, WhenBranch,
 };
 use crate::compile::Cx;
 use crate::definition::CheckScope;
@@ -40,7 +41,7 @@ struct ScopeInput<'s> {
     site: Site,
     uses: Vec<Use<'s>>,
     rules: Vec<ChildRule>,
-    groups: Vec<Vec<Sym>>,
+    groups: Vec<ChildGroup>,
     descendants: Vec<DescendantRule>,
     sequence: Option<SequenceDecl>,
     keys: Vec<u64>,
@@ -377,7 +378,8 @@ impl Builder<'_> {
         for group in &input.groups {
             for missing in rules.group(group) {
                 let reason = format!(
-                    "exactly-one names {}, which is not a permitted child",
+                    "{} names {}, which is not a permitted child",
+                    group.kind.name(),
                     cx.names.resolve(missing)
                 );
                 cx.diags
@@ -931,10 +933,10 @@ fn compile_sequence(
                 .error(INVALID_BINDING, sequence.site, &[&input.label, &reason]);
             continue;
         }
-        if step.min > step.max {
+        if let Some(max) = step.max.filter(|max| step.min > *max) {
             let reason = format!(
-                "a sequence step has min-occurs {} above max-occurs {}",
-                step.min, step.max
+                "a sequence step has min-occurs {} above max-occurs {max}",
+                step.min
             );
             cx.diags
                 .error(INVALID_BINDING, sequence.site, &[&input.label, &reason]);

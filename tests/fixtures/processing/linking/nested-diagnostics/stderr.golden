@@ -1,0 +1,13 @@
+error[KDLITH-REF002]: sections intro declared more than once
+  --> data.kdl:5:13
+  note: first declared here (data.kdl:2:5)
+  help: Rename or remove one declaration
+error[KDLITH-REF001]: reference nowhere in sections held by note.sections does not resolve
+  --> data.kdl:4:24
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference missing in sources held by para.text does not resolve
+  --> data.kdl:3:33
+  help: Declare the target or import the document that declares it
+warning[KDLITH-REF007]: no reference resolves to sources unused
+  --> data.kdl:9:5
+  help: Reference the declaration, or remove it

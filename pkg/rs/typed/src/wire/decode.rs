@@ -89,6 +89,15 @@ pub enum Decoded {
     Skipped(u64),
 }
 
+/// An object's fields as the wire holds them: each name with its value,
+/// still to be read, its place among the layout's, and the order the
+/// document wrote them in.
+struct Parts<'b> {
+    held: Vec<(String, RawValue<'b>)>,
+    slots: Vec<usize>,
+    order: Vec<usize>,
+}
+
 /// Reads items and values of one schema's batches.
 pub struct Decoder<'s> {
     schema: &'s WireSchema,
@@ -328,54 +337,96 @@ impl<'s> Decoder<'s> {
         reorder(fields, &slots, &order)
     }
 
-    /// A value, each site wrapper on it or its elements noted under
-    /// `path`.
+    /// A value, each site wrapper on it or on a value within it noted
+    /// under its path from `path`, in the order written.
     fn sited(
         &self,
         raw: RawValue<'_>,
         path: &str,
         sites: &mut Vec<Json>,
     ) -> Result<Value, WireError> {
-        if raw.tag != tag::SITE {
-            return self.collection(raw, path, sites);
+        // Walked on a stack of its own: a path grows with every level,
+        // and the call stack is the value's alone.
+        let mut open = vec![(path.to_owned(), raw)];
+        while let Some((path, raw)) = open.pop() {
+            let mut c = Cursor::new(raw.body);
+            let within = open.len();
+            match raw.tag {
+                tag::SITE => {
+                    let at = location(&mut c)?;
+                    sites.push(site_json(&path, &at));
+                    open.push((path, c.raw()?));
+                }
+                tag::LIST => {
+                    for at in 0..c.usize()? {
+                        open.push((format!("{path}.{at}"), c.raw()?));
+                    }
+                }
+                tag::MAP => {
+                    for _ in 0..c.usize()? {
+                        let key = self.key(c.value()?)?;
+                        open.push((format!("{path}.{}", key.key), c.raw()?));
+                    }
+                }
+                tag::OBJECT => {
+                    let held = self.object(&mut c)?.held.into_iter();
+                    open.extend(held.map(|(name, raw)| (format!("{path}.{name}"), raw)));
+                }
+                tag::VARIANT => match self.variant(&mut c)? {
+                    (Some(name), raw) => open.push((format!("{path}.{name}"), raw)),
+                    (None, raw) => open.push((path, raw)),
+                },
+                _ => {}
+            }
+            open[within..].reverse();
         }
-        let mut c = Cursor::new(raw.body);
-        let at = location(&mut c)?;
-        sites.push(site_json(path, &at));
-        self.collection(c.raw()?, path, sites)
+        self.value(raw)
     }
 
-    /// A value whose list elements or map values may carry their own
-    /// sites.
-    fn collection(
-        &self,
-        raw: RawValue<'_>,
-        path: &str,
-        sites: &mut Vec<Json>,
-    ) -> Result<Value, WireError> {
-        let mut c = Cursor::new(raw.body);
-        match raw.tag {
-            tag::LIST => {
-                let count = c.usize()?;
-                let mut items = Vec::with_capacity(count.min(1024));
-                for at in 0..count {
-                    items.push(self.sited(c.raw()?, &format!("{path}.{at}"), sites)?);
-                }
-                Ok(Value::List(items))
+    /// An object's fields, their names restored, each value still to be
+    /// read.
+    fn object<'b>(&self, c: &mut Cursor<'b>) -> Result<Parts<'b>, WireError> {
+        let ty = c.u32()?;
+        let layout = self.schema.object(ty);
+        let count = c.usize()?;
+        let mut held = Vec::with_capacity(count.min(1024));
+        let mut slots = Vec::new();
+        for at in 0..count {
+            let value = c.raw()?;
+            if value.tag == tag::ABSENT {
+                continue;
             }
-            tag::MAP => {
-                let count = c.usize()?;
-                let mut entries = Vec::with_capacity(count.min(1024));
-                for _ in 0..count {
-                    let key = c.value()?;
-                    let key = self.key(key)?;
-                    let path = format!("{path}.{}", key.key);
-                    let value = self.sited(c.raw()?, &path, sites)?;
-                    entries.push(keyed(key, value));
-                }
-                Ok(Value::Map(entries))
-            }
-            _ => self.value(raw),
+            let name = layout
+                .and_then(|l| l.names.get(at))
+                .map_or_else(|| format!("#{at}"), ToString::to_string);
+            held.push((name, value));
+            slots.push(at);
+        }
+        for extra in 0..c.usize()? {
+            let name = c.str()?.to_owned();
+            held.push((name, c.raw()?));
+            slots.push(count + extra);
+        }
+        let order = order(c)?;
+        Ok(Parts { held, slots, order })
+    }
+
+    /// A union's value, still to be read, under the discriminator a node
+    /// form spells.
+    fn variant<'b>(&self, c: &mut Cursor<'b>) -> Result<(Option<String>, RawValue<'b>), WireError> {
+        let ty = c.u32()?;
+        let variant = c.usize()?;
+        let form = c.byte()?;
+        let inner = c.raw()?;
+        if form == 1 {
+            return Ok((None, inner));
+        }
+        match self.schema.kind(ty) {
+            Some(EntryKind::Union(variants)) => variants
+                .get(variant)
+                .map(|v| (Some(v.discriminator.to_string()), inner))
+                .ok_or_else(|| WireError::new("a variant index is out of range")),
+            _ => Err(WireError::new("a variant names no union type")),
         }
     }
 
@@ -421,29 +472,12 @@ impl<'s> Decoder<'s> {
             tag::ASSET => Value::Asset(asset(&mut c)?),
             tag::RAW => Value::Raw(Box::new(raw_subtree(&mut c)?)),
             tag::OBJECT => {
-                let ty = c.u32()?;
-                let layout = self.schema.object(ty);
-                let count = c.usize()?;
-                let mut entries = Vec::with_capacity(count);
-                let mut slots = Vec::new();
-                for at in 0..count {
-                    let value = c.value()?;
-                    if value.tag == tag::ABSENT {
-                        continue;
-                    }
-                    let name = layout
-                        .and_then(|l| l.names.get(at))
-                        .map_or_else(|| format!("#{at}"), ToString::to_string);
-                    entries.push(Entry::new(name, self.value(value)?));
-                    slots.push(at);
+                let parts = self.object(&mut c)?;
+                let mut entries = Vec::with_capacity(parts.held.len());
+                for (name, raw) in parts.held {
+                    entries.push(Entry::new(name, self.value(raw)?));
                 }
-                for extra in 0..c.usize()? {
-                    let name = c.str()?.to_owned();
-                    entries.push(Entry::new(name, self.value(c.value()?)?));
-                    slots.push(count + extra);
-                }
-                let order = order(&mut c)?;
-                Value::Map(reorder(entries, &slots, &order)?)
+                Value::Map(reorder(entries, &parts.slots, &parts.order)?)
             }
             tag::ENUM => {
                 let ty = c.u32()?;
@@ -456,24 +490,10 @@ impl<'s> Decoder<'s> {
                     _ => return Err(WireError::new("an enum value names no enum type")),
                 }
             }
-            tag::VARIANT => {
-                let ty = c.u32()?;
-                let variant = c.usize()?;
-                let form = c.byte()?;
-                let inner = self.value(c.value()?)?;
-                if form == 1 {
-                    inner
-                } else {
-                    let name = match self.schema.kind(ty) {
-                        Some(EntryKind::Union(variants)) => variants
-                            .get(variant)
-                            .map(|v| v.discriminator.to_string())
-                            .ok_or_else(|| WireError::new("a variant index is out of range"))?,
-                        _ => return Err(WireError::new("a variant names no union type")),
-                    };
-                    Value::Map(vec![Entry::new(name, inner)])
-                }
-            }
+            tag::VARIANT => match self.variant(&mut c)? {
+                (Some(name), raw) => Value::Map(vec![Entry::new(name, self.value(raw)?)]),
+                (None, raw) => return self.value(raw),
+            },
             tag::SITE => {
                 skip_site(&mut c)?;
                 return self.value(c.raw()?);

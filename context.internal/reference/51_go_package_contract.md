@@ -241,7 +241,8 @@ document starting (its `Source` and `Path`, and under
 and type names, identity, span, site, parent node and document, its
 value as the package's type or a `*MismatchError`, and, under
 `ReadOptions{Sites: true}`, the site of each field value and of each
-list element and map entry, by path: `tags`, `tags.0`, `labels.a`), a
+list element and map entry, by path: `tags`, `tags.0`, `labels.a`, and under `ReadOptions{ValueSites: true}`
+those of the values within a value, `body.0.para.text`), a
 `Diagnostic`, a `Link`, or any other kind with its payload.
 `WithOptions` and `WithHost` set the reading's options and host;
 `Decode(batches, each)` types batches written elsewhere (`vet data

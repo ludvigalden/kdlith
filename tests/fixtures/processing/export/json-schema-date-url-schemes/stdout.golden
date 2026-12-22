@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Entry",
+  "type": "object",
+  "properties": {
+    "day": {
+      "$ref": "#/$defs/Day"
+    },
+    "month": {
+      "$ref": "#/$defs/Month"
+    },
+    "year": {
+      "$ref": "#/$defs/Year"
+    },
+    "link": {
+      "$ref": "#/$defs/Link"
+    },
+    "secure": {
+      "$ref": "#/$defs/Secure"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Day": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "A date of the Gregorian calendar (kdlith format date)."
+    },
+    "Link": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(?:http|https|mailto|tel):",
+      "description": "A URL of scheme http, https, mailto, tel, lowercase, checked by the scheme's own grammar (kdlith format url)."
+    },
+    "Month": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?$",
+      "description": "A date of the Gregorian calendar (kdlith format date)."
+    },
+    "Secure": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(?:https):",
+      "description": "A URL of scheme https, lowercase, checked by the scheme's own grammar (kdlith format url)."
+    },
+    "Year": {
+      "type": "string",
+      "pattern": "^[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?$",
+      "description": "A date of the Gregorian calendar (kdlith format date)."
+    }
+  }
+}

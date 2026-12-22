@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A union value lands under the variant whose type the case selected, though the node is named like another variant; of two variants of the selected type, the one the node names, also where the union may be null",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

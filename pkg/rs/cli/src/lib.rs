@@ -511,6 +511,7 @@ enum StreamFormatArg {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum WirePartArg {
     Sites,
+    ValueSites,
     Origins,
     Links,
     Texts,

@@ -1,0 +1,23 @@
+schema demo version="1" {
+    types {
+        string Link {
+            format url schemes="http https mailto tel"
+        }
+        string Secure {
+            format url schemes=https
+        }
+        string Plain {
+            format url
+        }
+        object Entry {
+            field link "optional<Link>"
+            field secure "optional<Secure>"
+            field plain "optional<Plain>"
+        }
+    }
+    node entry role=record type=Entry {
+        field link property=link
+        field secure property=secure
+        field plain property=plain
+    }
+}

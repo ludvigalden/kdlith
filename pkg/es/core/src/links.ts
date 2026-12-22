@@ -153,9 +153,9 @@ export class Reading<I extends ItemValue> {
 				return;
 			}
 			case "record":
-				if (item.record.role === "declaration") {
-					this.declarations.set(`${item.record.node.source}/${item.record.node.index}`, item.record);
-				}
+				// Any item may be a target: one that holds nested nodes'
+				// identities is what their references resolve to.
+				this.declarations.set(`${item.record.node.source}/${item.record.node.index}`, item.record);
 				break;
 		}
 		this.items.push(item);

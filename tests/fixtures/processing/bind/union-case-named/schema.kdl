@@ -1,0 +1,70 @@
+// The nodes under a drawing are named like variants of the union they
+// feed, and their cases select the type.
+schema shapes version="1" {
+    types {
+        object Circle {
+            field kind String
+            field size "optional<String>"
+        }
+        object Square {
+            field kind String
+            field size "optional<String>"
+        }
+        union Shape {
+            variant circle Circle
+            variant square Square
+            variant disc Circle
+        }
+        object Drawing {
+            field shapes "list<Shape>"
+            field frame "optional<nullable<Shape>>"
+            field marks "optional<list<nullable<Shape>>>"
+        }
+    }
+    node drawing role=record type=Drawing {
+        field shapes {
+            from {
+                children circle
+                children disc
+            }
+        }
+        field frame child=frame
+        field marks {
+            from {
+                children mark
+            }
+        }
+    }
+    node circle type=Circle parent=drawing {
+        field kind property=kind
+        field size property=size
+        cases {
+            case property=kind equals=square type=Square
+            otherwise type=Circle
+        }
+    }
+    node disc type=Circle parent=drawing {
+        field kind property=kind
+        field size property=size
+        cases {
+            case property=kind equals=square type=Square
+            otherwise type=Circle
+        }
+    }
+    node frame type=Circle parent=drawing {
+        field kind property=kind
+        field size property=size
+        cases {
+            case property=kind equals=square type=Square
+            otherwise type=Circle
+        }
+    }
+    node mark type=Circle parent=drawing {
+        field kind property=kind
+        field size property=size
+        cases {
+            case property=kind equals=square type=Square
+            otherwise type=Circle
+        }
+    }
+}

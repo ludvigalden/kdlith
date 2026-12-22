@@ -113,7 +113,9 @@ its items). What ends a reading otherwise is thrown as a
   column, labels, notes), a `link`, or another kind with its payload.
 - **Options.** `reader.withOptions({ … })`: `sites` (the site of
   every field value and of each list element and map entry, by path:
-  `k.siteOf(record, "tags", "0")`), `links`, `complete`, `profiles`,
+  `k.siteOf(record, "tags", "0")`), `valueSites` (`sites`, and the site of
+  every value within a value by its path, a union's variant included:
+  `k.siteOf(record, "body", "0", "para", "text")`), `links`, `complete`, `profiles`,
   `root`, `sources` (named sources a `$NAME/` location addresses),
   `hostValues`, `texts` (each document item's `text`, the document's
   text, as the core read it).

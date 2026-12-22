@@ -1,0 +1,40 @@
+schema shelves version="1" {
+    types {
+        string Prose {
+            references BookRef match=#"\[([^\]]*)\]"#
+        }
+        codec BookName output=String {
+            match "(?:(?<shelf>[A-Z]+):)?(?<id>[a-z]+)"
+            capture shelf "optional<String>"
+            capture id String
+        }
+        object Page {
+            field book "optional<BookRef>"
+            field text "optional<Prose>"
+            field shelf "optional<String>"
+        }
+        object Shelf {
+            field name String
+        }
+        object Book {
+            field id String
+        }
+    }
+    context {
+        slot shelf String duplicates=last-wins
+    }
+    reference BookRef target=Book codec=BookName lookup=books \
+            qualification=explicit-or-context qualify-from=shelf
+    node shelf role=context-control type=Shelf {
+        parents page
+        field name arg=0
+        effects target=following {
+            set shelf field=name
+        }
+    }
+    node page role=record type=Page {
+        field book child=book
+        field text child=text
+        children shelf
+    }
+}

@@ -93,6 +93,8 @@ extern "C" {
 #define KDLITH_WIRE_ORIGINS (1u << 1) /* field blocks end with origins */
 #define KDLITH_WIRE_TEXTS (1u << 3)   /* document items end with the text (FLAG_TEXTS);
                                        * a core that predates it sets no FLAG_TEXTS */
+#define KDLITH_WIRE_VALUE_SITES (1u << 4) /* the values within a value wrapped too;
+                                           * asks for KDLITH_WIRE_SITES as well */
 #define KDLITH_WIRE_LINKS (1u << 8)   /* the reading's links follow its items */
 
 /* kdlith_read_options.scope: whether references are checked. */

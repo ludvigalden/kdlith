@@ -11,6 +11,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"AssetKind","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AssetType","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AtLeastOneField","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"AtLeastOneGroup","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AtMostOne","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"BindingCodec","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"Bound","parameters":[],"kind":"object"}}}
@@ -34,6 +35,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"Constraint","parameters":[],"kind":"union"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"ContextPolicy","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"ContextSource","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"DatePrecision","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DefaultSpec","parameters":[],"kind":"union"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DependentBinding","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DependentTarget","parameters":[],"kind":"object"}}}
@@ -41,6 +43,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"DocumentRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DomainDecl","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DomainName","parameters":[],"kind":"string"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"DomainScope","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DuplicateKeys","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DuplicateTreatment","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"Effect","parameters":[],"kind":"union"}}}
@@ -101,6 +104,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"QualifierRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"RawBinding","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"ReferenceDef","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"ReferencedRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"RemoveArgsEffect","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"RemoveEffect","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"RepeatedImport","parameters":[],"kind":"enum"}}}
@@ -110,6 +114,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"ResolverName","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"Role","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"RootsRule","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"RuleSeverity","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SchemaDef","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SchemaName","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SchemaUse","parameters":[],"kind":"object"}}}
@@ -131,6 +136,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"StringFormat","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"StringType","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TextLayout","parameters":[],"kind":"enum"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"TextReference","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TypeConstructor","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TypeDef","parameters":[],"kind":"union"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TypeExpression","parameters":[],"kind":"string"}}}
@@ -149,6 +155,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"args","parents":["child","children","from"],"role":null,"type":"ArgsSource","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"argument","parents":["child","children","from"],"role":null,"type":"ArgumentSource","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"asset","parents":["types"],"role":"declaration","type":"AssetType","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"at-least-one","parents":["node"],"role":null,"type":"AtLeastOneGroup","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"at-least-one-field","parents":["constraints"],"role":null,"type":"AtLeastOneField","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"at-most-one","parents":["constraints"],"role":null,"type":"AtMostOne","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"bound","parents":["constraints"],"role":null,"type":"Bound","profile":null}}}
@@ -211,6 +218,8 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"qualifier","parents":["reference"],"role":null,"type":"QualifierRule","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"raw","parents":["node"],"role":null,"type":"RawBinding","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"reference","parents":["schema"],"role":"declaration","type":"ReferenceDef","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"referenced","parents":["identity"],"role":null,"type":"ReferencedRule","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"references","parents":["string"],"role":null,"type":"TextReference","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"remove","parents":["effects"],"role":null,"type":"RemoveEffect","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"remove-from-args","parents":["effects"],"role":null,"type":"RemoveArgsEffect","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"requires","parents":["constraints"],"role":null,"type":"Requires","profile":null}}}

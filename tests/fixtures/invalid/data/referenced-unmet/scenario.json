@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A declaration nothing references, where its identity block says referenced, is KDLITH-REF007 and fails a complete reading",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "references",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}
