@@ -3,3 +3,22 @@ key ab;SECRETA
 vault token=ab;SECRETA
 mistyped 1
 any {SECRETA}
+login ada {SECRETA}
+login ada ;SECRETA
+login ada;SECRETA
+box {
+    pin ;SECRETA
+}
+key \
+  ;SECRETA
+key /* a
+*/ ;SECRETA
+key \
+  {SECRETA}
+key ab glob
+key \ // c:\path
+  ;SECRETA
+key /* a /* b */
+*/ ;SECRETA
+key "src/*"
+mistyped 1

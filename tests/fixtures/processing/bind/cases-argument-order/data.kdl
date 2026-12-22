@@ -1,0 +1,5 @@
+row kind=b x y z
+row x y z kind=a
+row x kind=b
+col v=q x y z kind=a
+col x kind=b

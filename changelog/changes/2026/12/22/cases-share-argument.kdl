@@ -1,0 +1,12 @@
+change cases-share-argument {
+    summary "Let several cases read one argument, or bind one field"
+    category fixed
+    touches "context" "input:fixtures" "pkg/rs/engine" "pkg/rs/parse"
+    commit "c17f94bcb355f6ee6f09408086d95b1fee60ad87"
+    commit "7475eb925831f9d0154481e897bef082365d5ffa"
+    detail """
+        Where two cases bound the same argument, property or field, only one of them \
+        could: a correct document of the other was refused, or a value read from \
+        within a child was lost without a word. Each case now binds as it says.
+        """
+}

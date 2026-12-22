@@ -32,6 +32,8 @@ pub(crate) enum Mode {
 pub(crate) struct Bind {
     pub(crate) field: usize,
     pub(crate) mode: Mode,
+    /// The case whose match admits it, where a case declares it.
+    pub(crate) case: Option<usize>,
 }
 
 /// A field read from a context slot.
@@ -54,9 +56,12 @@ pub(crate) enum Collect {
 #[derive(Clone, Debug)]
 pub(crate) struct FieldInfo {
     pub(crate) name: Sym,
-    /// The case whose match admits this field, when a case-level
-    /// binding declares it: the field binds only under that case.
-    pub(crate) case: Option<usize>,
+    /// The cases whose match admits this field, when case-level bindings
+    /// declare it: the field binds only under them.
+    pub(crate) cases: Vec<usize>,
+    /// The field as each of several such cases binds it, with that case's
+    /// context slot, derivation, expansions and qualifier.
+    pub(crate) variants: Vec<(usize, FieldInfo)>,
     pub(crate) ty: Option<TypeExpr>,
     pub(crate) required: bool,
     pub(crate) collect: Collect,
@@ -85,6 +90,21 @@ pub(crate) struct FieldInfo {
     pub(crate) qualify: Option<SlotId>,
     /// How the field derives its value when nothing else supplies it.
     pub(crate) derived: Option<Derived>,
+}
+
+impl FieldInfo {
+    /// Whether the field binds under the matched `case`.
+    pub(crate) fn admitted(&self, case: Option<usize>) -> bool {
+        self.cases.is_empty() || case.is_some_and(|case| self.cases.contains(&case))
+    }
+
+    /// The field as `case` binds it.
+    pub(crate) fn under(&self, case: Option<usize>) -> &Self {
+        let mut variants = self.variants.iter();
+        variants
+            .find(|(held, _)| Some(*held) == case)
+            .map_or(self, |(_, variant)| variant)
+    }
 }
 
 /// How a field derives its value when nothing else supplies it.
@@ -162,8 +182,10 @@ pub(crate) enum IdentityBind {
 /// property, and whole or keyed child supplies.
 #[derive(Clone, Debug)]
 pub(crate) struct Table {
-    pub(crate) args: Vec<Option<Bind>>,
-    pub(crate) rest: Option<Bind>,
+    /// The binds of each position: cases that each read the same argument
+    /// into a field of their own contribute one bind apiece.
+    pub(crate) args: Vec<Vec<Bind>>,
+    pub(crate) rest: Vec<Bind>,
     pub(crate) props: Vec<(Sym, Bind)>,
     pub(crate) children: Vec<(Sym, Bind)>,
     /// The one field everything in the scope is gathered into, where it
@@ -174,7 +196,20 @@ pub(crate) struct Table {
 impl Table {
     pub(crate) fn arg(&self, at: u64) -> Option<Bind> {
         let at = usize::try_from(at).ok()?;
-        self.args.get(at).copied().flatten().or(self.rest)
+        let bind = self.args.get(at).and_then(|binds| binds.last());
+        bind.or(self.rest.last()).copied()
+    }
+
+    /// Every bind of the argument at `at`.
+    pub(crate) fn args_at(&self, at: u64) -> impl Iterator<Item = Bind> + '_ {
+        let binds = usize::try_from(at).ok().and_then(|at| self.args.get(at));
+        binds.into_iter().flatten().chain(&self.rest).copied()
+    }
+
+    /// Every bind of a property name.
+    pub(crate) fn props_named(&self, name: Sym) -> impl Iterator<Item = Bind> + '_ {
+        let named = self.props.iter().filter(move |(held, _)| *held == name);
+        named.map(|(_, bind)| *bind)
     }
 
     pub(crate) fn prop(&self, name: Sym) -> Option<Bind> {
@@ -253,8 +288,9 @@ pub(crate) struct SlotInfo {
 /// or a field's `qualify-from` overrides.
 pub(crate) const NAMESPACE_SLOT: &str = "namespace";
 
-/// One binding source and the owner field it supplies.
-type Use<'d> = (usize, &'d Source);
+/// One binding source, the owner field it supplies and the case that
+/// declares it, where one does.
+type Use<'d> = (usize, Option<usize>, &'d Source);
 
 pub(crate) fn build(def: &Definition) -> Tables {
     let mut slots: Vec<(SlotId, Sym, TypeExpr)> = def
@@ -305,11 +341,12 @@ pub(crate) fn build(def: &Definition) -> Tables {
     };
     for (id, decl) in def.bindings.iter() {
         let info = decl_info(def, id, decl);
-        let mut uses = supplies(&info, &decl.fields);
+        let mut uses = supplies(&info, None, &decl.fields);
         let cases: Vec<Vec<Use<'_>>> = decl
             .cases
             .iter()
-            .map(|case| supplies(&info, &case.fields))
+            .enumerate()
+            .map(|(at, case)| supplies(&info, Some(at), &case.fields))
             .collect();
         uses.extend(cases.iter().flatten().copied());
         mark(&mut tables.slots, decl, &info);
@@ -359,13 +396,17 @@ fn mark(slots: &mut [SlotInfo], decl: &NodeDecl, info: &DeclInfo) {
 }
 
 /// The sources of field bindings, each with the owner field it supplies.
-fn supplies<'d>(info: &DeclInfo, bindings: &'d [FieldBinding]) -> Vec<Use<'d>> {
+fn supplies<'d>(
+    info: &DeclInfo,
+    case: Option<usize>,
+    bindings: &'d [FieldBinding],
+) -> Vec<Use<'d>> {
     let mut uses = Vec::new();
     for binding in bindings {
         let Some(at) = info.fields.iter().position(|f| f.name == binding.name) else {
             continue;
         };
-        uses.extend(binding.sources.iter().map(|source| (at, source)));
+        uses.extend(binding.sources.iter().map(|source| (at, case, source)));
     }
     uses
 }
@@ -406,8 +447,8 @@ fn descend(
 
 /// The one field `uses` all gather a scope's arguments or children into.
 fn gathers(uses: &[Use<'_>]) -> Option<usize> {
-    let (field, _) = *uses.first()?;
-    let into = |&(at, source): &Use<'_>| {
+    let (field, ..) = *uses.first()?;
+    let into = |&(at, _, source): &Use<'_>| {
         at == field && matches!(source, Source::Args | Source::Children { .. })
     };
     uses.iter().all(into).then_some(field)
@@ -419,30 +460,32 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
     let single = if many { Mode::Append } else { Mode::Single };
     let mut table = Table {
         args: Vec::new(),
-        rest: None,
+        rest: Vec::new(),
         props: Vec::new(),
         children: Vec::new(),
         gathers: gathers(uses),
     };
     let mut nested: Nested<'d> = BTreeMap::new();
-    for &(field, source) in uses {
+    for &(field, case, source) in uses {
         match source {
             Source::Argument(index) => {
                 let Ok(at) = usize::try_from(*index) else {
                     continue;
                 };
                 if table.args.len() <= at {
-                    table.args.resize(at + 1, None);
+                    table.args.resize(at + 1, Vec::new());
                 }
-                table.args[at] = Some(Bind {
+                table.args[at].push(Bind {
                     field,
                     mode: single,
+ case,
                 });
             }
             Source::Args => {
-                table.rest = Some(Bind {
+                table.rest.push(Bind {
                     field,
                     mode: Mode::Append,
+ case,
                 });
             }
             Source::Property(name) => table.props.push((
@@ -450,17 +493,18 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
                 Bind {
                     field,
                     mode: single,
+ case,
                 },
             )),
             Source::Child { name, sources, .. } | Source::Children { name, sources, .. } => {
                 let repeated = many || matches!(source, Source::Children { .. });
                 if sources.is_empty() {
                     let mode = if repeated { Mode::Append } else { Mode::Single };
-                    table.children.push((*name, Bind { field, mode }));
+                    table.children.push((*name, Bind { field, mode, case }));
                 } else {
                     let entry = nested.entry(*name).or_insert((repeated, Vec::new()));
                     entry.0 |= repeated;
-                    entry.1.extend(sources.iter().map(|inner| (field, inner)));
+                    entry.1.extend(sources.iter().map(|inner| (field, case, inner)));
                 }
             }
             Source::Entries { node, .. } => table.children.push((
@@ -468,6 +512,7 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
                 Bind {
                     field,
                     mode: Mode::Keyed,
+ case,
                 },
             )),
             // Expansion splices at field finalization, not per entry.
@@ -481,6 +526,48 @@ fn table<'d>(uses: &[Use<'d>], many: bool) -> (Table, Nested<'d>) {
         }
     }
     (table, nested)
+}
+
+/// Give `info` what `binding` says of the field beside its syntax.
+fn supply(def: &Definition, info: &mut FieldInfo, binding: &FieldBinding) {
+    if info.required {
+        info.collect = collect(&binding.sources);
+    }
+    for source in &binding.sources {
+        match source {
+            Source::Context { slot, policy } => {
+                if let Some(id) = def.plan.context.slot(*slot) {
+                    info.context = Some(ContextBind {
+                        slot: id,
+                        name: *slot,
+                        policy: *policy,
+                    });
+                }
+            }
+            Source::Expand { target, member } => {
+                info.expand.push((*target, *member));
+            }
+            Source::Ordinal { key } => {
+                if info.derived.is_none() {
+                    info.derived = Some(Derived::Ordinal { key: *key });
+                }
+            }
+            Source::Parent { field } if info.derived.is_none() => {
+                info.derived = Some(Derived::Parent { field: *field });
+            }
+            _ => {}
+        }
+    }
+    // The field's own `qualify-from` wins over its reference type's;
+    // either displaces the definition's default slot.
+    if info.qualify.is_none() {
+        let slot = binding
+            .qualify_from
+            .or(info.reference.as_ref().and_then(|decl| decl.qualify_from));
+        if let Some(slot) = slot {
+            info.qualify = def.plan.context.slot(slot);
+        }
+    }
 }
 
 pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
@@ -498,7 +585,8 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
             .iter()
             .map(|field| FieldInfo {
                 name: field.name,
-                case: None,
+                cases: Vec::new(),
+                variants: Vec::new(),
                 ty: Some(field.ty.clone()),
                 required: !optional(&field.ty),
                 collect: Collect::No,
@@ -524,7 +612,8 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
             .iter()
             .map(|binding| FieldInfo {
                 name: binding.name,
-                case: None,
+                cases: Vec::new(),
+                variants: Vec::new(),
                 ty: binding.ty.clone(),
                 required: binding.ty.as_ref().is_some_and(|ty| !optional(ty)),
                 collect: Collect::No,
@@ -541,17 +630,17 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
             .collect(),
     };
     // A case-level field joins the declaration's field set once, under
-    // the first case binding its name; its supplies are gated by the
-    // case the binding belongs to.
+    // every case binding its name; its supplies are gated by the case the
+    // binding belongs to.
     for (case_at, case) in decl.cases.iter().enumerate() {
         for binding in &case.fields {
             if let Some(at) = fields.iter().position(|info| info.name == binding.name) {
                 // A typed node's object supplies the field; it binds only
-                // under this case while no common binding takes it.
-                if fields[at].case.is_none()
-                    && !decl.fields.iter().any(|common| common.name == binding.name)
+                // under its cases while no common binding takes it.
+                if !decl.fields.iter().any(|common| common.name == binding.name)
+                    && !fields[at].cases.contains(&case_at)
                 {
-                    fields[at].case = Some(case_at);
+                    fields[at].cases.push(case_at);
                 }
                 continue;
             }
@@ -564,7 +653,8 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
             let info = match from_object {
                 Some(field) => FieldInfo {
                     name: field.name,
-                    case: Some(case_at),
+                    cases: vec![case_at],
+                    variants: Vec::new(),
                     ty: Some(field.ty.clone()),
                     required: !optional(&field.ty),
                     collect: Collect::No,
@@ -583,7 +673,8 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
                 },
                 None => FieldInfo {
                     name: binding.name,
-                    case: Some(case_at),
+                    cases: vec![case_at],
+                    variants: Vec::new(),
                     ty: binding.ty.clone(),
                     required: binding.ty.as_ref().is_some_and(|ty| !optional(ty)),
                     collect: Collect::No,
@@ -602,64 +693,33 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
         }
     }
     let mut path = None;
-    let mut case_bindings: Vec<&crate::bindings::FieldBinding> = decl
-        .cases
-        .iter()
-        .flat_map(|case| case.fields.iter())
-        .collect();
     let cased = crate::withhold::sensitivities(def, decl);
     for info in &mut fields {
         let held = cased.get(def.names.resolve(info.name));
         info.cased = held.cloned().unwrap_or_default();
     }
-    for binding in decl.fields.iter().chain(case_bindings.drain(..)) {
+    for info in fields.iter_mut().filter(|info| info.cases.len() > 1) {
+        let variant = |case: &usize| (*case, info.clone());
+        info.variants = info.cases.iter().map(variant).collect();
+    }
+    let common = decl.fields.iter().map(|binding| (None, binding));
+    let cased = decl.cases.iter().enumerate();
+    let cased = cased.flat_map(|(at, case)| case.fields.iter().map(move |held| (Some(at), held)));
+    for (case, binding) in common.chain(cased) {
         let Some(at) = fields.iter().position(|f| f.name == binding.name) else {
             continue;
         };
         let info = &mut fields[at];
-        if info.required {
-            info.collect = collect(&binding.sources);
+        // A case-level binding never identifies an import path; the
+        // import's own bindings stay common.
+        if info.cases.is_empty() && binding.sources.contains(&Source::Argument(0)) {
+            path = Some(at);
         }
-        for source in &binding.sources {
-            match source {
-                Source::Context { slot, policy } => {
-                    if let Some(id) = def.plan.context.slot(*slot) {
-                        info.context = Some(ContextBind {
-                            slot: id,
-                            name: *slot,
-                            policy: *policy,
-                        });
-                    }
-                }
-                Source::Expand { target, member } => {
-                    info.expand.push((*target, *member));
-                }
-                Source::Ordinal { key } => {
-                    if info.derived.is_none() {
-                        info.derived = Some(Derived::Ordinal { key: *key });
-                    }
-                }
-                Source::Parent { field } => {
-                    if info.derived.is_none() {
-                        info.derived = Some(Derived::Parent { field: *field });
-                    }
-                }
-                // A case-level binding never identifies an import path;
-                // the import's own bindings stay common.
-                Source::Argument(0) if info.case.is_none() => path = Some(at),
-                _ => {}
-            }
+        let mut variants = info.variants.iter_mut();
+        if let Some((_, variant)) = variants.find(|(held, _)| Some(*held) == case) {
+            supply(def, variant, binding);
         }
-        // The field's own `qualify-from` wins over its reference type's;
-        // either displaces the definition's default slot.
-        if info.qualify.is_none() {
-            let slot = binding
-                .qualify_from
-                .or(info.reference.as_ref().and_then(|decl| decl.qualify_from));
-            if let Some(slot) = slot {
-                info.qualify = def.plan.context.slot(slot);
-            }
-        }
+        supply(def, info, binding);
     }
     let position = |name: Sym| fields.iter().position(|f| f.name == name);
     let import = decl.role == Some(Role::SourceImport);
@@ -734,6 +794,7 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
             bind: Bind {
                 field: position(field.name)?,
                 mode: Mode::Single,
+                case: None,
             },
             schema: schema.map(|sym| def.names.resolve(sym).to_owned()),
             profile: profile.map(|sym| def.names.resolve(sym).to_owned()),

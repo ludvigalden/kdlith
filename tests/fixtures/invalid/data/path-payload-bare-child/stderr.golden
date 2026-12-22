@@ -1,0 +1,4 @@
+error[KDLITH-BND001]: unknown node junk under set
+  --> data.kdl:2:5
+  note: a child here gives the payload by its properties: NAME=VALUE (data.kdl:2:5)
+  help: Remove the node or use one the schema binds here

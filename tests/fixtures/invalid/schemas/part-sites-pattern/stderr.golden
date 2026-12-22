@@ -1,3 +1,3 @@
-error[KDLITH-DLC005]: malformed type Slug: pattern does not compile: unclosed character class, at character 1 of the pattern
+error[KDLITH-DLC005]: malformed type Slug: pattern does not compile: unclosed character class, at [a-
   --> input.kdl:5:13
   help: Change the construct as the message says

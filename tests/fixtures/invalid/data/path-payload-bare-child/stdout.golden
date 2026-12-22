@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":28,"end":32},"line":2,"col":5,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":28,"end":32},"line":2,"col":5,"message":"a child here gives the payload by its properties: NAME=VALUE"}],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node junk under set"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Card","fields":[{"name":"path","value":{"kind":"string","value":"level"},"origin":2},{"name":"kind","value":{"kind":"string","value":"card"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"pending-binding","data":{"node":{"source":0,"index":2},"field":"path","against":{"domain":"Card","name":["level"],"qualifiers":[],"written":"level","site":{"source":0,"span":{"start":{"offset":35,"line":4,"column":1},"end":{"offset":38,"line":4,"column":4}}}},"raw":{"kind":"number","value":"1"},"origin":2}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:e93f86c5bd46dcc05db9846d86f1dbcc9dd2dbfc137794d85b0e1adb76a371ae","overridden":false}]}}

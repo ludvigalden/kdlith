@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"B","fields":[{"name":"kind","value":{"kind":"string","value":"b"},"origin":0},{"name":"a","value":{"kind":"string","value":"x"},"origin":0},{"name":"b","value":{"kind":"string","value":"y"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:7139a9a79762263a5bfc3d2b6a4210c84bce25c71a0ef0c7eb6743b60ae385d4","overridden":false}]}}

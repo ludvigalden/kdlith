@@ -1,0 +1,6 @@
+box K {
+    row kind=b
+    row kind=a
+    col kind=a
+    col kind=b
+}

@@ -468,14 +468,16 @@ impl Builder<'_> {
                         ),
                         _ => continue,
                     };
-                    if let Some(slot) = consumed.iter_mut().find(|(held, _)| *held == name) {
-                        slot.1 = child;
-                        continue;
-                    }
                     consumed.push((name, child));
                 }
             }
-            for name in consumed.iter().map(|(name, _)| *name) {
+            let mut names: Vec<Sym> = Vec::new();
+            for (name, _) in &consumed {
+                if !names.contains(name) {
+                    names.push(*name);
+                }
+            }
+            for name in names {
                 let stake = Stake {
                     case: case.at,
                     property: case.property,

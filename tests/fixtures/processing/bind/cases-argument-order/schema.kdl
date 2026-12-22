@@ -1,0 +1,44 @@
+schema s version="1" {
+    types {
+        object B {
+            field kind String
+            field l "optional<list<String>>"
+            field a "optional<String>"
+        }
+        object C {
+            field kind String
+            field first "optional<String>"
+            field v "optional<String>"
+            field l "optional<list<String>>"
+        }
+    }
+    node row role=record type=B {
+        field kind property=kind
+        field l {
+            from {
+                args
+            }
+        }
+        cases {
+            case property=kind equals=a type=B {
+                field a arg=0
+            }
+            case property=kind equals=b type=B
+        }
+    }
+    node col role=record type=C {
+        field kind property=kind
+        field first arg=0
+        cases {
+            case property=kind equals=a type=C {
+                field v property=v
+                field l {
+                    from {
+                        args
+                    }
+                }
+            }
+            otherwise type=C
+        }
+    }
+}

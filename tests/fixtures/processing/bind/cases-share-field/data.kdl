@@ -1,0 +1,11 @@
+set team=red
+row kind=a v=x {
+    t q r
+}
+row kind=b n v=x
+row n kind=b
+row v=x kind=c {
+    t {
+        u q r
+    }
+}

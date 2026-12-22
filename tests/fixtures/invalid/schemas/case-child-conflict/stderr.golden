@@ -1,0 +1,3 @@
+error[KDLITH-SCH003]: argument 0 is bound to both a and b
+  --> input.kdl:20:17
+  help: Bind the syntax to one field

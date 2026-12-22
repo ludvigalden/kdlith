@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "Two fields of one case read one child, one of them a node within it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

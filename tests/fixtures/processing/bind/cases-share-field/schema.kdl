@@ -1,0 +1,54 @@
+schema s version="1" {
+    types {
+        object Set {
+            field team "optional<String>"
+        }
+        object Row {
+            field kind String
+            field name "optional<String>"
+            field note "optional<String>"
+            field tags "optional<list<String>>"
+        }
+    }
+    context {
+        slot team "optional<String>"
+    }
+    node set role=context-control type=Set {
+        field team property=team
+        effects target=following {
+            set team field=team
+        }
+    }
+    node row role=record type=Row {
+        field kind property=kind
+        cases {
+            case property=kind equals=a type=Row {
+                field name context=team
+                field note property=v
+                field tags {
+                    from {
+                        child t {
+                            args
+                        }
+                    }
+                }
+            }
+            case property=kind equals=b type=Row {
+                field note arg=0
+                field name property=v
+            }
+            case property=kind equals=c type=Row {
+                field note property=v
+                field tags {
+                    from {
+                        child t {
+                            child u {
+                                args
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

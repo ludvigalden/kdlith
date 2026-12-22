@@ -1,0 +1,3 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-SYN002","severity":"error","source_path":"data.kdl","span":{"start":4,"end":50},"line":1,"col":5,"origin":null,"labels":[],"related":[],"correction":"Close the construct opened at the reported span","message":"unterminated children block"}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:fce30a8a653bef411a87c231cc1f3fc592550d71a03e6d7739179de506550c6a","overridden":false}]}}

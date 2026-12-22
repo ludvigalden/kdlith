@@ -240,7 +240,10 @@ The common bindings always bind, for every case. A matched case's
 bindings add to them; under any other case, or `otherwise`, they
 contribute nothing: another case's child is an
 unknown node (`KDLITH-BND001`) and another case's property an unbound
-entry (`KDLITH-BND005`). A case-level children rule enforces its
+entry (`KDLITH-BND005`). Two cases may read one argument, property or
+child each into a field of its own, or bind one field each in its own
+way; the matched case says which. A
+case-level children rule enforces its
 bounds only under its own case, composing with the rule's `when`
 branches. A field one case binds alone should be optional in the
 node's type, since it is absent wherever that case does not match.
@@ -332,7 +335,7 @@ of the resolved field's type takes, and a dotted path
 (`validity.from`) walks the subject type's object fields. An
 object-typed path admits the child block form: the child's properties
 compose the payload, each checked in the resolved object's own field
-types. A path the subject type does not declare fails closed at bind
+types, and a child without any is refused (`KDLITH-BND001`). A path the subject type does not declare fails closed at bind
 (`KDLITH-BND015`), as does a payload that fails the resolved field's
 type (the same code a static binding produces). The dispatch's
 selected type is the subject the path resolves against, not the type
