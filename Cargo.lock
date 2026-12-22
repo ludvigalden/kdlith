@@ -225,7 +225,7 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "kdlith-abi"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-shared",
  "libtest-mimic",
@@ -234,14 +234,14 @@ dependencies = [
 
 [[package]]
 name = "kdlith-bin"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-cli",
 ]
 
 [[package]]
 name = "kdlith-cli"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "clap",
  "kdlith-codegen",
@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-codegen"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-engine",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-core"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-engine",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-diagnostic"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -288,7 +288,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-engine"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-model",
@@ -304,7 +304,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-fixtures"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-cli",
  "kdlith-codegen",
@@ -316,14 +316,14 @@ dependencies = [
 
 [[package]]
 name = "kdlith-format"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-parse",
 ]
 
 [[package]]
 name = "kdlith-model"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "serde",
@@ -331,7 +331,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-parse"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-model",
@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-runtime"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-model",
@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-schema-kdl"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-engine",
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-shared"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-model",
@@ -369,7 +369,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-typed"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-diagnostic",
  "kdlith-model",
@@ -379,7 +379,7 @@ dependencies = [
 
 [[package]]
 name = "kdlith-wasi"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-cli",
 ]
@@ -392,7 +392,7 @@ checksum = "ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78"
 
 [[package]]
 name = "libkdlith"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "kdlith-core",
  "kdlith-typed",
