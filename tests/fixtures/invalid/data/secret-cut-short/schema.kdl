@@ -3,6 +3,10 @@ schema s version="1" {
         object K {
             field token String sensitivity=secret
         }
+        object Login {
+            field user String
+            field token String sensitivity=secret
+        }
         object Any {
             field token String
             field kind "optional<String>"
@@ -17,6 +21,17 @@ schema s version="1" {
     }
     node vault role=record type=K {
         field token property=token
+    }
+    node login role=record type=Login {
+        field user arg=0
+        field token arg=1
+    }
+    node box role=record type=K {
+        field token {
+            from {
+                child pin
+            }
+        }
     }
     node any role=record type=Any {
         field token arg=0

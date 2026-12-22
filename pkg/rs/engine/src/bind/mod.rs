@@ -593,19 +593,50 @@ impl<'d, 's> Binder<'d, 's> {
     }
 
     /// Whether the node at `span`, the first in the block of `frame`, may
-    /// be the rest of a withheld value: of its last entry, or, where it has
-    /// none, of one it may yet have.
+    /// be the rest of a withheld value: of its last entry, or of one it may
+    /// yet have.
     fn withheld_before(&self, frame: &BindFrame, span: ByteSpan) -> bool {
         match frame.tail {
-            Some((end, withheld)) => withheld && self.in_a_value(end, span),
+            Some((end, withheld)) => {
+                (withheld || self.awaits_withheld(frame)) && self.in_a_value(end, span)
+            }
             None => {
                 let fields = 0..self.tables.decls[frame.owner.index()].fields.len();
-                frame.declared()
-                    && fields
-                        .into_iter()
-                        .any(|field| self.unquotable(frame.owner, field))
+                let mut fields = fields.into_iter();
+                (self.awaits_withheld(frame)
+                    || frame.declared() && fields.any(|field| self.unquotable(frame.owner, field)))
                     && self.in_a_value(frame.span.end, span)
             }
+        }
+    }
+
+    /// Whether the next argument of `frame`'s node would be withheld: a
+    /// secret written there without quotes may read as something else.
+    fn awaits_withheld(&self, frame: &BindFrame) -> bool {
+        if !self.tables.sensitive {
+            return false;
+        }
+        if frame.kind == Kind::Scalar {
+            return frame.args == 0 && self.feeds_withheld(frame.owner, frame.name);
+        }
+        let table = frame.table(self.tables);
+        if let Some(bind) = table.and_then(|table| table.arg(frame.args)) {
+            return self.unquotable(frame.owner, bind.field);
+        }
+        // What a payload is for is known once the whole node is read.
+        let info = &self.tables.decls[frame.owner.index()];
+        frame.declared()
+            && (info.dependent.is_some()
+                || info.path_value.is_some() && self.subjects_withhold(frame.owner))
+    }
+
+    /// Withhold the names of the nodes after `end` on its line: after a `;`
+    /// they may be the rest of a withheld value.
+    fn withhold_line(&mut self, end: u32) {
+        if self.withheld_to.is_none_or(|held| held < end) {
+            let after = self.text.get(end as usize..).unwrap_or_default();
+            let left = after.find(is_newline).unwrap_or(after.len());
+            self.withheld_to = u32::try_from(end as usize + left).ok();
         }
     }
 
@@ -5101,6 +5132,9 @@ impl<'d, 's> Binder<'d, 's> {
     ) -> Completion {
         self.hidden = frame.hidden;
         self.veiled = frame.hidden || frame.veiled;
+        if self.awaits_withheld(&frame) {
+            self.withhold_line(frame.tail.map_or(frame.span.end, |(end, _)| end));
+        }
         let def = self.def;
         let state = frame.state.take();
         let subtree = state
@@ -5177,6 +5211,9 @@ impl<'d, 's> Binder<'d, 's> {
                 // The raw payload child's properties join its owner's
                 // structured payload.
                 if let Some(parent) = parent.as_deref_mut() {
+                    if frame.structured.is_empty() && self.errors == frame.mark {
+                        self.empty_payload(cx, parent, frame.span);
+                    }
                     parent.structured.append(&mut frame.structured);
                 }
                 false
@@ -5193,6 +5230,17 @@ impl<'d, 's> Binder<'d, 's> {
         } else {
             Completion::Complete
         }
+    }
+
+    /// Report the payload child at `span`, a child of `parent`, that gives
+    /// no property and so nothing of the payload.
+    fn empty_payload(&mut self, cx: &mut Cx<'_>, parent: &BindFrame, span: ByteSpan) {
+        let written = self.text.get(span.start as usize..span.end as usize);
+        let node = written.filter(|_| !self.veiled).unwrap_or(UNNAMED);
+        let owner = self.name(parent.name);
+        let message = "a child here gives the payload by its properties: NAME=VALUE";
+        let notes = vec![self.labelled(span, message.to_owned())];
+        self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[node, owner], notes);
     }
 
     /// Whether `frame`'s scope admits a property named `name` as the
@@ -5574,10 +5622,8 @@ impl<'s> Processor for Binder<'_, 's> {
                 None => true,
             };
             frame.tail = Some((span.end, withheld));
-            if withheld && self.withheld_to.is_none_or(|end| end < span.end) {
-                let after = self.text.get(span.end as usize..).unwrap_or_default();
-                let left = after.find(is_newline).unwrap_or(after.len());
-                self.withheld_to = u32::try_from(span.end as usize + left).ok();
+            if withheld {
+                self.withhold_line(span.end);
             }
         }
         let node = self.name(frame.name);

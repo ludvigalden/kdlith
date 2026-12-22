@@ -332,7 +332,7 @@ of the resolved field's type takes, and a dotted path
 (`validity.from`) walks the subject type's object fields. An
 object-typed path admits the child block form: the child's properties
 compose the payload, each checked in the resolved object's own field
-types. A path the subject type does not declare fails closed at bind
+types, and a child without any is refused (`KDLITH-BND001`). A path the subject type does not declare fails closed at bind
 (`KDLITH-BND015`), as does a payload that fails the resolved field's
 type (the same code a static binding produces). The dispatch's
 selected type is the subject the path resolves against, not the type

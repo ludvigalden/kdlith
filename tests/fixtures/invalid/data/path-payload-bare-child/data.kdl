@@ -1,0 +1,4 @@
+set level kind=card 1 {
+    junk
+}
+set level kind=card 1

@@ -1,0 +1,19 @@
+schema s version="1" {
+    types {
+        object Set {
+            field path String
+            field kind String
+        }
+        object Card {
+            field level "optional<U64>"
+        }
+    }
+    node set role=record type=Set {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases {
+            case property=kind equals=card type=Card
+        }
+    }
+}

@@ -3,3 +3,9 @@ key ab;SECRETA
 vault token=ab;SECRETA
 mistyped 1
 any {SECRETA}
+login ada {SECRETA}
+login ada ;SECRETA
+login ada;SECRETA
+box {
+    pin ;SECRETA
+}

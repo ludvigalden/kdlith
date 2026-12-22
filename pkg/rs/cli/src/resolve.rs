@@ -92,9 +92,10 @@ fn parse(text: &str, shown: &str) -> Result<BTreeMap<String, Value>, ExitStatus>
             Event::Node { ty: None, name } if open.is_none() && name == NODE => {
                 open = Some(Vec::new());
             }
-            Event::Node { name, .. } => {
+            // The name may be a value, which may be a secret.
+            Event::Node { .. } => {
                 return Err(invalid(format!(
-                    "line {line}: {name:?} is not a top-level {NODE} node without a type annotation"
+                    "line {line}: a values file holds only top-level nodes {NODE} KEY VALUE, without type annotations"
                 )));
             }
             Event::Entry(entry) => {

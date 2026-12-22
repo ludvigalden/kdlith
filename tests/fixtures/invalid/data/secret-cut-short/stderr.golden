@@ -6,19 +6,49 @@ error[KDLITH-BND004]: key is missing required token
   help: Add the required field
 error[KDLITH-BND001]: unknown node (name withheld) under the document root
   --> data.kdl:2:8
-  note: the nodes admitted here are any, key, vault (data.kdl:2:8)
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:2:8)
   help: Remove the node or use one the schema binds here
 error[KDLITH-BND001]: unknown node (name withheld) under the document root
   --> data.kdl:3:16
-  note: the nodes admitted here are any, key, vault (data.kdl:3:16)
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:3:16)
   help: Remove the node or use one the schema binds here
 error[KDLITH-BND001]: unknown node mistyped under the document root
   --> data.kdl:4:1
-  note: the nodes admitted here are any, key, vault (data.kdl:4:1)
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:4:1)
   help: Remove the node or use one the schema binds here
 error[KDLITH-BND001]: unknown node (name withheld) under any
   --> data.kdl:5:6
   help: Remove the node or use one the schema binds here
 error[KDLITH-BND004]: any is missing required token
   --> data.kdl:5:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under login
+  --> data.kdl:6:12
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: login is missing required token (argument 1)
+  --> data.kdl:6:1
+  help: Add the required field
+error[KDLITH-BND004]: login is missing required token (argument 1)
+  --> data.kdl:7:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:7:12
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:7:12)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: login is missing required token (argument 1)
+  --> data.kdl:8:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:8:11
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:8:11)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: box is missing required pin (expected child pin VALUE)
+  --> data.kdl:10:5
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under box
+  --> data.kdl:10:10
+  note: the one node admitted here is pin (data.kdl:10:10)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: box is missing required token (child pin)
+  --> data.kdl:9:1
   help: Add the required field
