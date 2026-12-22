@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.1 (2026-12-22)
+
+Secrets hold tighter and errors name the fault
+
+A value written without quotes in a secret field is no longer printed. Schemas
+no document can fit are refused, errors point at the part at fault, a cache
+refresh writes far less, and a registered source is read at its lock entry's
+path.
+
+### Changed
+
+- A fallback is held to its bound only where a node can hold it
+- A registered source is read at its lock entry's path
+- Errors say what was meant, and secret raw text is checked
+- No name within a node that feeds a secret is printed
+- Words without quotes, or a missing profile, give one error
+- A pending payload never prints a secret of a type it may be of
+- A cache refresh writes state in proportion to the files it reads
+- A schema error points at the part of the declaration that is wrong
+- A schema no document can fit is refused, with what was meant
+- Nothing a secret raw text names is printed
+- A used type and what a codec reads are held to their own rules
+
 ## 0.9.0 (2026-12-22)
 
 Stricter schemas and nested secrets withheld
@@ -61,13 +84,6 @@ Go packages and TypeScript modules that read through it.
 ## 0.7.0 (2026-12-13)
 
 Multi-type references with also-target
-
-A reference type can name further declaration types with also-target=, so one
-lookup domain that holds several types resolves a name to any of them. A
-single-target reference is unchanged: a name held only as another type is still
-KDLITH-REF001.
-
-### Added
 
 - A reference type can resolve to several declaration types
 
@@ -133,16 +149,9 @@ Schemas can no longer take the meta-schema's name
 - Refuse a schema definition named `schema` with `KDLITH-SCH024`, naming the
   file and the reserved word, instead of reading it as the meta-schema
 
-## 0.3.1 (2026-11-12)
-
-Generated enum variants follow Rust camel case
-
-- Spell a generated enum variant in UpperCamelCase from the value's words, split
-  at underscores and dashes, so `not_assessed` reads as `NotAssessed` while
-  parsing and serialization keep the exact value strings
-
 ## Older releases
 
+- 0.3.1 (2026-11-12): Generated enum variants follow Rust camel case
 - 0.3.0 (2026-11-12): The meta-schema is a schema named schema
 - 0.2.0 (2026-11-12): Readings that scale with the tree
 - 0.1.1 (2026-11-10): Generator provenance moves into the manifest
