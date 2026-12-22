@@ -1,0 +1,5 @@
+change schemas-no-document-fits {
+    summary "A schema no document can fit is refused, with what was meant"
+    touches "context" "input:fixtures" "pkg/rs/cli" "pkg/rs/engine"
+    commit "4c816174c157da5a416c498bef6e8dc9c73a3c82"
+}

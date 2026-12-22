@@ -1,0 +1,5 @@
+change fallbacks-in-use {
+    summary "A fallback is held to its bound only where a node can hold it"
+    touches "input:fixtures" "pkg/rs/engine"
+    commit "85e2e8a79b8b95fc52f44fc280c114505c0475f3"
+}
