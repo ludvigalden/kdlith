@@ -142,21 +142,19 @@ fn filling(cx: &Cx<'_>, bindings: &BindingCatalog) -> HashSet<(Sym, Sym)> {
             TypeExpr::Named(name) => Some(*name),
             _ => None,
         });
+        let own = own.iter().flat_map(|own| &own.fields);
+        let own = own.filter(|field| field.fallback.is_some());
+        let own: HashSet<Sym> = own.map(|field| field.name).collect();
+        let cased = node.cases.iter().flat_map(|case| &case.fields);
+        let read = node.fields.iter().chain(cased).filter(|bound| {
+            let mut sources = bound.sources.iter();
+            sources.any(|source| matches!(source, Source::Parent { .. } | Source::Context { .. }))
+        });
+        let read: HashSet<Sym> = read.map(|bound| bound.name).collect();
         for name in node.ty.into_iter().chain(selected) {
             for field in object(name).iter().flat_map(|object| &object.fields) {
-                let answered = own.is_some_and(|own| {
-                    let mut fields = own.fields.iter();
-                    fields.any(|own| own.name == field.name && own.fallback.is_some())
-                });
-                let cased = node.cases.iter().flat_map(|case| &case.fields);
-                let mut bound = node.fields.iter().chain(cased);
-                let supplied = bound.any(|bound| {
-                    bound.name == field.name
-                        && bound.sources.iter().any(|source| {
-                            matches!(source, Source::Parent { .. } | Source::Context { .. })
-                        })
-                });
-                if !supplied && (Some(name) == node.ty || !answered) {
+                let answered = own.contains(&field.name);
+                if !read.contains(&field.name) && (Some(name) == node.ty || !answered) {
                     held.insert((name, field.name));
                 }
             }

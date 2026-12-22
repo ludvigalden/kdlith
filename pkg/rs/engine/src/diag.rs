@@ -4,7 +4,7 @@
 use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label};
 use kdlith_model::Value;
-use kdlith_parse::locate;
+use kdlith_parse::Locator;
 
 use crate::definition::DefinitionKind;
 use crate::syntax::{ParsedDocument, Scalar, SyntaxNode};
@@ -97,6 +97,8 @@ impl Site {
 /// The diagnostics of one compilation, in detection order.
 pub(crate) struct Diagnostics<'d> {
     documents: &'d [ParsedDocument],
+    /// One for each document: a schema may have many errors.
+    locators: Vec<Locator<'d>>,
     origin: &'static str,
     records: Vec<DiagnosticRecord>,
     notes: Vec<DiagnosticRecord>,
@@ -106,6 +108,9 @@ impl<'d> Diagnostics<'d> {
     pub(crate) fn new(documents: &'d [ParsedDocument], origin: &'static str) -> Self {
         Self {
             documents,
+            locators: (documents.iter())
+                .map(|document| Locator::new(document.text()))
+                .collect(),
             origin,
             records: Vec::new(),
             notes: Vec::new(),
@@ -213,7 +218,7 @@ impl<'d> Diagnostics<'d> {
             } else {
                 "used here too"
             };
-            let at = locate(document.text(), site.span).start;
+            let at = self.locators[site.document].locate(site.span).start;
             let label = Label::new(Some(document.path().to_owned()), site.span, message)
                 .with_position(at.line, at.column);
             held.labels.push(label);
@@ -250,7 +255,7 @@ impl<'d> Diagnostics<'d> {
     ) {
         let mut record = self.located(self.record(code, values), site);
         if let Some(document) = self.documents.get(earlier.document) {
-            let at = locate(document.text(), earlier.span).start;
+            let at = self.locators[earlier.document].locate(earlier.span).start;
             let label = Label::new(Some(document.path().to_owned()), earlier.span, note)
                 .with_position(at.line, at.column);
             record = record.with_label(label);
@@ -269,7 +274,7 @@ impl<'d> Diagnostics<'d> {
     ) {
         let mut record = self.located(self.record(code, values), site);
         if let (Some((span, message)), Some(document)) = (note, self.documents.get(site.document)) {
-            let at = locate(document.text(), span).start;
+            let at = self.locators[site.document].locate(span).start;
             let label = Label::new(Some(document.path().to_owned()), span, message)
                 .with_position(at.line, at.column);
             record = record.with_label(label);
@@ -326,7 +331,7 @@ impl<'d> Diagnostics<'d> {
 
     fn located(&self, record: DiagnosticRecord, site: Site) -> DiagnosticRecord {
         match self.documents.get(site.document) {
-            Some(document) => located(record, document, site.span),
+            Some(document) => placed(record, document, &self.locators[site.document], site.span),
             None => record,
         }
     }
@@ -434,7 +439,16 @@ pub(crate) fn located(
     document: &ParsedDocument,
     span: ByteSpan,
 ) -> DiagnosticRecord {
-    let start = locate(document.text(), span).start;
+    placed(record, document, &Locator::new(document.text()), span)
+}
+
+fn placed(
+    record: DiagnosticRecord,
+    document: &ParsedDocument,
+    locator: &Locator<'_>,
+    span: ByteSpan,
+) -> DiagnosticRecord {
+    let start = locator.locate(span).start;
     record
         .with_source(document.path())
         .with_span(span, Some(start.line), Some(start.column))

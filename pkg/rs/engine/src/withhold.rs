@@ -2,8 +2,11 @@
 //! field holds, at any depth, passes the policy its own declaration asks
 //! for, as a field of the item itself does.
 
+use std::collections::HashMap;
+
 use kdlith_model::Value;
 
+use crate::bindings::NodeDecl;
 use crate::definition::Definition;
 use crate::names::Sym;
 use crate::types::{FieldDef, ObjectType, OutputPolicy, Sensitivity, TypeExpr, TypeKind, Variant};
@@ -311,7 +314,7 @@ impl Definition {
     }
 }
 
-/// The sensitivities `field` has under the object type `ty` names.
+/// The sensitivity `field` has under the object type `ty` names.
 pub(crate) fn field_sensitivity(
     def: &Definition,
     ty: &TypeExpr,
@@ -322,6 +325,28 @@ pub(crate) fn field_sensitivity(
     let mut fields = object.fields.iter();
     let field = fields.find(|held| used.names.resolve(held.name) == name)?;
     field.sensitivity
+}
+
+/// The sensitivities each field has under the types the cases of `node`
+/// select, by its name.
+pub(crate) fn sensitivities<'d>(
+    def: &'d Definition,
+    node: &'d NodeDecl,
+) -> HashMap<&'d str, Vec<Sensitivity>> {
+    let mut held: HashMap<&str, Vec<Sensitivity>> = HashMap::new();
+    let selected = node.cases.iter().map(|case| &case.ty);
+    for ty in selected.chain(&node.otherwise) {
+        let Some((used, object)) = object_of(def, ty) else {
+            continue;
+        };
+        for field in &object.fields {
+            if let Some(sensitivity) = field.sensitivity {
+                let name = used.names.resolve(field.name);
+                held.entry(name).or_default().push(sensitivity);
+            }
+        }
+    }
+    held
 }
 
 /// Whether a value of some type `def` or a schema it uses declares may

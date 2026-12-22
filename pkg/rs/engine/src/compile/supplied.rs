@@ -2,6 +2,8 @@
 //! that no binding of the node supplies, so every document that writes the
 //! node would be refused for it.
 
+use std::collections::HashSet;
+
 use kdlith_model::Value;
 
 use crate::bind::tables::{DeclInfo, decl_info};
@@ -23,14 +25,19 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
         let label = name(node.name);
         let mut told: Vec<&str> = Vec::new();
         let info = decl_info(def, id, node);
+        // A field one case binds is not asked for in the others.
+        let cased = node.cases.iter().flat_map(|case| &case.fields);
+        let bound = node.fields.iter().chain(cased);
+        let bound: HashSet<&str> = bound.map(|binding| name(binding.name)).collect();
+        let given = info.fields.iter();
+        let given = given.filter(|held| held.fallback.is_some() || held.computed.is_some());
+        let given: HashSet<&str> = given.map(|held| name(held.name)).collect();
         if let Some(ty) = node.ty {
             for field in &info.fields {
-                let cased = node.cases.iter().flat_map(|case| &case.fields);
-                let mut bound = node.fields.iter().chain(cased);
-                let supplied = field.fallback.is_some()
-                    || field.computed.is_some()
-                    || field.ty.as_ref().is_none_or(fills_itself)
-                    || bound.any(|binding| binding.name == field.name);
+                let own = name(field.name);
+                let supplied = given.contains(own)
+                    || bound.contains(own)
+                    || field.ty.as_ref().is_none_or(fills_itself);
                 if supplied {
                     continue;
                 }
@@ -42,32 +49,22 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
                 ));
             }
         }
-        let cases = node
-            .cases
-            .iter()
-            .map(|case| (&case.ty, case.site, &case.fields[..]));
+        let cases = node.cases.iter().map(|case| (&case.ty, case.site));
         let otherwise = node
             .otherwise
             .iter()
             .filter(|_| !exhausted(def, node, &info));
-        let otherwise = otherwise.map(|ty| (ty, node.site, &[][..]));
-        for (ty, site, fields) in cases.chain(otherwise) {
+        let otherwise = otherwise.map(|ty| (ty, node.site));
+        for (ty, site) in cases.chain(otherwise) {
             let Some((used, object)) = withhold::object_of(def, ty) else {
                 continue;
             };
             for field in &object.fields {
                 let own = used.names.resolve(field.name);
-                // A field one case binds is not asked for in the others.
-                let cased = node.cases.iter().flat_map(|case| &case.fields);
-                let mut bound = node.fields.iter().chain(fields).chain(cased);
-                let mut held = info.fields.iter();
                 let supplied = field.fallback.is_some()
                     || fills_itself(&field.ty)
-                    || bound.any(|binding| name(binding.name) == own)
-                    || held.any(|held| {
-                        let given = held.fallback.is_some() || held.computed.is_some();
-                        given && name(held.name) == own
-                    });
+                    || bound.contains(own)
+                    || given.contains(own);
                 if supplied || told.contains(&own) {
                     continue;
                 }

@@ -607,11 +607,10 @@ pub(crate) fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> De
         .iter()
         .flat_map(|case| case.fields.iter())
         .collect();
+    let cased = crate::withhold::sensitivities(def, decl);
     for info in &mut fields {
-        let selected = decl.cases.iter().map(|case| &case.ty);
-        let selected = selected.chain(&decl.otherwise);
-        let held = |ty| crate::withhold::field_sensitivity(def, ty, info.name);
-        info.cased = selected.filter_map(held).collect();
+        let held = cased.get(def.names.resolve(info.name));
+        info.cased = held.cloned().unwrap_or_default();
     }
     for binding in decl.fields.iter().chain(case_bindings.drain(..)) {
         let Some(at) = fields.iter().position(|f| f.name == binding.name) else {

@@ -90,12 +90,17 @@ pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> Ex
 fn importer(path: &Path) -> Option<PathBuf> {
     /// The most files of one directory looked into.
     const LOOKED: usize = 200;
+    /// The most bytes read of them all.
+    const READ: u64 = 4 << 20;
     let dir = path
         .parent()
         .filter(|dir| !dir.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let name = path.file_name()?.to_str()?;
-    let mut beside: Vec<PathBuf> = std::fs::read_dir(dir)
+    // The host says where a relative path starts: WASI has no directory
+    // of its own to read it from.
+    let listed = kdlith_engine::default_host().locate(dir).ok()?;
+    let mut beside: Vec<PathBuf> = std::fs::read_dir(listed)
         .ok()?
         .filter_map(|entry| Some(entry.ok()?.file_name()))
         .filter(|held| held.to_str() != Some(name))
@@ -104,25 +109,33 @@ fn importer(path: &Path) -> Option<PathBuf> {
         .take(LOOKED)
         .collect();
     beside.sort();
-    beside.into_iter().find(|held| imports(held, name))
+    let mut left = READ;
+    beside
+        .into_iter()
+        .find(|held| imports(held, name, &mut left))
 }
 
 /// Whether the definition at `path` has an `import` of the file `name`
-/// beside it.
-fn imports(path: &Path, name: &str) -> bool {
+/// beside it, reading at most `left` bytes, and taking them from it.
+fn imports(path: &Path, name: &str, left: &mut u64) -> bool {
     /// The largest file looked into: a hint is worth no long wait.
     const LARGEST: u64 = 1 << 20;
     let host = kdlith_engine::default_host();
+    let size = host.file_size(path).unwrap_or(u64::MAX);
     let plain = matches!(host.file_kind(path), Ok(kdlith_engine::EntryKind::File));
-    if !plain || host.file_size(path).is_none_or(|size| size > LARGEST) {
+    if !plain || size > LARGEST.min(*left) {
         return false;
     }
+    *left -= size;
     let Ok(bytes) = host.read_file_prefix(path, LARGEST) else {
         return false;
     };
     let Ok(source) = std::str::from_utf8(&bytes) else {
         return false;
     };
+    if !source.contains(name) {
+        return false;
+    }
     let mut parser = Parser::new(source);
     let mut import = false;
     while let Ok(Some(event)) = parser.next_event() {
