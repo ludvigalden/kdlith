@@ -1,8 +1,9 @@
 # Export
 
 `kdlith export` writes typed records as NDJSON. Selection
-(`--emit`) picks which bound items export; `export` selects bound
-items only, so a pending typed binding is excluded.
+(`--emit`) picks which bound items export: the records and declarations
+of a type, or with `roots` the items of the entry documents' top-level
+nodes. `export` selects bound items only, so a pending typed binding is excluded.
 
 ## Lazy export
 
@@ -21,6 +22,20 @@ inside a skipped node is not reported, and a skipped declaration is
 not there to link against. It therefore links nothing and requires
 `--emit TYPE` and `--scope local` (`KDLITH-CLI001` otherwise). Vet a
 tree with `vet data`; export from a vetted tree lazily.
+
+## The shape of a record
+
+One line is one item, its values tagged with their kind:
+
+```json
+{"item":"record","data":{"node":{"source":0,"index":5},"type_name":"Decision","fields":[{"name":"text","value":{"kind":"string","value":"Hire"},"origin":5},{"name":"owner","value":{"kind":"string","value":"Cy"},"origin":5}],"origin":5,"validation":"valid"},"provenance":{…}}
+```
+
+An absent field is left out. `validation` is `provisional` for an item
+that holds a reference: it was validated before linking, which had the
+whole reading to wait for; a run that ends well has linked it. The JSON
+Schema below describes the plain value, `{"text":"Hire","owner":"Cy"}`,
+which a consumer makes from `fields`; no flag writes that form.
 
 ## Provenance envelope
 
@@ -50,16 +65,23 @@ read the text with it. Export never validates.
 ## Sensitivity
 
 An explicit output policy decides how sensitive fields are emitted —
-emit, omit, or redact. A `secret` field is emitted only when the
-policy explicitly says emit; otherwise it is redacted
-(`[redacted]`), whatever its origin, including a value the
-`--resolve-from` file supplied. Diagnostic messages never name a
+emit, omit, or redact. A `secret` field is emitted only when the policy
+explicitly says emit; otherwise it is redacted (`[redacted]`), whatever
+its origin, including a value the `--resolve-from` file supplied, and
+wherever the object declaring it stands: in the item itself, within a
+value of it at any depth, or on the path a `value-from-path` payload was
+typed by. An object a node with `cases` bound does not say which type it
+bound as, so a field one of those types declares secret is withheld
+under each of them; typed by a declared union it names its type, and
+only that type decides. A payload that found no type is kept as written,
+as nothing says it is sensitive. Diagnostic messages never name a
 concealed value.
 
 ## Delivery
 
 Under complete scope the reading is linked before delivery, and a
-link diagnostic fails the run: atomic delivery publishes nothing.
+link diagnostic fails the run: atomic delivery publishes nothing. Under
+`--warnings-as-errors` a warning fails it the same way.
 Provisional delivery keeps the lines it already wrote with an
 `KDLITH-EXP002` warning naming their count. Under local scope every
 selected item exports with its references as written.

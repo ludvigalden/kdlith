@@ -16,9 +16,14 @@ error[KDLITH-BND001]: unknown node crad under deck
 ```
 
 Notes name the nearest admitted names when one lies within an edit
-distance of 2 (deterministic: distance, then name), point at a child
+distance of 2 and shorter than the name (deterministic: distance,
+then name; for unresolved references, up to 100,000 declared names are
+compared in one reading), point at a child
 meant to nest under its sibling, or name the property/child spelling
-a required field accepts. Argument faults (`KDLITH-CLI001` through
+a required field accepts. Where nothing is near, an unknown node's note
+names the nodes it goes inside, else the nodes admitted there
+when they are at most 12; a rejected string's note gives the format,
+pattern or length it breaks, and a broken order's the whole sequence. Argument faults (`KDLITH-CLI001` through
 `CLI004`) print before any record exists and carry no help line.
 
 ## JSON form

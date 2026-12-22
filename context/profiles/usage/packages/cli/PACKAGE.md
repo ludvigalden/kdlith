@@ -38,7 +38,7 @@ Read on demand:
 - every verb's arguments, `fmt`'s modes and limits, and the
   exit-code strata — `reference/verbs.md`
 - the inputs shared across verbs (`--schema`, `--root`, `--source`,
-  `--alias`, `--profiles`, `--scope`, `--max-invocations`,
+  `--profiles`, `--scope`, `--max-invocations`,
   `--threads`, `--resolve-from`, and the export sensitivity policy
   and `--lazy`) — `reference/host_inputs.md`
 - the seven `--view` outputs, their applicability, and ordering —

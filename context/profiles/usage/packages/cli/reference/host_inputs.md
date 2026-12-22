@@ -29,10 +29,9 @@ naming where the definition came from (`memory`, `disk`, `compiled`,
 every verb that reads a schema or data: the current directory by
 default. Unprefixed import paths resolve inside the root and never
 leave it. `--source NAME=DIR` registers a named source tree so
-`$name/path` imports resolve inside it. `--alias NAME=DIR` (data
-verbs) is the host import alias form of a named source: a duplicate,
-anchor-colliding, malformed, or unresolvable alias is rejected
-(`KDLITH-IMP008`) before any document is read.
+`$name/path` imports resolve inside it: a duplicate, malformed, or
+unresolvable one is rejected (`KDLITH-LOC005`) before any document is
+read.
 
 `--sources FILE` names a sources manifest, `--store DIR` the store its
 origin sources are read from (kdlith never fetches), `--overrides FILE`
@@ -135,7 +134,7 @@ names no declared slot or namespace fails closed at the effect point
 
 ## Output policy
 
-`export` takes `--emit roots|items...` selection, `--format ndjson`,
+`export` takes an `--emit roots|TYPE` selection, `--format ndjson`,
 and the sensitivity policy: a `secret` field is emitted only when the
 policy explicitly says emit, and is redacted otherwise. `--lazy`
 binds only the nodes the emitted type can come from (see the data
