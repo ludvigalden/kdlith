@@ -1,0 +1,12 @@
+change union-case-variant {
+    summary "A union value lands under the variant its case selected"
+    category fixed
+    impact public
+    touches "input:fixtures" "pkg/rs/engine"
+    commit "d9a14115ef313ba4dcbee5a5e3ea1d9aa3ff19e8"
+    detail """
+        A node named like one variant whose cases select the type of another was \
+        labelled as the variant it is named like, and a union behind nullable had no \
+        label at all.
+        """
+}

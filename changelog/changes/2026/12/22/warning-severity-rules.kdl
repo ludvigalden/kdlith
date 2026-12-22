@@ -1,0 +1,14 @@
+change warning-severity-rules {
+    summary "A rule can be a warning, ask for at least one child, or be unbounded"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/engine" "pkg/rs/schema-kdl"
+    commit "d9a14115ef313ba4dcbee5a5e3ea1d9aa3ff19e8"
+    detail """
+        severity=warning on a constraint of an object, on exactly-one, on at-least-one \
+        and on referenced lets the node bind and the run pass, unless \
+        --warnings-as-errors. at-least-one A B asks for one or more of a set of \
+        children. step NAME unbounded=#true in a sequence admits any number.
+        """
+}
