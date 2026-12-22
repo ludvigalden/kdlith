@@ -1,0 +1,9 @@
+release kdlith version="0.12.0" channel=stable {
+    summary "A case decides which fallback fills a field"
+    paragraph """
+        An absent field takes the fallback of the type its case selects, not that of \
+        the node's own type. A child bound by a case may be spelled as a property \
+        where compact=#true says so.
+        """
+    includes case-compact-child case-type-fallback
+}

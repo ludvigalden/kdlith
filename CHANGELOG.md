@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.12.0 (2026-12-22)
+
+A case decides which fallback fills a field
+
+An absent field takes the fallback of the type its case selects, not that of the
+node's own type. A child bound by a case may be spelled as a property where
+compact=#true says so.
+
+### Breaking
+
+- An absent field takes the fallback of the type its case selects
+
+### Fixed
+
+- A child of a case may be spelled as a property
+
+### Migration
+
+- Where both the node's type and the type a case selects give a field a
+  fallback, records now carry the selected type's.
+
 ## 0.11.0 (2026-12-22)
 
 One error a mistake; no secret in raw blocks
@@ -65,13 +86,6 @@ secret. Schemas that would show one, or whose rules can never hold, are refused.
 ## 0.9.1 (2026-12-22)
 
 Secrets hold tighter and errors name the fault
-
-A value written without quotes in a secret field is no longer printed. Schemas
-no document can fit are refused, errors point at the part at fault, a cache
-refresh writes far less, and a registered source is read at its lock entry's
-path.
-
-### Changed
 
 - A fallback is held to its bound only where a node can hold it
 - A registered source is read at its lock entry's path
@@ -148,27 +162,9 @@ Uses rooted at their directory, commit in version
 - A module-path use is rooted at the directory before its file
 - Name the git commit a kdlith build was made from in --version
 
-## 0.5.0 (2026-12-08)
-
-Schema uses, raw subtrees, extern crates
-
-- A link swapped into a confined path after its check is refused
-- The engine's compile-input Construct enum is non-exhaustive
-- Project a type to a JSON Schema with kdlith export schema
-- Generate a host crate that reuses a used schema's generated types
-- Typed-reuse refusals carry the codes GEN013 to GEN015
-- A data reading compiles the governing meta-schema once, not twice
-- Embed another schema's syntax as a raw subtree, validated against it
-- A regex format's JSON Schema says it is a Rust regular expression
-- Use another schema's types without copying them, pinned by kdlith.lock
-- The selector format accepts the full Selectors Level 4 grammar
-- Eight semantic string formats, from durations and URLs to CSS selectors
-- The engine's compile-input SourceInput enum is non-exhaustive
-- A change below a used schema is caught at every depth
-- The WASI module is 8% smaller, and the lane prints its size
-
 ## Older releases
 
+- 0.5.0 (2026-12-08): Schema uses, raw subtrees, extern crates
 - 0.4.0 (2026-12-08): Sources through host filesystems, stdin and WASI
 - 0.3.2 (2026-11-13): Schemas can no longer take the meta-schema's name
 - 0.3.1 (2026-11-12): Generated enum variants follow Rust camel case
