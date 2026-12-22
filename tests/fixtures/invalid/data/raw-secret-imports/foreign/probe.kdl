@@ -1,0 +1,26 @@
+schema probe version="0" {
+    types {
+        object Step { field url String }
+        object Q { field n U64 }
+    }
+    node use role=source-import {
+        field path String arg=0
+        field project "optional<list<String>>" {
+            from {
+                child project {
+                    args
+                }
+            }
+        }
+        children project max-occurs=1
+    }
+    node step role=record type=Step {
+        field url arg=0
+    }
+    node num role=record type=Q {
+        field n arg=0
+    }
+    document {
+        following step num use
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "The raw text of a secret field names documents and context slots: a fault in one of them stands at the field, and neither name is printed",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "host.kdl",
+    "--source",
+    "probe=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

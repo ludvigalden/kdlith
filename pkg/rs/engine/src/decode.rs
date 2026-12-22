@@ -1433,10 +1433,11 @@ fn unread(def: &Definition, union: &UnionType, value: &Value, text: &str) -> Opt
         prefix.is_some_and(|prefix| text.starts_with(prefix))
     };
     if let Some(variant) = union.variants.iter().find(starts) {
-        let nested = matches!(&variant.ty, TypeExpr::Named(name)
-            if types_union(def, *name));
+        // A union may name itself, so one within a union is not asked.
+        if matches!(present(&variant.ty), TypeExpr::Named(name) if types_union(def, *name)) {
+            return None;
+        }
         let reason = match mismatch(def, &variant.ty, value) {
-            _ if nested => return None,
             Mismatch::Format { reason } | Mismatch::TypeExpression { reason } => reason,
             Mismatch::Member { ty } => format!("it is no member of {ty}"),
             Mismatch::Value => return None,

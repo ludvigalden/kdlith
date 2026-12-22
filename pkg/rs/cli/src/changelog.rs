@@ -64,8 +64,10 @@ pub(crate) fn run(target: Target) -> ExitStatus {
         return unavailable();
     };
     let mut out = std::io::stdout().lock();
-    if out.write_all(notes).is_err() || out.flush().is_err() {
-        eprintln!("kdlith: cannot write the changelog to stdout");
+    if let Err(error) = out.write_all(notes).and_then(|()| out.flush()) {
+        if error.kind() != std::io::ErrorKind::BrokenPipe {
+            eprintln!("kdlith: cannot write the changelog to stdout");
+        }
         return ExitStatus::Failure;
     }
     ExitStatus::Success
