@@ -12,4 +12,5 @@ release kdlith version="0.9.0" channel=stable {
             placed-memory-sources plain-patterns schema-refusals \
             sequence-minimum-empty-block sequence-step-optional union-case-variant \
             value-sites warning-severity-rules wire-document-texts
+    sealed at="c2025a5534dbe3151c3d80d95d5d16c0d2a1433a"
 }
