@@ -21,7 +21,7 @@
     },
     "Stamp": {
       "type": "string",
-      "pattern": "^(?:(?<seconds>[0-9]+)s)$",
+      "pattern": "^(?:([0-9]+)s)$",
       "description": "A pattern codec: the string decodes to a U64."
     }
   }

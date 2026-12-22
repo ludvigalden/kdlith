@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "An identity composed of a field that neither the node nor a type it binds as declares is refused; one a case or its type declares, or an untyped node binds, is not",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -6,7 +6,7 @@
     "var": {
       "type": "string",
       "description": "A reference to a Var declaration.",
-      "pattern": "^(?:(?<local>[a-z-]+))$"
+      "pattern": "^(?:([a-z-]+))$"
     },
     "plain": {
       "type": "string",

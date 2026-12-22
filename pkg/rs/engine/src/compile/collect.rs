@@ -2209,25 +2209,43 @@ fn reference(cx: &mut Cx<'_>, site: Site, input: &ReferenceInput) {
     });
 }
 
-/// The first field a node's identity is composed of that its type, or a
-/// type its cases select, declares secret.
-fn secret_part(cx: &Cx<'_>, node: &NodeDecl) -> Option<Sym> {
-    let identity = node.identity.as_ref()?;
+/// The object types a node binds as: its own, and those its cases select.
+fn objects_of<'c>(cx: &'c Cx<'_>, node: &NodeDecl) -> Vec<&'c ObjectType> {
     let selected = node.cases.iter().map(|case| &case.ty);
     let selected = selected.chain(node.otherwise.as_ref());
     let selected = selected.filter_map(|ty| match ty {
         TypeExpr::Named(name) => Some(*name),
         _ => None,
     });
-    let objects: Vec<&ObjectType> = node
-        .ty
+    node.ty
         .into_iter()
         .chain(selected)
         .filter_map(|ty| match &cx.types.get(cx.types.lookup(ty)?)?.kind {
             TypeKind::Object(object) => Some(object),
             _ => None,
         })
-        .collect();
+        .collect()
+}
+
+/// The first field a node's identity is composed of that neither the node
+/// nor a type it binds as declares, so that no document gives it.
+fn unknown_part(cx: &Cx<'_>, node: &NodeDecl) -> Option<Sym> {
+    let identity = node.identity.as_ref()?;
+    let objects = objects_of(cx, node);
+    let known = |part: Sym| {
+        let cased = node.cases.iter().flat_map(|case| &case.fields);
+        let mut bound = node.fields.iter().chain(cased);
+        let mut declared = objects.iter().flat_map(|object| &object.fields);
+        bound.any(|field| field.name == part) || declared.any(|field| field.name == part)
+    };
+    identity.fields.iter().copied().find(|part| !known(*part))
+}
+
+/// The first field a node's identity is composed of that its type, or a
+/// type its cases select, declares secret.
+fn secret_part(cx: &Cx<'_>, node: &NodeDecl) -> Option<Sym> {
+    let identity = node.identity.as_ref()?;
+    let objects = objects_of(cx, node);
     let secret = |part: Sym| {
         let mut fields = objects.iter().flat_map(|object| &object.fields);
         fields.any(|field| field.name == part && field.sensitivity == Some(Sensitivity::Secret))
@@ -2241,6 +2259,8 @@ fn secret_part(cx: &Cx<'_>, node: &NodeDecl) -> Option<Sym> {
 /// reference type looks up, and a text's reference names a declared
 /// reference type that reads a spelling.
 pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
+    // A type is known to its last field once its includes are read.
+    let whole = cx.scope == CheckScope::Complete && !cx.diags.has_errors();
     let mut held: BTreeMap<Sym, (&IdentityDecl, Sym)> = BTreeMap::new();
     let mut demands: Vec<(Sym, Vec<Sym>, Option<Severity>, Sym)> = Vec::new();
     for (_, node) in bindings.iter() {
@@ -2249,6 +2269,11 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
         };
         let label = format!("node {}", cx.names.resolve(node.name));
         let domain = cx.names.resolve(identity.domain).to_owned();
+        if whole && let Some(part) = unknown_part(cx, node) {
+            let part = format!("{} of the identity of {label}", cx.names.resolve(part));
+            super::link::unresolved(cx, identity.site, "field", &part);
+            continue;
+        }
         if let Some(role) = node.role.filter(|role| *role != Role::Declaration) {
             // Such a node registers nothing, so what its block says of
             // the domain would hold for nothing.

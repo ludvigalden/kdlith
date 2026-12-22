@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "R",
+  "type": "object",
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/A"
+    },
+    "b": {
+      "$ref": "#/$defs/B"
+    }
+  },
+  "required": [
+    "a",
+    "b"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "A": {
+      "type": "string",
+      "pattern": "^(?:([0-9]{4})-((?:a|b)+))$"
+    },
+    "B": {
+      "type": "string",
+      "pattern": "^(?:\\(?<x>[(?<y>]+[](?<z>)]*[^](?<z>)])$"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+schema t version="1" {
+    types {
+        string A {
+            pattern "(?<year>[0-9]{4})-(?P<rest>(?:a|b)+)"
+        }
+        string B {
+            pattern #"\(?<x>[(?<y>]+[](?<z>)]*[^](?<z>)]"#
+        }
+        object R {
+            field a A
+            field b B
+        }
+    }
+    node r role=record type=R {
+        field a arg=0
+        field b arg=1
+    }
+}

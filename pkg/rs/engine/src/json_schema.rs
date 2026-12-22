@@ -931,9 +931,42 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
     }
 }
 
-/// The pattern as the engine matches it: the whole string.
+/// The pattern as the engine matches it: the whole string. The names of
+/// its groups are left out, as the engines a JSON Schema is read by spell
+/// them each its own way, and nothing in a pattern refers to one.
 fn anchor(pattern: &str) -> String {
-    format!("^(?:{pattern})$")
+    let mut out = String::with_capacity(pattern.len() + 6);
+    out.push_str("^(?:");
+    let mut rest = pattern;
+    let mut class = 0_usize;
+    while let Some(next) = rest.chars().next() {
+        let named = ["(?<", "(?P<"]
+            .iter()
+            .find_map(|open| rest.strip_prefix(open))
+            .filter(|_| class == 0)
+            .and_then(|named| named.split_once('>'));
+        if let Some((_, after)) = named {
+            out.push('(');
+            rest = after;
+            continue;
+        }
+        let taken = match next {
+            '\\' => 1 + rest[1..].chars().next().map_or(0, char::len_utf8),
+            // A bracket first in a class is one of its characters.
+            '[' if rest.starts_with("[^]") => 3,
+            '[' if rest.starts_with("[]") => 2,
+            _ => next.len_utf8(),
+        };
+        match next {
+            '[' => class += 1,
+            ']' => class = class.saturating_sub(1),
+            _ => {}
+        }
+        out.push_str(&rest[..taken]);
+        rest = &rest[taken..];
+    }
+    out.push_str(")$");
+    out
 }
 
 /// `text` as a pattern that matches it literally.

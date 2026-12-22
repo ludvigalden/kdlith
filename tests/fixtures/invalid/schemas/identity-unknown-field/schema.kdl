@@ -1,0 +1,37 @@
+schema t version="1" {
+    types {
+        object Service {
+            field id String
+        }
+        object Port {
+            field kind String
+            field number String
+        }
+    }
+    node service role=declaration type=Service {
+        field id arg=0
+        identity {
+            domain services
+            compose qualified-name idd
+        }
+    }
+    node port role=declaration type=Service {
+        field kind property=kind
+        cases {
+            case property=kind equals=port type=Port {
+                field number arg=0
+            }
+        }
+        identity {
+            domain ports
+            compose qualified-name kind number
+        }
+    }
+    node plain role=declaration {
+        field name String arg=0
+        identity {
+            domain plains
+            compose qualified-name name
+        }
+    }
+}
