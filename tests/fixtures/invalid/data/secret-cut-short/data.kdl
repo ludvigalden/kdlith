@@ -15,3 +15,10 @@ key /* a
 */ ;SECRETA
 key \
   {SECRETA}
+key ab glob
+key \ // c:\path
+  ;SECRETA
+key /* a /* b */
+*/ ;SECRETA
+key "src/*"
+mistyped 1

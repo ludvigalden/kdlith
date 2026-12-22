@@ -72,3 +72,25 @@ error[KDLITH-BND001]: unknown node (name withheld) under key
 error[KDLITH-BND004]: key is missing required token
   --> data.kdl:16:1
   help: Add the required field
+error[KDLITH-BND005]: argument 1 of key is not bound
+  --> data.kdl:18:8
+  note: a text of several words is written in double quotes (data.kdl:18:8)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: key is missing required token
+  --> data.kdl:19:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:20:4
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:20:4)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: key is missing required token
+  --> data.kdl:21:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:22:5
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:22:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node mistyped under the document root
+  --> data.kdl:24:1
+  note: the nodes admitted here are any, box, key, login, vault (data.kdl:24:1)
+  help: Remove the node or use one the schema binds here
