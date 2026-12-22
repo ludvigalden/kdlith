@@ -113,6 +113,13 @@ pub(crate) struct Line {
     pub(crate) wrap: bool,
 }
 
+impl Line {
+    fn breaks_after(&self, start: usize) -> impl Iterator<Item = usize> + '_ {
+        let from = self.breaks.partition_point(|at| *at <= start);
+        self.breaks[from..].iter().copied()
+    }
+}
+
 impl MultiLine {
     pub(crate) fn opener(&self) -> String {
         let hashes = self.hashes.unwrap_or(0);
@@ -147,8 +154,8 @@ impl MultiLine {
                     // fits; else the nearest; else none.
                     let fits = |at: usize| width(&line.text[start..at - 1]) <= room;
                     let mut chosen = None;
-                    if width(rest) > room {
-                        for at in line.breaks.iter().copied().filter(|at| *at > start) {
+                    if wider(rest, room) {
+                        for at in line.breaks_after(start) {
                             if fits(at) || chosen.is_none() {
                                 chosen = Some(at);
                             }
@@ -172,7 +179,7 @@ impl MultiLine {
                         }
                     }
                 }
-                if self.hashes.is_some() || !line.wrap || width(rest) <= room {
+                if self.hashes.is_some() || !line.wrap || !wider(rest, room) {
                     pad(out, indent);
                     out.push_str(rest);
                     out.push('\n');
@@ -180,9 +187,8 @@ impl MultiLine {
                 }
                 // The furthest break that leaves room for the `\`, else
                 // the nearest one, else none.
-                let candidates = line.breaks.iter().copied().filter(|at| *at > start);
                 let mut chosen = None;
-                for at in candidates {
+                for at in line.breaks_after(start) {
                     if width(&line.text[start..at]) < room || chosen.is_none() {
                         chosen = Some(at);
                     }
@@ -334,6 +340,11 @@ pub(crate) fn width(text: &str) -> usize {
     } else {
         text.chars().count()
     }
+}
+
+/// Whether `text` is wider than `room`, read no further than it takes.
+fn wider(text: &str, room: usize) -> bool {
+    text.len() > room && text.chars().nth(room).is_some()
 }
 
 pub(crate) fn pad(out: &mut String, columns: usize) {
