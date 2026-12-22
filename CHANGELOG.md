@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.11.0 (2026-12-22)
+
+One error a mistake; no secret in raw blocks
+
+vet schema refuses a raw block that would show a secret and a required field
+nothing binds. A mistake gives one error, where to mend it. Each case of a node
+binds as it says; before, a value could be refused or lost.
+
+### Breaking
+
+- Lose no value where cases bind arguments, children or ordinals
+- Refuse schemas no document fits; one mistake gives one error
+- A raw block may not show a secret, and Rust items print none
+
+### Fixed
+
+- Let several cases read one argument, or bind one field
+- Show where a pattern breaks, and blame no closed block
+
+### Performance
+
+- Vet schemas with many cases or many errors far faster
+
+### Security
+
+- Withhold a secret without quotes that starts with { or ;
+
+### Migration
+
+- Bind the field, make it optional or give it a fallback; correct or remove the
+  parent, the lookup domain, the prefix or the value that vet schema names.
+- Give a raw field sensitivity=secret where vet schema asks for it. Read a
+  contribution's values with contribution::<C>(), not from the JSON of a
+  TypedItem.
+
 ## 0.10.0 (2026-12-22)
 
 Readers keep secrets apart and check references
@@ -54,42 +89,26 @@ path.
 
 Stricter schemas and nested secrets withheld
 
-Every value is held to its declared type, and a schema no document can satisfy
-is refused. What a secret holds is withheld at any depth. New: list and field
-rules, date and url formats, and Go and TypeScript readers for schemas that use
-others.
-
-### Added
-
-- format date reads calendar dates, and format url names its schemes
-- A schema can say which names within items and texts must be declared
-- --include value-sites says where each value inside a value stands
-- A rule can be a warning, ask for at least one child, or be unbounded
-- Object constraints at-least-one-field and a list length bound
-- @kdlith/core is prepared for npm and finds the core it carries
-- Go packages and TypeScript modules reuse a used schema's types
-- Entries held in memory can be placed so their relative imports resolve
-- Wire document items can carry the document's text
-
-### Changed
-
-- vet schema refuses rules that can never hold and says what it wants
-
-### Fixed
-
 - fmt keeps every comment around a brace and wraps long texts fast
+- format date reads calendar dates, and format url names its schemes
 - Every bound value is held to the type its schema declares for it
+- Reading a document with a very long line no longer slows with its length
 - Messages quote nothing within a secret, and ordinals count every key
 - A sensitive field inside a value is withheld at any depth
+- A schema can say which names within items and texts must be declared
 - A misspelled identity field is refused, and exported patterns are plain
+- vet schema refuses rules that can never hold and says what it wants
 - A union value lands under the variant its case selected
+- --include value-sites says where each value inside a value stands
+- A rule can be a warning, ask for at least one child, or be unbounded
 - A skipped sequence step and an empty block on a leaf are refused
+- Object constraints at-least-one-field and a list length bound
 - A sequence step with min-occurs 0 is optional instead of raised to 1
+- @kdlith/core is prepared for npm and finds the core it carries
+- Go packages and TypeScript modules reuse a used schema's types
 - Imports through a link out of the tree are refused through host files
-
-### Performance
-
-- Reading a document with a very long line no longer slows with its length
+- Entries held in memory can be placed so their relative imports resolve
+- Wire document items can carry the document's text
 
 ## 0.8.0 (2026-12-16)
 
@@ -148,23 +167,9 @@ Schema uses, raw subtrees, extern crates
 - A change below a used schema is caught at every depth
 - The WASI module is 8% smaller, and the lane prints its size
 
-## 0.4.0 (2026-12-08)
-
-Sources through host filesystems, stdin and WASI
-
-- Build kdlith-cli without code generation for wasm32-wasip1
-- Read every source through a filesystem backing a host can replace
-- Read a data document from stdin, anchored at a directory of a source
-- Run kdlith on wasm32-wasip1 with native results across the fixture suite
-- Format documents of many schemas in one run with kdlith fmt auto
-- Format documents in one canonical layout with kdlith fmt
-- Keep a symbolic link a link when kdlith fmt formats through it
-- Order fields as declared, steer layout by schema, read prose folded
-- Note only unpinned origin sources as unpinned, never a dir source
-- Write the local kdlith patch to an opt-in cargo config
-
 ## Older releases
 
+- 0.4.0 (2026-12-08): Sources through host filesystems, stdin and WASI
 - 0.3.2 (2026-11-13): Schemas can no longer take the meta-schema's name
 - 0.3.1 (2026-11-12): Generated enum variants follow Rust camel case
 - 0.3.0 (2026-11-12): The meta-schema is a schema named schema

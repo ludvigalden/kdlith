@@ -1,0 +1,131 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "minor",
+  "changes": [
+    {
+      "commits": [
+        "2167dd1a97328c1bd37d0bbf75810f90bf2bd503"
+      ],
+      "id": "cases-lose-nothing",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "7475eb925831f9d0154481e897bef082365d5ffa",
+        "c17f94bcb355f6ee6f09408086d95b1fee60ad87"
+      ],
+      "id": "cases-share-argument",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "020dce66aa42e241132b1433dd40c4ce10fd446b",
+        "d235c5febe269e7b7ffac762dc33a26a857ac552"
+      ],
+      "id": "many-cases-faster",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "4887a1dd5f04cd7ffd3064117d5a4d30386fd927",
+        "f1aa3f6085b05de453de9d98972101d4f922a5bc"
+      ],
+      "id": "no-document-fits",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "3b2071b70a668f19d6f163ca24e634808c16fcc3",
+        "72a05f8734644a3e6392a797e53ba0ea4d393635",
+        "9c318f80938ca9a5d17eb2b39b7d31182cc4eed7"
+      ],
+      "id": "no-secret-in-print",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "9445dae3f5cd94aeb88b882d10c0740de6755713"
+      ],
+      "id": "pattern-place",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "3cf17e6ee65e401abbf0b68d1e267244b27e9f8d",
+        "c17f94bcb355f6ee6f09408086d95b1fee60ad87"
+      ],
+      "id": "secret-at-start",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:bf373973cc3c78f5de73e15a9b6c950868dc64094df79a3cf752df5839ef1451",
+  "heads": [
+    "2167dd1a97328c1bd37d0bbf75810f90bf2bd503"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:617a02b2ff833455b068af91a2c95484ce6c04923ea0788e6c32a1b18f918e8f",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "2167dd1a97328c1bd37d0bbf75810f90bf2bd503",
+  "release": "changelog/releases/2026/12/22/kdlith-0.11.0.kdl",
+  "schema": 2,
+  "version": "0.11.0"
+}
