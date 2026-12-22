@@ -1,0 +1,4 @@
+schema s version="1" {
+  types { object R { field a String; }; }
+  node r role=declaration type=R { field a arg=0; }
+}

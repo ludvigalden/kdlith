@@ -1,0 +1,27 @@
+{
+  "binary": "kdlith",
+  "description": "Past eight entry documents a snapshot's lineage tells those before its own by their number and digest, so the lineages of a run stay as small as its entries",
+  "args": [
+    "cache",
+    "refresh",
+    "--state",
+    "state",
+    "--schema",
+    "schema.kdl",
+    "d0.kdl",
+    "d1.kdl",
+    "d2.kdl",
+    "d3.kdl",
+    "d4.kdl",
+    "d5.kdl",
+    "d6.kdl",
+    "d7.kdl",
+    "d8.kdl",
+    "d9.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
