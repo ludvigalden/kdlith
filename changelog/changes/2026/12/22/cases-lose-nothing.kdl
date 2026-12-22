@@ -1,0 +1,14 @@
+change cases-lose-nothing {
+    summary "Lose no value where cases bind arguments, children or ordinals"
+    category breaking
+    impact breaking
+    touches "pkg/rs/engine"
+    commit "2167dd1a97328c1bd37d0bbf75810f90bf2bd503"
+    detail """
+        A list in common keeps the arguments another case reads by position. An \
+        ordinal takes no key from a case that does not match, and is counted where a \
+        later case derives it. Two fields of one case may read one child; where both \
+        read the same argument of it, vet schema refuses the schema, as it does for \
+        fields in common.
+        """
+}
