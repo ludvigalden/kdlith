@@ -10,7 +10,7 @@ error[KDLITH-BND015]: put declares value-from-path, but its path is a withheld s
 error[KDLITH-BND003]: the payload of put expects U64, found a withheld sensitive value
   --> data.kdl:24:20
   help: Supply a value of the declared type
-error[KDLITH-BND015]: put declares value-from-path, but its payload names field y, which its path does not declare
+error[KDLITH-BND015]: put declares value-from-path, but its payload names field (name withheld), which its path does not declare
   --> data.kdl:30:9
   help: Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares
 error[KDLITH-BND004]: put is missing required x

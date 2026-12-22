@@ -2,6 +2,8 @@
 //! or documented default, a `set value=` effect) must decode as the type
 //! it stands for, through the same decoder a binder uses on records.
 
+use std::collections::HashSet;
+
 use kdlith_model::{Location, Position, SourceId, Span, Value};
 
 use crate::bindings::{BindingCatalog, Effect, SetFrom};
@@ -36,6 +38,7 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     }
     let mut found: Vec<(Site, String, TypeExpr, Value)> = Vec::new();
     let mut broken: Vec<(Site, String, String)> = Vec::new();
+    let filling = filling(cx, bindings);
     for (_, decl) in cx.types.iter() {
         let (Some(site), TypeKind::Object(object)) = (decl.site, &decl.kind) else {
             continue;
@@ -53,11 +56,12 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             if let Some(literal) = field.fallback.as_ref().and_then(|d| d.literal()) {
                 // A node that leaves the field out holds the fallback, so
                 // one that breaks a bound of its own fails every such node.
+                let filled = filling.contains(&(decl.name, field.name));
                 let held = |asked: Sym| (asked == field.name).then_some(literal);
                 let rule = object.constraints.iter().find(|constraint| {
                     let own = matches!(constraint, Constraint::Bound { field: of, .. }
                         | Constraint::Length { field: of, .. } if *of == field.name);
-                    own && !decode::kept(constraint, &held)
+                    filled && own && !decode::kept(constraint, &held)
                 });
                 if let Some(rule) = rule {
                     let shown = decode::found(literal);
@@ -118,4 +122,36 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                 .error(code, site, &[&label, &decode::found(&value), &expected]);
         }
     }
+}
+
+/// The fields, by type, whose fallback a node that leaves them out holds.
+/// A node's own type answers before the one a case selects, and a type no
+/// node binds as fills in nothing.
+fn filling(cx: &Cx<'_>, bindings: &BindingCatalog) -> HashSet<(Sym, Sym)> {
+    let object = |name: Sym| match &cx.types.get(cx.types.lookup(name)?)?.kind {
+        TypeKind::Object(object) => Some(object),
+        _ => None,
+    };
+    let mut held = HashSet::new();
+    for (_, node) in bindings.iter() {
+        let own = node.ty.and_then(object);
+        let selected = node.cases.iter().map(|case| &case.ty);
+        let selected = selected.chain(node.otherwise.as_ref());
+        let selected = selected.filter_map(|ty| match ty {
+            TypeExpr::Named(name) => Some(*name),
+            _ => None,
+        });
+        for name in node.ty.into_iter().chain(selected) {
+            for field in object(name).iter().flat_map(|object| &object.fields) {
+                let answered = own.is_some_and(|own| {
+                    let mut fields = own.fields.iter();
+                    fields.any(|own| own.name == field.name && own.fallback.is_some())
+                });
+                if Some(name) == node.ty || !answered {
+                    held.insert((name, field.name));
+                }
+            }
+        }
+    }
+    held
 }

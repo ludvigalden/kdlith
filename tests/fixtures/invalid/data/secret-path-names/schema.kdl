@@ -1,0 +1,12 @@
+schema p version="1" {
+    types {
+        object Card { field pin "optional<String>" sensitivity=secret }
+        object Set { field path String; field kind "optional<String>" }
+    }
+    node set type=Set role=record root=#true {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases { case property=kind equals=c type=Card }
+    }
+}

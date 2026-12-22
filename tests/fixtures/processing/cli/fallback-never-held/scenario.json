@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A fallback outside its own bound is no error where no node could hold it, as in a codec's output type",
+  "args": [
+    "vet",
+    "schema",
+    "codec.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

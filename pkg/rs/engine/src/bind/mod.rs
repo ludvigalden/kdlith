@@ -3394,8 +3394,8 @@ impl<'d, 's> Binder<'d, 's> {
                 .get(&name)
                 .and_then(|sym| object.fields.iter().find(|field| field.name == sym));
             let Some(field) = field else {
-                let reason = if self.hidden {
-                    format!("its payload names field {name}, which its path does not declare")
+                let reason = if self.hidden || conceal {
+                    format!("its payload names field {UNNAMED}, which its path does not declare")
                 } else {
                     format!("its payload names field {name}, which path {path:?} does not declare")
                 };
@@ -4961,7 +4961,10 @@ impl<'s> Processor for Binder<'_, 's> {
                     .name
             });
             let enclosing = parent.as_deref().and_then(|frame| frame.enclosing());
-            let hidden = parent.as_deref().is_some_and(|frame| frame.hidden);
+            // The path that says whether the payload is withheld may not
+            // be read yet.
+            let hidden =
+                self.tables.sensitive || parent.as_deref().is_some_and(|frame| frame.hidden);
             return Disposition::Bind(BindFrame::new(Opened {
                 name,
                 node: cx.node(),
@@ -5186,7 +5189,8 @@ impl<'s> Processor for Binder<'_, 's> {
             // properties compose the structured payload.
             let owned = name.to_string();
             if frame.structured.iter().any(|(held, _, _)| *held == owned) {
-                self.diagnose(cx, DUPLICATE_KEY, span, &[&owned, "path-value payload"]);
+                let key = if self.hidden { UNNAMED } else { owned.as_str() };
+                self.diagnose(cx, DUPLICATE_KEY, span, &[key, "path-value payload"]);
                 return;
             }
             frame.structured.push((owned, entry.value, span));
@@ -5214,7 +5218,11 @@ impl<'s> Processor for Binder<'_, 's> {
                 frame.props.push(sym);
                 self.compact_child(cx, frame, name, entry.value);
             }
-            _ if self.hidden => {
+            _ if self.hidden
+                || self.tables.sensitive
+                    && frame.declared()
+                    && self.tables.decls[frame.owner.index()].path_value.is_some() =>
+            {
                 let what = format!("property {UNNAMED}");
                 self.diagnose(cx, UNBOUND_ENTRY, span, &[&what, node]);
             }

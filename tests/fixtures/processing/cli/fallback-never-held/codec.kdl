@@ -1,0 +1,6 @@
+schema p version="1" {
+ types { object Pair { field a String; field b "optional<U64>" { fallback 0 }; constraints { bound b min=1 } }
+ codec C output=Pair { match "(?<a>[a-z]+)(:(?<b>[0-9]+))?"; capture a String; capture b "optional<U64>" }
+ object O { field c C } }
+ node n role=record type=O root=#true { field c arg=0 }
+}
