@@ -1,0 +1,3 @@
+import "lib.kdl" as=one
+import "lib.kdl" as=two repeated=instantiate
+u k

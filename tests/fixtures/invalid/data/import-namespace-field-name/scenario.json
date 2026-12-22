@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The field an import binds as= to may have any name, as may the one repeated= fills: the namespace still gates what the file declares",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

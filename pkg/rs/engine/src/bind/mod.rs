@@ -356,6 +356,8 @@ pub struct Binder<'d, 's> {
     /// Under a demand, the node declarations whose nodes are skipped
     /// where they open, by declaration.
     skips: Option<std::sync::Arc<[bool]>>,
+    /// Whether the node now read is part of a withheld value.
+    hidden: bool,
     errors: u64,
 }
 
@@ -466,6 +468,7 @@ impl<'d, 's> Binder<'d, 's> {
             ordinals: HashMap::new(),
             skips: None,
             resolved_secret: false,
+            hidden: false,
             errors: 0,
         }
     }
@@ -763,6 +766,7 @@ impl<'d, 's> Binder<'d, 's> {
         // A text a type decodes to an object may spell a secret of it, and
         // one written without quotes reads as a number.
         let conceal = conceal
+            || self.hidden
             || self.tables.sensitive
                 && matches!(value, Value::String(_) | Value::Number(_))
                 && crate::withhold::holds(def, ty, &self.concealing());
@@ -810,6 +814,16 @@ impl<'d, 's> Binder<'d, 's> {
                 };
                 self.diagnose(cx, TYPE_EXPRESSION, span, &[text, &reason]);
             }
+        }
+    }
+
+    /// What a diagnostic says it found: `value`, unless the node now read
+    /// is part of a withheld one.
+    fn quoted(&self, value: &Value) -> String {
+        if self.hidden {
+            CONCEALED.to_owned()
+        } else {
+            decode::found(value)
         }
     }
 
@@ -1066,20 +1080,7 @@ impl<'d, 's> Binder<'d, 's> {
         let Some(ty) = ty else {
             return Some(value);
         };
-        let decoded = {
-            let qualifier = self.qualifier(cx, how);
-            let (source, locator) = (self.source, &self.locator);
-            let at = At {
-                site: &|| Location::new(source, locator.locate(span)),
-                context: qualifier,
-                depth: 0,
-                asked: None,
-                open: None,
-            };
-            self.decoder
-                .check(&self.def.types, &self.def.names, ty, &value, at)
-        };
-        match decoded {
+        match self.decoded(cx, ty, &value, span, how) {
             Some(Decoded::Same) => Some(value),
             Some(Decoded::Changed(decoded)) => Some(decoded),
             None => {
@@ -1087,6 +1088,27 @@ impl<'d, 's> Binder<'d, 's> {
                 None
             }
         }
+    }
+
+    /// What `value` decodes to as `ty`, reporting nothing.
+    fn decoded(
+        &self,
+        cx: &Cx<'_>,
+        ty: &TypeExpr,
+        value: &Value,
+        span: ByteSpan,
+        how: CheckAs,
+    ) -> Option<Decoded> {
+        let (source, locator) = (self.source, &self.locator);
+        let at = At {
+            site: &|| Location::new(source, locator.locate(span)),
+            context: self.qualifier(cx, how),
+            depth: 0,
+            asked: None,
+            open: None,
+        };
+        self.decoder
+            .check(&self.def.types, &self.def.names, ty, value, at)
     }
 
     /// The policy a sensitive field's value passes on every output
@@ -1112,10 +1134,13 @@ impl<'d, 's> Binder<'d, 's> {
     }
 
     /// Whether no diagnostic may quote a field's value: the policy
-    /// withholds it under the node's type or under one a case selects.
+    /// withholds it under the node's type or under one a case selects, or
+    /// withholds the value the node now read is a part of.
     fn unquotable(&self, owner: NodeDeclId, field: usize) -> bool {
         let info = &self.tables.decls[owner.index()].fields[field];
-        self.conceals(owner, field) || info.cased.iter().any(|held| self.concealing()(*held))
+        self.hidden
+            || self.conceals(owner, field)
+            || info.cased.iter().any(|held| self.concealing()(*held))
     }
 
     /// Decode a context- or fallback-fed value against field `at`'s own
@@ -1664,11 +1689,14 @@ impl<'d, 's> Binder<'d, 's> {
             let mut derived: Option<(Value, Derivation)> = None;
             if let Some(spec) = &info.derived {
                 let ordinal = match spec {
-                    Derived::Ordinal { key } => self.count_ordinal(cx, parent, frame, *key),
+                    Derived::Ordinal { key } => {
+                        self.count_ordinal(cx, parent, frame, &values, *key)
+                    }
                     Derived::Parent { .. } => None,
                 };
                 if defaulted {
-                    let candidate = self.derive_value(cx, parent, frame, spec.clone(), ordinal);
+                    let candidate =
+                        self.derive_value(cx, parent, frame, &values, (spec.clone(), ordinal));
                     if let Some((candidate, how)) = candidate {
                         let how_to_check = CheckAs {
                             conceal: self.unquotable(owner, at),
@@ -1854,11 +1882,12 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &Cx<'_>,
         parent: Option<&BindFrame>,
         frame: &BindFrame,
+        values: &[Option<Value>],
         key: Option<Sym>,
     ) -> Option<u64> {
         let key_text = match key {
             None => String::new(),
-            Some(key) => ordinal_key(self.header_value(cx, frame, key)?)?,
+            Some(key) => self.ordinal_text(cx, parent, frame, values, key)?,
         };
         let node = parent.map(|parent| parent.node);
         let counter = self
@@ -1877,8 +1906,8 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &Cx<'_>,
         parent: Option<&BindFrame>,
         frame: &BindFrame,
-        spec: Derived,
-        ordinal: Option<u64>,
+        values: &[Option<Value>],
+        (spec, ordinal): (Derived, Option<u64>),
     ) -> Option<(Value, Derivation)> {
         match spec {
             Derived::Ordinal { key } => {
@@ -1886,22 +1915,67 @@ impl<'d, 's> Binder<'d, 's> {
                 let text = match key {
                     None => ordinal.to_string(),
                     Some(key) => {
-                        let text = ordinal_key(self.header_value(cx, frame, key)?)?;
+                        let text = self.ordinal_text(cx, parent, frame, values, key)?;
                         format!("{text}.{ordinal}")
                     }
                 };
                 Some((Value::String(text), Derivation::Ordinal))
             }
             Derived::Parent { field } => {
-                let parent = parent?;
-                let at = self.tables.decls[parent.owner.index()]
-                    .fields
-                    .iter()
-                    .position(|info| info.name == field)?;
-                let supplied = parent.fields.get(at)?.as_ref()?;
-                Some((supplied.value.clone(), Derivation::Parent))
+                Some((self.parent_value(parent?, field)?, Derivation::Parent))
             }
         }
+    }
+
+    /// What the header of the enclosing node `parent` gave its `field`.
+    fn parent_value(&self, parent: &BindFrame, field: Sym) -> Option<Value> {
+        let fields = &self.tables.decls[parent.owner.index()].fields;
+        let at = fields.iter().position(|info| info.name == field)?;
+        Some(parent.fields.get(at)?.as_ref()?.value.clone())
+    }
+
+    /// The text the field `key` counts an ordinal by: of its value where
+    /// that is resolved among `values`, else of what will fill it.
+    fn ordinal_text(
+        &self,
+        cx: &Cx<'_>,
+        parent: Option<&BindFrame>,
+        frame: &BindFrame,
+        values: &[Option<Value>],
+        key: Sym,
+    ) -> Option<String> {
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        let at = fields.iter().position(|info| info.name == key)?;
+        if let Some(value) = values.get(at) {
+            return ordinal_key(value.clone()?);
+        }
+        if let Some(supplied) = &frame.fields[at] {
+            return ordinal_key(supplied.value.clone());
+        }
+        let info = &fields[at];
+        let held = info.context.is_some_and(|context| {
+            let slot = cx.context().get(context.slot);
+            slot.is_some()
+        });
+        let derived = match &info.derived {
+            Some(Derived::Parent { field }) if !held => {
+                parent.and_then(|parent| self.parent_value(parent, *field))
+            }
+            _ => None,
+        };
+        let value = derived.or_else(|| self.header_value(cx, frame, key))?;
+        let how = CheckAs {
+            conceal: true,
+            qualify: info.qualify,
+        };
+        let decoded = info
+            .ty
+            .as_ref()
+            .and_then(|ty| self.decoded(cx, ty, &value, frame.span, how));
+        ordinal_key(match decoded {
+            Some(Decoded::Changed(decoded)) => decoded,
+            _ => value,
+        })
     }
 
     /// How an explicitly supplied value came to be: written literally
@@ -2625,7 +2699,7 @@ impl<'d, 's> Binder<'d, 's> {
             // the schema, and is said unless the type calls it secret.
             None => self.object_type(ty).is_some_and(|object| {
                 let mut declared = object.fields.iter().filter(|held| held.name == field);
-                declared.any(|held| held.sensitivity.is_some())
+                self.hidden || declared.any(|held| held.sensitivity.is_some())
             }),
         };
         for text in outside {
@@ -2861,6 +2935,11 @@ impl<'d, 's> Binder<'d, 's> {
         let (expected, withheld) = match self.resolve_path_value(subject, &path) {
             Ok(expected) => expected,
             Err(what) => {
+                let what = if self.hidden {
+                    format!("its path is {CONCEALED} that names no field of the type")
+                } else {
+                    what
+                };
                 self.diagnose(
                     cx,
                     UNRESOLVED_PATH_VALUE,
@@ -3084,8 +3163,11 @@ impl<'d, 's> Binder<'d, 's> {
                 .get(&name)
                 .and_then(|sym| object.fields.iter().find(|field| field.name == sym));
             let Some(field) = field else {
-                let reason =
-                    format!("its payload names field {name}, which path {path:?} does not declare");
+                let reason = if self.hidden {
+                    format!("its payload names field {name}, which its path does not declare")
+                } else {
+                    format!("its payload names field {name}, which path {path:?} does not declare")
+                };
                 self.diagnose(cx, UNRESOLVED_PATH_VALUE, frame.span, &[node, &reason]);
                 continue;
             };
@@ -3108,7 +3190,12 @@ impl<'d, 's> Binder<'d, 's> {
         // A required field the payload omits is missing.
         for field in object.fields.iter().filter(|f| !optional(&f.ty)) {
             if !supplied.iter().any(|name| name == self.name(field.name)) {
-                let missing = format!("{}.{}", self.name(field.name), path);
+                let name = self.name(field.name);
+                let missing = if self.hidden {
+                    name.to_owned()
+                } else {
+                    format!("{name}.{path}")
+                };
                 self.diagnose(cx, MISSING_FIELD, frame.span, &[node, &missing]);
             }
         }
@@ -3921,7 +4008,7 @@ impl<'d, 's> Binder<'d, 's> {
                             .map_or("", |field| self.name(field.name));
                         let what =
                             format!("{}.{field}, part of its identity,", self.name(frame.name));
-                        let found = decode::found(other);
+                        let found = self.quoted(other);
                         self.diagnose(cx, VALUE_TYPE, frame.span, &[&what, "String", &found]);
                         return None;
                     }
@@ -3945,7 +4032,7 @@ impl<'d, 's> Binder<'d, 's> {
                             complete = false;
                             let (node, field) = (self.name(frame.name), self.name(field));
                             let what = format!("{node}.{field}, part of its identity,");
-                            let found = decode::found(other);
+                            let found = self.quoted(other);
                             self.diagnose(cx, VALUE_TYPE, frame.span, &[&what, "String", &found]);
                         }
                         // An absent optional component is left out of
@@ -4278,7 +4365,8 @@ impl<'d, 's> Binder<'d, 's> {
             parent.handed.push((bind.field, within));
         }
         self.route(cx, parent, bind, value, span);
-        if let Some(item) = path_item {
+        // A withheld value withholds the payloads within it.
+        if let Some(item) = path_item.filter(|_| !frame.hidden) {
             cx.emit(BoundItem::PendingBinding(item));
         }
     }
@@ -4390,6 +4478,7 @@ impl<'d, 's> Binder<'d, 's> {
         mut frame: BindFrame,
         following: Option<&mut FollowingEffects<'_>>,
     ) -> Completion {
+        self.hidden = frame.hidden;
         let def = self.def;
         let state = frame.state.take();
         let subtree = state
@@ -4518,7 +4607,8 @@ impl<'d, 's> Binder<'d, 's> {
             return;
         };
         Processor::entry(self, cx, &mut child, EntryValue::new(None, false, value));
-        self.close_frame(cx, Some(frame), child, None);
+        self.close_frame(cx, Some(&mut *frame), child, None);
+        self.hidden = frame.hidden;
     }
 
     fn close_scalar(
@@ -4561,6 +4651,7 @@ impl<'s> Processor for Binder<'_, 's> {
         mut parent: Option<&mut BindFrame>,
         node: NodeStart<'s>,
     ) -> Disposition<BindFrame> {
+        self.hidden = parent.as_ref().is_some_and(|frame| frame.hidden);
         // A raw-bound node's children are its text, never bound: each is
         // passed over, numbered as binding it would number it.
         if parent
@@ -4632,11 +4723,13 @@ impl<'s> Processor for Binder<'_, 's> {
                     .name
             });
             let enclosing = parent.as_deref().and_then(|frame| frame.enclosing());
+            let hidden = parent.as_deref().is_some_and(|frame| frame.hidden);
             return Disposition::Bind(BindFrame::new(Opened {
                 name,
                 node: cx.node(),
                 yields: false,
                 parent: enclosing,
+                hidden,
                 owner,
                 kind: Kind::Payload,
                 scope: None,
@@ -4746,6 +4839,15 @@ impl<'s> Processor for Binder<'_, 's> {
             Some(frame) => frame.enclosing(),
             None => self.window_parent,
         };
+        // What a node yields as an item of its own is shown as that item.
+        let hidden = !yields
+            && parent.as_deref().is_some_and(|frame| {
+                frame.hidden
+                    || frame.table(self.tables).is_some_and(|table| {
+                        let mut fed = table.children.iter().filter(|(name, _)| *name == sym);
+                        fed.any(|(_, bind)| self.unquotable(frame.owner, bind.field))
+                    })
+            });
         let bound = Some(Sibling {
             name: sym,
             span,
@@ -4760,6 +4862,7 @@ impl<'s> Processor for Binder<'_, 's> {
             node: cx.node(),
             yields,
             parent: enclosing,
+            hidden,
             owner,
             kind,
             scope: inner,
@@ -4771,6 +4874,7 @@ impl<'s> Processor for Binder<'_, 's> {
     }
 
     fn entry(&mut self, cx: &mut Cx<'_>, frame: &mut BindFrame, entry: EntryValue<'s>) {
+        self.hidden = frame.hidden;
         let span = cx.span();
         if self.title_pending && entry.name.is_none() {
             self.title_pending = false;
@@ -4800,7 +4904,7 @@ impl<'s> Processor for Binder<'_, 's> {
                     Value::String(text) => frame.key = Some((text, span)),
                     other => {
                         let what = format!("the key of {node}");
-                        let found = decode::found(&other);
+                        let found = self.quoted(&other);
                         self.diagnose(cx, VALUE_TYPE, span, &[&what, "String", &found]);
                         frame.key_rejected = true;
                     }
@@ -4927,6 +5031,7 @@ impl<'s> Processor for Binder<'_, 's> {
         mut frame: BindFrame,
         following: &mut FollowingEffects<'_>,
     ) -> Completion {
+        self.hidden = frame.hidden;
         if let Some(open) = frame.raw_open.take() {
             self.raw(cx, &mut frame, open);
         }

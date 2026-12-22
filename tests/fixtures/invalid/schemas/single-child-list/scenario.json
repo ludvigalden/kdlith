@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A list or map that one child gives a scalar can never be filled, and names the source that gathers; a list fed by children and a nullable one, which may be written null, are not refused",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

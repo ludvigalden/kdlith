@@ -619,6 +619,15 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
     let position = |name: Sym| fields.iter().position(|f| f.name == name);
     let import = decl.role == Some(Role::SourceImport);
     let import_field = |name: &str| def.names.get(name).and_then(position).filter(|_| import);
+    // The field an import's property fills, whatever it is named.
+    let import_property = |property: &str, field: &str| {
+        let written = |source: &Source| matches!(source, Source::Property(name) if def.names.resolve(*name) == property);
+        let mut bound = decl.fields.iter().filter(|_| import);
+        bound
+            .find(|binding| binding.sources.iter().any(written))
+            .and_then(|binding| position(binding.name))
+            .or_else(|| import_field(field))
+    };
     let contribution = decl.role == Some(Role::Contribution);
     let contribution_field = |name: &str| {
         def.names
@@ -691,8 +700,8 @@ fn decl_info(def: &Definition, id: NodeDeclId, decl: &NodeDecl) -> DeclInfo {
         identity,
         path: path.filter(|_| import),
         project: import_field("project"),
-        repeated: import_field("repeated"),
-        namespace: import_field("namespace"),
+        repeated: import_property("repeated", "repeated"),
+        namespace: import_property("as", "namespace"),
         layer: contribution_field("layer"),
         scope: contribution_field("scope"),
         registers: nested().is_some(),

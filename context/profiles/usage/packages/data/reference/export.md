@@ -119,8 +119,9 @@ it). A type of a used schema is keyed `ns.Type`.
 | `String`, `Bool`, `Integer`, `Decimal`, `U64`, `ValueExpr` | `string`, `boolean`, `integer`, `number`, `integer` with `minimum: 0` and `maximum: 18446744073709551615`, any scalar |
 | constraint `bound`                    | `minimum` and `maximum` on the field, on `items` for a list field      |
 | constraint `length`                   | `minItems` and `maxItems` on the list field (inside the `anyOf` arm of a nullable list) |
-| constraint `requires`, `all-or-none`  | `dependentRequired`, leaving out a field that has a fallback (always present once read) |
+| constraint `requires`, `all-or-none`  | `dependentRequired` |
 | constraint `exactly-one-field`, `at-least-one-field`, `at-most-one` | `allOf` entries: `oneOf` or `anyOf` over `required`, or `not` of `anyOf` over pairs |
+| any of these over a field with a `fallback` | that field counts as given, since reading fills it: the others are required in `allOf`, or refused by `not`; a computed fallback leaves the rule out |
 | a constraint with `severity=warning` | nothing: a JSON Schema can only refuse |
 | map key type                          | `propertyNames`: the key type's schema for an enum or pattern, digits for `U64`, signed digits for `Integer` |
 

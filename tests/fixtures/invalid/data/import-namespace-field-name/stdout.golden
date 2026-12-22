@@ -1,0 +1,12 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"import","data":{"node":{"source":0,"index":0},"expression":"lib.kdl","targets":["lib.kdl"],"namespace":"one","project":[],"repeated":"reject","site":{"source":0,"span":{"start":{"offset":0,"line":1,"column":1},"end":{"offset":6,"line":1,"column":7}}},"origin":0}}
+{"item":"document","data":{"source":1,"path":"lib.kdl"}}
+{"item":"declaration","data":{"node":{"source":1,"index":0},"identity":{"domain":"ts","name":["k"]},"type_name":"T","fields":[{"name":"id","value":{"kind":"string","value":"k"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":1,"scope":null}}
+{"item":"import","data":{"node":{"source":0,"index":1},"expression":"lib.kdl","targets":["lib.kdl"],"namespace":"two","project":[],"repeated":"instantiate","site":{"source":0,"span":{"start":{"offset":24,"line":2,"column":1},"end":{"offset":30,"line":2,"column":7}}},"origin":1}}
+{"item":"document","data":{"source":2,"path":"lib.kdl"}}
+{"item":"declaration","data":{"node":{"source":2,"index":0},"identity":{"domain":"ts","name":["k"]},"type_name":"T","fields":[{"name":"id","value":{"kind":"string","value":"k"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":2,"scope":null}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"U","fields":[{"name":"r","value":{"kind":"reference","value":{"domain":"ts","name":["k"],"qualifiers":[],"written":"k","site":{"source":0,"span":{"start":{"offset":71,"line":3,"column":3},"end":{"offset":72,"line":3,"column":4}}}}},"origin":2}],"origin":2,"validation":"provisional"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:fc244c4270c36747fb432efd4a8a80aeb11809416030215ee8486efc3ec79643","overridden":false}]}}

@@ -1,0 +1,115 @@
+schema t version="1" {
+    types {
+        object Before {
+            field code String
+            field id String
+        }
+        object After {
+            field id String
+            field code String
+        }
+        object Group {
+            field code String
+        }
+        object Early {
+            field sec SectionRef
+            field id String
+        }
+        object Late {
+            field id String
+            field sec SectionRef
+        }
+        object Section {
+            field ns String
+            field id String
+        }
+        object Within {
+            field sec String
+        }
+        codec Name output=String {
+            match "(?<ns>[a-z]+):(?<id>[a-z]+)"
+            capture ns String
+            capture id String
+        }
+    }
+    context {
+        slot sec String
+    }
+    reference SectionRef target=Section codec=Name lookup=sections \
+            qualification=explicit
+    node section role=declaration type=Section {
+        field ns arg=0
+        field id arg=1
+        identity {
+            domain sections
+            compose qualified-name ns id
+        }
+    }
+    node within role=context-control type=Within {
+        field sec arg=0
+        effects target=following {
+            set sec field=sec
+        }
+    }
+    node early role=record type=Early {
+        field sec context=sec
+        field id {
+            from {
+                ordinal key=sec
+            }
+        }
+    }
+    node late role=record type=Late {
+        field sec context=sec
+        field id {
+            from {
+                ordinal key=sec
+            }
+        }
+    }
+    node before role=record type=Before {
+        field code arg=0
+        field id {
+            from {
+                ordinal key=code
+            }
+        }
+    }
+    node after role=record type=After {
+        field code arg=0
+        field id {
+            from {
+                ordinal key=code
+            }
+        }
+    }
+    node group role=record type=Group {
+        field code arg=0
+        children first
+        children last
+    }
+    node first role=record type=Before parent=group {
+        field code {
+            from {
+                parent code
+            }
+        }
+        field id {
+            from {
+                ordinal key=code
+            }
+        }
+    }
+    node last role=record type=After parent=group {
+        field code {
+            from {
+                parent code
+            }
+        }
+        field id {
+            from {
+                ordinal key=code
+            }
+        }
+    }
+}

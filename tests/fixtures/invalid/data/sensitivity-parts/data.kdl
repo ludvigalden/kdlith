@@ -1,0 +1,58 @@
+n {
+    cred hush
+}
+n {
+    cred lv=hush
+}
+n {
+    cred n=777123
+}
+n {
+    cred n=hush
+}
+n {
+    cred {
+        e hush v=1
+    }
+}
+n {
+    cred {
+        e k-1 v=hush
+    }
+}
+n {
+    cred {
+        e k-777123 v=1
+        e k-777123 v=1
+    }
+}
+n {
+    cred {
+        sub hush
+    }
+}
+n {
+    cred {
+        sub 1 kind=hush
+    }
+}
+n {
+    cred {
+        sub {
+            t hush
+        }
+    }
+}
+n {
+    one a hush
+    one b lv=hush
+    one c n=777123
+    one d r=hush
+}
+n {
+    one hush k-1
+    one hush k-2
+}
+n {
+    cred k-1 hush
+}

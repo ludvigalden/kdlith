@@ -1,0 +1,27 @@
+schema t version="1" {
+    types {
+        object T {
+            field id String
+            field n U64
+        }
+        object U {
+            field r TRef
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+    }
+    reference TRef target=T codec=Name lookup=ts qualification=explicit
+    node t role=declaration type=T {
+        field id arg=0
+        field n property=n
+        identity {
+            domain ts
+            compose qualified-name id
+        }
+    }
+    node u role=record type=U {
+        field r arg=0
+    }
+}

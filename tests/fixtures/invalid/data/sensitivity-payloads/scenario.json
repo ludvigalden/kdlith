@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Nothing a node within a secret field holds is told of: a payload typed by a path, valid or not, its path, a reference in a text, a key that is no text, or a value an identity cannot take",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

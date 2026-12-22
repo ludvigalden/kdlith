@@ -1,0 +1,27 @@
+error[KDLITH-BND003]: the payload of put expects U64, found a withheld sensitive value
+  --> data.kdl:8:17
+  help: Supply a value of the declared type
+error[KDLITH-BND015]: put declares value-from-path, but its path is a withheld sensitive value that names no field of the type
+  --> data.kdl:13:9
+  help: Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares
+error[KDLITH-BND015]: put declares value-from-path, but its path is a withheld sensitive value that names no field of the type
+  --> data.kdl:18:9
+  help: Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares
+error[KDLITH-BND003]: the payload of put expects U64, found a withheld sensitive value
+  --> data.kdl:24:20
+  help: Supply a value of the declared type
+error[KDLITH-BND015]: put declares value-from-path, but its payload names field y, which its path does not declare
+  --> data.kdl:30:9
+  help: Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares
+error[KDLITH-BND004]: put is missing required x
+  --> data.kdl:30:9
+  help: Add the required field
+error[KDLITH-BND003]: cred.note expects BookRef, found a withheld sensitive value
+  --> data.kdl:36:21
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: pin.pin, part of its identity, expects String, found a withheld sensitive value
+  --> data.kdl:40:9
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: the key of e expects String, found a withheld sensitive value
+  --> data.kdl:45:11
+  help: Supply a value of the declared type

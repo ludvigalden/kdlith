@@ -1,0 +1,35 @@
+schema t version="1" {
+    types {
+        object T {
+            field id String
+        }
+        object U {
+            field r TRef
+        }
+        object Import {
+            field location String
+            field alias "optional<String>"
+            field again "optional<String>"
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+    }
+    reference TRef target=T codec=Name lookup=ts qualification=explicit
+    node import role=source-import type=Import {
+        field location arg=0
+        field alias property=as
+        field again property=repeated
+    }
+    node t role=declaration type=T {
+        field id arg=0
+        identity {
+            domain ts
+            compose qualified-name id
+        }
+    }
+    node u role=record type=U {
+        field r arg=0
+    }
+}

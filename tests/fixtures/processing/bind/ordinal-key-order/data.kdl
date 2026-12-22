@@ -1,0 +1,17 @@
+before S1
+before S2
+before S1
+after S1
+after S1
+group G {
+    first
+    first
+    last
+    last
+}
+section a b
+within "a:b"
+early
+early
+late
+late

@@ -770,36 +770,76 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
         .filter(|field| field.fallback.is_some())
         .map(|field| scope.def.names.resolve(field.name))
         .collect();
+    // A computed fallback is the host's to supply, or not.
+    let computed = |field: &Sym| {
+        let mut fields = object.fields.iter();
+        fields.any(|held| {
+            held.name == *field
+                && (held.fallback.as_ref()).is_some_and(|fallback| fallback.literal().is_none())
+        })
+    };
+    let never = || json!({"not": {}});
     for constraint in &object.constraints {
+        // The fields the rule counts: those a fallback fills are always
+        // there, and the others are what a document may leave out.
+        let counted = match constraint {
+            Constraint::AllOrNone(fields)
+            | Constraint::AtMostOne(fields)
+            | Constraint::ExactlyOneField(fields)
+            | Constraint::AtLeastOneField(fields) => &fields[..],
+            _ => &[],
+        };
+        if counted.iter().any(computed) {
+            continue;
+        }
+        let (always, open): (Vec<String>, Vec<String>) = counted
+            .iter()
+            .map(&name)
+            .partition(|field| filled.contains(&field.as_str()));
+        let any_of = |names: &[String]| -> Vec<Json> {
+            names
+                .iter()
+                .map(|name| json!({"required": [name]}))
+                .collect()
+        };
         match constraint {
             Constraint::Warning(_) => {}
-            Constraint::AllOrNone(fields) => {
-                let names: Vec<String> = fields
-                    .iter()
-                    .map(&name)
-                    .filter(|field| !filled.contains(&field.as_str()))
-                    .collect();
-                for field in &names {
-                    let others = names.iter().filter(|other| *other != field).cloned();
+            Constraint::AtLeastOneField(_) if !always.is_empty() => {}
+            Constraint::AllOrNone(_) if !always.is_empty() => {
+                if !open.is_empty() {
+                    all_of.push(json!({"required": open}));
+                }
+            }
+            Constraint::AtMostOne(_) | Constraint::ExactlyOneField(_) if always.len() > 1 => {
+                all_of.push(never());
+            }
+            Constraint::AtMostOne(_) | Constraint::ExactlyOneField(_) if always.len() == 1 => {
+                if !open.is_empty() {
+                    all_of.push(json!({"not": {"anyOf": any_of(&open)}}));
+                }
+            }
+            Constraint::AllOrNone(_) => {
+                for field in &open {
+                    let others = open.iter().filter(|other| *other != field).cloned();
                     depend(field.clone(), others.collect());
                 }
             }
             Constraint::Requires { field, required } => {
-                // A field with a fallback is always present: it neither
-                // triggers nor needs anything the reading cannot supply.
-                if !filled.contains(&name(field).as_str())
-                    && !filled.contains(&name(required).as_str())
-                {
+                if filled.contains(&name(required).as_str()) || computed(field) {
+                    continue;
+                }
+                if filled.contains(&name(field).as_str()) {
+                    all_of.push(json!({"required": [name(required)]}));
+                } else {
                     depend(name(field), vec![name(required)]);
                 }
             }
-            Constraint::AtMostOne(fields) => {
-                let names: Vec<String> = fields.iter().map(&name).collect();
-                let pairs: Vec<Json> = names
+            Constraint::AtMostOne(_) => {
+                let pairs: Vec<Json> = open
                     .iter()
                     .enumerate()
                     .flat_map(|(at, first)| {
-                        names[at + 1..]
+                        open[at + 1..]
                             .iter()
                             .map(move |second| json!({"required": [first, second]}))
                     })
@@ -808,12 +848,8 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
                     all_of.push(json!({"not": {"anyOf": pairs}}));
                 }
             }
-            Constraint::ExactlyOneField(fields) => {
-                let ones: Vec<Json> = fields
-                    .iter()
-                    .map(|field| json!({"required": [name(field)]}))
-                    .collect();
-                all_of.push(json!({"oneOf": ones}));
+            Constraint::ExactlyOneField(_) => {
+                all_of.push(json!({"oneOf": any_of(&open)}));
             }
             Constraint::Length { field, min, max } => {
                 let Some(Json::Object(property)) = schema
@@ -846,12 +882,8 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
                     target.insert("maxItems".to_owned(), json!(held.min(*max)));
                 }
             }
-            Constraint::AtLeastOneField(fields) => {
-                let ones: Vec<Json> = fields
-                    .iter()
-                    .map(|field| json!({"required": [name(field)]}))
-                    .collect();
-                all_of.push(json!({"anyOf": ones}));
+            Constraint::AtLeastOneField(_) => {
+                all_of.push(json!({"anyOf": any_of(&open)}));
             }
             Constraint::Bound { field, min, max } => {
                 let Some(Json::Object(property)) = schema
