@@ -7,4 +7,5 @@ release kdlith version="0.11.0" channel=stable {
         """
     includes cases-lose-nothing cases-share-argument many-cases-faster \
             no-document-fits no-secret-in-print pattern-place secret-at-start
+    sealed at="11568299802e055a5aea33c486bc8d45089bdf03"
 }
