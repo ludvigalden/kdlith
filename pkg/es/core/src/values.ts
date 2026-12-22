@@ -185,6 +185,25 @@ export class Secret<T> {
 	}
 }
 
+/**
+ * The bytes of an item read no further: a contribution's hold its secrets
+ * where the reading was asked for them. It prints and stringifies as its
+ * length alone, so an item written to a log shows none.
+ */
+export class Payload extends Uint8Array {
+	toJSON(): string {
+		return `[${this.length} bytes]`;
+	}
+
+	override toString(): string {
+		return this.toJSON();
+	}
+
+	[inspected](): string {
+		return this.toJSON();
+	}
+}
+
 /** Any single scalar, kept as bound: a number keeps its spelling. */
 export type ValueExpr =
 	| { kind: "null" }

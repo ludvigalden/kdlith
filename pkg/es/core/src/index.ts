@@ -87,6 +87,7 @@ export {
 	type Identity,
 	type Location,
 	type NodeId,
+	Payload,
 	type Position,
 	type Qualifier,
 	RawKDL,

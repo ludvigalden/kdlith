@@ -9,7 +9,7 @@ import { hex, KdlithError, Status } from "./errors.ts";
 import type { Host } from "./host.ts";
 import type { Field, Layout } from "./layout.ts";
 import { type Link, linkAt, Reading } from "./links.ts";
-import type { Identity, Location, NodeId, Span } from "./values.ts";
+import { type Identity, type Location, type NodeId, Payload, type Span } from "./values.ts";
 import { BatchFlag, batchAt, head, ItemKind, location, reference, skipSite, Tag } from "./wire.ts";
 
 /** The role of an item node: what its items read as. */
@@ -103,7 +103,7 @@ export type Item<I extends ItemValue> =
 	| { kind: "diagnostic"; diagnostic: Diagnostic }
 	| { kind: "link"; link: Link }
 	/** Another item, kept as its kdlith-wire/1 kind and payload. */
-	| { kind: "other"; code: number; payload: Uint8Array };
+	| { kind: "other"; code: number; payload: Payload };
 
 /**
  * The site of the value at `path` (field names, list positions and map
@@ -226,7 +226,7 @@ class Stream<I extends ItemValue> {
 			case ItemKind.Link:
 				return { kind: "link", link: linkAt(bytes, start, end) };
 			default:
-				return { kind: "other", code: kind, payload: bytes.slice(start, end) };
+				return { kind: "other", code: kind, payload: new Payload(bytes.subarray(start, end)) };
 		}
 	}
 

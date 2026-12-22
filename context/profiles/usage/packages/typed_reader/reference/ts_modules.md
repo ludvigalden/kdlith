@@ -134,7 +134,9 @@ option withholds.
   identity, span, site, parent, document, and the module's `Item`
   spread into it: its `typeName` narrows its `value`; or its `error`), a
   `diagnostic` (code, severity, message, source, span, line and
-  column, labels, notes), a `link`, or another kind with its payload.
+  column, labels, notes), a `link`, or another kind with its payload:
+  bytes, which hold a contribution's secrets under `secrets`, and print
+  as their length alone.
 - **Options.** `reader.withOptions({ … })`: `sites` (the site of
   every field value and of each list element and map entry, by path:
   `k.siteOf(record, "tags", "0")`), `valueSites` (`sites`, and the site of

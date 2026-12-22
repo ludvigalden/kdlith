@@ -36,6 +36,20 @@ type TokenLogin struct {
 	With *kdlith.Secret[string] `json:"with,omitempty"`
 }
 
+// Name is the codec Name: a value of its output type.
+type Name = string
+
+// Vault is the object type Vault.
+type Vault struct {
+	ID string `json:"id"`
+}
+
+// Rotation is the object type Rotation.
+type Rotation struct {
+	Target VaultRef              `json:"target"`
+	Value  kdlith.Secret[string] `json:"value"`
+}
+
 // Account is the object type Account.
 type Account struct {
 	ID     string                                  `json:"id"`
@@ -67,4 +81,10 @@ func (u AccountMark) MarshalJSON() ([]byte, error) {
 		return kdlith.Marshal(u.String)
 	}
 	return []byte("null"), nil
+}
+
+// VaultRef is the reference type VaultRef: a reference to a Vault,
+// looking up in vaults.
+type VaultRef struct {
+	kdlith.Ref
 }

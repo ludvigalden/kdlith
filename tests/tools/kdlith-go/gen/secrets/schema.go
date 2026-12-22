@@ -10,7 +10,7 @@ import "github.com/ludvigalden/kdlith/pkg/go/kdlith"
 
 // SchemaDigest is the digest of the compiled schema this package's types
 // read.
-const SchemaDigest uint64 = 0x4feb483388e6a95c
+const SchemaDigest uint64 = 0x81ce8b3b744f993c
 
 // schemaName is the first entry document's name, relative to the
 // directory every document of the schema lies under.
@@ -40,6 +40,18 @@ schema accounts version="1" {
             field how String
             field with "optional<String>" sensitivity=secret
         }
+        // A value set for a vault, which the packages hand over untyped.
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        object Vault {
+            field id String
+        }
+        object Rotation {
+            field target VaultRef
+            field value String sensitivity=secret
+        }
         object Account {
             field id String
             field key String sensitivity=secret
@@ -54,6 +66,18 @@ schema accounts version="1" {
             field login "optional<Login>"
             field proxy "optional<Login>"
         }
+    }
+    reference VaultRef target=Vault codec=Name lookup=vaults qualification=explicit
+    node vault role=declaration type=Vault {
+        field id arg=0
+        identity {
+            domain vaults
+            compose qualified-name id
+        }
+    }
+    node rotation role=contribution type=Rotation {
+        field target arg=0
+        field value property=value
     }
     node account role=record type=Account {
         field id arg=0

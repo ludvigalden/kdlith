@@ -377,13 +377,13 @@ impl<'d> Check<'d> {
                 BindingCodec::FromTypeName => vec![(value.member, "the type of a payload")],
                 BindingCodec::ArgumentTail | BindingCodec::FixtureValue => continue,
             };
-            if value.codec == BindingCodec::FromKind {
-                let choices = value.choices.or_else(|| self.def.names.get(CHOICES));
-                let choices = choices.filter(|_| self.chooses(value.member));
-                members.extend(choices.map(|choices| (choices, "the choices of a payload")));
-            }
             let field = info.fields.iter().find(|field| field.name == value.target);
             let targets = field.and_then(|field| self.targets(field.ty.as_ref()?));
+            if value.codec == BindingCodec::FromKind {
+                let choices = value.choices.or_else(|| self.def.names.get(CHOICES));
+                let choices = choices.filter(|_| self.chooses(targets.as_deref(), value.member));
+                members.extend(choices.map(|choices| (choices, "the choices of a payload")));
+            }
             let members = members.into_iter();
             read.extend(members.map(|(member, what)| (targets.clone(), member, what)));
         }
@@ -434,11 +434,16 @@ impl<'d> Check<'d> {
         }
     }
 
-    /// Whether a declaration's field `member` may hold the kind `choice`,
+    /// Whether the field `member` of a declaration of one of the types
+    /// `targets`, of any where they are not known, may hold the kind `choice`,
     /// the one whose payload is one of the declaration's choices: an enum
     /// without it may not.
-    fn chooses(&self, member: Sym) -> bool {
-        let fields = self.infos.iter().flat_map(|(_, info)| &info.fields);
+    fn chooses(&self, targets: Option<&[Sym]>, member: Sym) -> bool {
+        let named = self.infos.iter().filter(|(node, _)| {
+            let bound = node.bound_types();
+            targets.is_none_or(|targets| targets.iter().any(|target| bound.contains(target)))
+        });
+        let fields = named.flat_map(|(_, info)| &info.fields);
         let mut types = fields.filter(|field| field.name == member);
         types.any(|field| {
             let mut ty = field.ty.as_ref();

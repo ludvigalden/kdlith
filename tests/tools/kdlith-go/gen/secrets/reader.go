@@ -10,6 +10,8 @@ type Item interface {
 	kdlithItem()
 }
 
+func (Vault) kdlithItem() {}
+
 func (Account) kdlithItem() {}
 
 var ownerFields = []string{"name", "code"}
@@ -19,6 +21,10 @@ var limitFields = []string{"at"}
 var loginFields = []string{"how", "with"}
 
 var tokenLoginFields = []string{"how", "with"}
+
+var vaultFields = []string{"id"}
+
+var rotationFields = []string{"target", "value"}
 
 var accountFields = []string{"id", "key", "pin", "tier", "words", "limits", "answer", "mark", "hint", "owners", "login", "proxy"}
 
@@ -112,6 +118,51 @@ func fieldsTokenLogin(f *kdlith.Fields) (out TokenLogin) {
 			return x2
 		})
 		out.With = &x
+	}
+	return out
+}
+
+func readName(v kdlith.Value) (out Name) {
+	out = v.String()
+	return out
+}
+
+func readVault(v kdlith.Value) Vault {
+	f := v.Fields(vaultFields)
+	out := fieldsVault(&f)
+	f.End()
+	return out
+}
+
+func fieldsVault(f *kdlith.Fields) (out Vault) {
+	if v, ok := f.Next(); ok {
+		out.ID = v.String()
+	} else {
+		f.Absent()
+	}
+	return out
+}
+
+func readRotation(v kdlith.Value) Rotation {
+	f := v.Fields(rotationFields)
+	out := fieldsRotation(&f)
+	f.End()
+	return out
+}
+
+func fieldsRotation(f *kdlith.Fields) (out Rotation) {
+	if v, ok := f.Next(); ok {
+		out.Target = readVaultRef(v)
+	} else {
+		f.Absent()
+	}
+	if v, ok := f.Next(); ok {
+		out.Value = kdlith.ReadSecret(v, func(v kdlith.Value) string {
+			x2 := v.String()
+			return x2
+		})
+	} else {
+		f.Absent()
 	}
 	return out
 }
@@ -236,6 +287,10 @@ func fieldsAccount(f *kdlith.Fields) (out Account) {
 	return out
 }
 
+func readVaultRef(v kdlith.Value) VaultRef {
+	return VaultRef{v.Ref("vaults")}
+}
+
 func readAccountMark(v kdlith.Value) (out AccountMark) {
 	if v.Try(func() {
 		x := v.Uint64()
@@ -255,11 +310,16 @@ func readAccountMark(v kdlith.Value) (out AccountMark) {
 	return out
 }
 
+func itemVault(f *kdlith.Fields) Item {
+	return fieldsVault(f)
+}
+
 func itemAccount(f *kdlith.Fields) Item {
 	return fieldsAccount(f)
 }
 
 var processor = kdlith.Processor[Item]{Name: "schema accounts", Handlers: []kdlith.Handler[Item]{
+	{Role: kdlith.RoleDeclaration, Type: "Vault", Read: itemVault},
 	{Role: kdlith.RoleRecord, Type: "Account", Read: itemAccount},
 }}
 
@@ -303,8 +363,32 @@ func ReadTokenLogin(v kdlith.Value) TokenLogin {
 	return readTokenLogin(v)
 }
 
+// ReadName reads v as the type Name: for a package generated
+// from a schema that uses this one.
+func ReadName(v kdlith.Value) Name {
+	return readName(v)
+}
+
+// ReadVault reads v as the type Vault: for a package generated
+// from a schema that uses this one.
+func ReadVault(v kdlith.Value) Vault {
+	return readVault(v)
+}
+
+// ReadRotation reads v as the type Rotation: for a package generated
+// from a schema that uses this one.
+func ReadRotation(v kdlith.Value) Rotation {
+	return readRotation(v)
+}
+
 // ReadAccount reads v as the type Account: for a package generated
 // from a schema that uses this one.
 func ReadAccount(v kdlith.Value) Account {
 	return readAccount(v)
+}
+
+// ReadVaultRef reads v as the type VaultRef: for a package generated
+// from a schema that uses this one.
+func ReadVaultRef(v kdlith.Value) VaultRef {
+	return readVaultRef(v)
 }

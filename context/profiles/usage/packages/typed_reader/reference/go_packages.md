@@ -148,7 +148,8 @@ with `==`: compare what `Value` gives. A document whose value is itself the text
   of a declaration, span, `Site`, `Parent`, `Document`, the `Value` as
   the package's type or `Err`), a `Diagnostic` (code, severity,
   message, source, span, line and column, labels, notes), a `Link`, or
-  another kind with its `Payload`. Every item node's type implements
+  another kind with its `Payload`, whose `Bytes` hold a contribution's
+  secrets under `Secrets`, and which prints as its length alone. Every item node's type implements
   the package's `Item` interface (`ItemKind` when the schema has a type
   named `Item`).
 - **Options.** `reader.WithOptions(kdlith.ReadOptions{…})`: `Sites`

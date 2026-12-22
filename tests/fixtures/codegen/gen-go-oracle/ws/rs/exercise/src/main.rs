@@ -79,10 +79,19 @@ fn held<T: serde::Serialize>(path: &str, secret: Option<&secrets_proc::Secret<T>
 fn secrets_held(how: &str, reader: &secrets_proc::TypedReader<'_, secrets_proc::Item>) -> Vec<String> {
     let mut lines = Vec::new();
     let read = reader.read(&[Path::new("data.kdl")], &mut |item| {
-        let secrets_proc::TypedItem::Record { value, .. } = item else {
-            return;
+        let value = match item {
+            secrets_proc::TypedItem::Record { value, .. } => value,
+            secrets_proc::TypedItem::Declaration { value, .. } => value,
+            _ => return,
         };
-        let secrets_proc::Item::Account(account) = &value;
+        let account = match &value {
+            secrets_proc::Item::Account(account) => account,
+            secrets_proc::Item::Vault(vault) => {
+                let vault = serde_json::to_string(vault).expect("a value serializes");
+                lines.push(format!("{how} declaration vault Vault {vault}"));
+                return;
+            }
+        };
         lines.push(format!(
             "{how} record account Account {}",
             serde_json::to_string(account).expect("a value serializes")

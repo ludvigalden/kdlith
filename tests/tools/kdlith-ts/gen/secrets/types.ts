@@ -34,6 +34,20 @@ export interface TokenLogin {
 	with?: k.Secret<string> | undefined;
 }
 
+/** The codec Name: a value of its output type. */
+export type Name = string;
+
+/** The object type Vault. */
+export interface Vault {
+	id: string;
+}
+
+/** The object type Rotation. */
+export interface Rotation {
+	target: VaultRef;
+	value: k.Secret<string>;
+}
+
 /** The object type Account. */
 export interface Account {
 	id: string;
@@ -53,6 +67,10 @@ export interface Account {
 /** The inline union<U64, String>: one member, as itself. */
 export type AccountMark = number | string;
 
+/** The reference type VaultRef: a reference to a Vault, looking up in vaults. */
+export type VaultRef = k.Ref;
+
 /** A record's or declaration's value, by the name of the type the schema's item nodes read it as. */
 export type Item =
+	| { typeName: "Vault"; value: Vault }
 	| { typeName: "Account"; value: Account };

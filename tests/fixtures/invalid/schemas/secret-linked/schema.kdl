@@ -27,6 +27,11 @@ schema linked version="1" {
             field sort Sort
             field choices "optional<list<String>>" sensitivity=secret
         }
+        // Its kind may be anything, and nothing refers to it.
+        object Aside {
+            field kind String
+            field sort String
+        }
         object Flip {
             field target SwitchRef
         }
@@ -83,6 +88,10 @@ schema linked version="1" {
     }
     node switch role=declaration type=Switch {
         field id arg=0
+        field sort property=sort
+    }
+    node aside role=record type=Aside {
+        field kind property=kind
         field sort property=sort
     }
     node flip role=record type=Flip {

@@ -432,6 +432,18 @@ function secretsCase(run: Run): void {
 		reader.read(f.entries, (item) => {
 			if (item.kind === "diagnostic")
 				lines.push(`${how} diagnostic ${item.diagnostic.code} ${item.diagnostic.message}`);
+			if (item.kind === "other" && item.code === 4) {
+				if (new TextDecoder().decode(item.payload).includes("sk-1") !== secrets)
+					throw new Error(`a contribution read ${how}`);
+				for (const text of [
+					JSON.stringify(item),
+					String(item.payload),
+					inspect(item, { showHidden: true, getters: true, depth: null }),
+				]) {
+					if (!/\[\d+ bytes\]/.test(text) || text.includes("sk-1"))
+						throw new Error("a contribution prints its payload");
+				}
+			}
 			if (item.kind !== "record") return;
 			if (item.record.error !== undefined) {
 				lines.push(`${how} mismatch ${item.record.error.mismatch}`);

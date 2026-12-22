@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -139,6 +141,27 @@ func secretsTyped[T any](typed *kdlith.TypedReader[T], r *run) ([]string, error)
 			how = "handed"
 		}
 		_, err := typed.WithOptions(options).Read(r.Entries, func(item kdlith.Item[T]) error {
+			if item.Kind == kdlith.ItemContribution {
+				if bytes.Contains(item.Payload.Bytes(), []byte("sk-1")) != handed {
+					return fmt.Errorf("a contribution's payload read %s", how)
+				}
+				marshaled, err := json.Marshal(item)
+				if err != nil {
+					return err
+				}
+				if text := string(marshaled); !strings.Contains(text, " bytes]") {
+					return fmt.Errorf("a contribution marshals its payload: %s", text)
+				}
+				hidden := struct{ held any }{item}
+				for _, verb := range []string{"%v", "%+v", "%#v", "%s", "%q", "%d", "%x"} {
+					for _, value := range []any{item, item.Payload, hidden} {
+						printed := fmt.Sprintf(verb, value)
+						if strings.Contains(printed, "sk-1") || strings.Contains(printed, "736b2d31") || strings.Contains(printed, "115 107 45 49") {
+							return fmt.Errorf("a contribution prints its secret under %s: %s", verb, printed)
+						}
+					}
+				}
+			}
 			if item.Record == nil {
 				if item.Diagnostic != nil {
 					lines = append(lines, how+" diagnostic "+item.Diagnostic.Code+" "+*item.Diagnostic.Message)
