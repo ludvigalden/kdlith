@@ -1,0 +1,6 @@
+error[KDLITH-DLC005]: malformed variant Target.bad: no value fits it: its prefix "@" is part of the text its type Name reads, and the codec's match (?<id>[a-z]+) matches no text that begins with it
+  --> input.kdl:15:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed variant Target.place: no value fits it: its prefix "at:" is part of the text its type Address reads, and the pattern [a-z.]+ matches no text that begins with it
+  --> input.kdl:17:13
+  help: Change the construct as the message says

@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "Inspect shows, then fails: documents.kdl alone streams every item through the reference processor — the document types (imports now carrying their namespace), the profile, locations, reference, resolution, and provider declarations the expansion defines, the import node declaration, and the document rule as a typed record — then the compile stage rejects the lone contributing document with KDLITH-SCH005, because its children rules name nodes declared in the sibling contributing documents, as vet schema does, and the run exits 1; merged reads all four and exits 0",
+  "description": "Inspect shows, then fails: documents.kdl alone streams every item through the reference processor — the document types (imports now carrying their namespace), the profile, locations, reference, resolution, and provider declarations the expansion defines, the import node declaration, and the document rule as a typed record — then the compile stage rejects the lone contributing document with KDLITH-DLC008, because its nodes name parents declared in the sibling contributing documents, as vet schema does, and the run exits 1; merged reads all four and exits 0",
   "args": [
     "inspect",
     "schema",
@@ -20,7 +20,7 @@
       "{\"item\":\"scope-complete\",\"data\":{\"source\":0,\"scope\":{\"source\":0,\"index\":0}}}\n{\"item\":\"scope-complete\",\"data\":{\"source\":0,\"scope\":null}}\n"
     ],
     "stderr-contains": [
-      "error[KDLITH-SCH005]"
+      "error[KDLITH-DLC008]"
     ]
   }
 }

@@ -1,0 +1,5 @@
+key {SECRETA}
+key ab;SECRETA
+vault token=ab;SECRETA
+mistyped 1
+any {SECRETA}

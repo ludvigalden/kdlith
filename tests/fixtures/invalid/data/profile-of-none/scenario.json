@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A profile named to a schema that has none is told to leave it out",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl",
+    "--profile",
+    "x"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

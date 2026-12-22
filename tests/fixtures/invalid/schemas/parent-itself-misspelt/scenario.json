@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A node several name as their parent, itself declared under a misspelled name, is one error that shows the declaration",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

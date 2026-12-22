@@ -9,6 +9,7 @@ use crate::bindings::{BindingCatalog, CaseRule, Condition, NodeDecl, WhenBranch}
 use crate::compile::Cx;
 use crate::compile::link::unresolved;
 use crate::decode::{self, Decoder};
+use crate::definition::Definition;
 use crate::diag::{INVALID_CONDITION_PROPERTY, Site, near_miss_note, nearest_names};
 use crate::names::Sym;
 use crate::summary;
@@ -56,12 +57,6 @@ fn required_leaves<'c>(condition: &'c Condition, out: &mut Vec<(Sym, &'c Value)>
 /// written rule, however many rules a group rule expanded to.
 pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     let mut found: Vec<(Site, Defect)> = Vec::new();
-    // Condition values are literals of the definition itself; no source
-    // location is carried into a value decoded from one.
-    let nowhere = Location::new(
-        SourceId(0),
-        Span::new(Position::new(0, 1, 1), Position::new(0, 1, 1)),
-    );
     let (decoder, _) = Decoder::new(&cx.types);
     let mut seen: Vec<(Site, Sym, Value)> = Vec::new();
     for (_, node) in bindings.iter() {
@@ -87,23 +82,24 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                     found.push((rule.site, Defect::Undeclared(name)));
                     continue;
                 };
-                if !gateable(cx, &ty) {
+                let Some(reads) = reads(cx, &decoder, &ty, equals) else {
                     let shown = summary::expr(&cx.names, &ty);
                     found.push((
                         rule.site,
                         Defect::NotGateable([label.clone(), spelled, shown]),
                     ));
                     continue;
-                }
-                if decoder
-                    .decode(&cx.types, &cx.names, &ty, equals, nowhere)
-                    .is_none()
-                {
-                    let reason = format!(
+                };
+                if !reads {
+                    let mut reason = format!(
                         "when property {spelled} equals {}, which does not decode as {}",
                         decode::found(equals),
                         summary::expr(&cx.names, &ty)
                     );
+                    if let Some(note) = near_member(cx, &ty, equals) {
+                        reason.push_str("; ");
+                        reason.push_str(&note);
+                    }
                     found.push((
                         rule.site,
                         Defect::Undecodable(format!("node {label}"), reason),
@@ -130,13 +126,13 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                 continue;
             }
             // A field of no plain type is compared as it is.
-            let Some(ty) = field_type(cx, node, case.property).filter(|ty| gateable(cx, ty)) else {
+            let Some(ty) = field_type(cx, node, case.property) else {
                 continue;
             };
-            if decoder
-                .decode(&cx.types, &cx.names, &ty, &case.equals, nowhere)
-                .is_none()
-            {
+            let Some(reads) = reads(cx, &decoder, &ty, &case.equals) else {
+                continue;
+            };
+            if !reads {
                 let expected = summary::expr(&cx.names, &ty);
                 let mut reason = format!("case {spelled} equals {shown}, which is no {expected}");
                 if let Some(note) = near_member(cx, &ty, &case.equals) {
@@ -162,16 +158,71 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     }
 }
 
+/// Whether `value` reads as the type `ty`; `None` where it is no plain
+/// type.
+fn reads(cx: &Cx<'_>, decoder: &Decoder, ty: &TypeExpr, value: &Value) -> Option<bool> {
+    if let Some((foreign, own)) = used(cx, ty) {
+        let mut ty = ty;
+        while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+            if *value == Value::Null && matches!(ty, TypeExpr::Nullable(_)) {
+                return Some(true);
+            }
+            ty = inner;
+        }
+        return Some(decode::fits(foreign, &own, value));
+    }
+    // Condition values are literals of the definition itself; no source
+    // location is carried into a value decoded from one.
+    let nowhere = Location::new(
+        SourceId(0),
+        Span::new(Position::new(0, 1, 1), Position::new(0, 1, 1)),
+    );
+    gateable(cx, ty).then(|| {
+        decoder
+            .decode(&cx.types, &cx.names, ty, value, nowhere)
+            .is_some()
+    })
+}
+
+/// The schema that declares `ty`, a plain type of a used schema, with the
+/// type as that schema names it.
+fn used<'c>(cx: &'c Cx<'_>, ty: &TypeExpr) -> Option<(&'c Definition, TypeExpr)> {
+    let mut ty = ty;
+    while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+        ty = inner;
+    }
+    let TypeExpr::Foreign(namespace, name) = ty else {
+        return None;
+    };
+    let held = cx.uses.iter().find(|held| held.namespace == *namespace)?;
+    let resolved = held.resolved.as_ref()?;
+    let foreign = resolved.definition.as_ref();
+    let own = match resolved.types.get(name) {
+        Some(own) => *own,
+        None => foreign.names.get(cx.names.resolve(*name))?,
+    };
+    let kind = &foreign.types.get(foreign.types.lookup(own)?)?.kind;
+    let plain = matches!(kind, TypeKind::String(_) | TypeKind::Enum(_));
+    plain.then_some((foreign, TypeExpr::Named(own)))
+}
+
 /// The members of the enum `ty` near the text `given`, as a note.
 fn near_member(cx: &Cx<'_>, ty: &TypeExpr, given: &Value) -> Option<String> {
     let mut ty = ty;
     while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
         ty = inner;
     }
-    let (TypeExpr::Named(name), Value::String(given)) = (ty, given) else {
+    let Value::String(given) = given else {
         return None;
     };
-    let TypeKind::Enum(held) = &cx.types.get(cx.types.lookup(*name)?)?.kind else {
+    let kind = match (ty, used(cx, ty)) {
+        (_, Some((foreign, TypeExpr::Named(own)))) => {
+            &foreign.types.get(foreign.types.lookup(own)?)?.kind
+        }
+        (TypeExpr::Named(name), _) => &cx.types.get(cx.types.lookup(*name)?)?.kind,
+        _ => return None,
+    };
+    let TypeKind::Enum(held) = kind else {
         return None;
     };
     let members = held.members.iter().map(|member| member.name.as_str());

@@ -20,7 +20,8 @@ mod presence;
 mod raw;
 mod reader;
 mod scopes;
-mod secrets;
+pub(crate) mod secrets;
+mod supplied;
 mod types;
 mod uses;
 
@@ -477,6 +478,12 @@ fn finish<'d>(
     }
     collect::merge_policy(&mut cx);
     groups::expand(&mut cx);
+    if complete && !cx.diags.has_errors() {
+        link::parents(&mut cx);
+        if cx.diags.has_errors() {
+            return Err(cx.diags.into_records());
+        }
+    }
     let bindings = scopes::build(&mut cx);
     // Before the symbol catalog snapshots them: the pass anchors every
     // open-world arm the references declare, so the catalog and the
@@ -545,6 +552,7 @@ fn finish<'d>(
     };
     if cx.scope == CheckScope::Complete {
         presence::run(&mut cx.diags, &definition);
+        supplied::run(&mut cx.diags, &definition);
         secrets::run(&mut cx.diags, &definition);
         let describing = governing.unwrap_or(&definition);
         conform::run(&mut cx.diags, cx.kind, describing, documents);

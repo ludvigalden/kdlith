@@ -4,7 +4,7 @@
 {"item":"declaration","data":{"node":{"source":0,"index":4},"identity":{"domain":"ObjectType","name":["Extended"]},"type":"ObjectType","value":{"name":"Extended","fields":{"extra":{"type":"String"}},"constraints":[]}}}
 {"item":"scope-complete","data":{"source":0,"scope":{"source":0,"index":1}}}
 {"item":"declaration","data":{"node":{"source":0,"index":7},"identity":{"domain":"NodeDef","name":["base"]},"type":"NodeDef","value":{"name":"base","role":"declaration","type":"Base","fields":{"id":{"arg":0,"sources":[]}},"children":{},"children-groups":{},"effects":[],"groups":[],"descendants":[]}}}
-{"item":"declaration","data":{"node":{"source":0,"index":9},"identity":{"domain":"NodeDef","name":["extended"]},"type":"NodeDef","value":{"name":"extended","role":"record","type":"Extended","fields":{"extra":{"arg":0,"sources":[]}},"children":{},"children-groups":{},"effects":[],"groups":[],"descendants":[]}}}
+{"item":"declaration","data":{"node":{"source":0,"index":9},"identity":{"domain":"NodeDef","name":["extended"]},"type":"NodeDef","value":{"name":"extended","role":"record","type":"Extended","fields":{"extra":{"arg":0,"sources":[]},"id":{"property":"id","sources":[]}},"children":{},"children-groups":{},"effects":[],"groups":[],"descendants":[]}}}
 {"item":"scope-complete","data":{"source":0,"scope":{"source":0,"index":0}}}
 {"item":"scope-complete","data":{"source":0,"scope":null}}
-{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:784461438a5c9e5423f2cfe28eec1e969784bcdfcadb6c7255975e168c1c17b3","overridden":false}]}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:e0d39a34042bcdabec4a9228b2005cc2608fc8ae5b802dfef27882c732e597d7","overridden":false}]}}

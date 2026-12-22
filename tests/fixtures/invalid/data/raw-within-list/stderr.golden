@@ -1,0 +1,11 @@
+error[KDLITH-DLC005]: malformed node box: keeps the text of its raw block in the field logins, and the schema v it is written in has a secret field, which the text would show: give the field sensitivity=secret too
+  --> data.kdl:2:12
+  help: Change the construct as the message says
+error[KDLITH-BND001]: unknown node stop under the document root
+  --> data.kdl:11:9
+  note: did you mean step? (data.kdl:11:9)
+  note: in used schema p, read as schema p version 1 ($l/p.kdl)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: the raw text of field kept of node box breaks its schema v here; the field is secret, so the text is not quoted
+  --> data.kdl:19:9
+  help: Remove the node or use one the schema binds here

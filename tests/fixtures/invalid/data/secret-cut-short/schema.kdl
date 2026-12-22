@@ -1,0 +1,29 @@
+schema s version="1" {
+    types {
+        object K {
+            field token String sensitivity=secret
+        }
+        object Any {
+            field token String
+            field kind "optional<String>"
+        }
+        object Kept {
+            field token String sensitivity=secret
+            field kind "optional<String>"
+        }
+    }
+    node key role=record type=K {
+        field token arg=0
+    }
+    node vault role=record type=K {
+        field token property=token
+    }
+    node any role=record type=Any {
+        field token arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=kept type=Kept
+            otherwise type=Any
+        }
+    }
+}

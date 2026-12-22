@@ -12,6 +12,7 @@ use kdlith_diagnostic::{ByteSpan, DiagnosticRecord};
 use kdlith_model::{
     Asset, BoundContribution, ExpansionRequest, Field, Identity, ImportRequest, Item, Location,
     NodeId, PendingBinding, Reference, ResolvedContribution, ScopeCompletion, SourceId, SourceSet,
+    Value,
 };
 use kdlith_runtime::{Handlers, SessionError, SlotValue};
 use serde::Serialize;
@@ -37,7 +38,11 @@ use kdlith_typed::shape::mismatch;
 use kdlith_typed::{Declarations, Fields, FromValue, ItemVariant, Mismatch, Origin, RawKdl, Ref};
 
 /// One item of a typed reading, in stream order.
-#[derive(Clone, Debug, Serialize)]
+///
+/// Its debug and serialized forms hold no secret, whether the reading asked
+/// for them or not: [`TypedItem::contribution`] and the values themselves
+/// give one.
+#[derive(Clone, Serialize)]
 #[serde(tag = "item", content = "data", rename_all = "kebab-case")]
 #[non_exhaustive]
 pub enum TypedItem<T> {
@@ -122,9 +127,11 @@ pub enum TypedItem<T> {
         #[serde(skip)]
         context: Vec<(String, Option<SlotValue>)>,
     },
+    #[serde(serialize_with = "contribution_without_secrets")]
     Contribution(Box<BoundContribution>),
     /// A dependent value kept raw until its referenced declaration is
     /// known; never a validated value.
+    #[serde(serialize_with = "pending_without_secrets")]
     PendingBinding(PendingBinding),
     /// An import as written; the imported document's items follow it.
     Import(ImportRequest),
@@ -136,6 +143,7 @@ pub enum TypedItem<T> {
     ScopeComplete(ScopeCompletion),
     /// A contribution target the registered contribution resolver
     /// settled, after the reading's documents.
+    #[serde(serialize_with = "resolution_without_secrets")]
     Resolution(ResolvedContribution),
     /// The sources the reading used, once, after its documents.
     Sources(SourceSet),
@@ -146,12 +154,139 @@ impl<T> TypedItem<T> {
     /// `C`: the processor's contribution type, or one type its
     /// contribution nodes declare. `None` for every other item.
     pub fn contribution<C: FromValue>(&self) -> Option<Result<C, Mismatch>> {
-        let value = match self {
-            TypedItem::Contribution(contribution) => &contribution.value,
-            TypedItem::Resolution(resolved) => &resolved.value,
-            _ => return None,
+        match self {
+            TypedItem::Contribution(held) => Some(contributed(&held.value, || held.public())),
+            TypedItem::Resolution(held) => Some(settled(held)),
+            _ => None,
+        }
+    }
+}
+
+fn settled<C: FromValue>(held: &ResolvedContribution) -> Result<C, Mismatch> {
+    contributed(&held.value, || held.public().clone())
+}
+
+/// `value` read as `C`; where it does not fit, the reason quotes no secret
+/// that `public` leaves out.
+fn contributed<C: FromValue>(value: &Value, public: impl FnOnce() -> Value) -> Result<C, Mismatch> {
+    C::from_value(value).map_err(|mismatch| {
+        let public = public();
+        if public == *value {
+            return mismatch;
+        }
+        let place = mismatch.path();
+        let hidden =
+            Mismatch::new("the value does not fit the type; it is told without the secrets");
+        match C::from_value(&public) {
+            Err(told) if told.path() == place => told,
+            _ if place.is_empty() => hidden,
+            _ => hidden.within(place),
+        }
+    })
+}
+
+fn contribution_without_secrets<S: serde::Serializer>(
+    held: &BoundContribution,
+    to: S,
+) -> Result<S::Ok, S::Error> {
+    let mut shown = held.clone();
+    shown.value = held.public();
+    shown.serialize(to)
+}
+
+fn pending_without_secrets<S: serde::Serializer>(
+    held: &PendingBinding,
+    to: S,
+) -> Result<S::Ok, S::Error> {
+    held.public().serialize(to)
+}
+
+fn resolution_without_secrets<S: serde::Serializer>(
+    held: &ResolvedContribution,
+    to: S,
+) -> Result<S::Ok, S::Error> {
+    let mut shown = held.clone();
+    shown.value = held.public().clone();
+    shown.serialize(to)
+}
+
+/// Every item as its fields, but a document's text, which may hold a
+/// secret, as its length.
+impl<T: std::fmt::Debug> std::fmt::Debug for TypedItem<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let one = |f: &mut std::fmt::Formatter<'_>, name, held: &dyn std::fmt::Debug| {
+            f.debug_tuple(name).field(held).finish()
         };
-        Some(C::from_value(value))
+        match self {
+            TypedItem::Document {
+                source,
+                path,
+                text,
+                profiles,
+                context,
+            } => f
+                .debug_struct("Document")
+                .field("source", source)
+                .field("path", path)
+                .field("text", &format_args!("[{} bytes]", text.len()))
+                .field("profiles", profiles)
+                .field("context", context)
+                .finish(),
+            TypedItem::Record {
+                node,
+                node_name,
+                type_name,
+                value,
+                span,
+                site,
+                parent,
+                origin,
+                context,
+            } => f
+                .debug_struct("Record")
+                .field("node", node)
+                .field("node_name", node_name)
+                .field("type_name", type_name)
+                .field("value", value)
+                .field("span", span)
+                .field("site", site)
+                .field("parent", parent)
+                .field("origin", origin)
+                .field("context", context)
+                .finish(),
+            TypedItem::Declaration {
+                node,
+                node_name,
+                identity,
+                type_name,
+                value,
+                span,
+                site,
+                parent,
+                origin,
+                context,
+            } => f
+                .debug_struct("Declaration")
+                .field("node", node)
+                .field("node_name", node_name)
+                .field("identity", identity)
+                .field("type_name", type_name)
+                .field("value", value)
+                .field("span", span)
+                .field("site", site)
+                .field("parent", parent)
+                .field("origin", origin)
+                .field("context", context)
+                .finish(),
+            TypedItem::Contribution(held) => one(f, "Contribution", held),
+            TypedItem::PendingBinding(held) => one(f, "PendingBinding", &held.public()),
+            TypedItem::Import(held) => one(f, "Import", held),
+            TypedItem::Expansion(held) => one(f, "Expansion", held),
+            TypedItem::Diagnostic(held) => one(f, "Diagnostic", held),
+            TypedItem::ScopeComplete(held) => one(f, "ScopeComplete", held),
+            TypedItem::Resolution(held) => one(f, "Resolution", held),
+            TypedItem::Sources(held) => one(f, "Sources", held),
+        }
     }
 }
 
@@ -559,7 +694,7 @@ impl<T> Reading<T> {
             TypedItem::Resolution(resolved)
                 if &resolved.target == target && resolved.scope.as_deref() == scope =>
             {
-                Some(C::from_value(&resolved.value))
+                Some(settled(resolved))
             }
             _ => None,
         })
@@ -863,9 +998,11 @@ impl<'d, T: 'static> TypedReader<'d, T> {
         };
         let context = RefCell::new(Vec::new());
         let secrets = SlotSecrets::new(def, options.output_policy());
+        let unasked = SlotSecrets::new(def, None);
         let shown = |name: &str, mut held: SlotValue| {
             held.value = secrets.shown(name, &held.value)?;
-            Some(held)
+            let secret = unasked.keeps(name, &held.value);
+            Some(held.with_secret(secret))
         };
         let mut entered = |values: &[Option<SlotValue>]| {
             *context.borrow_mut() = captured

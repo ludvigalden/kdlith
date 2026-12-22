@@ -3,10 +3,11 @@
 
 use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label};
-use kdlith_parse::locate;
+use kdlith_model::Value;
+use kdlith_parse::Locator;
 
 use crate::definition::DefinitionKind;
-use crate::syntax::{ParsedDocument, SyntaxNode};
+use crate::syntax::{ParsedDocument, Scalar, SyntaxNode};
 
 pub(crate) const DUPLICATE_CONSTRUCT: &str = "KDLITH-DLC002";
 pub(crate) const ROOT_MISMATCH: &str = "KDLITH-DLC004";
@@ -96,6 +97,8 @@ impl Site {
 /// The diagnostics of one compilation, in detection order.
 pub(crate) struct Diagnostics<'d> {
     documents: &'d [ParsedDocument],
+    /// One for each document: a schema may have many errors.
+    locators: Vec<Locator<'d>>,
     origin: &'static str,
     records: Vec<DiagnosticRecord>,
     notes: Vec<DiagnosticRecord>,
@@ -105,6 +108,9 @@ impl<'d> Diagnostics<'d> {
     pub(crate) fn new(documents: &'d [ParsedDocument], origin: &'static str) -> Self {
         Self {
             documents,
+            locators: (documents.iter())
+                .map(|document| Locator::new(document.text()))
+                .collect(),
             origin,
             records: Vec::new(),
             notes: Vec::new(),
@@ -143,6 +149,23 @@ impl<'d> Diagnostics<'d> {
         }
     }
 
+    /// The value that names `parent` as a parent of the node declaration
+    /// at `site`.
+    pub(crate) fn placed(&self, site: Site, parent: &str) -> Site {
+        let named =
+            |scalar: &&Scalar| matches!(&scalar.value, Value::String(name) if name == parent);
+        let node = self.written(site);
+        let props = node.iter().flat_map(|node| &node.props);
+        let own = props.filter(|(name, _)| name == "parent");
+        let children = node.iter().flat_map(|node| &node.children);
+        let listed = children.filter(|child| child.name == "parents");
+        let mut values = own
+            .map(|(_, scalar)| scalar)
+            .chain(listed.flat_map(|child| &child.args));
+        let value = values.find(named);
+        value.map_or(site, |value| Site::new(site.document, value.span))
+    }
+
     /// The child `at` of the `total`, of the node `kind` where one is
     /// given, that the blocks `block` of the declaration at `site` hold.
     pub(crate) fn nth(
@@ -174,6 +197,35 @@ impl<'d> Diagnostics<'d> {
         self.records.push(record);
     }
 
+    /// Whether the error stands already, made elsewhere: `site` is then
+    /// noted on it, up to a few.
+    pub(crate) fn again(&mut self, code: &'static str, site: Site, values: &[&str]) -> bool {
+        const NOTED: usize = 3;
+        let wanted = self.record(code, values);
+        let document = self.documents.get(site.document);
+        let same = |held: &&mut DiagnosticRecord| {
+            held.code == wanted.code && held.message == wanted.message
+        };
+        let Some(held) = self.records.iter_mut().find(same) else {
+            return false;
+        };
+        let Some(document) = document else {
+            return true;
+        };
+        if held.labels.len() <= NOTED {
+            let message = if held.labels.len() == NOTED {
+                "and in more places, from here on"
+            } else {
+                "used here too"
+            };
+            let at = self.locators[site.document].locate(site.span).start;
+            let label = Label::new(Some(document.path().to_owned()), site.span, message)
+                .with_position(at.line, at.column);
+            held.labels.push(label);
+        }
+        true
+    }
+
     /// A condition with no position in any document.
     pub(crate) fn unsited(&mut self, code: &'static str, values: &[&str]) {
         let record = self.record(code, values);
@@ -201,13 +253,13 @@ impl<'d> Diagnostics<'d> {
         values: &[&str],
         note: &str,
     ) {
-        let path = self
-            .documents
-            .get(earlier.document)
-            .map(|document| document.path().to_owned());
-        let record = self
-            .located(self.record(code, values), site)
-            .with_label(Label::new(path, earlier.span, note));
+        let mut record = self.located(self.record(code, values), site);
+        if let Some(document) = self.documents.get(earlier.document) {
+            let at = self.locators[earlier.document].locate(earlier.span).start;
+            let label = Label::new(Some(document.path().to_owned()), earlier.span, note)
+                .with_position(at.line, at.column);
+            record = record.with_label(label);
+        }
         self.records.push(record);
     }
 
@@ -222,7 +274,7 @@ impl<'d> Diagnostics<'d> {
     ) {
         let mut record = self.located(self.record(code, values), site);
         if let (Some((span, message)), Some(document)) = (note, self.documents.get(site.document)) {
-            let at = locate(document.text(), span).start;
+            let at = self.locators[site.document].locate(span).start;
             let label = Label::new(Some(document.path().to_owned()), span, message)
                 .with_position(at.line, at.column);
             record = record.with_label(label);
@@ -279,7 +331,7 @@ impl<'d> Diagnostics<'d> {
 
     fn located(&self, record: DiagnosticRecord, site: Site) -> DiagnosticRecord {
         match self.documents.get(site.document) {
-            Some(document) => located(record, document, site.span),
+            Some(document) => placed(record, document, &self.locators[site.document], site.span),
             None => record,
         }
     }
@@ -387,7 +439,16 @@ pub(crate) fn located(
     document: &ParsedDocument,
     span: ByteSpan,
 ) -> DiagnosticRecord {
-    let start = locate(document.text(), span).start;
+    placed(record, document, &Locator::new(document.text()), span)
+}
+
+fn placed(
+    record: DiagnosticRecord,
+    document: &ParsedDocument,
+    locator: &Locator<'_>,
+    span: ByteSpan,
+) -> DiagnosticRecord {
+    let start = locator.locate(span).start;
     record
         .with_source(document.path())
         .with_span(span, Some(start.line), Some(start.column))

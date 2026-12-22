@@ -60,6 +60,9 @@ pub struct LinkInputs<'d> {
     /// Whether the reading reported an error: a node it refused may have
     /// held references nobody sees.
     refused: bool,
+    /// The names of the declarations an error kept out of the reading,
+    /// each with its document where a name reaches no further than that.
+    wrote: HashSet<(Option<SourceId>, Identity)>,
     /// Each document's path as the reading shows it.
     pub documents: BTreeMap<SourceId, String>,
     /// The namespace of each document a namespaced import loaded.
@@ -193,6 +196,7 @@ impl<'d> LinkInputs<'d> {
             holders: Vec::new(),
             pending: Vec::new(),
             refused: false,
+            wrote: HashSet::new(),
             documents: BTreeMap::new(),
             namespaces: BTreeMap::new(),
             imports: ImportNamespaces::default(),
@@ -245,6 +249,18 @@ impl<'d> LinkInputs<'d> {
             }
             Item::PendingBinding(pending) => self.pending.push(pending.clone()),
             Item::Diagnostic(record) => self.refused |= record.severity == Severity::Error,
+            // A name an import gave a namespace is found by no plain
+            // reference to it, refused or not.
+            Item::ScopeComplete(completion) if !completion.refused.is_empty() => {
+                let source = completion.source;
+                if self.namespaces.contains_key(&source) {
+                    return;
+                }
+                for identity in &completion.refused {
+                    let within = self.documentary(&identity.domain).then_some(source);
+                    self.wrote.insert((within, identity.clone()));
+                }
+            }
             _ => {}
         }
     }
@@ -271,6 +287,18 @@ impl<'d> LinkInputs<'d> {
                 ty: self.definition.names.get(&declaration.type_name),
             },
         );
+    }
+
+    /// Whether the reference names a declaration that is written, and that
+    /// an error, reported already, kept out of the reading.
+    fn wrote(&self, reference: &Reference) -> bool {
+        if self.wrote.is_empty() {
+            return false;
+        }
+        let named = Identity::new(reference.domain.clone(), reference.name.clone());
+        let source = self.documentary(&reference.domain);
+        let source = source.then_some(reference.site.source);
+        self.wrote.contains(&(source, named))
     }
 
     /// Whether a domain's names reach no further than their document.
@@ -1473,8 +1501,14 @@ impl<'a, 'd> Linking<'a, 'd> {
                     attempt: sibling.and_then(|fill| fill.attempt.clone()),
                     outcome,
                 };
-                let near = self.near(at, &link, &mut compared);
-                diagnostics.extend(link_records(&link, &near, documents, inputs.refused));
+                let refused = link.outcome == LinkOutcome::Unresolved
+                    && link.gated.is_empty()
+                    && link.mistyped.is_empty()
+                    && inputs.wrote(&link.reference);
+                if !refused {
+                    let near = self.near(at, &link, &mut compared);
+                    diagnostics.extend(link_records(&link, &near, documents, inputs.refused));
+                }
                 types[bound.declared].links.push(link);
             }
             if keep {

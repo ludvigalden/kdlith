@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A reference with an open-world arm may look names up where its target registers none: the arm links them",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

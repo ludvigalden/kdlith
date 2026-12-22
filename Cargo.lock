@@ -296,6 +296,7 @@ dependencies = [
  "kdlith-runtime",
  "kdlith-typed",
  "regex",
+ "regex-syntax",
  "serde",
  "serde_json",
  "sha2",

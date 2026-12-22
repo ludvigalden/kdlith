@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A child that feeds a named union none of whose variants has the child's name is told the variants",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

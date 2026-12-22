@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-SCH011","severity":"error","source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"message":"the schema has no profiles: leave the name out"}],"related":[],"correction":"Name one of the schema's declared profiles at invocation, or declare a match rule or a default profile that selects one","message":"invocation profile x is not one of the profiles schema s declares"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:2cc90c6f71f75411086012d67262af5887fe4c8a46025e47d9e99d18f5aca213","overridden":false}]}}

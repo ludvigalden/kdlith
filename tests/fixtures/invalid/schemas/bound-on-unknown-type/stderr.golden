@@ -1,0 +1,8 @@
+error[KDLITH-SCH001]: unknown type U46
+  --> input.kdl:4:13
+  note: did you mean U64? (input.kdl:4:13)
+  help: Declare the type or import the schema that declares it
+error[KDLITH-SCH006]: field sise of type Host is not declared
+  --> input.kdl:11:9
+  note: did you mean size? (input.kdl:11:9)
+  help: Declare it in a contributing document, or fix the reference

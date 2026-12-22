@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A case on a nullable enum of a used schema takes null",
+  "args": [
+    "vet",
+    "data",
+    "--source",
+    "lib=lib",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

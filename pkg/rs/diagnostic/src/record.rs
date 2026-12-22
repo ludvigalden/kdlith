@@ -128,7 +128,12 @@ impl DiagnosticRecord {
 
     /// Attach the source document path.
     pub fn with_source(mut self, source_path: impl Into<String>) -> Self {
-        self.source_path = Some(source_path.into());
+        let source_path = source_path.into();
+        // A note made where no path was known stands in the same document.
+        for label in &mut self.labels {
+            label.source_path.get_or_insert_with(|| source_path.clone());
+        }
+        self.source_path = Some(source_path);
         self
     }
 

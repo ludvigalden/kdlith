@@ -99,7 +99,7 @@ impl ContextLayout {
 
 /// A value held in a slot, with the origin of the binding that set it
 /// and the trace of how the value came to be.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SlotValue {
     pub value: Value,
@@ -112,15 +112,40 @@ pub struct SlotValue {
     /// projection, and snapshots, so layered precedence never depends on
     /// where the value came from.
     pub layer: Option<String>,
+    /// The value is, or holds, a secret: a debug rendering leaves it out.
+    secret: bool,
+}
+
+impl std::fmt::Debug for SlotValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut shown = f.debug_struct("SlotValue");
+        match self.secret {
+            true => shown.field("value", &format_args!("[redacted]")),
+            false => shown.field("value", &self.value),
+        };
+        shown
+            .field("origin", &self.origin)
+            .field("trace", &self.trace)
+            .field("layer", &self.layer)
+            .finish()
+    }
 }
 
 impl SlotValue {
+    /// The value, marked as a secret or as none.
+    #[must_use]
+    pub fn with_secret(mut self, secret: bool) -> Self {
+        self.secret = secret;
+        self
+    }
+
     pub fn new(value: Value, origin: OriginId) -> Self {
         Self {
             value,
             origin,
             trace: Trace::default(),
             layer: None,
+            secret: false,
         }
     }
 

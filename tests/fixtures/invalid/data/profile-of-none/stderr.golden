@@ -1,0 +1,4 @@
+error[KDLITH-SCH011]: invocation profile x is not one of the profiles schema s declares
+  --> data.kdl:1:1
+  note: the schema has no profiles: leave the name out (data.kdl:1:1)
+  help: Name one of the schema's declared profiles at invocation, or declare a match rule or a default profile that selects one

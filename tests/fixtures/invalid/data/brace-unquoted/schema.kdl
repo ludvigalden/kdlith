@@ -1,0 +1,25 @@
+schema s version="1" {
+    types {
+        object Host {
+            field name String
+            field secret "optional<String>" sensitivity=secret
+            field ports "list<Port>"
+        }
+        object Port {
+            field n U64
+        }
+    }
+    node host role=record type=Host {
+        field name arg=0
+        field secret property=secret
+        field ports {
+            from {
+                children port
+            }
+        }
+        children port
+    }
+    node port type=Port parent=host {
+        field n arg=0
+    }
+}

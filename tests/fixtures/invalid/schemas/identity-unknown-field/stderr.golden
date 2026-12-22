@@ -1,3 +1,4 @@
 error[KDLITH-SCH006]: field idd of the identity of node service is not declared
   --> schema.kdl:11:5
+  note: did you mean id? (schema.kdl:11:5)
   help: Declare it in a contributing document, or fix the reference

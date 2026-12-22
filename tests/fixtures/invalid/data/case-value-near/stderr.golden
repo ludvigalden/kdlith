@@ -2,4 +2,4 @@ error[KDLITH-BND001]: unknown node job under its cases: none of them matches, an
   --> data.kdl:1:1
   note: a case takes kind worker (data.kdl:1:1)
   note: did you mean worker? (data.kdl:1:5)
-  help: Remove the node or use one the schema binds here
+  help: Give the node a value one of its cases takes

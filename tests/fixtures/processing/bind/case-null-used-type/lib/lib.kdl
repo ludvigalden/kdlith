@@ -1,0 +1,8 @@
+schema lib version="1" {
+ types {
+  enum Color {
+   member red
+   member blue
+  }
+ }
+}

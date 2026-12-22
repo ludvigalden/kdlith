@@ -7,15 +7,19 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label, Severity};
-use kdlith_model::{DocumentPlace, Field, Item, RawSubtree, RawValidated, SourceId, Value};
+use kdlith_model::{
+    DocumentPlace, Field, Item, RawSubtree, RawValidated, SourceId, Value, WITHHELD,
+};
 use kdlith_runtime::NormPath;
 
 use crate::bindings::Source as FieldSource;
+use crate::compile::secrets::quoting;
 use crate::data::{DataReader, ReadOptions, SourceHome};
 use crate::definition::Definition;
-use crate::diag::{RAW_UNAVAILABLE, RAW_UNVALIDATED, UNRESOLVED_SCHEMA, record};
+use crate::diag::{MALFORMED, RAW_UNAVAILABLE, RAW_UNVALIDATED, UNRESOLVED_SCHEMA, record};
 use crate::link::{LinkInputs, check_reading};
 use crate::typed::{FromValue, RawKdl};
+use crate::types::Sensitivity;
 
 const ORIGIN: &str = "data-document";
 
@@ -55,13 +59,28 @@ pub(crate) enum RawUse {
 pub(crate) struct WithheldRaw(Arc<Mutex<BTreeMap<(String, u32), Withheld>>>);
 
 /// A node's withheld raw fields, by name.
-type Withheld = BTreeMap<String, RawSubtree>;
+type Withheld = Vec<(String, RawSubtree)>;
+
+/// Each raw text written in a used schema that `value` holds, at any depth.
+pub(crate) fn raw_blocks(value: &Value) -> Vec<RawSubtree> {
+    fn gather(value: &Value, found: &mut Vec<RawSubtree>) {
+        match value {
+            Value::Raw(raw) if raw.schema.is_some() => found.push((**raw).clone()),
+            Value::List(items) => items.iter().for_each(|item| gather(item, found)),
+            Value::Map(entries) => entries.iter().for_each(|entry| gather(&entry.value, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    gather(value, &mut found);
+    found
+}
 
 impl WithheldRaw {
     pub(crate) fn keep(&self, path: &str, node: ByteSpan, field: &str, raw: &RawSubtree) {
         if let Ok(mut kept) = self.0.lock() {
             let fields = kept.entry((path.to_owned(), node.start)).or_default();
-            fields.insert(field.to_owned(), raw.clone());
+            fields.push((field.to_owned(), raw.clone()));
         }
     }
 
@@ -78,6 +97,14 @@ impl std::fmt::Debug for WithheldRaw {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("WithheldRaw")
     }
+}
+
+/// The node whose raw texts are checked, and those of them no message may
+/// quote.
+struct Place<'a> {
+    node: &'a str,
+    path: &'a str,
+    secret: Withheld,
 }
 
 /// The used schema one namespace's subtrees are read with.
@@ -194,30 +221,85 @@ impl<'o> RawCheck<'o> {
         let (source, span) = at;
         let path = self.documents.get(&source).map(|(path, _)| path.clone());
         let path = path.unwrap_or_default();
-        let mut secret = match &self.withheld {
-            Some(withheld) => withheld.of(&path, span),
-            None => Withheld::new(),
+        let mut place = Place {
+            node,
+            path: &path,
+            secret: match &self.withheld {
+                Some(withheld) => withheld.of(&path, span),
+                None => Withheld::new(),
+            },
         };
         let mut found = Vec::new();
         for field in fields {
-            if let Value::Raw(raw) = &mut field.value
-                && raw.schema.is_some()
-            {
-                if secret.remove(&field.name).is_some() {
-                    found.extend(self.unquoted(node, &field.name, raw, &path));
-                    continue;
-                }
-                found.extend(match self.validate(node, &field.name, raw) {
-                    Ok(records) => records,
-                    Err(record) => vec![*record],
-                });
-            }
+            self.value(&mut place, &field.name, &mut field.value, &mut found);
         }
-        for (field, mut raw) in secret {
+        for (field, mut raw) in place.secret {
             raw.source = source;
             found.extend(self.unquoted(node, &field, &mut raw, &path));
         }
         found
+    }
+
+    /// Check every raw text `value` holds, a part of the field `field`.
+    fn value(
+        &mut self,
+        place: &mut Place<'_>,
+        field: &str,
+        value: &mut Value,
+        found: &mut Vec<DiagnosticRecord>,
+    ) {
+        let raw = match value {
+            Value::List(items) => {
+                for item in items {
+                    self.value(place, field, item, found);
+                }
+                return;
+            }
+            Value::Map(entries) => {
+                for entry in entries {
+                    self.value(place, field, &mut entry.value, found);
+                }
+                return;
+            }
+            Value::Raw(raw) if raw.schema.is_some() => raw,
+            _ => return,
+        };
+        let (node, path) = (place.node, place.path);
+        let mut secret = place.secret.iter();
+        if let Some(at) = secret.position(|(name, held)| name == field && held.span == raw.span) {
+            place.secret.remove(at);
+            found.extend(self.unquoted(node, field, raw, path));
+            return;
+        }
+        // Compiling the definition refuses this where it reads the used
+        // schema; a reading that alone does so refuses it here.
+        let namespace = raw.schema.clone().unwrap_or_default();
+        if self.shows_secrets(&namespace) {
+            let reason = quoting(field, &namespace);
+            let told = record(MALFORMED, &[&format!("node {node}"), &reason], ORIGIN);
+            found.push(told.with_source(path).with_span(
+                ByteSpan::new(raw.span.start.offset, raw.span.end.offset),
+                Some(raw.span.start.line),
+                Some(raw.span.start.column),
+            ));
+            *value = Value::String(WITHHELD.to_owned());
+            return;
+        }
+        match self.validate(node, field, raw) {
+            Ok(records) => found.extend(records),
+            Err(record) => found.push(*record),
+        }
+    }
+
+    /// Whether the used schema `namespace` names has a secret field.
+    fn shows_secrets(&mut self, namespace: &str) -> bool {
+        if !self.schemas.contains_key(namespace) {
+            let looked = self.lookup(namespace);
+            self.schemas.insert(namespace.to_owned(), looked);
+        }
+        self.schemas[namespace].as_ref().is_ok_and(|foreign| {
+            crate::withhold::any_holds(&foreign.definition, &|held| held == Sensitivity::Secret)
+        })
     }
 
     /// Check a secret raw field: each fault keeps its code and its place,

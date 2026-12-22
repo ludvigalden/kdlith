@@ -1,0 +1,8 @@
+error[KDLITH-SCH001]: unknown type Name
+  --> part.kdl:4:13
+  note: used here too (part.kdl:5:13)
+  note: used here too (part.kdl:8:13)
+  note: used here too (part.kdl:11:13)
+  note: and in more places, from here on (part.kdl:12:13)
+  help: Declare the type or import the schema that declares it
+hint: root.kdl imports part.kdl: check the schema as a whole with kdlith vet schema root.kdl, or this file alone with --scope local

@@ -1,0 +1,12 @@
+change many-cases-faster {
+    summary "Vet schemas with many cases or many errors far faster"
+    category performance
+    touches "pkg/rs/cli" "pkg/rs/engine"
+    commit "020dce66aa42e241132b1433dd40c4ce10fd446b"
+    commit "d235c5febe269e7b7ffac762dc33a26a857ac552"
+    detail """
+        A node of 2,000 cases that each bind a field of their own took 16 seconds to \
+        vet, and now takes 0.2. Placing an error no longer reads its document from the \
+        start each time.
+        """
+}

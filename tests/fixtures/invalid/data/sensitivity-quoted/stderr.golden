@@ -10,7 +10,7 @@ error[KDLITH-BND003]: knob.value expects Word, found a withheld sensitive value
   note: a text is wanted, written in quotes unless it is a plain word; the pattern is [a-z-]+, which must match the whole value (data.kdl:3:22)
   help: Supply a value of the declared type
 error[KDLITH-BND012]: knob violates bound n max 100 of HiddenSetting: n holds a withheld sensitive value, outside the bound
-  --> data.kdl:4:5
+  --> data.kdl:4:22
   help: Write a value within the bound, or widen the bound
 error[KDLITH-BND003]: rec.pair expects Pair, found a withheld sensitive value
   --> data.kdl:6:11

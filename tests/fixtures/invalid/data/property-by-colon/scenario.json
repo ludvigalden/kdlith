@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A property written with a colon is told how one is written",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

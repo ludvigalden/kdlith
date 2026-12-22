@@ -16,5 +16,7 @@ schema shelf version="1" {
     }
     node setting role=record type=Setting {
         field target arg=0
+        field extra property=extra
+        field by_group property=by_group
     }
 }

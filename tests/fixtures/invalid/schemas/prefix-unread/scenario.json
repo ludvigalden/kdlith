@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A union variant's prefix is part of the text its type reads: one the type's pattern cannot begin with fits no value and is refused, a pattern that reads it is not",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

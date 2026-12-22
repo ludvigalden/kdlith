@@ -1,0 +1,11 @@
+error[KDLITH-BND001]: unknown node job under its cases: none of them matches, and it has no otherwise
+  --> data.kdl:4:1
+  note: a case takes mode active (data.kdl:4:1)
+  help: Give the node a value one of its cases takes
+error[KDLITH-BND002]: part under job occurs 1 times; expected at most 0
+  --> data.kdl:5:1
+  help: Adjust the occurrences to the declared cardinality
+error[KDLITH-BND001]: unknown node job under its cases: none of them matches, and it has no otherwise
+  --> data.kdl:8:1
+  note: a case takes mode active (data.kdl:8:1)
+  help: Give the node a value one of its cases takes

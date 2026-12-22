@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Two items that differ in a withheld secret alone both stay in a union: what the marker stands for is not known to be the same",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

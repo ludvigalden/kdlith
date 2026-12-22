@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A raw block of a node within a list is read with its schema as any other: one that shows a secret is refused, a fault in it is told, and a secret one is not quoted",
+  "args": [
+    "vet",
+    "data",
+    "--source",
+    "l=lib",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

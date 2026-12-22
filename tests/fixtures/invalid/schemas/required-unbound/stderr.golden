@@ -1,0 +1,9 @@
+error[KDLITH-SCH005]: node note: its type Note requires the field license, which nothing binds, so no document fits: bind the field, make it optional or give it a fallback
+  --> input.kdl:20:5
+  help: Bind every argument, property, and child exactly once and consistently
+error[KDLITH-SCH005]: node note: its type Note requires the field tags, which nothing binds, so no document fits: bind the field, make it optional or give it a fallback
+  --> input.kdl:20:5
+  help: Bind every argument, property, and child exactly once and consistently
+error[KDLITH-SCH005]: node item: its type Page requires the field url, which nothing binds, so no document of this case fits: bind the field, make it optional or give it a fallback
+  --> input.kdl:26:13
+  help: Bind every argument, property, and child exactly once and consistently

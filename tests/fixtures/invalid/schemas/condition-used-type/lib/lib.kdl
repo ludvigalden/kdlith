@@ -1,0 +1,8 @@
+schema lib version="1" {
+    types {
+        enum Mode {
+            member active
+            member paused
+        }
+    }
+}

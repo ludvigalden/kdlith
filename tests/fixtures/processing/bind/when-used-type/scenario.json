@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A when branch and a case may name a member of a used schema's enum, and hold for the nodes that have it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--source",
+    "l=lib",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

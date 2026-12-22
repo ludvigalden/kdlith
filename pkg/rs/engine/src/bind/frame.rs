@@ -103,6 +103,9 @@ pub struct BindFrame {
     pub(crate) scope: Option<ScopeId>,
     pub(crate) state: Option<ScopeState>,
     pub(crate) span: ByteSpan,
+    /// Where the last entry ends, and whether its value is withheld or
+    /// may be, as no binding takes it.
+    pub(crate) tail: Option<(u32, bool)>,
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,
@@ -209,6 +212,7 @@ impl BindFrame {
             scope: opened.scope,
             state: opened.state,
             span: opened.span,
+            tail: None,
             args: 0,
             props: Vec::new(),
             overfull: false,

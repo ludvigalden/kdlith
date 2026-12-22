@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "One file of a schema in several, checked alone, reports each unknown name once with its other uses, and is told which file imports it",
+  "args": [
+    "vet",
+    "schema",
+    "part.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

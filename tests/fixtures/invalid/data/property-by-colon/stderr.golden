@@ -1,0 +1,4 @@
+error[KDLITH-BND005]: argument 1 of host is not bound
+  --> data.kdl:1:12
+  note: a property is written env=VALUE (data.kdl:1:12)
+  help: Remove it, or bind it in the schema

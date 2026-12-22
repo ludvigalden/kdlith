@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A block whose nodes are not indented hides neither where a } is missing in another nor the errors before it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

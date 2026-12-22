@@ -1,33 +1,33 @@
 error[KDLITH-DLC005]: malformed type Gate: its secret field by holds a reference, which nothing would check: a name of no declaration could not be reported without showing it
   --> input.kdl:20:13
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed type Gate: its secret field all holds a reference, which nothing would check: a name of no declaration could not be reported without showing it
   --> input.kdl:21:13
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node gate: sets the slot shared from the secret field token, and the field token of node reader reads the slot without being secret: give it sensitivity=secret too
   --> input.kdl:54:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node gate: sets the slot shelf from the secret field token, and the slot qualifies references, whose qualified names are shown
   --> input.kdl:54:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node gate: removes the slots the secret field token names, and what is removed shows the names
   --> input.kdl:54:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node copy: takes its field token from the secret field token of node vault without being secret: give it sensitivity=secret too
   --> input.kdl:85:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node bring: makes the secret field path the path of an import, which is shown
   --> input.kdl:92:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node bring: makes the secret field again the repeat policy of an import, which is shown
   --> input.kdl:94:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node bring: makes the secret field name the namespace of an import, which is shown
   --> input.kdl:93:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node patch: makes the secret field layer the layer of a contribution, which is shown
   --> input.kdl:98:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node key: makes the secret field token the name of a declaration (its argument 0), which is shown
   --> input.kdl:101:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

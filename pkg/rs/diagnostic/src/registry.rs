@@ -239,7 +239,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "a configured source, token, string, nesting, record, or invocation limit is exceeded before allocation",
         message_template: "<limit> limit <max> exceeded",
-        correction: "Read the documents in smaller batches or raise the invocation limit (--max-invocations); make a document past a size or nesting limit smaller",
+        correction: "Raise a limit on invocations with --max-invocations; no other limit has an option: make the document smaller",
         retired: false,
     },
     // SYN
@@ -513,7 +513,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "a meta-schema construct breaks a rule its meta-schema's declarations cannot state: an uncompilable pattern, a shadowed built-in, a contradictory option, or a list that repeats a name; what the declarations state is checked with the binding codes",
         message_template: "malformed <construct>: <reason>",
-        correction: "Spell the construct as the meta-schema declares it",
+        correction: "Change the construct as the message says",
         retired: false,
     },
     CodeDefinition {

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A child of a variant's name selects the variant, so the variant's type need not read the prefix",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

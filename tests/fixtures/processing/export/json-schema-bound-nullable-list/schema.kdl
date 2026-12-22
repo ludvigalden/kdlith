@@ -13,5 +13,6 @@ schema bounds version="1" {
     }
     node b role=record type=B {
         field n property=n
+        field xs property=xs
     }
 }

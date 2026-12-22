@@ -1,0 +1,3 @@
+error[KDLITH-SCH020]: node alert: field other fed by child other expects Target, but the child binds a scalar, as no node of this name is declared here; from { child other { argument 0 } } takes its value as the union's
+  --> input.kdl:15:9
+  help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources

@@ -1,0 +1,12 @@
+schema s version="1" {
+    types {
+        object Host {
+            field name String
+            field env "optional<String>"
+        }
+    }
+    node host role=record type=Host {
+        field name arg=0
+        field env property=env
+    }
+}

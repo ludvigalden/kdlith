@@ -6,6 +6,7 @@
 
 use crate::bind::tables::{self, DeclInfo, Derived, FieldInfo, IdentityBind};
 use crate::bindings::{BindingCodec, Effect, FieldBinding, NodeDecl, Role, SetFrom, Source};
+use crate::compile::raw_binding;
 use crate::definition::Definition;
 use crate::diag::{Diagnostics, MALFORMED, Site};
 use crate::link::CHOICES;
@@ -14,7 +15,13 @@ use crate::types::{Sensitivity, TypeExpr, TypeKind};
 use crate::withhold;
 
 pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
-    if !withhold::any_holds(def, &secret) {
+    let kept = withhold::any_holds(def, &secret);
+    if !kept
+        && !def
+            .bindings
+            .iter()
+            .any(|(_, node)| quotes(def, node).is_some())
+    {
         return;
     }
     let infos: Vec<(&NodeDecl, DeclInfo)> = def
@@ -30,6 +37,7 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
         check.sets(node, info, &mut found);
         check.children(node, info, &mut found);
         check.shown(node, info, &mut found);
+        check.quoted(node, info, &mut found);
     }
     for (site, construct, reason) in found {
         diags.error(MALFORMED, site, &[&construct, &reason]);
@@ -40,6 +48,28 @@ type Found = Vec<(Site, String, String)>;
 
 fn secret(held: Sensitivity) -> bool {
     held == Sensitivity::Secret
+}
+
+/// The field of `node` that keeps the text of a raw block, and the
+/// namespace of the schema it is written in, where that one has a secret
+/// field.
+fn quotes<'n>(def: &Definition, node: &'n NodeDecl) -> Option<(&'n FieldBinding, Sym)> {
+    let (field, Some(namespace), _) = raw_binding(node)? else {
+        return None;
+    };
+    let used = def.uses.iter().find(|used| used.namespace == namespace)?;
+    let used = &used.resolved.as_ref()?.definition;
+    withhold::any_holds(used, &secret).then_some((field, namespace))
+}
+
+/// Why `field` may not keep the text of a block written in the schema
+/// `namespace`, which has a secret field.
+pub(crate) fn quoting(field: &str, namespace: &str) -> String {
+    format!(
+        "keeps the text of its raw block in the field {field}, and the schema {namespace} it is \
+         written in has a secret field, which the text would show: give the field \
+         sensitivity=secret too"
+    )
 }
 
 /// What of a field's value is secret.
@@ -323,6 +353,22 @@ impl<'d> Check<'d> {
                 found.push((binding.site, self.label(node), reason));
                 break;
             }
+        }
+    }
+
+    /// The text of a raw block shows every value in it, so a field that
+    /// keeps one written in a schema with a secret field is secret.
+    fn quoted(&self, node: &NodeDecl, info: &DeclInfo, found: &mut Found) {
+        let Some((binding, namespace)) = quotes(self.def, node) else {
+            return;
+        };
+        let mut fields = info.fields.iter();
+        let withheld = fields
+            .find(|field| field.name == binding.name)
+            .is_some_and(|field| self.withholds(&Secrecy::Whole, node, None, field));
+        if !withheld {
+            let reason = quoting(self.name(binding.name), self.name(namespace));
+            found.push((binding.site, self.label(node), reason));
         }
     }
 

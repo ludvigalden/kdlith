@@ -1,0 +1,8 @@
+error[KDLITH-BND001]: unknown node host under the document root
+  --> data.kdl:1:1
+  note: the one node admitted here is schema (data.kdl:1:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND002]: the first node of the document root occurs 0 times; expected exactly 1
+  --> data.kdl:1:7
+  help: Adjust the occurrences to the declared cardinality
+hint: without --schema, data.kdl is read as a schema definition too; to check it against schema.kdl, run kdlith vet data --schema schema.kdl data.kdl

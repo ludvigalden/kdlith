@@ -14,6 +14,7 @@ expressions-proc = { path = "../expressions-proc" }
 kdlith-engine = { path = "../engine" }
 notes-proc = { path = "../notes-proc" }
 probes-proc = { path = "../probes-proc" }
+paths-proc = { path = "../paths-proc" }
 secrets-proc = { path = "../secrets-proc" }
 serde = { workspace = true }
 serde_json = { workspace = true }

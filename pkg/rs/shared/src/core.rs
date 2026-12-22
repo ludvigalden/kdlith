@@ -470,11 +470,21 @@ impl ReadOptions {
 }
 
 /// What the host answers a request with.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Answer {
     /// An [`answer`] status.
     pub status: i32,
     pub body: Vec<u8>,
+}
+
+/// The body may hold a secret, so its length is printed.
+impl std::fmt::Debug for Answer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Answer")
+            .field("status", &self.status)
+            .field("body", &format_args!("[{} bytes]", self.body.len()))
+            .finish()
+    }
 }
 
 impl Answer {
@@ -535,7 +545,9 @@ pub trait Host {
 }
 
 /// What a step of a pause/resume reading yields.
-#[derive(Debug, PartialEq, Eq)]
+///
+/// Its debug form prints a payload, which may hold a secret, as its length.
+#[derive(PartialEq, Eq)]
 pub enum Step<'r> {
     /// A whole `kdlith-wire/1` batch.
     Batch(&'r [u8]),
@@ -544,6 +556,23 @@ pub enum Step<'r> {
     /// The reading ended; `failed` when an error diagnostic was among
     /// its items.
     Done { failed: bool },
+}
+
+impl std::fmt::Debug for Step<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Step::Batch(held) => f
+                .debug_tuple("Batch")
+                .field(&format_args!("[{} bytes]", held.len()))
+                .finish(),
+            Step::Need { kind, payload } => f
+                .debug_struct("Need")
+                .field("kind", kind)
+                .field("payload", &format_args!("[{} bytes]", payload.len()))
+                .finish(),
+            Step::Done { failed } => f.debug_struct("Done").field("failed", failed).finish(),
+        }
+    }
 }
 
 /// One reading under a schema, freed on drop (also mid-reading).

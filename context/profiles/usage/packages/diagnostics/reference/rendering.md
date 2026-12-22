@@ -23,7 +23,11 @@ meant to nest under its sibling, or name the property/child spelling
 a required field accepts. Where nothing is near, an unknown node's note
 names the nodes it goes inside, else the nodes admitted there
 when they are at most 12; a rejected string's note gives the format,
-pattern or length it breaks, and a broken order's the whole sequence. Argument faults (`KDLITH-CLI001` through
+pattern or length it breaks, naming the type where the pattern is too
+long to show, with the field's description where the schema has one, and a
+broken order's the whole sequence. A block nobody closes, a node whose
+block was never opened and a brace too many are noted where the indentation stops matching; the nodes after that
+get no errors of their own, as they were read in the wrong place. Argument faults (`KDLITH-CLI001` through
 `CLI004`) print before any record exists and carry no help line.
 
 ## JSON form

@@ -1,0 +1,10 @@
+schema plain version="1" {
+    types {
+        object Step {
+            field name String
+        }
+    }
+    node step role=record type=Step {
+        field name arg=0
+    }
+}

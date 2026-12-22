@@ -5,7 +5,7 @@ use crate::compile::expansions::Pending;
 use crate::compile::input::FormatInput;
 use crate::compile::reader::Construct;
 use crate::decode::found;
-use crate::diag::{NOT_INSTALLED, Site, duplicate, duplicate_key};
+use crate::diag::{NOT_INSTALLED, Site, duplicate, duplicate_key, near_miss_note, nearest_names};
 use crate::names::Sym;
 use crate::pattern::anchored;
 use crate::syntax::SyntaxNode;
@@ -1001,12 +1001,12 @@ fn check_constraints(
         if !unspliced {
             for sym in constraint.fields() {
                 if !fields.iter().any(|f| f.name == sym) {
-                    let spelled = cx.names.resolve(sym).to_owned();
-                    cx.malformed(
-                        site,
-                        label,
-                        &format!("constraint names undeclared field {spelled}"),
-                    );
+                    let spelled = cx.names.resolve(sym);
+                    let known = fields.iter().map(|held| cx.names.resolve(held.name));
+                    let near = near_miss_note(&nearest_names(spelled, known));
+                    let near = near.map(|note| format!(": {note}")).unwrap_or_default();
+                    let reason = format!("constraint names undeclared field {spelled}{near}");
+                    cx.malformed(site, label, &reason);
                 }
             }
         }
@@ -1119,6 +1119,8 @@ fn bounded_type(cx: &Cx<'_>, ty: &TypeExpr) -> Result<(), &'static str> {
         TypeExpr::Named(name) => match cx.names.resolve(*name) {
             "Integer" | "Decimal" | "U64" => Ok(()),
             "ValueExpr" => Err("may hold a non-number ValueExpr"),
+            // A type nobody declares is reported as that.
+            _ if cx.types.lookup(*name).is_none() => Ok(()),
             _ => Err("is not numeric"),
         },
         TypeExpr::Union(_) => Err("may hold a non-number union member"),

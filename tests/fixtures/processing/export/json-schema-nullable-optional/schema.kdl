@@ -11,5 +11,7 @@ schema nulls version="1" {
     }
     node row role=record type=Row {
         field a property=a
+        field b property=b
+        field c property=c
     }
 }

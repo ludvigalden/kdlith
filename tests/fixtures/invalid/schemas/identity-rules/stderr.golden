@@ -1,27 +1,24 @@
 error[KDLITH-DLC005]: malformed node other: gives the identity domain parts another scope than node part does
   --> input.kdl:33:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node third: gives the identity domain parts another referenced rule than node part does
   --> input.kdl:40:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node loose: no reference type looks up the identity domain loose, so none can reference it
   --> input.kdl:48:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node entry: composes an identity, and a node of the role record registers none: only one of the role declaration, or of no role, does
   --> input.kdl:56:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed string Unknown: references Part, which is no declared reference type
   --> input.kdl:11:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed string Bare: references PartRef, which declares no codec to read a spelling with
   --> input.kdl:14:9
-  help: Spell the construct as the meta-schema declares it
-error[KDLITH-DLC005]: malformed string Broken: the match of NamedRef is no pattern: regex parse error:
-    (
-    ^
-error: unclosed group
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string Broken: the match of NamedRef is no pattern: unclosed group, at character 1 of the pattern
   --> input.kdl:17:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed string Empty: the match of NamedRef admits an empty text
   --> input.kdl:20:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

@@ -5,5 +5,7 @@ schema host version="1" {
             field browser "webprobe.BrowserClass"
         }
     }
-    node check role=record type=Check
+    node check role=record type=Check {
+        field browser property=browser
+    }
 }

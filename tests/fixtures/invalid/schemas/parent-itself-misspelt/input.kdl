@@ -1,0 +1,31 @@
+schema s version="1" {
+    types {
+        object Host {
+            field name String
+            field ports "list<Port>"
+            field disks "list<Port>"
+        }
+        object Port {
+            field n U64
+        }
+    }
+    node hots role=record type=Host {
+        field name arg=0
+        field ports {
+            from {
+                children port
+            }
+        }
+        field disks {
+            from {
+                children disk
+            }
+        }
+    }
+    node port type=Port parent=host {
+        field n arg=0
+    }
+    node disk type=Port parent=host {
+        field n arg=0
+    }
+}

@@ -53,5 +53,14 @@ schema deploy version="1" {
     }
     node deploy role=record type=Deploy {
         field name arg=0
+        field mode property=mode
+        field target property=target
+        field note property=note
+        field level property=level
+        field owner property=owner
+        field tags property=tags
+        field labels property=labels
+        field env property=env
+        field sources property=sources
     }
 }

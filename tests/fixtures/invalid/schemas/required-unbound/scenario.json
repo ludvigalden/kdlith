@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A required field that no binding of its node fills is refused, of the node's type and of one a case selects; an optional one, a list and one with a fallback need no binding",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

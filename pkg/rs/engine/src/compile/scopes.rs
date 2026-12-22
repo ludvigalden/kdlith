@@ -654,17 +654,6 @@ impl Builder<'_> {
         }
     }
 
-    /// The parent a declaration of `name` gives that no node is named:
-    /// a parent misspelt.
-    fn astray(&self, name: Sym) -> Option<Sym> {
-        let mut parents = (self.nodes.iter())
-            .filter(|decl| decl.name == name)
-            .flat_map(|decl| decl.placement.parents());
-        parents
-            .find(|parent| !self.nodes.iter().any(|decl| decl.name == **parent))
-            .copied()
-    }
-
     /// The plan for one child name and whether it binds at most once.
     fn plan(
         &mut self,
@@ -687,15 +676,9 @@ impl Builder<'_> {
                 if cx.scope == CheckScope::Local {
                     return None;
                 }
-                let mut reason = format!(
+                let reason = format!(
                     "children rule names {spelled}, which no field consumes and no node declares here"
                 );
-                if let Some(parent) = self.astray(name) {
-                    let parent = cx.names.resolve(parent);
-                    reason.push_str(&format!(
-                        "; {spelled} is declared under {parent}, and no node is named that"
-                    ));
-                }
                 let site = rule.map_or(input.site, |rule| rule.site);
                 cx.diags
                     .error(INVALID_BINDING, site, &[&input.label, &reason]);

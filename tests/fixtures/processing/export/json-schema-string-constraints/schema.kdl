@@ -34,5 +34,8 @@ schema strings version="1" {
     }
     node row role=record type=Row {
         field code arg=0
+        field slug property=slug
+        field id property=id
+        field day property=day
     }
 }

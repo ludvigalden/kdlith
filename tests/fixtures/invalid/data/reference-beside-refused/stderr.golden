@@ -1,7 +1,7 @@
 error[KDLITH-BND003]: t.n expects U64, found string "x"
   --> data.kdl:1:5
   help: Supply a value of the declared type
-error[KDLITH-REF001]: reference a in ts held by u.r does not resolve
-  --> data.kdl:2:3
-  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:2:3)
+error[KDLITH-REF001]: reference b in ts held by u.r does not resolve
+  --> data.kdl:3:3
+  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:3:3)
   help: Declare the target or import the document that declares it

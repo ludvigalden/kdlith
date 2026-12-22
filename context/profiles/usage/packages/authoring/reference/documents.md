@@ -203,8 +203,8 @@ node book role=declaration type=Book {
 The codec reads the spelling, a plain name included, and is a `codec`
 type; a `string` type is none. `lookup=` is the identity domain the
 name is looked up in, the target type's name when it is absent.
-One no node registers in resolves nothing, and is `KDLITH-DLC005`, which
-names the domains there are. A declaration without an identity block
+One no node of the target type registers in resolves nothing, and is
+`KDLITH-DLC005` where no open-world arm links them; the message names the domains there are. A declaration without an identity block
 registers in the domain of its type.
 
 A reference resolves only to a declaration of its `target=` type: a name

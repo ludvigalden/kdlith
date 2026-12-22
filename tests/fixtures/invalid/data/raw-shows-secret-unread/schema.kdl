@@ -1,0 +1,15 @@
+schema h version="1" {
+    use "$l/v.kdl" as=v version="1"
+    types {
+        object C {
+            field name String
+            field body raw-kdl
+        }
+    }
+    node check role=record type=C {
+        field name arg=0
+        raw body {
+            schema v
+        }
+    }
+}

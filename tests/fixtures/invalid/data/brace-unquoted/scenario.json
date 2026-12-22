@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A brace right after a value written without quotes opens a block: the note says the value needs quotes, and never shows it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

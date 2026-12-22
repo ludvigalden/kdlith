@@ -1,0 +1,35 @@
+schema s version="1" {
+    types {
+        object Host {
+            field name String
+        }
+        object Link {
+            field to HostRef
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        object Team {
+            field name String
+        }
+    }
+    reference HostRef target=Host codec=Name lookup=teams qualification=explicit
+    node host role=declaration type=Host {
+        field name arg=0
+        identity {
+            domain hosts
+            compose qualified-name name
+        }
+    }
+    node team role=declaration type=Team {
+        field name arg=0
+        identity {
+            domain teams
+            compose qualified-name name
+        }
+    }
+    node link role=record type=Link {
+        field to arg=0
+    }
+}

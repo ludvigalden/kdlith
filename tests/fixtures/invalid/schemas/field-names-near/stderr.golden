@@ -1,0 +1,4 @@
+error[KDLITH-SCH006]: field kindd of node host is not declared
+  --> input.kdl:14:13
+  note: did you mean kind? (input.kdl:14:13)
+  help: Declare it in a contributing document, or fix the reference

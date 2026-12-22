@@ -1,0 +1,4 @@
+error[KDLITH-SYN001]: invalid KDL: invalid number; a value that starts with a digit and is no number is quoted
+  --> data.kdl:2:10
+  note: values stand apart by spaces, without commas (data.kdl:2:12)
+  help: Fix the syntax at the reported span

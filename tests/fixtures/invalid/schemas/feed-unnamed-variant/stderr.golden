@@ -1,0 +1,3 @@
+error[KDLITH-SCH020]: node check: field probe fed by child http expects Probe, but the child binds Http and is named http, which names no variant of Probe: its variants are web, tcp
+  --> input.kdl:21:9
+  help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources

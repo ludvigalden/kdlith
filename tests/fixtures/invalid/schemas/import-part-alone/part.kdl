@@ -1,0 +1,15 @@
+schema s version="1" {
+    types {
+        object A {
+            field name Name
+            field other "optional<Name>"
+        }
+        object B {
+            field name Name
+        }
+        object C {
+            field name Name
+            field more "list<Name>"
+        }
+    }
+}

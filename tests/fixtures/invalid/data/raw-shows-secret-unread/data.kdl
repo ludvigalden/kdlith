@@ -1,0 +1,3 @@
+check a {
+    login token=hunter2
+}

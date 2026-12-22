@@ -5,7 +5,7 @@ use crate::identity::{Identity, NodeId, Reference};
 use crate::origin::{OriginId, Trace};
 use crate::source::{Location, SourceId};
 use crate::sources::SourceSet;
-use crate::value::{Field, Value};
+use crate::value::{Field, Value, WITHHELD};
 
 /// How far an item has been checked. Provisional items passed local
 /// checks but wait on references, deferred bindings, or expansions.
@@ -233,7 +233,7 @@ pub struct BoundDeclaration {
 
 /// An assignment or overlay preserved unresolved, so a resolver can apply
 /// layer precedence and merge policy later.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Serialize)]
 #[non_exhaustive]
 pub struct BoundContribution {
     pub node: NodeId,
@@ -260,18 +260,67 @@ pub struct BoundContribution {
     pub within: Option<Box<Within>>,
 }
 
+impl BoundContribution {
+    /// The value without the secrets a reading asked to have.
+    pub fn public(&self) -> Value {
+        let mut value = self.value.clone();
+        if let Value::Map(entries) = &mut value {
+            for member in self.members.iter().filter(|held| held.public.is_some()) {
+                let mut held = entries.iter_mut();
+                if let Some(entry) = held.find(|entry| entry.key == member.name) {
+                    entry.value = member.public().clone();
+                }
+            }
+        }
+        value
+    }
+}
+
+/// A secret is asked for by name, never printed on the way.
+impl std::fmt::Debug for BoundContribution {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BoundContribution")
+            .field("node", &self.node)
+            .field("target", &self.target)
+            .field("value", &self.public())
+            .field("layer", &self.layer)
+            .field("scope", &self.scope)
+            .field("origin", &self.origin)
+            .field("validation", &self.validation)
+            .field("span", &self.span)
+            .field("site", &self.site)
+            .finish_non_exhaustive()
+    }
+}
+
 /// One contribution target as the registered resolver settled it within
 /// one application scope: the target, its resolved value, the layers
 /// whose records reached the value, highest precedence first, and the
 /// scope the records shared (none for scope-less records). Derived from
 /// preserved records after a reading; never bound from a node of its own.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[non_exhaustive]
 pub struct ResolvedContribution {
     pub target: Reference,
     pub value: Value,
     pub layers: Vec<String>,
     pub scope: Option<String>,
+    /// The value without the secrets it holds, where it holds any; not
+    /// part of the item's serialized form.
+    #[serde(skip)]
+    public: Option<Box<Value>>,
+}
+
+/// A secret is asked for by name, never printed on the way.
+impl std::fmt::Debug for ResolvedContribution {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ResolvedContribution")
+            .field("target", &self.target)
+            .field("value", self.public())
+            .field("layers", &self.layers)
+            .field("scope", &self.scope)
+            .finish()
+    }
 }
 
 impl ResolvedContribution {
@@ -286,7 +335,20 @@ impl ResolvedContribution {
             value,
             layers,
             scope,
+            public: None,
         }
+    }
+
+    /// The value without its secrets.
+    pub fn public(&self) -> &Value {
+        self.public.as_deref().unwrap_or(&self.value)
+    }
+
+    /// The item with `public` as its value without the secrets in it.
+    #[must_use]
+    pub fn with_public(mut self, public: Value) -> Self {
+        self.public = (public != self.value).then(|| Box::new(public));
+        self
     }
 }
 
@@ -369,6 +431,10 @@ pub struct PendingBinding {
     /// left of it; not part of the item's serialized form.
     #[serde(skip)]
     withheld: Option<Box<Withheld>>,
+    /// The payload without the secrets the output policy hands over in
+    /// `raw`, where it does.
+    #[serde(skip)]
+    public: Option<Box<Value>>,
 }
 
 /// A payload the output policy withholds, which a debug rendering does
@@ -494,6 +560,11 @@ impl SourceDocument {
 pub struct ScopeCompletion {
     pub source: SourceId,
     pub scope: Option<NodeId>,
+    /// At the end of a source, the names of the declarations written in it
+    /// that an error kept out of the reading, so that a reference to one is
+    /// no second error. Not part of the item's serialized form.
+    #[serde(skip)]
+    pub refused: Vec<Identity>,
 }
 
 impl BoundRecord {
@@ -675,6 +746,7 @@ impl PendingBinding {
             choices: None,
             codec: String::new(),
             withheld: None,
+            public: None,
         }
     }
 
@@ -698,6 +770,29 @@ impl PendingBinding {
             Some(held) => &mut held.0,
             None => &mut self.raw,
         }
+    }
+
+    /// The same binding with `public` for its payload where it is printed:
+    /// `raw` holds a secret the output policy hands over.
+    #[must_use]
+    pub fn with_public(mut self, public: Value) -> Self {
+        self.public = Some(Box::new(public));
+        self
+    }
+
+    /// The same binding with no sensitive payload in it, also where the
+    /// output policy shows one.
+    #[must_use]
+    pub fn public(&self) -> Self {
+        let mut public = self.clone();
+        if let Some(shown) = &self.public {
+            public.raw = shown.as_ref().clone();
+        } else if let Some(held) = &self.withheld
+            && held.0 == self.raw
+        {
+            public.raw = Value::String(WITHHELD.to_owned());
+        }
+        public
     }
 
     /// Whether the payload is sensitive: no message quotes it, also where
@@ -754,7 +849,17 @@ impl ExpansionRequest {
 
 impl ScopeCompletion {
     pub fn new(source: SourceId, scope: Option<NodeId>) -> Self {
-        Self { source, scope }
+        Self {
+            source,
+            scope,
+            refused: Vec::new(),
+        }
+    }
+
+    /// The same completion, telling the declarations an error refused.
+    pub fn with_refused(mut self, refused: Vec<Identity>) -> Self {
+        self.refused = refused;
+        self
     }
 }
 

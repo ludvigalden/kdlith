@@ -2281,8 +2281,9 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
         let label = format!("node {}", cx.names.resolve(node.name));
         let domain = cx.names.resolve(identity.domain).to_owned();
         if whole && let Some(part) = unknown_part(cx, node) {
+            let near = super::link::near_fields(cx, node, part);
             let part = format!("{} of the identity of {label}", cx.names.resolve(part));
-            super::link::unresolved(cx, identity.site, "field", &part);
+            super::link::unresolved_near(cx, identity.site, "field", &part, &near);
             continue;
         }
         if let Some(role) = node.role.filter(|role| *role != Role::Declaration) {
@@ -2361,7 +2362,10 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                     format!("references {ty}, which declares no codec to read a spelling with")
                 }
                 Some(_) => match regex::Regex::new(&reference.pattern) {
-                    Err(error) => format!("the match of {ty} is no pattern: {error}"),
+                    Err(error) => {
+                        let fault = crate::pattern::fault_in(&reference.pattern, &error);
+                        format!("the match of {ty} is no pattern: {fault}")
+                    }
                     Ok(pattern) if pattern.is_match("") => {
                         format!("the match of {ty} admits an empty text")
                     }
@@ -2431,7 +2435,8 @@ pub(crate) fn open_world_arms(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
 
 /// The types a reference type names as its targets are declared: no
 /// declaration could be of another. The domain it looks names up in is
-/// one some node registers in: it would resolve nothing otherwise.
+/// one some node registers one of them in: it would resolve nothing
+/// otherwise.
 pub(crate) fn reference_targets(
     cx: &mut Cx<'_>,
     bindings: &BindingCatalog,
@@ -2454,6 +2459,20 @@ pub(crate) fn reference_targets(
             domains.extend(node.bound_types());
         }
     }
+    let targeted = |domain: Sym, targets: &[Sym]| {
+        let mut declared = (symbols.declarations().iter()).chain(symbols.nested());
+        declared.any(|held| {
+            let Some(node) = bindings.get(held.node) else {
+                return true;
+            };
+            let bound = node.bound_types();
+            let within =
+                held.domain == domain || held.identity.is_none() && bound.contains(&domain);
+            // A node without a type registers under its own name.
+            within && (bound.is_empty() || bound.iter().any(|ty| targets.contains(ty)))
+        })
+    };
+    let mut elsewhere = Vec::new();
     for reference in &cx.references {
         let targets = std::iter::once(&reference.target).chain(&reference.also_targets);
         for target in targets.filter(|target| cx.types.lookup(**target).is_none()) {
@@ -2462,6 +2481,16 @@ pub(crate) fn reference_targets(
         let domain = reference.lookup.unwrap_or(reference.target);
         if !domains.contains(&domain) {
             empty.push((reference.site, reference.name, domain));
+            continue;
+        }
+        let targets: Vec<Sym> = std::iter::once(reference.target)
+            .chain(reference.also_targets.iter().copied())
+            .collect();
+        // What its open-world arm takes is linked without a declaration.
+        if reference.open_world.is_none() && !targeted(domain, &targets) {
+            let mut right: Vec<Sym> = domains.iter().copied().collect();
+            right.retain(|domain| targeted(*domain, &targets));
+            elsewhere.push((reference.site, reference.name, domain, targets, right));
         }
     }
     if missing.is_empty() {
@@ -2483,6 +2512,28 @@ pub(crate) fn reference_targets(
                 (site, label, reason)
             })
             .collect();
+        let shown = |names: &[Sym]| {
+            let mut names: Vec<&str> = names.iter().map(|name| cx.names.resolve(*name)).collect();
+            names.sort_unstable();
+            names.join(", ")
+        };
+        let elsewhere = elsewhere
+            .into_iter()
+            .map(|(site, name, domain, targets, right)| {
+                let label = format!("reference {}", cx.names.resolve(name));
+                let targets = shown(&targets);
+                let right = match right.as_slice() {
+                    [] => format!("no node of type {targets} registers a name"),
+                    right => format!("nodes of type {targets} register in: {}", shown(right)),
+                };
+                let domain = cx.names.resolve(domain);
+                let reason = format!(
+                    "looks names up in the domain {domain}, where no node of type {targets} \
+                 registers one ({right})"
+                );
+                (site, label, reason)
+            });
+        let empty: Vec<_> = empty.into_iter().chain(elsewhere).collect();
         for (site, label, reason) in empty {
             cx.malformed(site, &label, &reason);
         }

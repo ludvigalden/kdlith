@@ -1,3 +1,4 @@
-error[KDLITH-SCH005]: node catalog: children rule names deck, which no field consumes and no node declares here; deck is declared under catalogue, and no node is named that
-  --> input.kdl:8:9
-  help: Bind every argument, property, and child exactly once and consistently
+error[KDLITH-SCH006]: parent catalogue of node deck is not declared
+  --> input.kdl:10:34
+  note: catalog is declared here: is one of the names misspelled? (input.kdl:7:5)
+  help: Declare it in a contributing document, or fix the reference

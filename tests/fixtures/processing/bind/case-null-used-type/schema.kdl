@@ -1,0 +1,23 @@
+schema s version="1" {
+    use "$lib/lib.kdl" as=lib version="1"
+    types {
+        enum Color {
+            member red
+            member blue
+        }
+        object A {
+            field kind "nullable<lib.Color>"
+        }
+        object B {
+            field kind "nullable<lib.Color>"
+            field b "optional<String>"
+        }
+    }
+    node a role=record type=A {
+        field kind property=kind
+        cases {
+            case property=kind equals=#null type=B
+            otherwise type=A
+        }
+    }
+}

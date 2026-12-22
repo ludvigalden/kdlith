@@ -6,10 +6,12 @@ schema a version="0" {
         }
         object Holder {
             field kind String
+            field sides "optional<U64>"
         }
     }
     node holder role=record type=Holder {
         field kind property=kind
+        field sides property=sides
         cases {
             case property=kind equals=shape type="b.Shape"
         }

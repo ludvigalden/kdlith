@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 
 use kdlith_diagnostic::ByteSpan;
-use kdlith_model::{Item, NodeId, SourceId};
+use kdlith_model::{Identity, Item, NodeId, SourceId};
 
 use crate::context::{Context, FollowingEffects, HeaderEffects};
 
@@ -130,5 +130,11 @@ pub trait Processor {
     /// the document's root nodes. `cx.node()` is one past the last node.
     fn finish(&mut self, cx: &mut Cx<'_>) {
         let _ = cx;
+    }
+
+    /// The names of the declarations an error kept from the items, asked
+    /// once after [`Processor::finish`].
+    fn refused(&mut self) -> Vec<Identity> {
+        Vec::new()
     }
 }

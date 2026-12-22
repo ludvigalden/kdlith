@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A misspelled type under a bound is an unknown type, with the near one, and no fault of the bound",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

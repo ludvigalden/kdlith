@@ -19,5 +19,8 @@ schema rules version="1" {
     }
     node item role=record type=Item {
         field note property=note
+        field tags property=tags
+        field names property=names
+        field sizes property=sizes
     }
 }

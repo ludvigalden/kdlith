@@ -1,0 +1,8 @@
+job mode=active size=1 {
+    part 1
+}
+job mode=paused
+job mode=paused {
+    part 2
+}
+job mode=paused size=3

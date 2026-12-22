@@ -2,7 +2,7 @@ error[KDLITH-BND004]: item is missing required probe.Page.url
   --> data.kdl:1:1
   help: Add the required field
 error[KDLITH-BND012]: item violates bound n max 5 of probe.Page: n holds 9, outside the bound
-  --> data.kdl:2:1
+  --> data.kdl:2:26
   help: Write a value within the bound, or widen the bound
 error[KDLITH-BND014]: item binds extra, which probe.Page does not declare
   --> data.kdl:3:26

@@ -1,15 +1,15 @@
 error[KDLITH-DLC005]: malformed object Item: at-least-one-field names field tags, a list<String> that is there, empty, where none is written: it is never absent unless it is optional<list<String>>
   --> input.kdl:11:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed object Item: exactly-one-field names field names, a map<String, Item> that is there, empty, where none is written: it is never absent unless it is optional<map<String, Item>>
   --> input.kdl:12:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed object Item: requires names field tags, a list<String> that is there, empty, where none is written: it is never absent unless it is optional<list<String>>
   --> input.kdl:13:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed object Item: all-or-none names field tags, a list<String> that is there, empty, where none is written: it is never absent unless it is optional<list<String>>
   --> input.kdl:14:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed object Item: at-least-one-field names field sizes, a nullable<list<U64>> that is there, empty, where none is written: it is never absent unless it is optional<nullable<list<U64>>>
   --> input.kdl:16:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

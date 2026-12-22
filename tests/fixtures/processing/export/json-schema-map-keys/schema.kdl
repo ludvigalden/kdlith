@@ -20,5 +20,9 @@ schema keys version="1" {
     }
     node tables role=record type=Tables {
         field by_mode property=mode
+        field by_slug property=by_slug
+        field by_int property=by_int
+        field by_count property=by_count
+        field by_name property=by_name
     }
 }

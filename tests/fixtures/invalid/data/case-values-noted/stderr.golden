@@ -1,15 +1,16 @@
-error[KDLITH-BND005]: property path of health is not bound
-  --> data.kdl:1:17
-  note: the case that binds it takes kind (property type) http (data.kdl:1:17)
-  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node health under its cases: none of them matches, and it has no otherwise
+  --> data.kdl:1:1
+  note: a case takes kind (property type) http or "on call" or #null (data.kdl:1:1)
+  note: did you mean http? (data.kdl:1:8)
+  help: Give the node a value one of its cases takes
 error[KDLITH-BND001]: unknown node health under its cases: none of them matches, and it has no otherwise
   --> data.kdl:2:1
   note: a case takes kind (property type) http or "on call" or #null (data.kdl:2:1)
   note: did you mean http? (data.kdl:2:8)
-  help: Remove the node or use one the schema binds here
+  help: Give the node a value one of its cases takes
 error[KDLITH-BND004]: health is missing required box_name (property box-name)
   --> data.kdl:3:1
   help: Add the required field
 error[KDLITH-BND001]: unknown node door under its cases: none of them matches, and it has no otherwise
   --> data.kdl:4:1
-  help: Remove the node or use one the schema binds here
+  help: Give the node a value one of its cases takes

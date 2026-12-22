@@ -29,5 +29,6 @@ schema limits version="1" {
     }
     node plan role=record type=Plan {
         field count arg=0
+        field sizes property=sizes
     }
 }

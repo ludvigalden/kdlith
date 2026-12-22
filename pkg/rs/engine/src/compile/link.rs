@@ -8,12 +8,15 @@ use crate::bindings::{
     BindingCatalog, Effect, EffectTarget, NodeDecl, NodeDeclId, Role, SetFrom, Source,
 };
 use crate::compile::Cx;
+use crate::decode::QUOTED_PATTERN;
 use crate::definition::{Definition, DefinitionKind, SlotDuplicates};
 use crate::diag::{
     DISPATCH_PREFIX, FALLBACK_IDENTITY, INHERITANCE_CYCLE, NOT_STREAMABLE, Site, TYPE_EXPRESSION,
-    UNKNOWN_TYPE, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA,
+    UNKNOWN_TYPE, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, near_miss_note, nearest_names,
 };
 use crate::names::Sym;
+use crate::pattern::may_begin;
+use crate::summary;
 use crate::summary::expr as expr_name;
 use crate::symbols::SymbolCatalog;
 use crate::types::{Builtin, TextLayout, TypeExpr, TypeKind};
@@ -23,6 +26,7 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCa
     text_unions(cx);
     references(cx, symbols);
     prefixes(cx);
+    unread_prefixes(cx, bindings);
     expansions(cx, bindings);
     for slot in cx.slots.clone() {
         expr(cx, symbols, slot.site, &slot.ty, &[]);
@@ -88,12 +92,58 @@ fn profiles(cx: &mut Cx<'_>) {
 }
 
 /// An undeclared reference, reported in the definition's own area.
+/// A name used in several places is one mistake: its later uses are notes
+/// on the first.
 pub(crate) fn unresolved(cx: &mut Cx<'_>, site: Site, kind: &str, name: &str) {
-    match cx.kind {
-        DefinitionKind::MetaSchema => cx.diags.error(UNRESOLVED_META_SCHEMA, site, &[kind, name]),
-        DefinitionKind::Schema if kind == "type" => cx.diags.error(UNKNOWN_TYPE, site, &[name]),
-        DefinitionKind::Schema => cx.diags.error(UNRESOLVED_SCHEMA, site, &[kind, name]),
+    unresolved_near(cx, site, kind, name, &[]);
+}
+
+/// The fields of the type `node` binds as that are named much like `name`.
+pub(crate) fn near_fields(cx: &Cx<'_>, node: &NodeDecl, name: Sym) -> Vec<String> {
+    let declared = node
+        .ty
+        .and_then(|ty| cx.types.iter().find(|(_, held)| held.name == ty));
+    let Some(TypeKind::Object(object)) = declared.map(|(_, held)| &held.kind) else {
+        return Vec::new();
+    };
+    let known = object.fields.iter().map(|held| cx.names.resolve(held.name));
+    nearest_names(cx.names.resolve(name), known)
+}
+
+/// As [`unresolved`], with the names `near` that may have been meant.
+pub(crate) fn unresolved_near(
+    cx: &mut Cx<'_>,
+    site: Site,
+    kind: &str,
+    name: &str,
+    near: &[String],
+) {
+    let code = match cx.kind {
+        DefinitionKind::MetaSchema => UNRESOLVED_META_SCHEMA,
+        DefinitionKind::Schema if kind == "type" => UNKNOWN_TYPE,
+        DefinitionKind::Schema => UNRESOLVED_SCHEMA,
+    };
+    let values: &[&str] = match code {
+        UNKNOWN_TYPE => &[name],
+        _ => &[kind, name],
+    };
+    if cx.diags.again(code, site, values) {
+        return;
     }
+    let near = match kind {
+        "type" => {
+            let declared = cx
+                .types
+                .iter()
+                .filter(|(_, held)| held.parameters.is_empty());
+            let declared = declared.map(|(_, held)| held.name);
+            let known = declared.chain(cx.references.iter().map(|held| held.name));
+            nearest_names(name, known.map(|name| cx.names.resolve(name)))
+        }
+        _ => near.to_vec(),
+    };
+    let note = near_miss_note(&near).map(|note| (site.span, note));
+    cx.diags.noted(code, site, values, note);
 }
 
 fn types(cx: &mut Cx<'_>, symbols: &SymbolCatalog) {
@@ -321,6 +371,163 @@ fn references(cx: &mut Cx<'_>, symbols: &SymbolCatalog) {
     }
 }
 
+/// Every parent a node declares is a node: one that is none would leave
+/// the declaration unread, and each rule that names it without one.
+pub(crate) fn parents(cx: &mut Cx<'_>) {
+    let mut nodes: BTreeSet<Sym> = cx.nodes.iter().map(|node| node.name).collect();
+    // A child whose parts a field takes is a parent without a declaration.
+    let mut open: Vec<&Source> = Vec::new();
+    for node in &cx.nodes {
+        open.extend(node.fields.iter().flat_map(|field| &field.sources));
+        let cased = node.cases.iter().flat_map(|case| &case.fields);
+        open.extend(cased.flat_map(|field| &field.sources));
+    }
+    while let Some(source) = open.pop() {
+        if let Source::Child { name, sources, .. } | Source::Children { name, sources, .. } = source
+            && !sources.is_empty()
+        {
+            nodes.insert(*name);
+            open.extend(sources);
+        }
+    }
+    let parents = cx.nodes.iter().flat_map(|node| node.placement.parents());
+    let parents: BTreeSet<Sym> = parents.copied().collect();
+    let mut found = Vec::new();
+    for node in &cx.nodes {
+        for parent in node.placement.parents() {
+            if nodes.contains(parent) {
+                continue;
+            }
+            let given = cx.names.resolve(*parent);
+            let site = cx.diags.placed(node.site, given);
+            let near = nearest_names(given, nodes.iter().map(|name| cx.names.resolve(*name)));
+            // A near node that no other names as its parent may be the one
+            // misspelled.
+            let alone = cx.nodes.iter().find(|held| {
+                let name = cx.names.resolve(held.name);
+                near.first().is_some_and(|near| near == name) && !parents.contains(&held.name)
+            });
+            let note = match alone {
+                Some(held) => {
+                    let name = cx.names.resolve(held.name);
+                    let note = format!("{name} is declared here: is one of the names misspelled?");
+                    Some((cx.diags.placed(held.site, name), note))
+                }
+                None => near_miss_note(&near).map(|note| (site, note)),
+            };
+            let spelled = format!("{given} of node {}", cx.names.resolve(node.name));
+            found.push((*parent, site, spelled, note));
+        }
+    }
+    let code = match cx.kind {
+        DefinitionKind::MetaSchema => UNRESOLVED_META_SCHEMA,
+        DefinitionKind::Schema => UNRESOLVED_SCHEMA,
+    };
+    let mut told: Vec<(Sym, String)> = Vec::new();
+    for (parent, site, spelled, note) in found {
+        // One name nobody declares is one mistake, however many name it.
+        if let Some((_, first)) = told.iter().find(|(name, _)| *name == parent) {
+            cx.diags.again(code, site, &["parent", first]);
+            continue;
+        }
+        let values = ["parent", spelled.as_str()];
+        match note {
+            Some((at, note)) => cx.diags.labelled(code, site, at, &values, &note),
+            None => cx.diags.error(code, site, &values),
+        }
+        told.push((parent, spelled));
+    }
+}
+
+/// A variant's prefix is part of the text its type reads, so a type that
+/// reads no text beginning with it leaves the variant without a value,
+/// unless a child of its name, or a node of its type, gives it one.
+fn unread_prefixes(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
+    fn children(sources: &[Source], named: &mut BTreeSet<Sym>) {
+        for source in sources {
+            if let Source::Child { name, sources, .. } | Source::Children { name, sources, .. } =
+                source
+            {
+                named.insert(*name);
+                children(sources, named);
+            }
+        }
+    }
+    let mut named = BTreeSet::new();
+    let mut bound = BTreeSet::new();
+    for (_, node) in bindings.iter() {
+        bound.extend(node.bound_types());
+        let cased = node.cases.iter().flat_map(|case| &case.fields);
+        for field in node.fields.iter().chain(cased) {
+            children(&field.sources, &mut named);
+        }
+    }
+    let mut found = Vec::new();
+    for (_, decl) in cx.types.iter() {
+        let (Some(site), TypeKind::Union(union)) = (decl.site, &decl.kind) else {
+            continue;
+        };
+        for variant in &union.variants {
+            let Some(prefix) = &variant.prefix else {
+                continue;
+            };
+            if named.contains(&variant.discriminator)
+                || matches!(&variant.ty, TypeExpr::Named(name) if bound.contains(name))
+            {
+                continue;
+            }
+            if let Some(why) = unread_prefix(cx, &variant.ty, prefix) {
+                let owner = cx.names.resolve(decl.name);
+                let name = cx.names.resolve(variant.discriminator);
+                let site = cx.diags.type_part(site, owner, "variant", name);
+                let reason = format!(
+                    "no value fits it: its prefix {prefix:?} is part of the text its type {} \
+                     reads, and {why}",
+                    summary::expr(&cx.names, &variant.ty)
+                );
+                found.push((site, format!("variant {owner}.{name}"), reason));
+            }
+        }
+    }
+    for (site, label, reason) in found {
+        cx.malformed(site, &label, &reason);
+    }
+}
+
+/// Why no text beginning with `prefix` is of the type `ty`, where that is
+/// certain.
+fn unread_prefix(cx: &Cx<'_>, ty: &TypeExpr, prefix: &str) -> Option<String> {
+    let mut ty = ty;
+    while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+        ty = inner;
+    }
+    let TypeExpr::Named(name) = ty else {
+        return None;
+    };
+    let codec = cx.references.iter().find(|held| held.name == *name);
+    let name = codec.map_or(Some(*name), |held| held.codec)?;
+    let (what, pattern) = match &cx.types.get(cx.types.lookup(name)?)?.kind {
+        TypeKind::String(string) => ("the pattern", string.pattern.as_ref()?),
+        TypeKind::Codec(codec) => ("the codec's match", &codec.pattern),
+        TypeKind::Enum(held) => {
+            let mut members = held.members.iter();
+            return (!members.any(|member| member.name.starts_with(prefix)))
+                .then(|| "no member begins with it".to_owned());
+        }
+        TypeKind::Object(_) => return Some("an object is no text".to_owned()),
+        _ => return None,
+    };
+    (!may_begin(pattern, prefix)).then(|| {
+        let shown = pattern.chars().count() <= QUOTED_PATTERN;
+        let shown = if shown {
+            format!(" {pattern}")
+        } else {
+            String::new()
+        };
+        format!("{what}{shown} matches no text that begins with it")
+    })
+}
+
 /// The variant prefixes of one union are pairwise unambiguous: one
 /// being a prefix of another leaves value dispatch non-deterministic.
 fn prefixes(cx: &mut Cx<'_>) {
@@ -502,8 +709,15 @@ fn node_refs(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCatalog
             && !fields.contains(&field.name)
         {
             let ty = node.ty.map_or("", |ty| cx.names.resolve(ty));
-            let spelled = format!("{} of type {ty}", cx.names.resolve(field.name));
-            unresolved(cx, field.site, "field", &spelled);
+            let given = cx.names.resolve(field.name);
+            let near = nearest_names(given, fields.iter().map(|name| cx.names.resolve(*name)));
+            let note = near_miss_note(&near).map(|note| (field.site.span, note));
+            let spelled = format!("{given} of type {ty}");
+            let code = match cx.kind {
+                DefinitionKind::MetaSchema => UNRESOLVED_META_SCHEMA,
+                DefinitionKind::Schema => UNRESOLVED_SCHEMA,
+            };
+            cx.diags.noted(code, field.site, &["field", &spelled], note);
         }
         if let Some(ty) = &field.ty {
             expr(cx, symbols, field.site, ty, &[]);
@@ -529,7 +743,8 @@ fn node_refs(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCatalog
     for case in &node.cases {
         let Some(binding) = node.fields.iter().find(|f| f.name == case.property) else {
             let spelled = format!("{} of node {label}", cx.names.resolve(case.property));
-            unresolved(cx, case.site, "field", &spelled);
+            let near = near_fields(cx, node, case.property);
+            unresolved_near(cx, case.site, "field", &spelled, &near);
             continue;
         };
         let from_property = binding

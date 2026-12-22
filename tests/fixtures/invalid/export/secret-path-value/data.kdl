@@ -1,0 +1,5 @@
+set pw kind=card hush1
+set tier kind=card hush2
+set all kind=card hush3 hush4
+set deep.pub kind=card hush5
+set open kind=card shown
