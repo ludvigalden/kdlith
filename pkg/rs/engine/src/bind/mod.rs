@@ -44,6 +44,7 @@ use crate::link::CHOICES;
 use crate::names::{Names, Sym};
 use crate::overlap;
 use crate::plan::{EffectStep, EffectSteps};
+use crate::raw_check::WithheldRaw;
 use crate::structure::{ScopeRules, ScopeState, Violation};
 use crate::summary;
 use crate::types::{
@@ -337,6 +338,9 @@ pub struct Binder<'d, 's> {
     resolver: Option<SharedResolver>,
     /// Whether the site of every value within an item is kept.
     value_sites: bool,
+    /// Where the raw text of a field the output withholds is left for the
+    /// reading to check, when it checks raw text.
+    withheld_raw: Option<WithheldRaw>,
     /// Whether any field was put to the resolver, resolved or not.
     consulted: bool,
     /// The non-secret values the resolver supplied, folded in
@@ -465,6 +469,7 @@ impl<'d, 's> Binder<'d, 's> {
             handlers: Handlers::new(),
             resolver: None,
             value_sites: false,
+            withheld_raw: None,
             consulted: false,
             resolved: ResolvedStream::new(),
             left: None,
@@ -515,6 +520,19 @@ impl<'d, 's> Binder<'d, 's> {
         let unlisted = self.unlisted(owner, node);
         if unlisted.is_none() {
             notes.extend(self.near_miss_label(span, node, candidates.iter().copied()));
+            // A name cut short at a hyphen is no small slip, but a likely one.
+            let longer = candidates.iter().copied().filter(|name| {
+                let rest = name.strip_prefix(node);
+                rest.is_some_and(|rest| rest.starts_with('-'))
+            });
+            let longer: Vec<String> = longer.map(str::to_owned).collect();
+            if notes.is_empty()
+                && let Some(message) = near_miss_note(&longer)
+            {
+                let at = self.locator.locate(span).start;
+                let label = Label::new(Some(self.path.clone()), span, message);
+                notes.push(label.with_position(at.line, at.column));
+            }
         }
         if notes.is_empty() {
             let note = unlisted
@@ -950,6 +968,47 @@ impl<'d, 's> Binder<'d, 's> {
             }
             _ => {}
         }
+    }
+
+    /// Hold the fields of a node that only the child `name` fills as
+    /// reported: the child's own count says that it is missing.
+    fn reported_absent(&self, frame: &mut BindFrame, name: Sym) {
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        let Some(decl) = self
+            .def
+            .bindings
+            .get(frame.owner)
+            .filter(|_| frame.declared())
+        else {
+            return;
+        };
+        for (at, info) in fields.iter().enumerate() {
+            let mut bound = decl.fields.iter().filter(|held| held.name == info.name);
+            let only = matches!(
+                (bound.next().map(|held| &*held.sources), bound.next()),
+                (Some([Source::Child { name: held, .. } | Source::Children { name: held, .. }]), None)
+                    if *held == name
+            );
+            if only {
+                frame.rejected.push(at);
+            }
+        }
+    }
+
+    /// Whether the child `name` is one a case of `parent` takes, and the
+    /// value that picks its case was refused: which case holds, and so
+    /// what the node takes, is not known until that value is right.
+    fn undecided(&self, scope: ScopeId, parent: Option<&BindFrame>, name: Sym) -> bool {
+        let Some((parent, scope)) = parent.zip(self.def.bindings.scope(scope)) else {
+            return false;
+        };
+        let info = &self.tables.decls[parent.owner.index()];
+        let refused = |rule: &CaseRule| {
+            let mut fields = info.fields.iter();
+            let at = fields.position(|field| field.name == rule.property);
+            at.is_some_and(|at| parent.rejected.contains(&at))
+        };
+        parent.declared() && scope.case_plans.contains_key(&name) && info.cases.iter().any(refused)
     }
 
     /// The type one supplied item decodes as: the field's type, or its
@@ -2440,6 +2499,10 @@ impl<'d, 's> Binder<'d, 's> {
         let (kind, spelled) = match sources {
             Some([Source::Property(spelled)]) => ("property", *spelled),
             Some([Source::Child { name, .. } | Source::Children { name, .. }]) => ("child", *name),
+            // The first is where a reader looks; a later one is counted.
+            Some([Source::Argument(at)]) if *at > 0 => {
+                return format!("{field} (argument {})", at + 1);
+            }
             _ => return field.to_owned(),
         };
         if spelled == name {
@@ -2489,19 +2552,25 @@ impl<'d, 's> Binder<'d, 's> {
         let Some(chosen) = self.chosen(frame.owner, typed_as) else {
             return;
         };
-        let off_type: Vec<Sym> = self.tables.decls[frame.owner.index()]
+        let off_type: Vec<(Sym, ByteSpan)> = self.tables.decls[frame.owner.index()]
             .fields
             .iter()
             .zip(values)
-            .filter(|(info, value)| value.is_some() && Some(info.name) != selected_on)
-            .map(|(info, _)| info.name)
-            .filter(|name| chosen.field(self.name(*name)).is_none())
+            .enumerate()
+            .filter(|(_, (info, value))| value.is_some() && Some(info.name) != selected_on)
+            .filter(|(_, (info, _))| chosen.field(self.name(info.name)).is_none())
+            .map(|(at, (info, _))| {
+                let written = frame.traces.get(at).filter(|trace| !trace.is_empty());
+                let span =
+                    written.and_then(|trace| written_at(trace, 1).first().copied().flatten());
+                (info.name, span.unwrap_or(frame.span))
+            })
             .collect();
         let node = self.name(frame.name);
         let type_name = &chosen.shown;
-        for field in off_type {
+        for (field, span) in off_type {
             let field = self.name(field);
-            self.diagnose(cx, OFF_TYPE_FIELD, frame.span, &[node, field, type_name]);
+            self.diagnose(cx, OFF_TYPE_FIELD, span, &[node, field, type_name]);
         }
     }
 
@@ -3929,6 +3998,13 @@ impl<'d, 's> Binder<'d, 's> {
                 .flatten()
                 .map(|sensitivity| self.policy_for(sensitivity))
                 .find(|policy| *policy != OutputPolicy::Emit);
+            if policy.is_some()
+                && let Some(kept) = &self.withheld_raw
+                && let Value::Raw(raw) = &value
+                && raw.schema.is_some()
+            {
+                kept.keep(&self.path, frame.span, self.name(field.name), raw);
+            }
             let (value, redacted) = match policy {
                 Some(policy) => match policy.apply(value) {
                     Some(value) => (value, policy == OutputPolicy::Redact),
@@ -4571,6 +4647,12 @@ impl<'d, 's> Binder<'d, 's> {
                 if let Some(violations) = compiled {
                     let owner = self.name(frame.name);
                     for violation in violations {
+                        if let Violation::TooFew {
+                            child, count: 0, ..
+                        } = &violation
+                        {
+                            self.reported_absent(&mut frame, *child);
+                        }
                         self.violation(cx, frame.span, owner, &violation, None, frame.scope);
                     }
                 }
@@ -4826,6 +4908,9 @@ impl<'s> Processor for Binder<'_, 's> {
         let Some(scope) = def.bindings.scope(scope_id) else {
             return Disposition::Skip;
         };
+        if self.undecided(scope_id, parent.as_deref(), sym) {
+            return Disposition::Skip;
+        }
         let admitted = match parent.as_deref_mut() {
             Some(frame) => match frame.state.as_mut() {
                 Some(state) => scope.rules.admit(state, sym),
@@ -5603,6 +5688,14 @@ impl<'d, 's> BindingSession<'d, 's> {
     #[must_use]
     pub(crate) fn keeping_sites(mut self, keep: bool) -> Self {
         self.session.processor_mut().value_sites = keep;
+        self
+    }
+
+    /// The session leaving the raw text of every withheld field in `kept`.
+    /// Set before the first item is taken.
+    #[must_use]
+    pub(crate) fn leaving_raw(mut self, kept: Option<WithheldRaw>) -> Self {
+        self.session.processor_mut().withheld_raw = kept;
         self
     }
 

@@ -5,7 +5,7 @@ error[KDLITH-BND012]: item violates bound n max 5 of probe.Page: n holds 9, outs
   --> data.kdl:2:1
   help: Write a value within the bound, or widen the bound
 error[KDLITH-BND014]: item binds extra, which probe.Page does not declare
-  --> data.kdl:3:1
+  --> data.kdl:3:26
   help: Remove the field, or spell the case the type belongs under
 error[KDLITH-BND003]: item.url expects Url, found string "nocolon"
   --> data.kdl:4:1

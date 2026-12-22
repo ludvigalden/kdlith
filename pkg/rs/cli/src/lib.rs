@@ -1350,7 +1350,7 @@ impl Command {
 fn help(path: &[String]) -> ExitStatus {
     if path == ["export", "schema"] {
         let _ = ExportSchemaArgs::command().print_help();
-        println!();
+        report::say!();
         return ExitStatus::Success;
     }
     let mut root = Cli::command();
@@ -1368,7 +1368,7 @@ fn help(path: &[String]) -> ExitStatus {
     }
     let mut shown = current.clone().bin_name(full);
     let _ = shown.print_help();
-    println!();
+    report::say!();
     ExitStatus::Success
 }
 

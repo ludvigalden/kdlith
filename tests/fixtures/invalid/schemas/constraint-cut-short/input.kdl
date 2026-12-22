@@ -1,0 +1,12 @@
+schema g version="1" {
+    types {
+        object I {
+            field id String
+            constraints {
+                at-least-one id
+                requires id
+            }
+        }
+        reference R target=I
+    }
+}

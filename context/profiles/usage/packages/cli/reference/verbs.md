@@ -49,6 +49,11 @@ a note naming it, and a subtree that conforms records what validated it.
 A used schema that cannot be resolved is `KDLITH-RAW003`;
 `--allow-unvalidated-raw` makes it the note `KDLITH-RAW004`, and
 `--scope local` validates nothing. No other verb validates raw subtrees.
+The raw text of a secret field is read too: each error keeps its code and
+position and quotes nothing of the text.
+
+A command whose standard output is closed by its reader, as by `head`,
+stops writing and reports no error; an export or an item stream cut off so exits 1.
 
 `export --emit TYPE` writes the records and declarations of a type;
 `--emit roots` writes those of the entry documents' top-level nodes, which

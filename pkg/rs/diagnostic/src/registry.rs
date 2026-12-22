@@ -362,7 +362,7 @@ pub const CODES: &[CodeDefinition] = &[
         exit_class: 1,
         trigger: "an import location names no document: no such file, not a file, a named source holding no such file, a location naming a source's root, or a pattern matching nothing where the governing locations rule does not allow an empty match",
         message_template: "location <location> does not resolve: <reason>",
-        correction: "Point the location at an existing document, or allow an empty match in the locations rule",
+        correction: "Point the location at an existing document",
         retired: false,
     },
     CodeDefinition {

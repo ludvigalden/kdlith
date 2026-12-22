@@ -7,6 +7,23 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus};
 
+/// `println!`, save that a reader that closed standard output ends no
+/// command: what it asked for it has.
+macro_rules! say {
+    () => { $crate::report::say_line(format_args!("")) };
+    ($($said:tt)+) => { $crate::report::say_line(format_args!($($said)+)) };
+}
+pub(crate) use say;
+
+/// Write one line to standard output for [`say!`].
+pub(crate) fn say_line(line: std::fmt::Arguments<'_>) {
+    if let Err(error) = writeln!(std::io::stdout(), "{line}")
+        && error.kind() != std::io::ErrorKind::BrokenPipe
+    {
+        panic!("failed printing to stdout: {error}");
+    }
+}
+
 /// Whether a warning fails the run, as `--warnings-as-errors` says.
 static WARNINGS_AS_ERRORS: AtomicBool = AtomicBool::new(false);
 

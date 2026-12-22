@@ -25,7 +25,7 @@ use crate::locations::{
     DeclaredLocations, Home, Importer, LocalRoot, Opened, Place, SourceTree, Sources, Target,
 };
 use crate::names::Sym;
-use crate::raw_check::{RawCheck, RawPolicy, RawUse, binds_raw};
+use crate::raw_check::{RawCheck, RawPolicy, RawUse, WithheldRaw, binds_raw};
 use crate::resolution::{SharedContributionResolver, failure_record, resolve};
 use crate::snapshot_store::{SnapshotLoad, load_snapshot};
 use crate::snapshots::{
@@ -64,6 +64,8 @@ pub struct ReadOptions {
     overrides: Vec<(String, PathBuf)>,
     store: Option<PathBuf>,
     output_policy: Option<OutputPolicy>,
+    /// Where the raw text of a withheld field is left for its check.
+    withheld_raw: Option<WithheldRaw>,
     max_invocations: Option<usize>,
     threads: Option<usize>,
     demand: Option<Vec<String>>,
@@ -279,6 +281,7 @@ impl ReadOptions {
             overrides: self.overrides.clone(),
             store: self.store.clone(),
             output_policy: None,
+            withheld_raw: None,
             max_invocations: self.max_invocations,
             threads: None,
             demand: None,
@@ -1103,6 +1106,7 @@ impl<'d> DataReader<'d> {
             (record.node, scope, enclosing),
         )
         .under_policy(options.output_policy)
+        .leaving_raw(options.withheld_raw.clone())
         .keeping_sites(options.value_sites)
         .with_resolver(self.resolver.clone());
         let mut failed = before.failed;
@@ -1224,7 +1228,11 @@ impl<'d> DataReader<'d> {
         if options.raw_policy == RawPolicy::Off || !binds_raw(self.def) {
             return self.read_threaded(entries, options, sink, sides, mode);
         }
-        let mut check = RawCheck::new(self.def, options);
+        let options = &ReadOptions {
+            withheld_raw: Some(WithheldRaw::default()),
+            ..options.clone()
+        };
+        let mut check = RawCheck::new(self.def, options, options.withheld_raw.clone());
         let outcome = {
             let mut deliver = |item: Item| check.deliver(item, sink);
             self.read_threaded(entries, options, &mut deliver, sides, mode)
@@ -1433,6 +1441,7 @@ impl<'d> DataReader<'d> {
             contexts: Vec::new(),
             handlers: self.handlers.clone(),
             output_policy: options.output_policy,
+            withheld_raw: options.withheld_raw.clone(),
             sink: &mut tap,
             failed: false,
             broken: None,
@@ -1658,6 +1667,8 @@ struct Prebinding<'a> {
     context: Option<Context>,
     selection: ProfileSelection,
     output_policy: Option<OutputPolicy>,
+    /// Where the raw text of a withheld field is left for its check.
+    withheld_raw: Option<WithheldRaw>,
     skips: Option<Arc<[bool]>>,
     /// Whether the site of every value within an item is kept.
     value_sites: bool,
@@ -1685,6 +1696,7 @@ impl Prebinding<'_> {
             Handlers::new(),
         )
         .under_policy(self.output_policy)
+        .leaving_raw(self.withheld_raw.clone())
         .keeping_sites(self.value_sites)
         .skipping(self.skips);
         let mut items = Vec::new();
@@ -1929,6 +1941,8 @@ struct Reading<'r, 'd> {
     handlers: Handlers,
     /// The explicit output policy every binding session applies.
     output_policy: Option<OutputPolicy>,
+    /// Where the raw text of a withheld field is left for its check.
+    withheld_raw: Option<WithheldRaw>,
     sink: &'r mut dyn FnMut(Item),
     failed: bool,
     broken: Option<ReadError>,
@@ -2146,6 +2160,7 @@ impl Reading<'_, '_> {
             self.handlers.clone(),
         )
         .under_policy(self.output_policy)
+        .leaving_raw(self.withheld_raw.clone())
         .keeping_sites(self.mode.value_sites)
         .with_resolver(self.reader.resolver.clone())
         .skipping(self.skips.clone());
@@ -2508,6 +2523,7 @@ impl Reading<'_, '_> {
                             context: context.project(&self.slots).ok(),
                             selection: self.selection.clone(),
                             output_policy: self.output_policy,
+                            withheld_raw: self.withheld_raw.clone(),
                             skips: self.skips.clone(),
                             value_sites: self.mode.value_sites,
                             records: self.mode.records,

@@ -495,7 +495,7 @@ impl Sources {
         // link inside the source whose target lies outside it leaves the
         // source as surely as a `..` does.
         let failed = |error: FsError| match error.kind {
-            FsErrorKind::NotFound => unresolved(&shown, NO_SUCH_FILE, origin),
+            FsErrorKind::NotFound => unresolved(&shown, &no_such_file(home), origin),
             FsErrorKind::Outside => outside(),
             _ => unresolved(&shown, &error.message, origin),
         };
@@ -544,7 +544,7 @@ impl Sources {
         if candidates.is_empty() && !rule.is_some_and(|rule| rule.allow_empty) {
             return Err(unresolved(
                 expression,
-                "the pattern matches no document",
+                "the pattern matches no document, and the locations rule allows no empty match",
                 origin,
             ));
         }
@@ -670,7 +670,7 @@ impl Sources {
         let content = self
             .content(home, &relative)
             .map_err(|missing| match missing {
-                Missing::NoSuchFile => unresolved(&shown, NO_SUCH_FILE, origin),
+                Missing::NoSuchFile => unresolved(&shown, &no_such_file(home), origin),
                 Missing::Unreadable(reason) => unresolved(&shown, &reason, origin),
                 Missing::Outside => Box::new(record(
                     LOCATION_OUTSIDE_SOURCE,
@@ -787,7 +787,7 @@ impl Sources {
             if found.is_empty() && !rule.is_some_and(|rule| rule.allow_empty) {
                 return Err(unresolved(
                     expression,
-                    "the pattern matches no document",
+                    "the pattern matches no document, and the locations rule allows no empty match",
                     origin,
                 ));
             }
@@ -1444,6 +1444,20 @@ fn shown(home: &Home, relative: &str) -> String {
         Home::Local(root) => root.shown.join(relative).display().to_string(),
         Home::Named(name) => format!("${name}/{relative}"),
         Home::Unconfined(_) => relative.to_owned(),
+    }
+}
+
+/// Why a location under `home` names no document, with the directory the
+/// location was looked for in where it is the invocation's own.
+fn no_such_file(home: &Home) -> String {
+    match home {
+        Home::Named(_) => NO_SUCH_FILE.to_owned(),
+        Home::Local(root) | Home::Unconfined(root) if root.shown.as_os_str().is_empty() => {
+            "the project root holds no such file".to_owned()
+        }
+        Home::Local(root) | Home::Unconfined(root) => {
+            format!("the directory {} holds no such file", root.shown.display())
+        }
     }
 }
 

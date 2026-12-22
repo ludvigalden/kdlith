@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A constraint whose name is cut short at a hyphen is told the whole name, and a missing second argument says which argument it is",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

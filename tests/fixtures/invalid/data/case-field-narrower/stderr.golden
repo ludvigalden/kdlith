@@ -14,7 +14,9 @@ error[KDLITH-BND008]: rule.token expects a member of Level, found a withheld sen
   help: Use one of the enum's members
 error[KDLITH-BND003]: rule.label expects optional<Label>, found string "s:"
   --> data.kdl:8:1
+  note: its prefix makes it the variant short: it holds fewer than 3 characters (data.kdl:8:1)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: rule.label expects optional<Label>, found string "unprefixed"
   --> data.kdl:10:1
+  note: its variants are short, which starts with "s:"; level, a Level (data.kdl:10:1)
   help: Supply a value of the declared type

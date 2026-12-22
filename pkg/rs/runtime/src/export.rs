@@ -37,6 +37,24 @@ pub fn write_ndjson(out: &mut impl Write, item: &impl Serialize) -> io::Result<(
     out.write_all(b"\n")
 }
 
+/// What a write to a stream whose reader is gone says.
+const CLOSED: &str = "its reader closed it";
+
+/// A write failure as its record says it.
+fn said(error: &io::Error) -> String {
+    match error.kind() {
+        io::ErrorKind::BrokenPipe => CLOSED.to_owned(),
+        _ => error.to_string(),
+    }
+}
+
+/// Whether a writer's `record` says that the reader of its destination
+/// closed it, as `head` does when it has its lines: no fault to report.
+pub fn reader_closed(record: &DiagnosticRecord) -> bool {
+    let message = record.message.as_deref();
+    record.code == UNWRITABLE && message.is_some_and(|message| message.ends_with(CLOSED))
+}
+
 /// A `KDLITH-EXP001` record from the real write path.
 fn unwritable(path: &str, reason: &str) -> Box<DiagnosticRecord> {
     let record = DiagnosticRecord::from_code(UNWRITABLE)
@@ -104,7 +122,7 @@ impl ExportWriter {
         let dest = match delivery {
             Delivery::Provisional => match fs::File::create(path) {
                 Ok(file) => Dest::File(file),
-                Err(error) => return Err(unwritable(&label, &error.to_string())),
+                Err(error) => return Err(unwritable(&label, &said(&error))),
             },
             Delivery::Atomic => {
                 let part = part_path(path);
@@ -114,7 +132,7 @@ impl ExportWriter {
                         part,
                         dest: path.to_owned(),
                     },
-                    Err(error) => return Err(unwritable(&label, &error.to_string())),
+                    Err(error) => return Err(unwritable(&label, &said(&error))),
                 }
             }
         };
@@ -149,7 +167,7 @@ impl ExportWriter {
                 self.emitted += 1;
                 Ok(())
             }
-            Err(error) => Err(unwritable(&self.label, &error.to_string())),
+            Err(error) => Err(unwritable(&self.label, &said(&error))),
         }
     }
 
@@ -168,7 +186,7 @@ impl ExportWriter {
                 let mut out = io::stdout().lock();
                 out.write_all(&buffer)
                     .and_then(|()| out.flush())
-                    .map_err(|error| unwritable("stdout", &error.to_string()))
+                    .map_err(|error| unwritable("stdout", &said(&error)))
             }
             Dest::StagedFile {
                 file: staged,
@@ -178,19 +196,19 @@ impl ExportWriter {
                 let label = dest.display().to_string();
                 let staged = staged
                     .into_inner()
-                    .map_err(|error| unwritable(&label, &error.error().to_string()))?;
+                    .map_err(|error| unwritable(&label, &said(error.error())))?;
                 staged
                     .sync_all()
-                    .map_err(|error| unwritable(&label, &error.to_string()))?;
+                    .map_err(|error| unwritable(&label, &said(&error)))?;
                 drop(staged);
-                fs::rename(&part, &dest).map_err(|error| unwritable(&label, &error.to_string()))
+                fs::rename(&part, &dest).map_err(|error| unwritable(&label, &said(&error)))
             }
             Dest::Stdout(mut out) => out
                 .flush()
-                .map_err(|error| unwritable("stdout", &error.to_string())),
+                .map_err(|error| unwritable("stdout", &said(&error))),
             Dest::File(mut file) => file
                 .flush()
-                .map_err(|error| unwritable(&self.label, &error.to_string())),
+                .map_err(|error| unwritable(&self.label, &said(&error))),
         }
     }
 

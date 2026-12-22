@@ -1415,8 +1415,54 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
                 breach(types, names, codec, &made)
             })
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
+        TypeKind::Union(union) => unread(def, union, value, text)
+            .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         _ => Mismatch::Value,
     }
+}
+
+/// The most variants a note lists.
+const LISTED_VARIANTS: usize = 12;
+
+/// Why no variant of a union reads `text`: what the variant its prefix
+/// selects says of it, else the variants, with their prefixes.
+fn unread(def: &Definition, union: &UnionType, value: &Value, text: &str) -> Option<String> {
+    let names = &def.names;
+    let starts = |variant: &&Variant| {
+        let prefix = variant.prefix.as_deref();
+        prefix.is_some_and(|prefix| text.starts_with(prefix))
+    };
+    if let Some(variant) = union.variants.iter().find(starts) {
+        let nested = matches!(&variant.ty, TypeExpr::Named(name)
+            if types_union(def, *name));
+        let reason = match mismatch(def, &variant.ty, value) {
+            _ if nested => return None,
+            Mismatch::Format { reason } | Mismatch::TypeExpression { reason } => reason,
+            Mismatch::Member { ty } => format!("it is no member of {ty}"),
+            Mismatch::Value => return None,
+        };
+        let name = names.resolve(variant.discriminator);
+        return Some(format!("its prefix makes it the variant {name}: {reason}"));
+    }
+    let prefixed = union.variants.iter().any(|held| held.prefix.is_some());
+    if !prefixed || union.variants.len() > LISTED_VARIANTS {
+        return None;
+    }
+    let shown = union.variants.iter().map(|variant| {
+        let name = names.resolve(variant.discriminator);
+        match &variant.prefix {
+            Some(prefix) => format!("{name}, which starts with {prefix:?}"),
+            None => format!("{name}, a {}", summary::expr(names, &variant.ty)),
+        }
+    });
+    let shown: Vec<String> = shown.collect();
+    Some(format!("its variants are {}", shown.join("; ")))
+}
+
+/// Whether `name` is a union, which could name the one that names it.
+fn types_union(def: &Definition, name: Sym) -> bool {
+    let decl = (def.types.lookup(name)).and_then(|id| def.types.get(id));
+    decl.is_some_and(|decl| matches!(decl.kind, TypeKind::Union(_)))
 }
 
 /// The first constraint of a codec's output object that what the codec

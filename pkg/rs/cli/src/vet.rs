@@ -18,7 +18,7 @@ use kdlith_model::{Item, SourceId};
 use kdlith_schema_kdl::with_raw_uses;
 
 use crate::handlers;
-use crate::report::{mirror_diagnostics_as_json, report_all};
+use crate::report::{mirror_diagnostics_as_json, report_all, say};
 use crate::schema_cache::{self, Governing};
 use crate::schema_hint;
 use crate::{DiagnosticsArg, ScopeArg, StreamFormatArg, VetCommand, WirePartArg};
@@ -240,9 +240,9 @@ pub fn vet_with(
                 notes.extend(check_uses(&definition, &uses));
             }
             let status = report_all(&notes);
-            println!("{}", summary_line(&definition));
+            say!("{}", summary_line(&definition));
             for (namespace, _, resolved) in resolved_uses(&definition) {
-                println!("{}", use_line(&namespace, resolved));
+                say!("{}", use_line(&namespace, resolved));
             }
             status
         }

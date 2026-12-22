@@ -2,7 +2,7 @@
 //! execution-backed data path and delivers it through the runtime
 //! staging writer; callers load the definition and map the outcome.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use kdlith_diagnostic::registry::{lookup, render};
@@ -11,7 +11,9 @@ use kdlith_model::{Item, SourceId};
 use kdlith_parse::{Event, Parser};
 use kdlith_runtime::{Delivery, ExportWriter, SourceRevisions, export_line};
 
+use crate::bindings::NodeDeclId;
 use crate::data::EntrySource;
+use crate::diag::{near_miss_note, nearest_names};
 use crate::documents::read_host_text;
 use crate::link::{LinkInputs, check_reading};
 use crate::{CheckScope, DataReader, Definition, OutputPolicy, ReadOptions, TypeKind};
@@ -56,6 +58,12 @@ pub struct ExportOutcome {
     /// The reading broke its own contract; an engine error, not a
     /// document diagnostic.
     pub broken: Option<String>,
+    /// The reader of standard output closed it before the last item: the
+    /// run ends there, with nothing to report.
+    pub closed: bool,
+    /// For a type selection, the types a case gave nodes that bind as the
+    /// selected type otherwise, sorted: their records are not selected.
+    pub cased: Vec<String>,
 }
 
 /// Run one export under the fail-closed sensitivity defaults: a secret
@@ -158,6 +166,8 @@ pub fn export_read(
     };
     let mut records: Vec<DiagnosticRecord> = Vec::new();
     let mut write_failed = false;
+    let mut closed = false;
+    let mut cased = BTreeSet::new();
     let mut revisions = SourceRevisions::new();
     let mut inputs = LinkInputs::new(def);
     let read = {
@@ -189,12 +199,16 @@ pub fn export_read(
                 }
                 _ => {}
             }
+            cased.extend(cased_type(def, emit, &item));
             if !write_failed && selection.selected(&item) {
                 let line = export_line(&item, revisions.provenance(&item).as_ref());
                 match writer.write_item(&line) {
                     Ok(()) => {}
                     Err(record) => {
-                        records.push(*record);
+                        closed = kdlith_runtime::reader_closed(&record);
+                        if !closed {
+                            records.push(*record);
+                        }
                         write_failed = true;
                     }
                 }
@@ -205,6 +219,8 @@ pub fn export_read(
     let mut outcome = ExportOutcome {
         records,
         emitted: writer.emitted(),
+        closed,
+        cased: cased.into_iter().collect(),
         ..ExportOutcome::default()
     };
     let processing_failed = match read {
@@ -245,7 +261,10 @@ pub fn export_read(
     match writer.commit() {
         Ok(()) => outcome,
         Err(record) => {
-            outcome.records.push(*record);
+            outcome.closed = kdlith_runtime::reader_closed(&record);
+            if !outcome.closed {
+                outcome.records.push(*record);
+            }
             outcome
         }
     }
@@ -314,8 +333,41 @@ fn reject_type(def: &Definition, name: &str) -> Option<String> {
     match declared.map(|decl| &decl.kind) {
         Some(TypeKind::Object(_)) => None,
         Some(_) => Some(format!("type {name} is not a record type")),
-        None => Some(format!("no type {name} in the schema")),
+        None => {
+            let types = def.types.iter();
+            let objects = types.filter(|(_, decl)| matches!(decl.kind, TypeKind::Object(_)));
+            let given: Vec<&str> = (objects.map(|(_, decl)| def.names.resolve(decl.name)))
+                .filter(|held| *held != name)
+                .collect();
+            // Another case is one slip, however many letters it changes.
+            let cased = given.iter().find(|held| held.eq_ignore_ascii_case(name));
+            let near = match cased {
+                Some(held) => vec![(*held).to_owned()],
+                None => nearest_names(name, given),
+            };
+            let mut reason = format!("no type {name} in the schema");
+            if let Some(note) = near_miss_note(&near) {
+                reason.push_str("; ");
+                reason.push_str(&note);
+            }
+            Some(reason)
+        }
     }
+}
+
+/// The type a case gave a record or declaration whose node binds as the
+/// selected type otherwise.
+fn cased_type(def: &Definition, emit: &Emit, item: &Item) -> Option<String> {
+    let Emit::Type(name) = emit else {
+        return None;
+    };
+    let (decl, given) = match item {
+        Item::Record(record) => (record.decl?, &record.type_name),
+        Item::Declaration(declaration) => (declaration.decl?, &declaration.type_name),
+        _ => return None,
+    };
+    let own = def.bindings.get(NodeDeclId(decl))?.ty?;
+    (given != name && def.names.resolve(own) == name).then(|| given.clone())
 }
 
 /// The start offsets of the syntactic top-level nodes of each entry

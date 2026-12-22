@@ -9,7 +9,7 @@ use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus};
 use kdlith_shared::{ABI_VERSION, Core, LIBRARY, beside_executable};
 
-use crate::report::report;
+use crate::report::{report, say};
 
 const UNAVAILABLE: &str = "KDLITH-CLI005";
 
@@ -33,7 +33,7 @@ pub(crate) fn path() -> ExitStatus {
             &format!("it speaks kdlith-abi/{abi}, this kdlith kdlith-abi/{ABI_VERSION}"),
         );
     }
-    println!("{shown}");
+    say!("{shown}");
     ExitStatus::Success
 }
 

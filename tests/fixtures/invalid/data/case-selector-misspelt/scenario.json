@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A case selector that is no member of its enum is one error: the children its cases take are not judged until it is right. A field the selected type lacks is reported where it is written",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
