@@ -35,6 +35,10 @@ within the `Option` of an optional field. A reading withholds it:
 (`ReadOptions::new().with_output_policy(OutputPolicy::Emit)`). It
 prints and serializes as `[redacted]` even then, so a record logged or
 stored whole shows no secret; `value()` is the one way to the text.
+So does each `TypedItem`, a contribution, a resolution and a captured
+slot among them (`contribution::<C>()` gives the first two their values),
+and one prints its document's text, or a payload it does not type, as a
+length.
 
 A document no rule or default selects a profile for fails with
 `KDLITH-SCH011` until a profile is named; an invalid source fails

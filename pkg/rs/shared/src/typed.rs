@@ -12,7 +12,8 @@ use kdlith_typed::{WireRecord, decode_records};
 use crate::core::{Error, Host, ReadOptions, Schema, status};
 
 /// One item of a shared reading.
-#[derive(Debug)]
+///
+/// Its debug form prints no item it does not type, which may hold a secret.
 #[non_exhaustive]
 pub enum TypedItem<'r, T> {
     /// A record, typed.
@@ -24,6 +25,21 @@ pub enum TypedItem<'r, T> {
     /// Any other item (a document, a link, a source set): its
     /// `kdlith-wire/1` kind and payload.
     Other { kind: u64, body: &'r [u8] },
+}
+
+impl<T: std::fmt::Debug> std::fmt::Debug for TypedItem<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            TypedItem::Record(held) => f.debug_tuple("Record").field(held).finish(),
+            TypedItem::Declaration(held) => f.debug_tuple("Declaration").field(held).finish(),
+            TypedItem::Diagnostic(held) => f.debug_tuple("Diagnostic").field(held).finish(),
+            TypedItem::Other { kind, body } => f
+                .debug_struct("Other")
+                .field("kind", kind)
+                .field("body", &format_args!("[{} bytes]", body.len()))
+                .finish(),
+        }
+    }
 }
 
 /// How a [`TypedReader`] drives the core.

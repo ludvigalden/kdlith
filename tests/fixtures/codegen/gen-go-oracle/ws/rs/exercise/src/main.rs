@@ -79,6 +79,8 @@ fn held<T: serde::Serialize>(path: &str, secret: Option<&secrets_proc::Secret<T>
 fn secrets_held(how: &str, reader: &secrets_proc::TypedReader<'_, secrets_proc::Item>) -> Vec<String> {
     let mut lines = Vec::new();
     let read = reader.read(&[Path::new("data.kdl")], &mut |item| {
+        let json = serde_json::to_string(&item).expect("an item serializes");
+        assert!(!format!("{item:?}{json}").contains("sk-1"), "an item prints a secret");
         let value = match item {
             secrets_proc::TypedItem::Record { value, .. } => value,
             secrets_proc::TypedItem::Declaration { value, .. } => value,
@@ -277,6 +279,18 @@ fn main() {
         }
         lines
     });
+
+    // A secret whose field a path names, handed over in an item of its own.
+    let paths = load!(paths_proc, [at("invalid/export/secret-path-value/schema.kdl")], &plain, options());
+    let emits = paths_proc::ReadOptions::new().with_output_policy(paths_proc::OutputPolicy::Emit);
+    let reader = paths_proc::reader(&paths).unwrap_or_else(|_| std::process::exit(1)).with_options(emits);
+    let mut pending = 0;
+    let read = reader.read(&[&at("invalid/export/secret-path-value/fits.kdl")], &mut |item| {
+        let json = serde_json::to_string(&item).expect("an item serializes");
+        assert!(!format!("{item:?}{json}").contains("xxxx"), "an item prints a secret");
+        pending += usize::from(matches!(item, paths_proc::TypedItem::PendingBinding(_)));
+    });
+    assert!(read.is_ok() && pending == 3, "{pending} payloads read");
 
     if differ > 0 {
         std::process::exit(1);

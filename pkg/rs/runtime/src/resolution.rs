@@ -340,7 +340,8 @@ impl Merge<'_> {
         match (shape, &mut *held, incoming) {
             (MergeShape::Append, Value::List(items), Value::List(incoming)) => {
                 for item in incoming {
-                    if !items.iter().any(|kept| same_shape(kept, item)) {
+                    let known = |kept: &Value| !partly_withheld(item) && same_shape(kept, item);
+                    if !items.iter().any(known) {
                         items.push(item.clone());
                     }
                 }
@@ -378,6 +379,16 @@ impl Merge<'_> {
 /// Whether an output policy put its marker in a value's place.
 fn withheld(value: &Value) -> bool {
     matches!(value, Value::String(text) if text == WITHHELD)
+}
+
+/// Whether an output policy put its marker somewhere in a value: what it
+/// stands for is not known, so such a value is the same as no other.
+fn partly_withheld(value: &Value) -> bool {
+    match value {
+        Value::List(items) => items.iter().any(partly_withheld),
+        Value::Map(entries) => entries.iter().any(|entry| partly_withheld(&entry.value)),
+        value => withheld(value),
+    }
 }
 
 /// Whether two map entries spell one key: references by target

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kdlith_diagnostic::DiagnosticRecord;
-use kdlith_model::ResolvedContribution;
+use kdlith_model::{ResolvedContribution, Value};
 use kdlith_runtime::{
     ContributionPolicy, ContributionRecord, ContributionResolver, MergeShape, ObjectShape,
 };
@@ -14,7 +14,8 @@ use kdlith_runtime::{
 use crate::bindings::Role;
 use crate::definition::{Definition, ResolutionPolicyDecl};
 use crate::diag::record;
-use crate::types::{FieldDef, TypeCatalog, TypeExpr, TypeId, TypeKind};
+use crate::types::{FieldDef, OutputPolicy, Sensitivity, TypeCatalog, TypeExpr, TypeId, TypeKind};
+use crate::withhold;
 
 /// A registered contribution resolver, shared cheaply across readings.
 pub type SharedContributionResolver = Arc<dyn ContributionResolver>;
@@ -75,9 +76,37 @@ pub fn resolve(
             installed,
         });
     }
-    resolver
+    let resolved = resolver
         .resolve(&policy_of(definition, policy), records)
-        .map_err(ResolutionError::Failed)
+        .map_err(ResolutionError::Failed)?;
+    if !withhold::any_holds(definition, &|held| held == Sensitivity::Secret) {
+        return Ok(resolved);
+    }
+    let without = |item: ResolvedContribution| {
+        let public = without_secrets(definition, item.value.clone());
+        item.with_public(public)
+    };
+    Ok(resolved.into_iter().map(without).collect())
+}
+
+/// `value`, a contributed one, without its secrets: what any type a
+/// contribution node binds as calls one is.
+fn without_secrets(definition: &Definition, value: Value) -> Value {
+    let policy = |held| match held {
+        Sensitivity::Secret => OutputPolicy::Redact,
+        _ => OutputPolicy::Emit,
+    };
+    let nodes = definition.bindings.iter().map(|(_, node)| node);
+    nodes
+        .filter(|node| node.role == Some(Role::Contribution))
+        .flat_map(|node| {
+            let own = node.ty.map(TypeExpr::Named);
+            let cased = node.cases.iter().map(|case| case.ty.clone());
+            own.into_iter().chain(cased).chain(node.otherwise.clone())
+        })
+        .fold(value, |value, ty| {
+            withhold::withhold(definition, &ty, value, &policy)
+        })
 }
 
 /// The descriptors a resolver receives for a compiled policy. Records

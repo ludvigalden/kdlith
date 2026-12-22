@@ -1,0 +1,27 @@
+schema t version="1" {
+    types {
+        object Key {
+            field name String
+            field secret "optional<String>" sensitivity=secret
+        }
+        object Set {
+            field layer "optional<String>"
+            field keys "list<Key>" merge=union
+        }
+    }
+    resolution resolver=layered selection=union duplicates=reject {
+        layers user base
+    }
+    node set role=contribution type=Set {
+        field layer property=layer
+        field keys {
+            from {
+                children key
+            }
+        }
+    }
+    node key type=Key parent=set {
+        field name arg=0
+        field secret property=secret
+    }
+}

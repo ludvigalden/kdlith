@@ -1,0 +1,8 @@
+set layer=user {
+    key a secret=one
+    key b
+}
+set layer=base {
+    key a secret=two
+    key b
+}
