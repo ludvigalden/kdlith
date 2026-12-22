@@ -1,0 +1,3 @@
+error[KDLITH-REF001]: reference k in ts held by u.r (declared only under the namespace one, two) does not resolve
+  --> data.kdl:3:3
+  help: Declare the target or import the document that declares it

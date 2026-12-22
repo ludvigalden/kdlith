@@ -1,0 +1,47 @@
+n {
+    cred {
+        put num 777001 kind=typed
+    }
+}
+n {
+    cred {
+        put num hush kind=typed
+    }
+}
+n {
+    cred {
+        put hush 777002 kind=typed
+    }
+}
+n {
+    cred {
+        put hush.hush 777002 kind=typed
+    }
+}
+n {
+    cred {
+        put at kind=typed {
+            hushed x=hush
+        }
+    }
+}
+n {
+    cred {
+        put at kind=typed {
+            hushed y=777003
+        }
+    }
+}
+n {
+    cred note="see [Hush!] and [hush]"
+}
+n {
+    cred {
+        pin 777004
+    }
+}
+n {
+    cred {
+        e 777005 v=1
+    }
+}

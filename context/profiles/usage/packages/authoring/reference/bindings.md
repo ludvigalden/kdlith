@@ -83,7 +83,8 @@ What a source gathers decides the type its field needs: `args` and
 `children` gather a list, `entries` a map, and one `child` hands over one
 value. A field that holds no such value is refused (`KDLITH-SCH020`), as
 is a field fed by a child one of whose cases binds a type the field does
-not hold.
+not hold. A node with a role is an item of its own, never a field's value:
+`child` refuses one, and `children` admits it and collects nothing.
 
 A map from a name to a bare scalar has no such spelling: the value is an
 object with one field.

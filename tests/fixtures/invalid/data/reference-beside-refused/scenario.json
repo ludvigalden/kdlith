@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A reference to a declaration the reading refused is told that another error may have kept the declaration out",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

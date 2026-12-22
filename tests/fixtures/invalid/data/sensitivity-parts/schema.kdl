@@ -1,0 +1,95 @@
+schema m version="1" {
+    types {
+        string Key {
+            pattern "k-[0-9]+"
+        }
+        enum Lv {
+            member low
+            member high
+        }
+        codec Nm output=String {
+            match "(?<id>[a-z0-9-]+)"
+            capture id String
+        }
+        object Cred {
+            field token "optional<Key>"
+            field lv "optional<Lv>"
+            field n "optional<U64>"
+            field r "optional<TRef>"
+            field m "optional<map<Key, Sub>>"
+            field sub "optional<Sub>"
+            constraints {
+                bound n max=5
+                at-most-one token lv
+            }
+        }
+        object Sub {
+            field v "optional<U64>"
+            field kind "optional<Lv>"
+            field t "optional<list<Key>>"
+        }
+        object N {
+            field cred "optional<Cred>" sensitivity=secret
+            field all "optional<map<String, Cred>>" sensitivity=secret
+        }
+        object T {
+            field id String
+        }
+    }
+    reference TRef target=T codec=Nm lookup=ts qualification=explicit
+    node t role=declaration type=T {
+        field id arg=0
+        identity {
+            domain ts
+            compose qualified-name id
+        }
+    }
+    node n role=record type=N {
+        field cred {
+            from {
+                child cred
+            }
+        }
+        field all {
+            from {
+                entries one key="arg(0)" value=Cred
+            }
+        }
+    }
+    node cred type=Cred parent=n {
+        field token arg=0
+        field lv property=lv
+        field n property=n
+        field r property=r
+        field m {
+            from {
+                entries e key="arg(0)" value=Sub
+            }
+        }
+        field sub {
+            from {
+                child sub
+            }
+        }
+    }
+    node one type=Cred parent=n {
+        field token arg=1
+        field lv property=lv
+        field n property=n
+        field r property=r
+    }
+    node e type=Sub parent=cred {
+        field v property=v
+    }
+    node sub type=Sub parent=cred {
+        field v arg=0
+        field kind property=kind
+        field t {
+            from {
+                children t {
+                    argument 0
+                }
+            }
+        }
+    }
+}

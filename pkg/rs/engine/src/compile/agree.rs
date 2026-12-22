@@ -57,16 +57,32 @@ fn gathers(sources: &[Source], many: bool) -> Option<(&'static str, Gathers)> {
     })
 }
 
-/// A field whose source gathers values its type cannot hold. A control
+/// A field whose source gives one value where its type is a collection, or
+/// gathers values its type cannot hold. A control
 /// binds no value a reading shows, only the names its effects take.
 fn collected(cx: &Cx<'_>, node: &NodeDecl, field: &FieldBinding, found: &mut Found) {
     if node.role == Some(Role::ContextControl) {
         return;
     }
-    let Some((source, into)) = gathers(&field.sources, false) else {
+    let Some(ty) = bound_type(cx, node, field) else {
         return;
     };
-    let Some(ty) = bound_type(cx, node, field) else {
+    if let (Some(child), Some(into)) = (single(cx, &field.sources), gathered(cx, ty)) {
+        let many = match into {
+            Gathers::List => "children",
+            Gathers::Map => "entries",
+        };
+        let message = format!(
+            "node {}: field {} is {}, and one child {child} gives it one value; \
+             gather with {many} {child}",
+            cx.names.resolve(node.name),
+            cx.names.resolve(field.name),
+            ty.render(&cx.names)
+        );
+        found.push((INVALID_FIELD_CHILD_BINDING, field.site, message));
+        return;
+    }
+    let Some((source, into)) = gathers(&field.sources, false) else {
         return;
     };
     if holds(cx, ty, into, 0) {
@@ -83,6 +99,34 @@ fn collected(cx: &Cx<'_>, node: &NodeDecl, field: &FieldBinding, found: &mut Fou
         ty.render(&cx.names)
     );
     found.push((INVALID_FIELD_CHILD_BINDING, field.site, message));
+}
+
+/// The one child whose scalar is all that `sources` give a field. A field
+/// that takes a property or an argument of its node may be filled by
+/// context instead, and be a collection.
+fn single<'a>(cx: &'a Cx<'_>, sources: &[Source]) -> Option<&'a str> {
+    let [Source::Child { name, sources, .. }] = sources else {
+        return None;
+    };
+    let scalar = match &sources[..] {
+        [Source::Argument(_) | Source::Property(_)] => true,
+        sources => single(cx, sources).is_some(),
+    };
+    scalar.then(|| cx.names.resolve(*name))
+}
+
+/// What every value of `ty` is gathered into, where it is a list or a map.
+/// A nullable one may be written `#null`, a scalar.
+fn gathered(cx: &Cx<'_>, ty: &TypeExpr) -> Option<Gathers> {
+    match ty {
+        TypeExpr::Optional(inner) => gathered(cx, inner),
+        TypeExpr::List(_) => Some(Gathers::List),
+        TypeExpr::Map(..) | TypeExpr::OrderedMap(..) => Some(Gathers::Map),
+        TypeExpr::Named(name) => {
+            matches!(kind(cx, *name), Some(TypeKind::Map(_))).then_some(Gathers::Map)
+        }
+        _ => None,
+    }
 }
 
 /// The deepest a union is followed into its variants.

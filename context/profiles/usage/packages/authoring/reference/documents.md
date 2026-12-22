@@ -64,7 +64,8 @@ source. A location never leaves the source it resolved against
 An import may carry `repeated=reject` (the default), `coalesce`
 (equal context reuses the first invocation), or `instantiate`, where
 the import node binds it: `field repeated "optional<String>"
-property=repeated`. The
+property=repeated`; it binds `as` the same way, and either field may
+have any name. The
 imported document receives only the projected selection of the
 caller's context; its context mutations never return to the caller.
 Each `project` token names a declared slot, or a declared namespace —
@@ -236,7 +237,8 @@ node source type=Source parent=brief {
 ```
 
 A secret field withholds all it holds: the nodes within it give no
-identity a reference can reach, and their texts' references are not read.
+identity a reference can reach, and no reference in it is linked, so one
+that names nothing is not reported.
 An identity of a node within an item is printed with the item, so
 composing it of a secret field is `KDLITH-DLC005`.
 

@@ -1,0 +1,38 @@
+schema filled version="1" {
+    types {
+        object R {
+            field a "optional<String>"
+            field b "optional<String>"
+            field c "optional<String>"
+            field d "optional<String>"
+            field e "optional<String>"
+            field f "optional<String>"
+            field g "optional<String>"
+            field x "optional<String>" {
+                fallback "x"
+            }
+            field y "optional<String>" {
+                fallback "y"
+            }
+            field z "optional<String>" {
+                fallback computed=#true {
+                    dependency "vault"
+                }
+            }
+            constraints {
+                exactly-one-field b z
+                requires z b
+                exactly-one-field a x
+                at-most-one b x
+                all-or-none c d x
+                at-least-one-field e x
+                all-or-none x y
+                requires x f
+                requires g x
+            }
+        }
+    }
+    node r role=record type=R {
+        field a property=a
+    }
+}

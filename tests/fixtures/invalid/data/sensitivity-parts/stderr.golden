@@ -1,0 +1,45 @@
+error[KDLITH-BND003]: cred.token expects Key, found a withheld sensitive value
+  --> data.kdl:2:10
+  help: Supply a value of the declared type
+error[KDLITH-BND008]: cred.lv expects a member of Lv, found a withheld sensitive value
+  --> data.kdl:5:10
+  help: Use one of the enum's members
+error[KDLITH-BND012]: cred violates bound n max 5 of Cred: n holds a withheld sensitive value, outside the bound
+  --> data.kdl:8:5
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND003]: cred.n expects U64, found a withheld sensitive value
+  --> data.kdl:11:10
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: the key of e expects Key, found a withheld sensitive value
+  --> data.kdl:15:11
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: e.v expects U64, found a withheld sensitive value
+  --> data.kdl:20:15
+  help: Supply a value of the declared type
+error[KDLITH-BND006]: key a withheld sensitive value of cred.m given more than once
+  --> data.kdl:26:9
+  help: Keep one entry per key
+error[KDLITH-BND003]: sub.v expects U64, found a withheld sensitive value
+  --> data.kdl:31:13
+  help: Supply a value of the declared type
+error[KDLITH-BND008]: sub.kind expects a member of Lv, found a withheld sensitive value
+  --> data.kdl:36:15
+  help: Use one of the enum's members
+error[KDLITH-BND003]: sub.t expects Key, found a withheld sensitive value
+  --> data.kdl:42:15
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: one.token expects Key, found a withheld sensitive value
+  --> data.kdl:47:11
+  help: Supply a value of the declared type
+error[KDLITH-BND008]: one.lv expects a member of Lv, found a withheld sensitive value
+  --> data.kdl:48:11
+  help: Use one of the enum's members
+error[KDLITH-BND012]: one violates bound n max 5 of Cred: n holds a withheld sensitive value, outside the bound
+  --> data.kdl:49:5
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND006]: key a withheld sensitive value of n.all given more than once
+  --> data.kdl:54:5
+  help: Keep one entry per key
+error[KDLITH-BND005]: argument 1 of cred is not bound
+  --> data.kdl:57:14
+  help: Remove it, or bind it in the schema

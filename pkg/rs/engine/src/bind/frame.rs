@@ -86,6 +86,8 @@ pub struct BindFrame {
     /// The nearest enclosing node whose role yields an item; `None` at
     /// the document's root level.
     pub(crate) parent: Option<NodeId>,
+    /// The node is part of a value the output policy withholds.
+    pub(crate) hidden: bool,
     /// The declaration whose fields this node's syntax supplies.
     pub(crate) owner: NodeDeclId,
     pub(crate) kind: Kind,
@@ -163,6 +165,7 @@ pub(crate) struct Opened {
     pub(crate) node: NodeId,
     pub(crate) yields: bool,
     pub(crate) parent: Option<NodeId>,
+    pub(crate) hidden: bool,
     pub(crate) owner: NodeDeclId,
     pub(crate) kind: Kind,
     pub(crate) scope: Option<ScopeId>,
@@ -181,6 +184,7 @@ impl BindFrame {
             node: opened.node,
             yields: opened.yields,
             parent: opened.parent,
+            hidden: opened.hidden,
             owner: opened.owner,
             kind: opened.kind,
             scope: opened.scope,

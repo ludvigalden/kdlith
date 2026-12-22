@@ -27,6 +27,10 @@ const UNMET_QUALIFIER: &str = "KDLITH-REF004";
 const PAYLOAD_TYPE: &str = "KDLITH-REF005";
 const SIBLING_DISAGREEMENT: &str = "KDLITH-REF006";
 const UNREFERENCED: &str = "KDLITH-REF007";
+
+/// What to say of an unresolved reference in a reading with errors.
+const REFUSED_NOTE: &str =
+    "another error may have kept the declaration out of the reading: mend that first";
 const ORIGIN: &str = "data-document";
 /// The codec name a path-typed payload's item carries: never a
 /// reference, never validated at link.
@@ -1453,7 +1457,7 @@ impl<'a, 'd> Linking<'a, 'd> {
                     outcome,
                 };
                 let near = self.near(at, &link, &mut compared);
-                diagnostics.extend(link_records(&link, &near, documents));
+                diagnostics.extend(link_records(&link, &near, documents, inputs.refused));
                 types[bound.declared].links.push(link);
             }
             if keep {
@@ -2209,6 +2213,7 @@ fn link_records(
     link: &Link,
     near: &[String],
     documents: &BTreeMap<SourceId, String>,
+    refused: bool,
 ) -> Vec<DiagnosticRecord> {
     let reference = &link.reference;
     let at = Some(reference.site);
@@ -2248,7 +2253,10 @@ fn link_records(
                 ),
             };
             let mut unresolved = record(UNRESOLVED, &[&name], ORIGIN);
-            if let Some(note) = near_miss_note(near) {
+            // A reference that found its name says so itself.
+            let unknown = link.gated.is_empty() && link.mistyped.is_empty();
+            let refused = (refused && unknown).then(|| REFUSED_NOTE.to_owned());
+            for note in near_miss_note(near).into_iter().chain(refused) {
                 let start = reference.site.span.start;
                 let path = documents.get(&reference.site.source).cloned();
                 let label = Label::new(path, reference.site.span.byte_span(), note)

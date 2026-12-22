@@ -1,0 +1,83 @@
+schema t version="1" {
+    types {
+        object Put {
+            field path String
+            field kind "optional<String>"
+            field num "optional<U64>"
+            field at "optional<Point>"
+        }
+        object Point {
+            field x U64
+        }
+        string Prose {
+            references BookRef match=#"\[([^\]]*)\]"#
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        object Book {
+            field id String
+        }
+        object Pin {
+            field pin U64
+        }
+        object Sub {
+            field v U64
+        }
+        object Cred {
+            field put "optional<Put>"
+            field note "optional<Prose>"
+            field pin "optional<Pin>"
+            field m "optional<map<String, Sub>>"
+        }
+        object N {
+            field cred "optional<Cred>" sensitivity=secret
+        }
+    }
+    reference BookRef target=Book codec=Name lookup=books qualification=explicit
+    node n role=record type=N {
+        field cred {
+            from {
+                child cred
+            }
+        }
+    }
+    node cred type=Cred parent=n {
+        field put {
+            from {
+                child put
+            }
+        }
+        field note property=note
+        field pin {
+            from {
+                child pin
+            }
+        }
+        field m {
+            from {
+                entries e key="arg(0)" value=Sub
+            }
+        }
+    }
+    node put type=Put parent=cred {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases {
+            case property=kind equals=typed type=Put
+            otherwise type=Put
+        }
+    }
+    node pin type=Pin parent=cred {
+        field pin arg=0
+        identity {
+            domain creds
+            compose qualified-name pin
+        }
+    }
+    node e type=Sub parent=cred {
+        field v property=v
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A field a fallback fills counts as given in the rules over it: the others are required or refused, a rule it settles is left out, and a rule over a computed fallback is not projected",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "R"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,40 @@
+schema t version="1" {
+    types {
+        object R {
+            field tags "optional<list<String>>"
+            field names "optional<map<String, String>>"
+            field all "optional<list<String>>"
+            field none "optional<nullable<list<String>>>"
+        }
+    }
+    node r role=record type=R {
+        field tags {
+            from {
+                child tag {
+                    argument 0
+                }
+            }
+        }
+        field names {
+            from {
+                child name {
+                    property text
+                }
+            }
+        }
+        field none {
+            from {
+                child none {
+                    argument 0
+                }
+            }
+        }
+        field all {
+            from {
+                children one {
+                    argument 0
+                }
+            }
+        }
+    }
+}

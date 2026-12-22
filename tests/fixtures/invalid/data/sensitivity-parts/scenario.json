@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "No diagnostic names what a node within a secret field holds, in a child, its children, its entries or their keys",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
