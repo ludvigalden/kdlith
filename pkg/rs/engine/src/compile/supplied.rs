@@ -11,7 +11,7 @@ use crate::bindings::NodeDecl;
 use crate::definition::Definition;
 use crate::diag::{Diagnostics, INVALID_BINDING, Site};
 use crate::summary;
-use crate::types::{TypeExpr, TypeKind};
+use crate::types::{Builtin, TypeExpr, TypeKind};
 use crate::withhold;
 
 pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
@@ -82,23 +82,29 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
     }
 }
 
-/// Whether the cases take every member of an enum, so that nothing is left
+/// Whether the cases take every member of an enum, or both booleans, so that nothing is left
 /// for `otherwise`.
 fn exhausted(def: &Definition, node: &NodeDecl, info: &DeclInfo) -> bool {
     info.fields.iter().any(|field| {
-        let Some(TypeKind::Enum(held)) = (field.ty.as_ref())
-            .and_then(|ty| withhold::declared(def, ty))
-            .map(|(_, kind)| kind)
-        else {
+        let Some(ty) = &field.ty else {
             return false;
         };
-        held.members.iter().all(|member| {
+        let taken = |value: &Value| {
             let mut cases = node.cases.iter();
-            cases.any(|case| {
-                case.property == field.name
-                    && matches!(&case.equals, Value::String(text) if *text == member.name)
-            })
-        })
+            cases.any(|case| case.property == field.name && case.equals == *value)
+        };
+        if let TypeExpr::Named(name) = ty
+            && def.names.resolve(*name) == Builtin::Bool.name()
+        {
+            return taken(&Value::Bool(true)) && taken(&Value::Bool(false));
+        }
+        match withhold::declared(def, ty) {
+            Some((_, TypeKind::Enum(held))) => {
+                let mut members = held.members.iter();
+                members.all(|member| taken(&Value::String(member.name.clone())))
+            }
+            _ => false,
+        }
     })
 }
 

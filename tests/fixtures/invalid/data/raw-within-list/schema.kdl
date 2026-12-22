@@ -1,0 +1,54 @@
+schema h version="1" {
+    use "$l/v.kdl" as=v version="1"
+    use "$l/p.kdl" as=p version="1"
+    types {
+        object Box {
+            field name String
+            field logins "list<Login>"
+            field plans "list<Plan>"
+            field kept "list<Kept>"
+        }
+        object Login {
+            field body raw-kdl
+        }
+        object Plan {
+            field body raw-kdl
+        }
+        object Kept {
+            field body raw-kdl sensitivity=secret
+        }
+    }
+    node box role=record type=Box {
+        field name arg=0
+        field logins {
+            from {
+                children login
+            }
+        }
+        field plans {
+            from {
+                children plan
+            }
+        }
+        field kept {
+            from {
+                children kept
+            }
+        }
+    }
+    node login type=Login parent=box {
+        raw body {
+            schema v
+        }
+    }
+    node plan type=Plan parent=box {
+        raw body {
+            schema p
+        }
+    }
+    node kept type=Kept parent=box {
+        raw body {
+            schema v
+        }
+    }
+}

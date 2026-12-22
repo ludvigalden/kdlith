@@ -15,6 +15,13 @@ schema s version="1" {
             field kind Kind
             field gone U64
         }
+        object Switch {
+            field on Bool
+        }
+        object Neither {
+            field on Bool
+            field gone U64
+        }
     }
     node shape role=record type=Shape {
         field kind property=kind
@@ -31,6 +38,14 @@ schema s version="1" {
             case property=kind equals=a type=Two
             case property=kind equals=b type=Two
             otherwise type=Never
+        }
+    }
+    node switch role=record type=Switch {
+        field on property=on
+        cases {
+            case property=on equals=#true type=Switch
+            case property=on equals=#false type=Switch
+            otherwise type=Neither
         }
     }
 }

@@ -1,0 +1,21 @@
+box shown {
+    login {
+        login token=hunter2
+    }
+}
+box misspelt {
+    plan {
+        step a
+    }
+    plan {
+        stop b
+    }
+}
+box hidden {
+    kept {
+        login token=hunter2
+    }
+    kept {
+        hunter2 token=x
+    }
+}

@@ -16,8 +16,8 @@ use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label, Severity};
 use kdlith_model::{
     BoundContribution, BoundDeclaration, BoundItem, BoundRecord, Derivation, Entry,
     ExpansionRequest, Field, Identity, ImportRequest, Location, NodeId, Origin, OriginId,
-    PendingBinding, QualifiedName, Reference, Repeated, ScopeCompletion, SourceId, Trace,
-    ValidationState, Value,
+    PendingBinding, QualifiedName, RawSubtree, Reference, Repeated, ScopeCompletion, SourceId,
+    Trace, ValidationState, Value,
 };
 use kdlith_parse::{
     BRACE_IN_WORD, Event, Locator, Parser, is_newline, runs_into_brace, unbalanced, write_name,
@@ -46,7 +46,7 @@ use crate::link::CHOICES;
 use crate::names::{Names, Sym};
 use crate::overlap;
 use crate::plan::{EffectStep, EffectSteps};
-use crate::raw_check::WithheldRaw;
+use crate::raw_check::{WithheldRaw, raw_blocks};
 use crate::structure::{ScopeRules, ScopeState, Violation};
 use crate::summary;
 use crate::types::{
@@ -603,7 +603,7 @@ impl<'d, 's> Binder<'d, 's> {
                 frame.declared()
                     && fields
                         .into_iter()
-                        .any(|field| self.conceals(frame.owner, field))
+                        .any(|field| self.unquotable(frame.owner, field))
                     && self.in_a_value(frame.span.end, span)
             }
         }
@@ -4385,17 +4385,25 @@ impl<'d, 's> Binder<'d, 's> {
                 .clone()
                 .map(|sensitivity| self.policy_for(sensitivity))
                 .find(|policy| *policy != OutputPolicy::Emit);
-            if whole
-                && let Some(kept) = &self.withheld_raw
-                && let Value::Raw(raw) = &value
-                && raw.schema.is_some()
-            {
-                kept.keep(&self.path, frame.span, self.name(field.name), raw);
-            }
+            let blocks = self
+                .withheld_raw
+                .as_ref()
+                .map(|kept| (kept, raw_blocks(&value)));
+            let keep = |shown: &[RawSubtree]| {
+                if let Some((kept, blocks)) = &blocks {
+                    let hidden = blocks.iter().filter(|raw| !shown.contains(raw));
+                    for raw in hidden {
+                        kept.keep(&self.path, frame.span, self.name(field.name), raw);
+                    }
+                }
+            };
             let (value, redacted) = match policy {
                 Some(policy) => match policy.apply(value) {
                     Some(value) => (value, policy == OutputPolicy::Redact),
-                    None => continue,
+                    None => {
+                        keep(&[]);
+                        continue;
+                    }
                 },
                 None => (value, false),
             };
@@ -4412,6 +4420,9 @@ impl<'d, 's> Binder<'d, 's> {
             let value = types.fold(value, |value, (def, ty)| {
                 withhold(def, ty, value, &|held| self.policy_for(held))
             });
+            if blocks.as_ref().is_some_and(|(_, held)| !held.is_empty()) {
+                keep(&raw_blocks(public.as_ref().unwrap_or(&value)));
+            }
             fields.push(
                 Field::new(self.name(field.name), value, origin)
                     .with_provenance(trace, redacted)
