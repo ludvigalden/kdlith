@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A required field one case binds is not asked for under another case or otherwise, and a member no case leaves makes otherwise unreachable",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

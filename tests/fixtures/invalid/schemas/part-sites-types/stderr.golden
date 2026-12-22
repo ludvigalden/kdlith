@@ -1,9 +1,12 @@
 error[KDLITH-SCH001]: unknown type Strin
   --> input.kdl:4:13
+  note: did you mean String? (input.kdl:4:13)
   help: Declare the type or import the schema that declares it
 error[KDLITH-SCH001]: unknown type Stringg
   --> input.kdl:8:13
+  note: did you mean String? (input.kdl:8:13)
   help: Declare the type or import the schema that declares it
 error[KDLITH-SCH001]: unknown type U65
   --> input.kdl:13:13
+  note: did you mean U64? (input.kdl:13:13)
   help: Declare the type or import the schema that declares it

@@ -7,7 +7,7 @@ error[KDLITH-BND008]: cred.lv expects a member of Lv, found a withheld sensitive
   note: the members are low, high (data.kdl:5:10)
   help: Use one of the enum's members
 error[KDLITH-BND012]: cred violates bound n max 5 of Cred: n holds a withheld sensitive value, outside the bound
-  --> data.kdl:8:5
+  --> data.kdl:8:10
   help: Write a value within the bound, or widen the bound
 error[KDLITH-BND003]: cred.n expects U64, found a withheld sensitive value
   --> data.kdl:11:10
@@ -42,7 +42,7 @@ error[KDLITH-BND008]: one.lv expects a member of Lv, found a withheld sensitive 
   note: the members are low, high (data.kdl:48:11)
   help: Use one of the enum's members
 error[KDLITH-BND012]: one violates bound n max 5 of Cred: n holds a withheld sensitive value, outside the bound
-  --> data.kdl:49:5
+  --> data.kdl:49:11
   help: Write a value within the bound, or widen the bound
 error[KDLITH-BND006]: key a withheld sensitive value of n.all given more than once
   --> data.kdl:54:5

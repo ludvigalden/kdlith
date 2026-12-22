@@ -1,0 +1,18 @@
+schema s version="1" {
+    types {
+        object Row {
+            field ports "list<U64>"
+            constraints {
+                bound ports min=1 max=100
+                length ports min=2 max=3
+            }
+        }
+    }
+    node row role=record type=Row {
+        field ports {
+            from {
+                args
+            }
+        }
+    }
+}

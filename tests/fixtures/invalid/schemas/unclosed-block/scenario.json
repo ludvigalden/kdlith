@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A block nobody closes is reported where the indentation stops matching, not at the outermost one, and nothing read past it is",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

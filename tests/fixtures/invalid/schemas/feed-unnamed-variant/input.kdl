@@ -1,0 +1,23 @@
+schema s version="1" {
+    types {
+        object Http {
+            field url String
+        }
+        object Tcp {
+            field port U64
+        }
+        union Probe {
+            variant web Http
+            variant tcp Tcp
+        }
+        object Check {
+            field probe "optional<Probe>"
+        }
+    }
+    node http type=Http parent=check {
+        field url arg=0
+    }
+    node check role=record type=Check {
+        field probe child=http
+    }
+}

@@ -21,6 +21,10 @@ kdlith-parse = { path = "../parse" }
 kdlith-runtime = { path = "../runtime" }
 kdlith-typed = { path = "../typed" }
 regex = { workspace = true }
+regex-syntax = { version = "=0.8.11", default-features = false, features = [
+  "std",
+  "unicode",
+] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

@@ -1,0 +1,4 @@
+// Read by the exercise of codegen/gen-go-oracle, whose items print no secret.
+set pw kind=card xxxx
+set deep.pub kind=card xxxx
+set all kind=card xxxx xxxx

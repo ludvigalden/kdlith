@@ -1,7 +1,7 @@
 //! The `--schema` hint: one plain stderr line, never a diagnostic.
 //! See [`on_failure`] for when it fires.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use kdlith_diagnostic::ExitStatus;
 use kdlith_parse::{Event, Parser};
@@ -31,6 +31,17 @@ pub(crate) fn on_failure(
         return status;
     }
     if let Some(path) = entries.iter().find(|path| opens_with_schema(path)) {
+        if let Some((data, _)) = data_document(entries) {
+            eprintln!(
+                "hint: without --schema, {} is read as a schema definition too; to check it \
+                 against {}, run kdlith vet data --schema {} {}",
+                data.display(),
+                path.display(),
+                path.display(),
+                data.display()
+            );
+            return status;
+        }
         eprintln!(
             "hint: {} is a schema definition; pass it as --schema {}",
             path.display(),
@@ -49,9 +60,21 @@ pub(crate) fn on_failure(
 /// Print the hint when a run that reads `entries` as a schema definition
 /// failed, and one of them opens with a node no definition opens with.
 pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> ExitStatus {
-    if status != ExitStatus::Success
-        && let Some((path, name)) = data_document(entries)
+    if status == ExitStatus::Success {
+        return status;
+    }
+    if let [path] = entries
+        && let Some(whole) = importer(path)
     {
+        eprintln!(
+            "hint: {} imports {}: check the schema as a whole with kdlith vet schema {}, or \
+             this file alone with --scope local",
+            whole.display(),
+            path.display(),
+            whole.display()
+        );
+    }
+    if let Some((path, name)) = data_document(entries) {
         eprintln!(
             "hint: {} opens with a node {name}, not schema; to check it as data, run \
              kdlith vet data --schema FILE {}",
@@ -60,6 +83,62 @@ pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> Ex
         );
     }
     status
+}
+
+/// The definition beside `path` that imports it, where one does: `path` is
+/// then a part of a schema in several files.
+fn importer(path: &Path) -> Option<PathBuf> {
+    /// The most files of one directory looked into.
+    const LOOKED: usize = 200;
+    let dir = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = path.file_name()?.to_str()?;
+    let mut beside: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|entry| Some(entry.ok()?.file_name()))
+        .filter(|held| held.to_str() != Some(name))
+        .map(|held| path.with_file_name(held))
+        .filter(|held| held.extension().is_some_and(|ext| ext == "kdl"))
+        .take(LOOKED)
+        .collect();
+    beside.sort();
+    beside.into_iter().find(|held| imports(held, name))
+}
+
+/// Whether the definition at `path` has an `import` of the file `name`
+/// beside it.
+fn imports(path: &Path, name: &str) -> bool {
+    /// The largest file looked into: a hint is worth no long wait.
+    const LARGEST: u64 = 1 << 20;
+    let host = kdlith_engine::default_host();
+    let plain = matches!(host.file_kind(path), Ok(kdlith_engine::EntryKind::File));
+    if !plain || host.file_size(path).is_none_or(|size| size > LARGEST) {
+        return false;
+    }
+    let Ok(bytes) = host.read_file_prefix(path, LARGEST) else {
+        return false;
+    };
+    let Ok(source) = std::str::from_utf8(&bytes) else {
+        return false;
+    };
+    let mut parser = Parser::new(source);
+    let mut import = false;
+    while let Ok(Some(event)) = parser.next_event() {
+        match event.item {
+            Event::Node { name, .. } => import = name == "import",
+            Event::Entry(entry) if import && entry.name.is_none() => {
+                if let kdlith_parse::Value::String(held) = &entry.value
+                    && held.strip_prefix("./").unwrap_or(held) == name
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// The first of `entries` that opens with another node than a definition

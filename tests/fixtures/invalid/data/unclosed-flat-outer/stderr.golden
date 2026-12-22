@@ -1,0 +1,11 @@
+error[KDLITH-BND005]: property nope of c is not bound
+  --> data.kdl:3:9
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node c under c
+  --> data.kdl:7:9
+  note: c goes inside a `b` block (data.kdl:7:9)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-SYN002]: unterminated children block
+  --> data.kdl:6:9
+  note: what stands here is not indented as a part of the block, which no } closes before it (data.kdl:8:1)
+  help: Close the construct opened at the reported span

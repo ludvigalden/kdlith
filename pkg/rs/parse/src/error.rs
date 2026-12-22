@@ -3,8 +3,9 @@
 use std::fmt;
 
 use kdlith_diagnostic::registry::{lookup, render};
-use kdlith_diagnostic::{ByteSpan, DiagnosticRecord};
+use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label};
 
+use crate::balance::{BRACE_IN_WORD, Fault, runs_into_brace, unbalanced};
 use crate::coords::locate;
 
 /// Why a parse stopped. Parsing is fail-closed: the first error ends the
@@ -141,8 +142,68 @@ impl ParseError {
             };
             record = record.with_message(message);
         }
-        let start = locate(source, self.span).start;
-        record.with_span(self.span, Some(start.line), Some(start.column))
+        if matches!(self.kind, ErrorKind::LimitExceeded { .. }) {
+            record = record.with_correction(
+                "Make the document smaller or nest it less deep: this limit is fixed, and no \
+                 option raises it",
+            );
+        }
+        let mut span = self.span;
+        if matches!(
+            self.kind,
+            ErrorKind::Unterminated(Construct::Children) | ErrorKind::UnmatchedClose
+        ) && let Some(found) = unbalanced(source)
+        {
+            // The indentation says which block it is; names stay out, as
+            // one may be a part of a secret written without quotes.
+            let (at, message) = match found.fault {
+                Fault::Unclosed(brace) => {
+                    span = brace;
+                    let message = "what stands here is not indented as a part of the block, which no } \
+                                   closes before it";
+                    (found.node, message)
+                }
+                Fault::Extra(brace) => {
+                    let message = "this } ends its block, though the node after it is indented \
+                                   as a part of it";
+                    (brace, message)
+                }
+                Fault::Unopened => {
+                    let message = "this node opens no block with {, though the node after it is \
+                                   indented as a part of it";
+                    (found.node, message)
+                }
+            };
+            let start = locate(source, at).start;
+            let label = Label::new(None, at, message).with_position(start.line, start.column);
+            record = record.with_label(label);
+        }
+        if self.kind == ErrorKind::Unterminated(Construct::Children)
+            && let Some(before) = source.get(..span.start as usize)
+            && runs_into_brace(before)
+            && let Some(after) = source.get(span.start as usize + 1..)
+            && after
+                .lines()
+                .next()
+                .is_some_and(|rest| !rest.trim().is_empty())
+        {
+            let start = locate(source, span).start;
+            let label = Label::new(None, span, BRACE_IN_WORD);
+            record = record.with_label(label.with_position(start.line, start.column));
+        }
+        if self.kind == ErrorKind::InvalidNumber
+            && let Some(rest) = source.get(span.start as usize..)
+            && let Some(at) = rest.find(|ch: char| !ch.is_ascii_digit())
+            && rest[at..].starts_with(',')
+        {
+            let comma = offset(span.start as usize + at);
+            let comma = ByteSpan::new(comma, comma + 1);
+            let start = locate(source, comma).start;
+            let label = Label::new(None, comma, "values stand apart by spaces, without commas");
+            record = record.with_label(label.with_position(start.line, start.column));
+        }
+        let start = locate(source, span).start;
+        record.with_span(span, Some(start.line), Some(start.column))
     }
 }
 

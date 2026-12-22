@@ -5,5 +5,7 @@ schema host version="1" {
             field frame "alpha.Frame"
         }
     }
-    node check role=record type=Check
+    node check role=record type=Check {
+        field frame property=frame
+    }
 }

@@ -1,0 +1,17 @@
+schema s version="1" {
+    types {
+        object Channel {
+            field id String
+        }
+        union Target {
+            variant channel Channel prefix="#"
+            variant port U64
+        }
+        object Alert {
+            field notify Target
+        }
+    }
+    node alert role=record type=Alert {
+        field notify property=notify
+    }
+}

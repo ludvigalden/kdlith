@@ -1,18 +1,18 @@
 error[KDLITH-DLC005]: malformed node setting: has the secret field kind as the kind of a payload, which checking the reference would show
   --> schema.kdl:91:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node setting: has the secret field options as the choices of a payload, which checking the reference would show
   --> schema.kdl:93:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node setting: has the secret field shape as the type of a payload, which checking the reference would show
   --> schema.kdl:92:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node tool: has the secret field contract as the qualifier of a reference, which checking the reference would show
   --> schema.kdl:101:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node dial: has the secret field options as the choices of a payload, which checking the reference would show
   --> schema.kdl:115:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node system: has the secret field origin as what admits an open-world reference, which checking the reference would show
   --> schema.kdl:153:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

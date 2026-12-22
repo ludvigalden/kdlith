@@ -9,5 +9,6 @@ schema tree version="1" {
     }
     node branch role=record type=Branch {
         field name arg=0
+        field children property=children
     }
 }

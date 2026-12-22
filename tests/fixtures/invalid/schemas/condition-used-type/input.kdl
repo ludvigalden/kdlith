@@ -1,0 +1,32 @@
+schema s version="1" {
+    use "$l/lib.kdl" as=lib version="1"
+    types {
+        object Part {
+            field n U64
+        }
+        object Job {
+            field mode "lib.Mode"
+            field size "optional<U64>"
+            field parts "list<Part>"
+        }
+    }
+    node part type=Part parent=job {
+        field n arg=0
+    }
+    node job role=record type=Job {
+        field mode property=mode
+        field parts {
+            from {
+                children part
+            }
+        }
+        children part min-occurs=0 max-occurs=9 {
+            when property=mode equals=pausd max-occurs=0
+        }
+        cases {
+            case property=mode equals=activ type=Job {
+                field size property=size
+            }
+        }
+    }
+}

@@ -1,0 +1,14 @@
+host a secret=hush{hush-hush hush; port 1; hushed}
+host a secret=hush{/**/hushed}
+host a secret=hush{/-hushed; hushed}
+host a secret="hush"{hushed}
+host a secret=hush {hushed}
+host a secret=hush{ \
+hushed}
+host a secret=hush {
+    prot 1
+}
+host a{
+    prot 1
+}
+host b secret=hush{hush

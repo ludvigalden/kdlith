@@ -11,5 +11,6 @@ schema host version="1" {
     node check role=record type=Check {
         field name arg=0
         field viewport property=viewport
+        field frames property=frames
     }
 }

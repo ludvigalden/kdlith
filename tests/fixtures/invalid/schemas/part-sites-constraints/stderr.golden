@@ -1,9 +1,9 @@
 error[KDLITH-DLC005]: malformed object Pair: constraint names undeclared field c
   --> input.kdl:7:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed object Pair: bound b has min 3 above max 1
   --> input.kdl:8:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed object Pair: length a names a field that is not a list
   --> input.kdl:9:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A reference looked up in a domain where another type registers, and none of its target, resolves nothing and is refused",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

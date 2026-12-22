@@ -14,10 +14,10 @@ warning[KDLITH-BND011]: source violates requires pages author of Source: pages i
   --> data.kdl:3:1
   help: Supply the absent field, or remove the field that requires it
 warning[KDLITH-BND012]: source violates bound pages max 900 of Source: pages holds 901, outside the bound
-  --> data.kdl:3:1
+  --> data.kdl:3:42
   help: Write a value within the bound, or widen the bound
 warning[KDLITH-BND012]: source violates length tags max 2 of Source: tags holds 3 elements, outside the bound
-  --> data.kdl:3:1
+  --> data.kdl:4:14
   help: Write a value within the bound, or widen the bound
 warning[KDLITH-BND002]: the exactly-one group of table, figure under section occurs 0 times; expected exactly 1
   --> data.kdl:6:1

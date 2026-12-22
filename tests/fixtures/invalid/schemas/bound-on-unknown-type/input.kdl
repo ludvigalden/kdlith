@@ -1,0 +1,13 @@
+schema s version="1" {
+    types {
+        object Host {
+            field size "optional<U46>"
+            constraints {
+                bound size min=1
+            }
+        }
+    }
+    node host role=record type=Host {
+        field sise property=size
+    }
+}

@@ -19,7 +19,9 @@ use kdlith_model::{
     PendingBinding, QualifiedName, Reference, Repeated, ScopeCompletion, SourceId, Trace,
     ValidationState, Value,
 };
-use kdlith_parse::{Event, Locator, Parser, write_name};
+use kdlith_parse::{
+    BRACE_IN_WORD, Event, Locator, Parser, is_newline, runs_into_brace, unbalanced, write_name,
+};
 use kdlith_runtime::{
     Completion, Context, ContextEffect, ContextTarget, Cx, Disposition, FollowingEffects,
     HandlerCall, HandlerEffect, Handlers, HeaderEffects, Processor, ResolvedStream, Session,
@@ -51,7 +53,7 @@ use crate::types::{
     Constraint, FieldDef, ObjectType, OutputPolicy, Sensitivity, TypeExpr, TypeKind, Variant,
 };
 use crate::value_resolver::{ResolutionCall, SharedResolver};
-use crate::withhold::withhold;
+use crate::withhold::{self, withhold};
 
 pub use frame::BindFrame;
 pub use source::ParseEvents;
@@ -381,6 +383,13 @@ pub struct Binder<'d, 's> {
     /// a withheld value.
     veiled: bool,
     errors: u64,
+    /// The names of the declarations written here that an error refused.
+    refused: Vec<Identity>,
+    /// Where the braces of the document stop matching its indentation,
+    /// where they do not balance; asked for at the first error.
+    unbalanced: Option<Option<u32>>,
+    /// Where the last withheld entry of the document ends.
+    withheld_to: Option<u32>,
 }
 
 impl<'d, 's> Binder<'d, 's> {
@@ -495,6 +504,9 @@ impl<'d, 's> Binder<'d, 's> {
             hidden: false,
             veiled: false,
             errors: 0,
+            refused: Vec::new(),
+            unbalanced: None,
+            withheld_to: None,
         }
     }
 
@@ -527,12 +539,19 @@ impl<'d, 's> Binder<'d, 's> {
         previous: Option<Sibling>,
         scope: Option<ScopeId>,
     ) {
-        if self.veiled {
+        // After a `;` on the line of a withheld value, a node may be the
+        // rest of it.
+        let rest = self.withheld_to.is_some_and(|end| {
+            let between = self.text.get(end as usize..span.start as usize);
+            between.is_some_and(|text| !text.contains(is_newline))
+        });
+        if self.veiled || rest {
             let note = admitted_note(&self.admitted_children(scope)).map(|message| {
                 let at = self.locator.locate(span).start;
                 Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
             });
-            let notes = note.into_iter().collect();
+            let quoted = self.brace_label(span);
+            let notes = quoted.or(note).into_iter().collect();
             self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[UNNAMED, owner], notes);
             return;
         }
@@ -561,14 +580,59 @@ impl<'d, 's> Binder<'d, 's> {
         if notes.is_empty() {
             let note = unlisted
                 .or_else(|| self.deeper(scope, node))
-                .or_else(|| self.placed(owner, node))
-                .or_else(|| admitted_note(&candidates));
+                .or_else(|| self.placed(owner, node));
+            let brace = note.is_none().then(|| self.brace_label(span)).flatten();
+            let note = note.or_else(|| admitted_note(&candidates));
+            notes.extend(brace);
             notes.extend(note.map(|message| {
                 let at = self.locator.locate(span).start;
                 Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
             }));
         }
         self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[node, owner], notes);
+    }
+
+    /// Whether the node at `span`, the first in the block of `frame`, may
+    /// be the rest of a withheld value: of its last entry, or, where it has
+    /// none, of one it may yet have.
+    fn withheld_before(&self, frame: &BindFrame, span: ByteSpan) -> bool {
+        match frame.tail {
+            Some((end, withheld)) => withheld && self.in_a_value(end, span),
+            None => {
+                let fields = 0..self.tables.decls[frame.owner.index()].fields.len();
+                frame.declared()
+                    && fields
+                        .into_iter()
+                        .any(|field| self.conceals(frame.owner, field))
+                    && self.in_a_value(frame.span.end, span)
+            }
+        }
+    }
+
+    /// Whether the node at `span`, in a block of the node whose last entry
+    /// ends at `end`, may be the rest of that entry's value: the `{` stands
+    /// right after it, or all of it on one line.
+    fn in_a_value(&self, end: u32, span: ByteSpan) -> bool {
+        let between = self.text.get(end as usize..span.start as usize);
+        between.is_some_and(|text| text.starts_with('{') || !text.contains(is_newline))
+    }
+
+    /// A note on a node that is the first in a block whose `{` stands on
+    /// its line, right after a word: a value that holds a brace needs quotes.
+    fn brace_label(&self, span: ByteSpan) -> Option<Label> {
+        let before = self.text.get(..span.start as usize)?;
+        let before = before.trim_end_matches(|ch: char| ch.is_whitespace() && !is_newline(ch));
+        let brace = before
+            .strip_suffix('{')
+            .filter(|word| runs_into_brace(word))?;
+        let at = u32::try_from(brace.len()).ok()?;
+        let place = self.locator.locate(ByteSpan::new(at, at + 1)).start;
+        let label = Label::new(
+            Some(self.path.clone()),
+            ByteSpan::new(at, at + 1),
+            BRACE_IN_WORD,
+        );
+        Some(label.with_position(place.line, place.column))
     }
 
     /// The child names a scope admits under the active profiles.
@@ -847,7 +911,7 @@ impl<'d, 's> Binder<'d, 's> {
         match decode::mismatch(def, ty, value) {
             Mismatch::Value => {
                 let expected = summary::expr(&def.names, ty);
-                let notes = self.rule_label(span, rules(None));
+                let notes = self.rule_label(span, rules(self.told_of(what)));
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::Member { ty: member_of } => {
@@ -864,7 +928,18 @@ impl<'d, 's> Binder<'d, 's> {
             }
             Mismatch::Format { reason } => {
                 let expected = summary::expr(&def.names, ty);
-                let notes = self.rule_label(span, rules(Some(reason)));
+                let relative = expected == USE_PATH && self.def.kind == DefinitionKind::MetaSchema;
+                let reason = if relative {
+                    "a use is found by a source or a module path, never relative to the file: \
+                     write $NAME/PATH and pass --source NAME=DIR, or write HOST/OWNER/REPO/PATH"
+                        .to_owned()
+                } else {
+                    reason
+                };
+                let mut notes = self.rule_label(span, rules(Some(reason)));
+                if !conceal {
+                    notes.extend(self.rule_label(span, self.told_of(what)));
+                }
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::TypeExpression { reason } => {
@@ -882,6 +957,27 @@ impl<'d, 's> Binder<'d, 's> {
                 self.diagnose(cx, TYPE_EXPRESSION, span, &[text, reason]);
             }
         }
+    }
+
+    /// What the schema says of the field `what` spells, `node.field`: its
+    /// description, where every node of the name gives it the same.
+    fn told_of(&self, what: &str) -> Option<String> {
+        let (node, field) = what.rsplit_once('.')?;
+        let (node, field) = (self.def.names.get(node)?, self.def.names.get(field)?);
+        let mut told: Option<&str> = None;
+        let nodes = self.def.bindings.iter().map(|(_, decl)| decl);
+        for decl in nodes.filter(|decl| decl.name == node) {
+            let object = withhold::object_of(self.def, &TypeExpr::Named(decl.ty?))?.1;
+            let held = object.fields.iter().find(|held| held.name == field)?;
+            let own = held.description.as_deref()?;
+            if told.is_some_and(|told| told != own) {
+                return None;
+            }
+            told = Some(own);
+        }
+        let told = told?.split_whitespace().collect::<Vec<_>>().join(" ");
+        (told.chars().count() <= decode::QUOTED_PATTERN)
+            .then(|| format!("the schema says of it: {told}"))
     }
 
     /// The rule a value of `span` breaks, as a diagnostic's note.
@@ -948,6 +1044,10 @@ impl<'d, 's> Binder<'d, 's> {
         values: &[&str],
         notes: Vec<Label>,
     ) {
+        if self.misread(span) {
+            self.errors += u64::from(severity == Severity::Error);
+            return;
+        }
         let mut record = DiagnosticRecord::from_code(code)
             .expect("binder diagnostic codes are registered and never retired");
         if let Some(definition) = lookup(code) {
@@ -965,6 +1065,23 @@ impl<'d, 's> Binder<'d, 's> {
             record.severity = severity;
         }
         cx.emit(BoundItem::Diagnostic(Box::new(record)));
+    }
+
+    /// Whether what stands at `span` is read in another block than it was
+    /// written for, as a brace is missing or too many before it. What is
+    /// wrong with it is then the brace alone, which ends the reading with
+    /// an error of its own.
+    fn misread(&mut self, span: ByteSpan) -> bool {
+        // A node read alone is not followed by the error of its document.
+        if self.window.is_some() {
+            return false;
+        }
+        let text = self.text;
+        let from = self.unbalanced.get_or_insert_with(|| {
+            let found = unbalanced(text).filter(|found| found.sure);
+            found.map(|found| found.node.start)
+        });
+        from.is_some_and(|from| span.start >= from)
     }
 
     fn violation(
@@ -2484,8 +2601,15 @@ impl<'d, 's> Binder<'d, 's> {
     /// rest name no binding that is in effect, exactly as a supply no
     /// binding admits at all.
     fn resolve_parked(&mut self, cx: &mut Cx<'_>, frame: &mut BindFrame, matched: Option<usize>) {
-        let cases = &self.tables.decls[frame.owner.index()].cases;
-        for (bind, value, span, what) in std::mem::take(&mut frame.parked) {
+        let info = &self.tables.decls[frame.owner.index()];
+        let cases = &info.cases;
+        let parked = std::mem::take(&mut frame.parked);
+        // A node of no case is refused as that; what a case would take is
+        // no mistake of its own.
+        if matched.is_none() && info.otherwise.is_none() {
+            return;
+        }
+        for (bind, value, span, what) in parked {
             let gate = self.gated(frame, bind);
             if gate.is_some() && gate == matched {
                 self.take(cx, frame, bind, value, span);
@@ -2914,6 +3038,20 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
+    /// Where each of the `count` values the node holds in `field` was
+    /// written, as far as that is known.
+    fn written_of(&self, frame: &BindFrame, field: &str, count: usize) -> Vec<Option<ByteSpan>> {
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        let mut fields = fields.iter();
+        let trace = fields
+            .position(|info| self.name(info.name) == field)
+            .and_then(|at| frame.traces.get(at));
+        match trace.filter(|trace| !trace.is_empty()) {
+            Some(trace) => written_at(trace, count),
+            None => vec![None; count],
+        }
+    }
+
     /// Report each number a bounded field holds outside its inclusive
     /// range, per element of a list. Every value here has passed its
     /// field's type however it bound, so only numbers compare.
@@ -2926,21 +3064,21 @@ impl<'d, 's> Binder<'d, 's> {
         field: Sym,
         (min, max): (Option<u64>, Option<u64>),
     ) {
-        let held: Vec<&str> = match self.valued(frame, values, ty.name(field)) {
-            Some(Value::Number(text)) => vec![text.as_str()],
-            Some(Value::List(items)) => items
-                .iter()
-                .filter_map(|item| match item {
-                    Value::Number(text) => Some(text.as_str()),
-                    _ => None,
-                })
-                .collect(),
-            _ => Vec::new(),
+        let held: &[Value] = match self.valued(frame, values, ty.name(field)) {
+            Some(Value::List(items)) => items,
+            Some(value) => std::slice::from_ref(value),
+            None => &[],
         };
-        let outside: Vec<String> = held
-            .into_iter()
-            .filter(|text| !bound::within(text, min, max))
-            .map(str::to_owned)
+        let written = self.written_of(frame, ty.name(field), held.len());
+        let outside: Vec<(String, ByteSpan)> = held
+            .iter()
+            .zip(written)
+            .filter_map(|(item, span)| match item {
+                Value::Number(text) if !bound::within(text, min, max) => {
+                    Some((text.clone(), span.unwrap_or(frame.span)))
+                }
+                _ => None,
+            })
             .collect();
         if outside.is_empty() {
             return;
@@ -2967,10 +3105,10 @@ impl<'d, 's> Binder<'d, 's> {
                 self.hidden || declared.is_some_and(|held| held.sensitivity.is_some())
             }
         };
-        for text in outside {
+        for (text, span) in outside {
             let found = if conceal { CONCEALED } else { text.as_str() };
             let values = [node, constraint.as_str(), field_name, found];
-            self.breach(cx, OUT_OF_BOUND, severity, frame.span, &values);
+            self.breach(cx, OUT_OF_BOUND, severity, span, &values);
         }
     }
 
@@ -3002,11 +3140,18 @@ impl<'d, 's> Binder<'d, 's> {
             (None, None) => String::new(),
         };
         let field_name = ty.name(field);
+        // The first value too many; one too few stands nowhere.
+        let first = max.and_then(|max| usize::try_from(max).ok());
+        let first = first.filter(|_| above).and_then(|at| {
+            let written = self.written_of(frame, field_name, items.len());
+            written.get(at).copied().flatten()
+        });
+        let span = first.unwrap_or(frame.span);
         let constraint = format!("length {field_name} {range} of {}", ty.shown);
         let node = self.name(frame.name);
         let found = format!("{count} elements");
         let values = [node, constraint.as_str(), field_name, found.as_str()];
-        self.breach(cx, OUT_OF_BOUND, severity, frame.span, &values);
+        self.breach(cx, OUT_OF_BOUND, severity, span, &values);
     }
 
     /// Report an exclusivity list whose held fields number more than one
@@ -3288,7 +3433,13 @@ impl<'d, 's> Binder<'d, 's> {
             // No subject type: the payload is preserved raw, pending.
             return Some(self.untyped_path_item(cx, frame, binding.field, raw, &path));
         };
-        let (def, expected, withheld) = match self.resolve_path_value(subject, &path) {
+        let named = self.resolve_path_value(subject, &path);
+        let PathField {
+            def,
+            ty: expected,
+            withheld,
+            conceal,
+        } = match named {
             Ok(expected) => expected,
             Err(what) => {
                 let what = if self.hidden || self.unquotable(frame.owner, at) {
@@ -3305,7 +3456,6 @@ impl<'d, 's> Binder<'d, 's> {
                 return None;
             }
         };
-        let conceal = withheld.is_some();
         let decoded = self.path_payload_value(
             cx,
             frame,
@@ -3314,22 +3464,26 @@ impl<'d, 's> Binder<'d, 's> {
             payload,
             &path,
         )?;
+        let written = match (list_of(&expected), &decoded) {
+            (Some(inner), decoded) if !matches!(decoded, Value::List(_)) => inner,
+            _ => &expected,
+        };
+        let public = self.without_secrets(&decoded, conceal, std::iter::once((def, written)));
         // The payload is the value of the field its path names: that
         // field's policy, and those of the fields within, decide it.
         let decoded = match withheld {
             Some(policy) => policy.apply(decoded)?,
             None if self.tables.sensitive => {
                 let policy = |held| self.policy_for(held);
-                match (list_of(&expected), decoded) {
-                    (Some(inner), decoded) if !matches!(decoded, Value::List(_)) => {
-                        withhold(def, inner, decoded, &policy)
-                    }
-                    (_, decoded) => withhold(def, &expected, decoded, &policy),
-                }
+                withhold(def, written, decoded, &policy)
             }
             None => decoded,
         };
-        Some(self.path_item(cx, frame, binding.field, decoded, Some(subject), &path))
+        let item = self.path_item(cx, frame, binding.field, decoded, Some(subject), &path);
+        Some(match public {
+            Some(public) => item.with_public(public),
+            None => item,
+        })
     }
 
     /// A path-typed payload as the item preserves it: the structured map
@@ -3392,11 +3546,7 @@ impl<'d, 's> Binder<'d, 's> {
     /// name an object type, and the final field's declared type is the
     /// payload's expected type, with the policy withholding it where a
     /// field on the path is sensitive.
-    fn resolve_path_value(
-        &self,
-        subject: &TypeExpr,
-        path: &str,
-    ) -> Result<(&'d Definition, TypeExpr, Option<OutputPolicy>), String> {
+    fn resolve_path_value(&self, subject: &TypeExpr, path: &str) -> Result<PathField<'d>, String> {
         let segments: Vec<&str> = path.split('.').collect();
         if segments.iter().any(|segment| segment.is_empty()) {
             return Err(format!("its path {path:?} spells an empty segment"));
@@ -3404,6 +3554,7 @@ impl<'d, 's> Binder<'d, 's> {
         let mut def = self.def;
         let mut ty = subject.clone();
         let mut withheld = None;
+        let mut conceal = false;
         for (at, segment) in segments.iter().enumerate() {
             let last = at + 1 == segments.len();
             if !matches!(ty, TypeExpr::Named(_) | TypeExpr::Foreign(..)) {
@@ -3429,6 +3580,7 @@ impl<'d, 's> Binder<'d, 's> {
             };
             let policy = field.sensitivity.map(|held| self.policy_for(held));
             withheld = withheld.or(policy.filter(|policy| *policy != OutputPolicy::Emit));
+            conceal |= field.sensitivity.is_some_and(self.concealing());
             ty = field.ty.clone();
             while let TypeExpr::Optional(inner) = &ty {
                 ty = (**inner).clone();
@@ -3439,7 +3591,12 @@ impl<'d, 's> Binder<'d, 's> {
                 ));
             }
         }
-        Ok((def, ty, withheld))
+        Ok(PathField {
+            def,
+            ty,
+            withheld,
+            conceal,
+        })
     }
 
     /// Check a resolved path's payload: the structured form composes the
@@ -4494,6 +4651,58 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
+    /// Keep the names a refused node declares, and those of the nodes
+    /// within it that go with it, as far as they are known: under every
+    /// type it may bind as where the type names the domain.
+    fn refuse(&mut self, frame: &BindFrame, values: &[Option<Value>]) {
+        let handed = frame.handed.iter().map(|(_, within)| within);
+        for within in frame.within.iter().chain(handed) {
+            let held = within.identities.iter().map(|held| held.identity.clone());
+            self.refused.extend(held);
+        }
+        let info = &self.tables.decls[frame.owner.index()];
+        let Some(node) = self.def.bindings.get(frame.owner) else {
+            return;
+        };
+        if node.role != Some(Role::Declaration) && !info.registers {
+            return;
+        }
+        let text = |at: Option<usize>| match values.get(at?)?.as_ref()? {
+            Value::String(text) => Some(text.clone()),
+            _ => None,
+        };
+        match &info.identity {
+            IdentityBind::Fallback(at) => {
+                let Some(name) = text(*at) else {
+                    return;
+                };
+                let mut domains = node.bound_types();
+                domains.extend(domains.is_empty().then_some(node.name));
+                let name = QualifiedName(vec![name]);
+                let named = domains.into_iter();
+                let names = &self.def.names;
+                let named = named.map(|domain| Identity::new(names.resolve(domain), name.clone()));
+                self.refused.extend(named);
+            }
+            IdentityBind::Composed { domain, fields } => {
+                let absent = |at: Option<usize>| {
+                    let field = at.and_then(|at| info.fields.get(at));
+                    field.is_some_and(|field| !field.required)
+                };
+                let mut name = Vec::with_capacity(fields.len());
+                for (_, at) in fields {
+                    match text(*at) {
+                        Some(segment) => name.push(segment),
+                        None if absent(*at) => {}
+                        None => return,
+                    }
+                }
+                let name = QualifiedName(name);
+                self.refused.push(Identity::new(domain.clone(), name));
+            }
+        }
+    }
+
     fn close_declared(
         &mut self,
         cx: &mut Cx<'_>,
@@ -4520,6 +4729,7 @@ impl<'d, 's> Binder<'d, 's> {
         };
         self.conditional_bounds(cx, frame, closing.state, held);
         if self.errors - frame.mark > frame.excluded {
+            self.refuse(frame, &values);
             // A part that failed is reported already; its owner's field
             // is not also missing.
             let bind = parent
@@ -4532,6 +4742,7 @@ impl<'d, 's> Binder<'d, 's> {
         }
         let def = self.def;
         if self.overlapping(cx, frame, &values) {
+            self.refuse(frame, &values);
             return;
         }
         let root = parent.is_none() && self.window.is_none();
@@ -4543,6 +4754,7 @@ impl<'d, 's> Binder<'d, 's> {
         // spells. No match and no otherwise rejects the node outright.
         let selection = self.select_case(cx, frame, &values);
         if matches!(selection, CaseSelection::Unmatched) {
+            self.refuse(frame, &values);
             return;
         }
         let (typed_as, selected_on) = match selection {
@@ -4569,6 +4781,7 @@ impl<'d, 's> Binder<'d, 's> {
         self.selected_values(cx, frame, &values, binding_type, selected_on);
         self.constraints(cx, frame, Held::new(&values, &extras), binding_type);
         if self.errors > errors {
+            self.refuse(frame, &values);
             let bind = parent
                 .as_deref()
                 .and_then(|p| self.rejected_bind(p, frame.name));
@@ -4581,6 +4794,7 @@ impl<'d, 's> Binder<'d, 's> {
         if self.decoder.reads_texts() {
             self.text_references(cx, frame, &values, binding_type, &extras);
             if self.errors > errors {
+                self.refuse(frame, &values);
                 let bind = parent
                     .as_deref()
                     .and_then(|p| self.rejected_bind(p, frame.name));
@@ -5062,6 +5276,15 @@ impl<'s> Processor for Binder<'_, 's> {
         mut parent: Option<&mut BindFrame>,
         node: NodeStart<'s>,
     ) -> Disposition<BindFrame> {
+        // The rest of a secret that holds a brace, written without quotes,
+        // reads as nodes.
+        if self.tables.sensitive
+            && let Some(frame) = parent.as_deref_mut()
+            && !frame.veiled
+            && self.withheld_before(frame, cx.span())
+        {
+            frame.veiled = true;
+        }
         self.hidden = parent.as_ref().is_some_and(|frame| frame.hidden);
         self.veiled = (parent.as_ref()).is_some_and(|frame| frame.hidden || frame.veiled);
         // A raw-bound node's children are its text, never bound: each is
@@ -5111,7 +5334,9 @@ impl<'s> Processor for Binder<'_, 's> {
             let values = [shown.as_str(), &def.name];
             let declared = def.profiles.iter().map(|held| self.name(held.name));
             let declared = declared.collect::<Vec<_>>().join(", ");
-            let message = if self.profile_named.is_some() {
+            let message = if declared.is_empty() {
+                "the schema has no profiles: leave the name out".to_owned()
+            } else if self.profile_named.is_some() {
                 format!("the profiles are {declared}")
             } else {
                 format!(
@@ -5322,6 +5547,23 @@ impl<'s> Processor for Binder<'_, 's> {
                 self.root_title = Some(title.clone());
             }
         }
+        if self.tables.sensitive {
+            let table = frame.table(self.tables);
+            let bind = match &entry.name {
+                None => table.and_then(|table| table.arg(frame.args)),
+                Some(name) => (self.def.names.get(name))
+                    .and_then(|sym| table.and_then(|table| table.prop(sym))),
+            };
+            let withheld = match bind {
+                _ if frame.kind == Kind::Scalar => self.feeds_withheld(frame.owner, frame.name),
+                Some(bind) => self.unquotable(frame.owner, bind.field),
+                None => true,
+            };
+            frame.tail = Some((span.end, withheld));
+            if withheld {
+                self.withheld_to = Some(span.end);
+            }
+        }
         let node = self.name(frame.name);
         if entry.annotated {
             let what = match &entry.name {
@@ -5522,6 +5764,10 @@ impl<'s> Processor for Binder<'_, 's> {
             }
         }
     }
+
+    fn refused(&mut self) -> Vec<Identity> {
+        std::mem::take(&mut self.refused)
+    }
 }
 
 /// The text the context slot `slot` holds in effect.
@@ -5531,6 +5777,20 @@ fn text_in<'c>(cx: &'c Cx<'_>, slot: SlotId) -> Option<&'c str> {
         _ => None,
     }
 }
+
+/// The field a path names, through the objects it passes.
+struct PathField<'d> {
+    def: &'d Definition,
+    ty: TypeExpr,
+    /// What the output policy leaves of the field's value, unless it hands
+    /// it over.
+    withheld: Option<OutputPolicy>,
+    /// Whether no message may quote the value, whatever the policy.
+    conceal: bool,
+}
+
+/// The meta-schema's type of the path a schema is used by.
+const USE_PATH: &str = "UsePath";
 
 /// Where the document spells each of the `count` values a field gathered
 /// as `trace` tells: `None` for one something else supplied.

@@ -1,0 +1,9 @@
+error[KDLITH-BND012]: row violates bound ports min 1 max 100 of Row: ports holds 500, outside the bound
+  --> data.kdl:1:7
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND012]: row violates length ports min 2 max 3 of Row: ports holds 5 elements, outside the bound
+  --> data.kdl:2:11
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND012]: row violates length ports min 2 max 3 of Row: ports holds 1 elements, outside the bound
+  --> data.kdl:3:1
+  help: Write a value within the bound, or widen the bound

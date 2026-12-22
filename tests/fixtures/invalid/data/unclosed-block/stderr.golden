@@ -1,0 +1,7 @@
+error[KDLITH-BND003]: port.n expects U64, found string "bad"
+  --> data.kdl:2:6
+  help: Supply a value of the declared type
+error[KDLITH-SYN002]: unterminated children block
+  --> data.kdl:7:8
+  note: what stands here is not indented as a part of the block, which no } closes before it (data.kdl:10:1)
+  help: Close the construct opened at the reported span

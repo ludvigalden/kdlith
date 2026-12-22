@@ -1,0 +1,18 @@
+error[KDLITH-BND001]: unknown node (name withheld) under key
+  --> data.kdl:1:6
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: key is missing required token
+  --> data.kdl:1:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:2:8
+  note: the nodes admitted here are key, vault (data.kdl:2:8)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:3:16
+  note: the nodes admitted here are key, vault (data.kdl:3:16)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node mistyped under the document root
+  --> data.kdl:4:1
+  note: the nodes admitted here are key, vault (data.kdl:4:1)
+  help: Remove the node or use one the schema binds here

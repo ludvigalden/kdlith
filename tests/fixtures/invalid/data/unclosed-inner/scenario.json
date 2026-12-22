@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A } under the outer node leaves the inner block without one, which is the one the error names",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

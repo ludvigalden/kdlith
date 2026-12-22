@@ -1,12 +1,12 @@
 error[KDLITH-DLC005]: malformed object Entry: all-or-none names at least two fields
   --> input.kdl:23:17
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed codec Stamp: capture day names no group of its match, whose groups are year, month
   --> input.kdl:4:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed codec Bare: capture name names no group of its match, which has no named group; write one as (?<name>…)
   --> input.kdl:11:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed codec Pair: its match names the group value that no capture types
   --> input.kdl:16:9
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

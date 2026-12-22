@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A bound on a list stands at the value outside it, and a length at the first value too many; one too few stands at the node",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

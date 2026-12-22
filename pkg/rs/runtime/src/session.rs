@@ -425,11 +425,9 @@ where
         if let Some(scope) = self.document.take() {
             self.context.leave(scope)?;
         }
-        self.items
-            .push_back(Item::ScopeComplete(ScopeCompletion::new(
-                self.source_id,
-                None,
-            )));
+        let completion = ScopeCompletion::new(self.source_id, None);
+        let completion = completion.with_refused(self.processor.refused());
+        self.items.push_back(Item::ScopeComplete(completion));
         self.state = State::Finished;
         Ok(())
     }
@@ -445,7 +443,9 @@ fn depth_limit(max: usize, span: ByteSpan) -> SessionError {
             definition.message_template,
             &["binding depth", &max.to_string()],
         );
-        record = record.with_message(message);
+        record = record.with_message(message).with_correction(
+            "Nest the nodes less deep: this limit is fixed, and no option raises it",
+        );
     }
     SessionError::Limit(Box::new(record.with_span(span, None, None)))
 }

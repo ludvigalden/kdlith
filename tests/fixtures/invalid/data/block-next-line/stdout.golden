@@ -1,0 +1,3 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-SYN001","severity":"error","source_path":"data.kdl","span":{"start":7,"end":8},"line":2,"col":1,"origin":null,"labels":[],"related":[],"correction":"Fix the syntax at the reported span","message":"invalid KDL: unexpected character '{' where a node begins; a node's block opens once, on the line of its name"}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:0d13b9870c7e79c26a3ba03b8f4005bfaa658cd44f9b7a3360631ef1700b95db","overridden":false}]}}

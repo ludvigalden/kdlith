@@ -89,7 +89,14 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                         kind,
                         child: cx.names.resolve(child).to_owned(),
                         expected: cx.names.resolve(name).to_owned(),
-                        types: "a scalar, as no node of this name is declared here".to_owned(),
+                        types: match cx.types.lookup(name).and_then(|id| cx.types.get(id)) {
+                            Some(decl) if matches!(decl.kind, TypeKind::Union(_)) => format!(
+                                "a scalar, as no node of this name is declared here; from {{ \
+                                 child {} {{ argument 0 }} }} takes its value as the union's",
+                                cx.names.resolve(child)
+                            ),
+                            _ => "a scalar, as no node of this name is declared here".to_owned(),
+                        },
                     });
                     continue;
                 };
@@ -145,7 +152,8 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                     kind,
                     child: cx.names.resolve(child).to_owned(),
                     expected: spelling(cx, &expected),
-                    types: item_types(cx, feeding).join(" or "),
+                    types: unnamed(cx, &expected, feeding)
+                        .unwrap_or_else(|| item_types(cx, feeding).join(" or ")),
                 });
             }
         }
@@ -247,6 +255,32 @@ fn conforms(cx: &Cx<'_>, name: Sym, child: &NodeDecl) -> bool {
             .iter()
             .any(|variant| cx.names.resolve(*variant) == selected)
     })
+}
+
+/// What a child binds, told where the field's type is a union with no
+/// variant of the child's name, which is what selects one.
+fn unnamed(cx: &Cx<'_>, expected: &TypeExpr, child: &NodeDecl) -> Option<String> {
+    let TypeExpr::Named(name) = expected else {
+        return None;
+    };
+    let TypeKind::Union(union) = &cx.types.get(cx.types.lookup(*name)?)?.kind else {
+        return None;
+    };
+    let mut variants = union.variants.iter();
+    if !child.cases.is_empty() || variants.any(|held| held.discriminator == child.name) {
+        return None;
+    }
+    let variants = union.variants.iter();
+    let variants: Vec<&str> = variants
+        .map(|held| cx.names.resolve(held.discriminator))
+        .collect();
+    Some(format!(
+        "{} and is named {}, which names no variant of {}: its variants are {}",
+        item_types(cx, child).join(" or "),
+        cx.names.resolve(child.name),
+        cx.names.resolve(*name),
+        variants.join(", ")
+    ))
 }
 
 /// The type names a child's items carry, as binding emits them: the

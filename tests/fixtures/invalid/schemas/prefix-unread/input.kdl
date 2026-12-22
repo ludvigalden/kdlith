@@ -1,0 +1,27 @@
+schema s version="1" {
+    types {
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        codec Marked output=String {
+            match "@(?<id>[a-z]+)"
+            capture id String
+        }
+        string Address {
+            pattern "[a-z.]+"
+        }
+        union Target {
+            variant bad Name prefix="@"
+            variant good Marked prefix="@"
+            variant place Address prefix="at:"
+            variant text String
+        }
+        object Route {
+            field to Target
+        }
+    }
+    node route role=record type=Route {
+        field to arg=0
+    }
+}

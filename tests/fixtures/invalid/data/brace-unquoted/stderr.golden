@@ -1,0 +1,44 @@
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:1:20
+  note: this { opens a block, right after a word: a value that holds a brace is written in quotes (data.kdl:1:19)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:1:44
+  note: the one node admitted here is port (data.kdl:1:44)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:2:24
+  note: the one node admitted here is port (data.kdl:2:24)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:3:30
+  note: the one node admitted here is port (data.kdl:3:30)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:4:22
+  note: the one node admitted here is port (data.kdl:4:22)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:5:21
+  note: the one node admitted here is port (data.kdl:5:21)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:7:1
+  note: the one node admitted here is port (data.kdl:7:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node prot under host
+  --> data.kdl:9:5
+  note: did you mean port? (data.kdl:9:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node prot under host
+  --> data.kdl:12:5
+  note: did you mean port? (data.kdl:12:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under host
+  --> data.kdl:14:20
+  note: this { opens a block, right after a word: a value that holds a brace is written in quotes (data.kdl:14:19)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-SYN002]: unterminated children block
+  --> data.kdl:14:19
+  note: this { opens a block, right after a word: a value that holds a brace is written in quotes (data.kdl:14:19)
+  help: Close the construct opened at the reported span

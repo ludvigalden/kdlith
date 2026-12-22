@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A child that carries one value feeds a union field through its argument, which the message shows",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

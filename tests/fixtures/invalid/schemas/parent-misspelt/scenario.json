@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "A children rule whose node is declared under a parent nobody is named says so",
+  "description": "A parent that no node is named is refused where it is written, with the near name",
   "args": [
     "vet",
     "schema",

@@ -1,0 +1,9 @@
+a x {
+b y {
+    c w nope=1
+}
+b z {
+    c q {
+        c r
+}
+}

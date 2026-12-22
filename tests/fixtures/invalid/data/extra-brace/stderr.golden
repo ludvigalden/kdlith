@@ -1,0 +1,4 @@
+error[KDLITH-SYN001]: invalid KDL: unmatched '}'
+  --> data.kdl:5:1
+  note: this } ends its block, though the node after it is indented as a part of it (data.kdl:3:5)
+  help: Fix the syntax at the reported span

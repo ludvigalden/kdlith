@@ -1,0 +1,2 @@
+system SNOMED distribution=external
+mentions m1 SNOMED:123

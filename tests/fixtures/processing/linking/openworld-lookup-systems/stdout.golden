@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"declaration","data":{"node":{"source":0,"index":0},"identity":{"domain":"systems","name":["SNOMED"]},"type_name":"SystemDef","fields":[{"name":"name","value":{"kind":"string","value":"SNOMED"},"origin":0},{"name":"distribution","value":{"kind":"string","value":"external"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Mentions","fields":[{"name":"id","value":{"kind":"string","value":"m1"},"origin":1},{"name":"target","value":{"kind":"reference","value":{"domain":"systems","name":["123"],"qualifiers":[["system","SNOMED"]],"written":"SNOMED:123","site":{"source":0,"span":{"start":{"offset":48,"line":2,"column":13},"end":{"offset":58,"line":2,"column":23}}}}},"origin":1}],"origin":1,"validation":"provisional"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:14b3df2a4716189fe119071507ca7d17f7937daee1680f92f6f1de0983511578","overridden":false}]}}

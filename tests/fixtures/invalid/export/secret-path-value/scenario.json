@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "A payload whose path names a secret field, or a field within one, is quoted by no diagnostic, though the output policy hands secrets over",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "--emit",
+    "roots",
+    "--format",
+    "ndjson",
+    "--sensitive",
+    "emit",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

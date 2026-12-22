@@ -1,9 +1,9 @@
 error[KDLITH-DLC005]: malformed node key: composes an identity of the secret field code
   --> input.kdl:35:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node seal: composes an identity of the secret field code
   --> input.kdl:43:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node owner: composes an identity of the secret field code
   --> input.kdl:56:5
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

@@ -1,0 +1,13 @@
+schema s version="1" {
+    types {
+        object K {
+            field token String sensitivity=secret
+        }
+    }
+    node key role=record type=K {
+        field token arg=0
+    }
+    node vault role=record type=K {
+        field token property=token
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A block opened on the line after its node is one error, not also what the node lacks without it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

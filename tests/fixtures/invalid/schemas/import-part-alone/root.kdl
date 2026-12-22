@@ -1,0 +1,8 @@
+schema s version="1" {
+    import "part.kdl"
+    types {
+        string Name {
+            pattern "[a-z]+"
+        }
+    }
+}

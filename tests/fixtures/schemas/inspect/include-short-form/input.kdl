@@ -13,5 +13,6 @@ schema incl version="1" {
     }
     node extended role=record type=Extended {
         field extra arg=0
+        field id property=id
     }
 }

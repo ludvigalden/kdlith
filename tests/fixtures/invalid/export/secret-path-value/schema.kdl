@@ -1,0 +1,33 @@
+schema t version="1" {
+    types {
+        string Pw {
+            pattern "x+"
+        }
+        enum Tier {
+            member low
+            member high
+        }
+        object Deep {
+            field pub "optional<Pw>"
+        }
+        object Card {
+            field pw "optional<Pw>" sensitivity=secret
+            field tier "optional<Tier>" sensitivity=secret
+            field all "optional<list<Pw>>" sensitivity=secret
+            field deep "optional<Deep>" sensitivity=secret
+            field open "optional<Pw>"
+        }
+        object Set {
+            field path String
+            field kind String
+        }
+    }
+    node set role=record type=Set {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases {
+            case property=kind equals=card type=Card
+        }
+    }
+}

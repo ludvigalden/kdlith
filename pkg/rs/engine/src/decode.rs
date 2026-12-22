@@ -1398,28 +1398,40 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
             .format
             .as_ref()
             .and_then(|rule| rule.violation(text))
-            .or_else(|| unmatched("the pattern", string.pattern.as_ref()?, text))
+            .or_else(|| {
+                unmatched(
+                    "the pattern",
+                    names.resolve(*name),
+                    string.pattern.as_ref()?,
+                    text,
+                )
+            })
             .or_else(|| {
                 let min = string.min_length?;
                 let short = (text.chars().count() as u64) < min;
                 short.then(|| format!("it holds fewer than {min} characters"))
             })
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
-        TypeKind::Codec(codec) => unmatched("the codec's match", &codec.pattern, text)
-            .or_else(|| {
-                let decoder = &def.runtime.get(def).decoder;
-                let id = types.lookup(*name)?;
-                let at = At {
-                    site: &nowhere,
-                    context: None,
-                    depth: 0,
-                    asked: None,
-                    open: None,
-                };
-                let made = decoder.codec_reads(types, names, (id, codec), text, at)?;
-                breach(types, names, codec, &made)
-            })
-            .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
+        TypeKind::Codec(codec) => unmatched(
+            "the codec's match",
+            names.resolve(*name),
+            &codec.pattern,
+            text,
+        )
+        .or_else(|| {
+            let decoder = &def.runtime.get(def).decoder;
+            let id = types.lookup(*name)?;
+            let at = At {
+                site: &nowhere,
+                context: None,
+                depth: 0,
+                asked: None,
+                open: None,
+            };
+            let made = decoder.codec_reads(types, names, (id, codec), text, at)?;
+            breach(types, names, codec, &made)
+        })
+        .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         TypeKind::Union(union) => unread(def, union, value, text)
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         _ => Mismatch::Value,
@@ -1583,15 +1595,28 @@ pub(crate) fn asked(def: &Definition, ty: &TypeExpr) -> Option<String> {
     }
 }
 
+/// Whether `value`, written in a definition, is of the type `ty` of `def`.
+pub(crate) fn fits(def: &Definition, ty: &TypeExpr, value: &Value) -> bool {
+    let decoder = &def.runtime.get(def).decoder;
+    decoder
+        .decode(&def.types, &def.names, ty, value, nowhere())
+        .is_some()
+}
+
 /// The longest pattern a note quotes.
-const QUOTED_PATTERN: usize = 120;
+pub(crate) const QUOTED_PATTERN: usize = 120;
 
 /// What to say of a text `pattern` does not match whole: the pattern,
-/// where it is short enough to read.
-fn unmatched(what: &str, pattern: &str, text: &str) -> Option<String> {
+/// where it is short enough to read, else the type `ty` that has it.
+fn unmatched(what: &str, ty: &str, pattern: &str, text: &str) -> Option<String> {
     let misses = !anchored(pattern).ok()?.is_match(text);
-    (misses && pattern.chars().count() <= QUOTED_PATTERN)
-        .then(|| format!("{what} is {pattern}, which must match the whole value"))
+    misses.then(|| {
+        if pattern.chars().count() <= QUOTED_PATTERN {
+            format!("{what} is {pattern}, which must match the whole value")
+        } else {
+            format!("{what} of {ty}, too long to show here, does not match the whole value")
+        }
+    })
 }
 
 /// A type without its optional and nullable wrappers.

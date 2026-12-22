@@ -19,6 +19,7 @@ schema refs version="1" {
     }
     node use role=record type=Use {
         field var arg=0
+        field plain property=plain
     }
     reference VarRef target=Var codec=DottedName qualification=explicit
 }

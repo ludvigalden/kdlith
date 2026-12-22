@@ -1,3 +1,3 @@
 error[KDLITH-DLC005]: malformed node job: case kind equals string "wroker", which is no Kind; did you mean worker?
   --> input.kdl:15:13
-  help: Spell the construct as the meta-schema declares it
+  help: Change the construct as the message says

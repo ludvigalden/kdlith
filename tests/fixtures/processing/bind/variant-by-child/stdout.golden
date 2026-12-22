@@ -1,0 +1,4 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Route","fields":[{"name":"to","value":{"kind":"string","value":"abc"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:6157b12e5c7013430af39c327946b55b5eac6b294154578132dc53d574384c6d","overridden":false}]}}

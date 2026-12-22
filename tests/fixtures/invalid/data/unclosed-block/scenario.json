@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A document with a block nobody closes is told the block, and no error of the nodes that fell into it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

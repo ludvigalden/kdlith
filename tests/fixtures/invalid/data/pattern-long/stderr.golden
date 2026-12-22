@@ -1,0 +1,13 @@
+error[KDLITH-BND003]: entry.date expects Date, found string "3 May 2026"
+  --> data.kdl:1:7
+  note: the pattern of Date, too long to show here, does not match the whole value (data.kdl:1:7)
+  note: the schema says of it: When it was published, YYYY-MM-DD (YYYY-MM or YYYY allowed). (data.kdl:1:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.born expects Date, found a withheld sensitive value
+  --> data.kdl:2:20
+  note: a text is wanted, written in quotes unless it is a plain word (data.kdl:2:20)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.count expects U64, found string "many"
+  --> data.kdl:3:20
+  note: the schema says of it: How many there are. (data.kdl:3:20)
+  help: Supply a value of the declared type

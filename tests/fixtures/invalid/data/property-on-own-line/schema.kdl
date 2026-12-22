@@ -7,5 +7,6 @@ schema m version="1" {
     }
     node note role=record type=Note {
         field id arg=0
+        field license property=license
     }
 }

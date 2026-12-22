@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "In a document without indentation nothing tells where a block was meant to end, so the errors stand as the document reads",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

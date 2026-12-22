@@ -1,0 +1,28 @@
+schema s version="1" {
+    types {
+        string Name {
+            pattern "[a-z]+"
+        }
+        union Target {
+            variant bad Name prefix="@"
+            variant text String
+        }
+        object Route {
+            field to Target
+        }
+    }
+    node route role=record type=Route {
+        field to {
+            from {
+                argument 0
+                child bad {
+                    argument 0
+                }
+                child text {
+                    argument 0
+                }
+            }
+            collision reject
+        }
+    }
+}

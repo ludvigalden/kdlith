@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A node whose { is forgotten is told so, and nothing it seems to lack or its parts seem to break",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -29,5 +29,7 @@ schema unions version="1" {
     }
     node holder role=record type=Holder {
         field tok arg=0
+        field num property=num
+        field source property=source
     }
 }

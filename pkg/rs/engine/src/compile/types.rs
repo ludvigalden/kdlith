@@ -1119,6 +1119,8 @@ fn bounded_type(cx: &Cx<'_>, ty: &TypeExpr) -> Result<(), &'static str> {
         TypeExpr::Named(name) => match cx.names.resolve(*name) {
             "Integer" | "Decimal" | "U64" => Ok(()),
             "ValueExpr" => Err("may hold a non-number ValueExpr"),
+            // A type nobody declares is reported as that.
+            _ if cx.types.lookup(*name).is_none() => Ok(()),
             _ => Err("is not numeric"),
         },
         TypeExpr::Union(_) => Err("may hold a non-number union member"),

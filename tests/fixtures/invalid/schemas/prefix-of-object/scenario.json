@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A prefix selects by a text, which no object type reads",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

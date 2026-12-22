@@ -1,0 +1,7 @@
+error[KDLITH-BND001]: unknown node host under host
+  --> data.kdl:6:1
+  note: did you mean port? (data.kdl:6:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-SYN002]: unterminated children block
+  --> data.kdl:4:8
+  help: Close the construct opened at the reported span

@@ -1,0 +1,29 @@
+schema m version="1" {
+    types {
+        object Note {
+            field id String
+            field license String
+            field place "optional<String>"
+            field tags "list<String>"
+            field lang String {
+                fallback en
+            }
+        }
+        object Page {
+            field kind String
+            field url String
+        }
+        object Any {
+            field kind String
+        }
+    }
+    node note role=record type=Note {
+        field id arg=0
+    }
+    node item role=record type=Any {
+        field kind property=kind
+        cases {
+            case property=kind equals=page type=Page
+        }
+    }
+}

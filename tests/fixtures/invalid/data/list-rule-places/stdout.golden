@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND012","severity":"error","source_path":"data.kdl","span":{"start":6,"end":10},"line":1,"col":7,"origin":"data-document","labels":[],"related":[],"correction":"Write a value within the bound, or widen the bound","message":"row violates bound ports min 1 max 100 of Row: ports holds 500, outside the bound"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND012","severity":"error","source_path":"data.kdl","span":{"start":22,"end":24},"line":2,"col":11,"origin":"data-document","labels":[],"related":[],"correction":"Write a value within the bound, or widen the bound","message":"row violates length ports min 2 max 3 of Row: ports holds 5 elements, outside the bound"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND012","severity":"error","source_path":"data.kdl","span":{"start":26,"end":29},"line":3,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Write a value within the bound, or widen the bound","message":"row violates length ports min 2 max 3 of Row: ports holds 1 elements, outside the bound"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:7705c3f50a08267972b193f3c9197d425e89c8bec0df6362d326018e65d95b78","overridden":false}]}}

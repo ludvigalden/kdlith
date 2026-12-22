@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The value of a case and of a when branch is read as the used schema's type of the field: one that is no member is refused with the near one",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl",
+    "--source",
+    "l=lib"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

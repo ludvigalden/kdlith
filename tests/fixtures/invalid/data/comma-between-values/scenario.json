@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Numbers with a comma between them are told that values stand apart by spaces",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

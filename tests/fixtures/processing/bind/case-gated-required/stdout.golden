@@ -1,0 +1,7 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Shape","fields":[{"name":"kind","value":{"kind":"string","value":"line"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Shape","fields":[{"name":"kind","value":{"kind":"string","value":"circle"},"origin":1},{"name":"radius","value":{"kind":"number","value":"3"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Two","fields":[{"name":"kind","value":{"kind":"string","value":"a"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Two","fields":[{"name":"kind","value":{"kind":"string","value":"b"},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:bb2ef55943fa9175742b3871401c78a5c33734d43b7a0448d217de4d56e00ebd","overridden":false}]}}

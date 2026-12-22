@@ -14,7 +14,10 @@ node card role=record type=Card {
 ```
 
 `node NAME` with optional `role=`, `type=`, and either `parent=` or a
-`parents` child; a node with neither is a root node. `root=#true`
+`parents` child; a node with neither is a root node. A parent no node is
+named is `KDLITH-SCH006`. Every field the node's type, or one a case
+selects, requires must be bound, or have a fallback: one nothing fills is
+`KDLITH-SCH005`. `root=#true`
 beside a parent admits the node at the root as well, so one
 declaration covers a recursive container that may also start a
 document. A declaration may carry `description=` documentation and
@@ -184,7 +187,8 @@ own bounds; the rule's own bounds are the fallback when no branch
 matches, and a rule with branches must spell at least one bound of
 its own (`KDLITH-SCH019`). Branches must be provably disjoint
 (`KDLITH-SCH017`); the gating property must be a scalar or enum field
-(`KDLITH-SCH016`).
+(`KDLITH-SCH016`), of this schema or one it uses, and each value one the
+field's type has.
 
 ## Cases and dependent values
 
