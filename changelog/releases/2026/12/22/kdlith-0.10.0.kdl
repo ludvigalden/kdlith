@@ -7,4 +7,5 @@ release kdlith version="0.10.0" channel=stable {
         refused.
         """
     includes readers-secret-type secrets-stay-secret
+    sealed at="48403711efbfe3f6b7eabee74612dd87d2840be4"
 }
