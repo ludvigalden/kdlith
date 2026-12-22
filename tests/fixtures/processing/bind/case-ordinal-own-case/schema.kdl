@@ -1,0 +1,58 @@
+schema s version="1" {
+    types {
+        object Box {
+            field code String
+        }
+        object B {
+            field kind String
+            field id "optional<String>"
+            field a "optional<String>"
+        }
+        object C {
+            field kind String
+            field id "optional<String>"
+        }
+    }
+    node box role=record type=Box {
+        field code arg=0
+        children row
+        children col
+    }
+    node row role=record type=B parent=box {
+        field kind property=kind
+        field id {
+            from {
+                ordinal key=a
+            }
+        }
+        cases {
+            case property=kind equals=a type=B {
+                field a {
+                    from {
+                        parent code
+                    }
+                }
+            }
+            case property=kind equals=b type=B
+        }
+    }
+    node col role=record type=C parent=box {
+        field kind property=kind
+        cases {
+            case property=kind equals=a type=C {
+                field id {
+                    from {
+                        parent code
+                    }
+                }
+            }
+            case property=kind equals=b type=C {
+                field id {
+                    from {
+                        ordinal key=kind
+                    }
+                }
+            }
+        }
+    }
+}

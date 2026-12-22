@@ -1,0 +1,32 @@
+schema s version="1" {
+    types {
+        object B {
+            field kind String
+            field a "optional<String>"
+            field b "optional<String>"
+        }
+    }
+    node row role=record type=B {
+        field kind property=kind
+        cases {
+            case property=kind equals=b type=B {
+                field a {
+                    from {
+                        child c {
+                            child w {
+                                argument 0
+                            }
+                        }
+                    }
+                }
+                field b {
+                    from {
+                        child c {
+                            argument 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

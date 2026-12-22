@@ -2030,39 +2030,23 @@ impl<'d, 's> Binder<'d, 's> {
         let mut values: Vec<Option<Value>> = vec![None; count];
         let mut traces = vec![Trace::default(); count];
         let site = self.location(frame.span);
-        // A case-level field resolves only while its case matches. The
-        // dispatch is read once, from the common values its cases select
-        // by, which are finished ahead of the first case field where the
-        // type declares one after it; every other field keeps its place.
-        // The supplies parked against gated fields resolve with it before
-        // any gated field finalizes.
-        let mut matched: Option<Option<usize>> = None;
-        let mut order: Vec<usize> = (0..count).collect();
-        let cases = &tables.decls[owner.index()].cases;
-        if let Some(gated) = infos.iter().position(|info| !info.cases.is_empty()) {
-            let selects = |at: usize| {
-                let info = &infos[at];
-                info.cases.is_empty() && cases.iter().any(|case| case.property == info.name)
-            };
-            order[gated..].sort_by_key(|at| !selects(*at));
-        }
-        let keyed =
-            |info: &FieldInfo| matches!(info.derived, Some(Derived::Ordinal { key: Some(_) }));
+        // A case-level field resolves only while its case matches, which the
+        // node's header has settled.
+        self.settle_case(cx, frame);
+        let case = frame.case.flatten();
+        let keyed = |info: &FieldInfo| {
+            let derived = &info.under(case).derived;
+            matches!(derived, Some(Derived::Ordinal { key: Some(_) }))
+        };
         if infos.iter().any(keyed) {
             frame.settled = vec![false; count];
         }
-        for at in order {
+        for at in 0..count {
             let info = &infos[at];
             if let Some(settled) = frame.settled.get_mut(at) {
                 *settled = true;
             }
-            if !info.cases.is_empty() && matched.is_none() {
-                matched = Some(self.case_index(frame, &values));
-                frame.case = matched.flatten();
-                self.resolve_parked(cx, frame, matched.flatten());
-            }
-            let case = matched.flatten();
-            if !info.cases.is_empty() && case.is_none_or(|case| !info.cases.contains(&case)) {
+            if !info.admitted(case) {
                 continue;
             }
             let info = info.under(case);
@@ -2386,6 +2370,9 @@ impl<'d, 's> Binder<'d, 's> {
     ) -> Option<String> {
         let fields = &self.tables.decls[frame.owner.index()].fields;
         let at = fields.iter().position(|info| info.name == key)?;
+        if !fields[at].admitted(self.frame_case(frame)) {
+            return None;
+        }
         if frame.settled.get(at) == Some(&true) {
             return ordinal_key(values.get(at)?.clone()?);
         }
@@ -2560,31 +2547,23 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
-    /// The case a node's dispatch selects, read from the values it
-    /// holds: what per-case child admission consults as children arrive.
-    /// Compile keeps it equal to the closing `select_case` wherever a
-    /// case declares bindings.
-    fn case_index(&self, frame: &BindFrame, values: &[Option<Value>]) -> Option<usize> {
+    /// Settle the case of a node whose header is read, and bind what waited
+    /// for it. Every property a case selects by is bound from the header.
+    fn settle_case(&mut self, cx: &mut Cx<'_>, frame: &mut BindFrame) {
         let info = &self.tables.decls[frame.owner.index()];
-        for (at, case) in info.cases.iter().enumerate() {
-            let held = info
-                .fields
-                .iter()
-                .position(|field| field.name == case.property)
-                .and_then(|at| values.get(at))
-                .is_some_and(|value| value.as_ref() == Some(&case.equals));
-            if held {
-                return Some(at);
-            }
+        if frame.case.is_some() || !frame.declared() || info.cases.is_empty() {
+            return;
         }
-        None
+        let case = self.frame_case(frame);
+        frame.case = Some(case);
+        self.resolve_parked(cx, frame, case);
     }
 
     /// The case a node's header supplies select so far: the explicit
     /// values its fields hold, final wherever a case carries bindings.
     fn frame_case(&self, frame: &BindFrame) -> Option<usize> {
-        if frame.case.is_some() {
-            return frame.case;
+        if let Some(case) = frame.case {
+            return case;
         }
         let info = &self.tables.decls[frame.owner.index()];
         for (at, case) in info.cases.iter().enumerate() {
@@ -2653,12 +2632,10 @@ impl<'d, 's> Binder<'d, 's> {
             return;
         }
         for (binds, value, span, what) in parked {
-            let gates = |case: Option<usize>| {
-                let mut binds = binds.iter().copied();
-                binds.find(|bind| bind.case == case)
-            };
-            let bind = matched.and_then(|case| gates(Some(case)));
-            if let Some(bind) = bind.or_else(|| gates(None)) {
+            // An argument's own bind stands before one that gathers the
+            // rest.
+            let admitted = |bind: &&Bind| bind.case.is_none() || bind.case == matched;
+            if let Some(bind) = binds.iter().find(admitted).copied() {
                 self.take(cx, frame, bind, value, span);
                 continue;
             }
@@ -5374,6 +5351,9 @@ impl<'s> Processor for Binder<'_, 's> {
         }
         self.hidden = parent.as_ref().is_some_and(|frame| frame.hidden);
         self.veiled = (parent.as_ref()).is_some_and(|frame| frame.hidden || frame.veiled);
+        if let Some(frame) = parent.as_deref_mut() {
+            self.settle_case(cx, frame);
+        }
         // A raw-bound node's children are its text, never bound: each is
         // passed over, numbered as binding it would number it.
         if parent
@@ -5687,7 +5667,9 @@ impl<'s> Processor for Binder<'_, 's> {
             }
             match frame.table(self.tables).and_then(|table| table.arg(at)) {
                 Some(bind) => {
-                    if self.parks(frame, bind) {
+                    // What follows a waiting argument waits too: a list
+                    // gathers its arguments in their order.
+                    if self.parks(frame, bind) || !frame.parked.is_empty() {
                         let what = format!("argument {at}");
                         let table = frame.table(self.tables);
                         let binds = table.map(|table| table.args_at(at).collect());

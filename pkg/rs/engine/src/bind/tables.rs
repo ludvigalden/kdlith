@@ -93,6 +93,11 @@ pub(crate) struct FieldInfo {
 }
 
 impl FieldInfo {
+    /// Whether the field binds under the matched `case`.
+    pub(crate) fn admitted(&self, case: Option<usize>) -> bool {
+        self.cases.is_empty() || case.is_some_and(|case| self.cases.contains(&case))
+    }
+
     /// The field as `case` binds it.
     pub(crate) fn under(&self, case: Option<usize>) -> &Self {
         let mut variants = self.variants.iter();

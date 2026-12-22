@@ -132,8 +132,8 @@ pub struct BindFrame {
     pub(crate) key_rejected: bool,
     /// A scalar node's single value.
     pub(crate) scalar: Option<(Value, ByteSpan)>,
-    /// The case that matched, once the node's fields are being resolved.
-    pub(crate) case: Option<usize>,
+    /// The case that matched, or none, once the node's header is read.
+    pub(crate) case: Option<Option<usize>>,
     /// Supplies to case-gated fields, parked until the node's case
     /// dispatch resolves them: the value, its span, and what it spells.
     pub(crate) parked: Vec<(Vec<Bind>, Value, ByteSpan, String)>,

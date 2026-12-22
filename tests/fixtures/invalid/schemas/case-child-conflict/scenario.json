@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "Two fields of one case that read the same argument of a child are refused, as two in common are",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
