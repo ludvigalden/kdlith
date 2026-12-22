@@ -325,7 +325,7 @@ object_type! {
 object_type! {
     pub struct Requires {
         "field" => field: FieldName,
-        "required" => required: FieldName,
+        "other-field" => other_field: FieldName,
         "severity" => severity: Option<RuleSeverity>,
     }
 }

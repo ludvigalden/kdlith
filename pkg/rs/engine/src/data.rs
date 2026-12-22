@@ -27,9 +27,11 @@ use crate::locations::{
 use crate::names::Sym;
 use crate::raw_check::{RawCheck, RawPolicy, RawUse, WithheldRaw, binds_raw};
 use crate::resolution::{SharedContributionResolver, failure_record, resolve};
+use crate::slot_secrets::SlotSecrets;
 use crate::snapshot_store::{SnapshotLoad, load_snapshot};
 use crate::snapshots::{
-    ContextSnapshot, SnapshotError, ValidationStatus as SnapshotValidation, snapshot_fingerprint,
+    ContextSnapshot, SnapshotError, ValidationStatus as SnapshotValidation, slot_names,
+    snapshot_fingerprint,
 };
 use crate::typed::ReadError;
 use crate::types::OutputPolicy;
@@ -134,6 +136,10 @@ impl ReadOptions {
     pub fn with_output_policy(mut self, policy: OutputPolicy) -> Self {
         self.output_policy = Some(policy);
         self
+    }
+
+    pub(crate) fn output_policy(&self) -> Option<OutputPolicy> {
+        self.output_policy
     }
 
     /// Admit at most `max` invocations in one reading — the entry
@@ -968,17 +974,26 @@ impl<'d> DataReader<'d> {
     /// documents as spelled, up to and including this one: entries bound
     /// before it number the invocations after them, so only an
     /// invocation spelling the same chain reproduces its records. An entry whose reading consulted the value
-    /// resolver gets none: its contexts may hold a resolved secret.
+    /// resolver gets none, nor one a secret was written in: its contexts
+    /// may hold the secret, and the store keeps none.
     pub fn record_snapshots(
         &self,
         contexts: Vec<EntryContext>,
     ) -> Vec<(EntryContext, Option<Vec<ContextSnapshot>>)> {
         let layout = &self.def.plan.context.layout;
         let fingerprint = snapshot_fingerprint(self.def);
+        let secrets = SlotSecrets::new(self.def, None);
+        let names = slot_names(self.def);
+        let secret = |values: &[Option<SlotValue>]| {
+            let held = names.iter().zip(values);
+            held.filter_map(|(name, held)| Some((name, held.as_ref()?)))
+                .any(|(name, held)| secrets.keeps(name, &held.value))
+        };
         contexts
             .into_iter()
             .map(|entry| {
-                if entry.consulted_resolver {
+                let mut records = entry.records.iter();
+                if entry.consulted_resolver || records.any(|record| secret(&record.values)) {
                     return (entry, None);
                 }
                 let key = snapshot_key(&entry.entry, entry.revision, entry.profiles);

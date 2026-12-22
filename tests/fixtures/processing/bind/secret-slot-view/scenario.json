@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "inspect data --view context withholds what a slot holds of a secret: the whole value of a slot a secret field sets, and the secret field of an object another slot carries",
+  "args": [
+    "inspect",
+    "data",
+    "--view",
+    "context",
+    "--schema",
+    "{fx-suite}/processing/bind/secret-passed-on/schema.kdl",
+    "{fx-suite}/processing/bind/secret-passed-on/data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

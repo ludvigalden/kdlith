@@ -1,0 +1,23 @@
+// Rules on which fields are there, over fields that always are.
+schema rules version="1" {
+    types {
+        object Item {
+            field tags "list<String>"
+            field names "map<String, Item>"
+            field sizes "nullable<list<U64>>"
+            field note "optional<String>"
+            field held "optional<list<String>>"
+            constraints {
+                at-least-one-field note tags
+                exactly-one-field names note
+                requires note tags
+                all-or-none tags note severity=warning
+                at-most-one held note
+                at-least-one-field sizes note
+            }
+        }
+    }
+    node item role=record type=Item {
+        field note property=note
+    }
+}

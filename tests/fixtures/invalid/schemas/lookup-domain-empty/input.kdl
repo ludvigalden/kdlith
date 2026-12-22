@@ -1,0 +1,38 @@
+// Reference types whose names no declaration could answer.
+schema shelves version="1" {
+    types {
+        object Book {
+            field id String
+            field next "optional<BookRef>"
+            field other "optional<ShelfRef>"
+        }
+        object Shelf {
+            field id String
+        }
+        codec Name output=String {
+            match #"(?<id>\S+)"#
+            capture id String
+        }
+    }
+    // A name spelled wrong.
+    reference BookRef target=Book codec=Name lookup=boks qualification=explicit
+    // No lookup=, so the domain is the target's name, and the node's
+    // identity gives another.
+    reference ShelfRef target=Shelf codec=Name qualification=explicit
+    node book role=declaration type=Book {
+        field id arg=0
+        field next property=next
+        field other property=other
+        identity {
+            domain books
+            compose qualified-name id
+        }
+    }
+    node shelf role=declaration type=Shelf {
+        field id arg=0
+        identity {
+            domain shelves
+            compose qualified-name id
+        }
+    }
+}

@@ -1,0 +1,50 @@
+// The slot a secret field sets takes a value it does not hold, and a key
+// twice: neither message quotes it.
+schema slots version="1" {
+    types {
+        object G {
+            field token "optional<String>" sensitivity=secret
+            field m "optional<map<String, Kv>>" sensitivity=secret
+        }
+        string Short {
+            pattern "[a-z]{1,3}"
+        }
+        object R {
+            field token "optional<Short>" sensitivity=secret
+            field m "optional<map<String, Kv>>" sensitivity=secret
+        }
+        object Kv {
+            field k "optional<String>"
+            field v String sensitivity=secret
+        }
+    }
+    context {
+        slot shared "optional<Short>"
+        slot m "map<String, Kv>" {
+            accumulate merge
+        }
+    }
+    node gate role=context-control type=G {
+        field token property=token
+        effects target=following {
+            set shared field=token
+        }
+    }
+    node mm role=context-control type=G {
+        field m {
+            from {
+                entries e key="arg(0)" value=Kv
+            }
+        }
+        effects target=following {
+            set m field=m
+        }
+    }
+    node e type=Kv parent=mm {
+        field v arg=1
+    }
+    node r role=record type=R {
+        field token context=shared
+        field m context=m
+    }
+}

@@ -1,0 +1,8 @@
+gate token=HUSHHUSH
+mm {
+    e HUSHKEY a
+}
+mm {
+    e HUSHKEY b
+}
+r

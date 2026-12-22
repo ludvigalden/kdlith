@@ -1,0 +1,103 @@
+// What a schema may not do with a secret field: hand it to where nothing
+// says it is secret, or make of it what every reading shows.
+schema vaults version="1" {
+    types {
+        object Named {
+            field name String
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        object Login {
+            field user "optional<String>"
+            field token "optional<String>" sensitivity=secret
+        }
+        object Gate {
+            field token "optional<String>" sensitivity=secret
+            field login "optional<Login>"
+            field kind "optional<String>"
+            field by "optional<ItemRef>" sensitivity=secret
+            field all "optional<list<ref<Login>>>" sensitivity=secret
+        }
+        object Plain {
+            field token "optional<String>"
+            field login "optional<Login>"
+        }
+        object Loose {
+            field token "optional<String>"
+        }
+        object Bring {
+            field path String sensitivity=secret
+            field name "optional<String>" sensitivity=secret
+            field again "optional<String>" sensitivity=secret
+        }
+        object Patch {
+            field target String
+            field layer "optional<String>" sensitivity=secret
+        }
+    }
+    context {
+        slot shared "optional<String>" duplicates=last-wins
+        slot login "optional<Login>" duplicates=last-wins
+        slot shelf String duplicates=last-wins
+    }
+    reference ItemRef target=Named codec=Name lookup=items \
+            qualification=explicit-or-context qualify-from=shelf
+    node item role=declaration type=Named {
+        field name arg=0
+        identity {
+            domain items
+            compose qualified-name name
+        }
+    }
+    node gate role=context-control type=Gate {
+        field token property=token
+        field kind property=kind
+        field login {
+            from {
+                child login
+            }
+        }
+        effects target=children {
+            set shared field=token
+            set shelf field=token
+            remove-from-args field=token
+        }
+        effects target=following {
+            set login field=login
+        }
+        children reader min-occurs=0
+    }
+    node login type=Login parent=gate {
+        field user property=user
+        field token property=token
+    }
+    node reader role=record type=Plain parent=gate {
+        field token context=shared
+        field login context=login
+    }
+    node vault role=record type=Login {
+        field token property=token
+        children copy
+    }
+    node copy type=Loose parent=vault {
+        field token {
+            from {
+                parent token
+            }
+        }
+    }
+    node bring role=source-import type=Bring {
+        field path arg=0
+        field name property=as
+        field again property=repeated
+    }
+    node patch role=contribution type=Patch {
+        field target arg=0
+        field layer property=layer
+    }
+    node key role=declaration type=Login {
+        field token arg=0
+    }
+}

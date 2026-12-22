@@ -1,0 +1,6 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND003","severity":"error","source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Supply a value of the declared type","message":"context shared expects optional<Short>, found a withheld sensitive value"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND006","severity":"error","source_path":"data.kdl","span":{"start":43,"end":45},"line":5,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Keep one entry per key","message":"key a withheld sensitive value of context m given more than once"}}
+{"item":"record","data":{"node":{"source":0,"index":5},"type_name":"R","fields":[{"name":"m","value":{"kind":"string","value":"[redacted]"},"origin":5}],"origin":5,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:db4433a576df3ed70c807f0416a65826e5d0523d52ae69bc5821541930fae5c7","overridden":false}]}}

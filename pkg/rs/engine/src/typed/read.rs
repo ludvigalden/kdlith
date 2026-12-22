@@ -26,6 +26,7 @@ use crate::link::{
 };
 use crate::locations::{AssetSet, SourceTree};
 use crate::resolution::SharedContributionResolver;
+use crate::slot_secrets::SlotSecrets;
 use crate::typed::conform;
 use crate::value_resolver::SharedResolver;
 #[cfg(feature = "typed-wire")]
@@ -861,10 +862,18 @@ impl<'d, T: 'static> TypedReader<'d, T> {
             );
         };
         let context = RefCell::new(Vec::new());
+        let secrets = SlotSecrets::new(def, options.output_policy());
+        let shown = |name: &str, mut held: SlotValue| {
+            held.value = secrets.shown(name, &held.value)?;
+            Some(held)
+        };
         let mut entered = |values: &[Option<SlotValue>]| {
             *context.borrow_mut() = captured
                 .iter()
-                .map(|(name, at)| (name.clone(), values.get(*at).cloned().flatten()))
+                .map(|(name, at)| {
+                    let held = values.get(*at).cloned().flatten();
+                    (name.clone(), held.and_then(|held| shown(name, held)))
+                })
                 .collect();
         };
         let entering: Option<Entering<'_>> = (!captured.is_empty()).then_some(&mut entered);

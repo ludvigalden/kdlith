@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A constraint on which fields are there names a list or map no optional wraps, which is there, empty, where none is written: refused with the type that can be absent (KDLITH-DLC005), under each such constraint, a warning's and a nullable list's included",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -36,6 +36,13 @@ schema t version="1" {
         }
     }
     reference BookRef target=Book codec=Name lookup=books qualification=explicit
+    node book role=declaration type=Book {
+        field id arg=0
+        identity {
+            domain books
+            compose qualified-name id
+        }
+    }
     node n role=record type=N {
         field cred {
             from {

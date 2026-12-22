@@ -19,6 +19,7 @@ mod nodes;
 mod raw;
 mod reader;
 mod scopes;
+mod secrets;
 mod types;
 mod uses;
 
@@ -500,7 +501,7 @@ fn finish<'d>(
                 collect::derived_sources(&mut cx, &bindings, &symbols);
             }
         }
-        collect::reference_targets(&mut cx);
+        collect::reference_targets(&mut cx, &symbols);
         link::run(&mut cx, &bindings, &symbols);
         if !cx.diags.has_errors() {
             literals::run(&mut cx, &bindings);
@@ -542,6 +543,7 @@ fn finish<'d>(
         runtime: crate::bind::RuntimeCell::default(),
     };
     if cx.scope == CheckScope::Complete {
+        secrets::run(&mut cx.diags, &definition);
         let describing = governing.unwrap_or(&definition);
         conform::run(&mut cx.diags, cx.kind, describing, documents);
         if cx.diags.has_errors() {

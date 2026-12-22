@@ -330,7 +330,7 @@ schema schema version="0" {
 
         object Requires {
             field field FieldName
-            field required FieldName
+            field other-field FieldName
             field severity "optional<RuleSeverity>"
         }
 
@@ -563,7 +563,7 @@ schema schema version="0" {
 
     node requires type=Requires parent=constraints {
         field field arg=0
-        field required arg=1
+        field other-field arg=1
         field severity property=severity
     }
 

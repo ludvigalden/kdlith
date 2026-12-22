@@ -1,2 +1,10 @@
 tagged
-tagged note="n"
+tagged {
+    tags
+}
+tagged note="n" {
+    tags
+}
+tagged {
+    tags a b
+}

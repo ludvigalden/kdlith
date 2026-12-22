@@ -23,9 +23,11 @@ reading that used no named source keys exactly as before.
 
 An entry whose bytes would not change is not written again.
 
-A reading that consulted the value resolver writes no snapshot, so
-no resolved secret reaches the store; a document for which a secret
-was resolved gets no cache entry either.
+A reading that consulted the value resolver writes no snapshot, nor
+does one that binds a record while a context slot holds a secret
+field's value, so no secret reaches the store; `read data --state`
+replays such a document. A document for which a secret was resolved
+gets no cache entry either.
 
 ## read data --state
 

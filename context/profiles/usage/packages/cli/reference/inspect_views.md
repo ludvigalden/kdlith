@@ -29,7 +29,8 @@ of them there is an argument fault (exit 2, `KDLITH-CLI004`).
   import, scope, resolution, and diagnostic items are dropped.
 - **`context`** writes one `context` line per entry document after
   the read, listing every declared slot with the value and layer the
-  entry's root level left (`"value":null` for an unset slot).
+  entry's root level left (`"value":null` for an unset slot). What a
+  slot holds of a secret field is withheld.
 - **`effective`** on a definition target writes one line per entry of
   the compiled definition, sectioned `type`, `node`, `slot`,
   `import`, `profile`, and `annotation`. On data it writes the

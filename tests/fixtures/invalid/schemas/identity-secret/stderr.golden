@@ -4,3 +4,6 @@ error[KDLITH-DLC005]: malformed node key: composes an identity of the secret fie
 error[KDLITH-DLC005]: malformed node seal: composes an identity of the secret field code
   --> input.kdl:43:5
   help: Spell the construct as the meta-schema declares it
+error[KDLITH-DLC005]: malformed node owner: composes an identity of the secret field code
+  --> input.kdl:56:5
+  help: Spell the construct as the meta-schema declares it

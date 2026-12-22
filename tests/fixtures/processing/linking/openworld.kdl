@@ -58,10 +58,6 @@ schema openworld version="1" {
     node mentions role=record type=Mentions {
         field id arg=0
         field target arg=1
-        identity {
-            domain mentions
-            compose qualified-name id
-        }
     }
     reference EndpointRef target=ConceptDef codec=Endpoint lookup=concepts \
             qualification=explicit-or-context {

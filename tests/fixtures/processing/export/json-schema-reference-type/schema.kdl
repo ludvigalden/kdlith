@@ -20,5 +20,5 @@ schema refs version="1" {
     node use role=record type=Use {
         field var arg=0
     }
-    reference VarRef target=Var codec=DottedName lookup=vars qualification=explicit
+    reference VarRef target=Var codec=DottedName qualification=explicit
 }

@@ -1,0 +1,33 @@
+defaults 7 8
+item {
+    all 1
+}
+item {
+    args
+    wrap {
+        deep
+    }
+    tags
+    inherited
+    sides
+    all 1
+}
+item {
+    args 1
+    wrap
+    tags {
+        tag a
+    }
+    inherited 2
+    sides {
+        left
+        right 3
+    }
+    all
+    all 1
+    all
+    all 2
+}
+item {
+    all
+}

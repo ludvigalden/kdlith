@@ -203,8 +203,9 @@ node book role=declaration type=Book {
 The codec reads the spelling, a plain name included, and is a `codec`
 type; a `string` type is none. `lookup=` is the identity domain the
 name is looked up in, the target type's name when it is absent.
-A domain no node registers in resolves nothing, and `vet schema` does not
-say so.
+One no node registers in resolves nothing, and is `KDLITH-DLC005`, which
+names the domains there are. A declaration without an identity block
+registers in the domain of its type.
 
 A reference resolves only to a declaration of its `target=` type: a name
 its lookup domain holds only as a declaration of another type is
@@ -220,7 +221,8 @@ A node with no role, whose value stays within the item that holds it, may
 carry an identity too: a section within a section, a source within a
 brief. It registers at its own site, and a reference to it resolves to
 the item that holds it. `role=record` means validated data with no
-identity, so an `identity` block there registers nothing.
+identity, so an `identity` block there, or under any other role but
+`declaration`, is `KDLITH-DLC005`.
 
 `domain NAME scope=document` keeps a domain's names within the document
 that declares them: two documents of one reading may both declare
@@ -246,9 +248,11 @@ node source type=Source parent=brief {
 
 A secret field withholds all it holds: the nodes within it give no
 identity a reference can reach, and no reference in it is linked, so one
-that names nothing is not reported.
-An identity of a node within an item is printed with the item, so
-composing it of a secret field is `KDLITH-DLC005`.
+that names nothing is not reported. A secret field typed as a reference
+is `KDLITH-DLC005` for that; one in a text, or deeper within the
+field's value, is not refused.
+An identity is printed, so composing it of a secret field is
+`KDLITH-DLC005`.
 
 Every identity block of one domain gives it the same scope, and those of
 one type the same `referenced`: footnotes and sources may share a domain

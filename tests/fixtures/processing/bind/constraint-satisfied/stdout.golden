@@ -2,6 +2,6 @@
 {"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Item","fields":[{"name":"a","value":{"kind":"string","value":"x"},"origin":0},{"name":"b","value":{"kind":"string","value":"y"},"origin":0}],"origin":0,"validation":"valid"}}
 {"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Item","fields":[{"name":"a","value":{"kind":"null"},"origin":1},{"name":"b","value":{"kind":"null"},"origin":1}],"origin":1,"validation":"valid"}}
 {"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Item","fields":[],"origin":2,"validation":"valid"}}
-{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Tagged","fields":[{"name":"tags","value":{"kind":"list","value":[]},"origin":3},{"name":"note","value":{"kind":"string","value":"n"},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Tagged","fields":[{"name":"note","value":{"kind":"string","value":"n"},"origin":3}],"origin":3,"validation":"valid"}}
 {"item":"scope-complete","data":{"source":0,"scope":null}}
 {"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:2478d2e473926e3b2fcf6ae7b8908961108a6464bc757a96a375bfa503bd7579","overridden":false}]}}

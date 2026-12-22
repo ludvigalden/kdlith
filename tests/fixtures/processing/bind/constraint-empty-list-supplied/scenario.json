@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "An empty collected list is a supplied value, not an absent field: a node with no tag children still holds tags as an empty list, so requires tags note fails (KDLITH-BND011) until note is written",
+  "description": "A list written with nothing in it is a value, not an absent field: a tags child with no argument gives an empty list, so requires tags note fails (KDLITH-BND011), while a node without the child has no tags",
   "args": [
     "vet",
     "data",
