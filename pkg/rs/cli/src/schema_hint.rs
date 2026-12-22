@@ -97,14 +97,14 @@ fn importer(path: &Path) -> Option<PathBuf> {
         .filter(|dir| !dir.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let name = path.file_name()?.to_str()?;
-    // The host says where a relative path starts: WASI has no directory
-    // of its own to read it from.
-    let listed = kdlith_engine::default_host().locate(dir).ok()?;
-    let mut beside: Vec<PathBuf> = std::fs::read_dir(listed)
+    let host = kdlith_engine::default_host();
+    let listed = host.tree(&host.locate(dir).ok()?);
+    let mut beside: Vec<PathBuf> = listed
+        .list(&kdlith_engine::NormPath::root())
         .ok()?
-        .filter_map(|entry| Some(entry.ok()?.file_name()))
-        .filter(|held| held.to_str() != Some(name))
-        .map(|held| path.with_file_name(held))
+        .into_iter()
+        .filter(|held| !held.lossy && held.name != name)
+        .map(|held| path.with_file_name(held.name))
         .filter(|held| held.extension().is_some_and(|ext| ext == "kdl"))
         .take(LOOKED)
         .collect();
