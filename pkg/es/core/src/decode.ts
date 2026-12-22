@@ -4,7 +4,7 @@
 
 import { Cursor, Malformed, textOf } from "./bytes.ts";
 import type { Layout } from "./layout.ts";
-import { type Asset, RawKDL, type RawSchema, type Ref, type ValueExpr } from "./values.ts";
+import { type Asset, RawKDL, type RawSchema, type Ref, Secret, type ValueExpr, WITHHELD } from "./values.ts";
 import { position, reference, Tag } from "./wire.ts";
 
 /**
@@ -245,6 +245,22 @@ export class Decoder {
 	/** Whether the loaded value is null. */
 	isNull(): boolean {
 		return this.tag === Tag.Null;
+	}
+
+	/**
+	 * The loaded value of a `sensitivity=secret` field, typed by `read`
+	 * unless the reading withheld it. A failure `read` makes quotes
+	 * neither the value nor a key of it.
+	 */
+	secret<T>(read: () => T): Secret<T> {
+		if (this.tag === Tag.String && this.text() === WITHHELD) return Secret.withheld();
+		const clean = this.clean();
+		const value = read();
+		if (clean && this.err !== null) {
+			this.err = new Mismatch("a withheld sensitive value does not fit its type");
+			return Secret.withheld();
+		}
+		return Secret.of(value);
 	}
 
 	private text(): string {

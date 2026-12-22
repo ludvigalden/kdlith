@@ -12,7 +12,8 @@ use std::sync::Arc;
 use kdlith_core::diagnostic::Severity;
 use kdlith_core::engine::wire::{WireOptions, WireWriter};
 use kdlith_core::engine::{
-    DataReader, Layered, LinkInputs, ReadOptions, Source, SourceTree, check_reading, link_reading,
+    DataReader, Layered, LinkInputs, OutputPolicy, ReadOptions, Source, SourceTree, check_reading,
+    link_reading,
 };
 use kdlith_core::model::Item;
 
@@ -28,6 +29,7 @@ pub(crate) const WIRE_LINKS: u32 = 1 << 8;
 pub(crate) const SCOPE_COMPLETE: u32 = 1;
 pub(crate) const READ_HOST_FS: u32 = 1;
 pub(crate) const READ_HOST_VALUES: u32 = 1 << 1;
+pub(crate) const READ_SECRETS: u32 = 1 << 2;
 
 /// What a reader was asked to read, and how.
 #[derive(Clone, Debug, Default)]
@@ -71,6 +73,9 @@ pub(crate) fn run(
     }
     if plan.wire & WIRE_VALUE_SITES != 0 {
         options = options.with_value_sites();
+    }
+    if plan.flags & READ_SECRETS != 0 {
+        options = options.with_output_policy(OutputPolicy::Emit);
     }
     if plan.flags & READ_HOST_FS != 0 {
         let Some(host) = &host else {

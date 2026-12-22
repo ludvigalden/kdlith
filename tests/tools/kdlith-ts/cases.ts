@@ -4,7 +4,7 @@ import * as k from "../../../pkg/es/core/src/index.ts";
 import { loadCore, nodeFileSystem } from "../../../pkg/es/core/src/node.ts";
 import type { Lane } from "./main.ts";
 import { type Module, modules } from "./modules.ts";
-import { fs, process } from "./node.ts";
+import { fs, inspect, process } from "./node.ts";
 import { judgeLinks, judgeSites } from "./oracle.ts";
 
 /** The directory of a relative `/`-separated path, empty for a bare name. */
@@ -18,7 +18,8 @@ export interface Scenario {
 	description: string;
 	/**
 	 * typed (records compared with a golden in every form), collect
-	 * (references resolved across the reading), values (absent computed
+	 * (references resolved across the reading), secrets (what each
+	 * secret field holds, withheld and handed over), values (absent computed
 	 * defaults answered by the host), stop (the reading stopped after its
 	 * first record), digest, core, host-error, handler-error,
 	 * link-escape (an import through a link out of the tree, refused
@@ -46,6 +47,8 @@ export interface Scenario {
 	sites?: boolean;
 	/** Judge them, those of the values within a value among them, read with `valueSites`. */
 	"value-sites"?: boolean;
+	/** Read with ReadOptions.local: no reference is linked across the reading. */
+	local?: boolean;
 	/** Read with `texts` and require every document item's text to be its file's. */
 	texts?: boolean;
 	/**
@@ -86,6 +89,7 @@ const KEYS = new Set([
 	"handlers",
 	"sites",
 	"value-sites",
+	"local",
 	"texts",
 	"forms",
 	"golden",
@@ -375,7 +379,7 @@ async function readTyped(
 ): Promise<Outcome> {
 	const f = run.form(
 		form,
-		{ sites: run.s.sites, valueSites: run.s["value-sites"], texts: run.s.texts, ...options },
+		{ sites: run.s.sites, valueSites: run.s["value-sites"], texts: run.s.texts, local: run.s.local, ...options },
 		host,
 	);
 	const reader = run.module().reader(run.schema(form)).withOptions(f.options).withHost(f.host);
@@ -406,6 +410,44 @@ async function readTyped(
 	return out;
 }
 
+/** The secrets a value holds, in field order: a line each, its path and that it is withheld or its value. */
+function secretsOf(value: unknown, path: string): string[] {
+	if (value instanceof k.Secret)
+		return [value.withheld ? `${path} withheld` : `${path} holds ${k.stringify(value.value)}`];
+	if (typeof value !== "object" || value === null || value instanceof Map) return [];
+	return Object.entries(value).flatMap(([key, held]) => secretsOf(held, path === "" ? key : `${path}.${key}`));
+}
+
+/**
+ * Read the entries once as they are and once with ReadOptions.secrets:
+ * each record as it stringifies, which shows no secret either way, then
+ * what each secret it holds holds.
+ */
+function secretsCase(run: Run): void {
+	const lines: string[] = [];
+	for (const secrets of [false, true]) {
+		const how = secrets ? "handed" : "withheld";
+		const f = run.form("node", { secrets }, {});
+		const reader = run.module().reader(run.schema("node")).withOptions(f.options).withHost(f.host);
+		reader.read(f.entries, (item) => {
+			if (item.kind === "diagnostic")
+				lines.push(`${how} diagnostic ${item.diagnostic.code} ${item.diagnostic.message}`);
+			if (item.kind !== "record") return;
+			if (item.record.error !== undefined) {
+				lines.push(`${how} mismatch ${item.record.error.mismatch}`);
+				return;
+			}
+			lines.push(`${how} ${line(item.record)}`, ...secretsOf(item.record.value, "").map((one) => `${how} ${one}`));
+			const printed = [
+				JSON.stringify(item.record.value),
+				inspect(item.record.value, { showHidden: true, getters: true, depth: null }),
+			];
+			if (printed.some((text) => text.includes("sk-1"))) throw new Error("a record prints its secret");
+		});
+	}
+	run.golden("secrets", lines);
+}
+
 /** Run the scenario `name` of the lane. */
 export async function runScenario(lane: Lane, name: string): Promise<void> {
 	const raw = JSON.parse(fs.readFileSync(`${lane.suite}/${name}/ts.json`, "utf8")) as Record<string, unknown>;
@@ -422,6 +464,8 @@ export async function runScenario(lane: Lane, name: string): Promise<void> {
 				return await stopCase(run);
 			case "collect":
 				return await collectCase(run);
+			case "secrets":
+				return secretsCase(run);
 			case "values":
 				return await valuesCase(run);
 			case "digest":

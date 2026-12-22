@@ -48,8 +48,8 @@ pub(crate) enum RawUse {
     Unavailable(Vec<DiagnosticRecord>),
 }
 
-/// The raw text of the fields a reading's output withholds, left by the
-/// binder at the node that holds each: checked as any other, and quoted
+/// The raw text of the secret fields of a reading, shown by its output or
+/// not, left by the binder at the node that holds each: checked as any other, and quoted
 /// by nothing.
 #[derive(Clone, Default)]
 pub(crate) struct WithheldRaw(Arc<Mutex<BTreeMap<(String, u32), Withheld>>>);
@@ -167,16 +167,12 @@ impl<'o> RawCheck<'o> {
                 Vec::new()
             }
             Item::Record(record) => {
-                let mut found = self.fields(&record.node_name, &mut record.fields);
                 let at = (record.node.source, record.span);
-                found.extend(self.withheld(&record.node_name, at));
-                found
+                self.fields(&record.node_name, at, &mut record.fields)
             }
             Item::Declaration(declaration) => {
-                let mut found = self.fields(&declaration.node_name, &mut declaration.fields);
                 let at = (declaration.node.source, declaration.span);
-                found.extend(self.withheld(&declaration.node_name, at));
-                found
+                self.fields(&declaration.node_name, at, &mut declaration.fields)
             }
             _ => Vec::new(),
         };
@@ -187,63 +183,77 @@ impl<'o> RawCheck<'o> {
         }
     }
 
-    fn fields(&mut self, node: &str, fields: &mut [Field]) -> Vec<DiagnosticRecord> {
+    /// Check the raw fields of the node at `at`, those the binder left as
+    /// secret among them, whether the item shows their text or not.
+    fn fields(
+        &mut self,
+        node: &str,
+        at: (SourceId, ByteSpan),
+        fields: &mut [Field],
+    ) -> Vec<DiagnosticRecord> {
+        let (source, span) = at;
+        let path = self.documents.get(&source).map(|(path, _)| path.clone());
+        let path = path.unwrap_or_default();
+        let mut secret = match &self.withheld {
+            Some(withheld) => withheld.of(&path, span),
+            None => Withheld::new(),
+        };
         let mut found = Vec::new();
         for field in fields {
             if let Value::Raw(raw) = &mut field.value
                 && raw.schema.is_some()
             {
+                if secret.remove(&field.name).is_some() {
+                    found.extend(self.unquoted(node, &field.name, raw, &path));
+                    continue;
+                }
                 found.extend(match self.validate(node, &field.name, raw) {
                     Ok(records) => records,
                     Err(record) => vec![*record],
                 });
             }
         }
+        for (field, mut raw) in secret {
+            raw.source = source;
+            found.extend(self.unquoted(node, &field, &mut raw, &path));
+        }
         found
     }
 
-    /// The withheld raw fields of the node at `at`: each fault keeps its
-    /// code and its place, and says what is wrong without a word of the
-    /// text.
-    fn withheld(&mut self, node: &str, at: (SourceId, ByteSpan)) -> Vec<DiagnosticRecord> {
-        let (source, span) = at;
-        let path = self.documents.get(&source).map(|(path, _)| path.clone());
-        let (Some(path), Some(withheld)) = (path, &self.withheld) else {
-            return Vec::new();
+    /// Check a secret raw field: each fault keeps its code and its place,
+    /// and says what is wrong without a word of the text.
+    fn unquoted(
+        &mut self,
+        node: &str,
+        field: &str,
+        raw: &mut RawSubtree,
+        path: &str,
+    ) -> Vec<DiagnosticRecord> {
+        let namespace = raw.schema.clone().unwrap_or_default();
+        let records = match self.validate(node, field, raw) {
+            Ok(records) => records,
+            Err(record) => return vec![*record],
         };
-        let held = withheld.of(&path, span);
-        let mut found = Vec::new();
-        for (field, mut raw) in held {
-            raw.source = source;
-            let namespace = raw.schema.clone().unwrap_or_default();
-            let records = match self.validate(node, &field, &mut raw) {
-                Ok(records) => records,
-                Err(record) => {
-                    found.push(*record);
-                    continue;
-                }
+        let told = records.into_iter().map(|record| {
+            // The text names the documents it imports, so a fault in one
+            // stands at the field.
+            let record = if record.source_path.as_deref() == Some(path) {
+                record
+            } else {
+                record.with_source(path).with_span(
+                    ByteSpan::new(raw.span.start.offset, raw.span.end.offset),
+                    Some(raw.span.start.line),
+                    Some(raw.span.start.column),
+                )
             };
-            for record in records {
-                // The text names the documents it imports, so a fault in
-                // one stands at the field.
-                let record = if record.source_path.as_deref() == Some(path.as_str()) {
-                    record
-                } else {
-                    record.with_source(path.as_str()).with_span(
-                        ByteSpan::new(raw.span.start.offset, raw.span.end.offset),
-                        Some(raw.span.start.line),
-                        Some(raw.span.start.column),
-                    )
-                };
-                let mut told = record.with_message(format!(
-                    "the raw text of field {field} of node {node} breaks its schema {namespace} \
-                     here; the field is secret, so the text is not quoted"
-                ));
-                told.labels.clear();
-                found.push(told);
-            }
-        }
-        found
+            let mut told = record.with_message(format!(
+                "the raw text of field {field} of node {node} breaks its schema {namespace} \
+                 here; the field is secret, so the text is not quoted"
+            ));
+            told.labels.clear();
+            told
+        });
+        told.collect()
     }
 
     /// Read `raw` with its used schema. The records of that reading may

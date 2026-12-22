@@ -78,7 +78,8 @@ bound as, so a field one of those types declares secret is withheld
 under each of them; typed by a declared union it names its type, and
 only that type decides. A payload that found no type is kept as written,
 as nothing says it is sensitive. Diagnostic messages never name a
-concealed value.
+concealed value, nor a secret one the policy emits, and what a secret
+field holds names no reference and no declaration under any policy.
 
 ## Delivery
 

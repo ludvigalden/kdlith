@@ -105,18 +105,27 @@ its items). What ends a reading otherwise is thrown as a
 `k.KdlithError` with a `status` and, where the core wrote them, its
 `diagnostics`. Returning `false` from the callback stops the reading.
 
-**What a reading checks by itself.** `read` binds and checks each item, as
-`kdlith vet data --scope local` does. A reference that finds nothing
-(`KDLITH-REF001`), a name declared twice (`KDLITH-REF002`) and a
-declaration nothing references (`KDLITH-REF007`) are found by linking,
-which it does only under `withOptions({ complete: true })`; without it a file `vet data` refuses can
-read as a success. Set it unless the files are vetted elsewhere.
+**What a reading checks.** All that `kdlith vet data` checks: `read`
+binds and checks each item, and links the reading's references once the
+last document is read. A reference that finds nothing (`KDLITH-REF001`),
+a name declared twice (`KDLITH-REF002`) and a declaration nothing
+references (`KDLITH-REF007`) follow the items as diagnostics, and an
+error among them makes the reading a failed one: take what the callback
+gathered only once `read` has returned. `withOptions({ local: true })`
+leaves references unchecked, as `--scope local` does: for one file of a
+set whose others declare what it names, or where the files are vetted
+elsewhere.
 
-**Secrets.** A field with `sensitivity=secret` arrives withheld, as the
-text `[redacted]`; no option of the reader hands over the value. A secret
-whose type does not take that text (a number, a pattern) makes the whole
-value unreadable, and the record comes with `error`: give such a field a
-plain `String` type, and report that error rather than skip it.
+**Secrets.** A field with `sensitivity=secret` is a `k.Secret<T>` of its
+type. A reading withholds what it holds: `secret.withheld` is true, and
+`secret.value` is `undefined`. `withOptions({ secrets: true })` hands the
+values over to a program that needs them, and changes nothing else: no
+diagnostic, link or mismatch quotes one, and the verdict is the same. A
+`Secret` prints and stringifies as `[redacted]` whether it holds its
+value or not, so a record can be logged; only `value` gives it. The
+paths of a record's `sites` name the keys of a secret map. A document whose value is
+itself the text `[redacted]` reads as withheld. A core older than the
+option withholds.
 
 - **Items.** Each item is one of: a document starting, a `record` (a
   record or a declaration: role, node and type names, a declaration's
@@ -128,7 +137,7 @@ plain `String` type, and report that error rather than skip it.
   every field value and of each list element and map entry, by path:
   `k.siteOf(record, "tags", "0")`), `valueSites` (`sites`, and the site of
   every value within a value by its path, a union's variant included:
-  `k.siteOf(record, "body", "0", "para", "text")`), `links`, `complete`, `profiles`,
+  `k.siteOf(record, "body", "0", "para", "text")`), `links`, `local`, `secrets`, `profiles`,
   `root`, `sources` (named sources a `$NAME/` location addresses),
   `hostValues`, `texts` (each document item's `text`, the document's
   text, as the core read it).

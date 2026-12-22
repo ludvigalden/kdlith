@@ -66,6 +66,49 @@ macro_rules! load {
     }};
 }
 
+/// A line of what a secret holds, where the record has it.
+fn held<T: serde::Serialize>(path: &str, secret: Option<&secrets_proc::Secret<T>>) -> Option<String> {
+    let secret = secret?;
+    assert_eq!(serde_json::to_string(secret).expect("a secret serializes"), "\"[redacted]\"");
+    Some(match secret.value() {
+        Some(value) => format!("{path} holds {}", serde_json::to_string(value).expect("a value serializes")),
+        None => format!("{path} withheld"),
+    })
+}
+
+fn secrets_held(how: &str, reader: &secrets_proc::TypedReader<'_, secrets_proc::Item>) -> Vec<String> {
+    let mut lines = Vec::new();
+    let read = reader.read(&[Path::new("data.kdl")], &mut |item| {
+        let secrets_proc::TypedItem::Record { value, .. } = item else {
+            return;
+        };
+        let secrets_proc::Item::Account(account) = &value;
+        lines.push(format!(
+            "{how} record account Account {}",
+            serde_json::to_string(account).expect("a value serializes")
+        ));
+        assert!(!format!("{account:?}").contains("sk-1"), "a record prints its secret");
+        let mut own = vec![
+            held("key", Some(&account.key)),
+            held("pin", account.pin.as_ref()),
+            held("tier", Some(&account.tier)),
+            held("words", account.words.as_ref()),
+            held("limits", account.limits.as_ref()),
+            held("answer", account.answer.as_ref()),
+            held("mark", account.mark.as_ref()),
+        ];
+        for (at, owner) in account.owners.iter().enumerate() {
+            own.push(held(&format!("owners.{at}.code"), Some(&owner.code)));
+        }
+        lines.extend(own.into_iter().flatten().map(|line| format!("{how} {line}")));
+    });
+    if let Err(error) = read {
+        eprintln!("go-oracle: read failed: {error}");
+        std::process::exit(1);
+    }
+    lines
+}
+
 fn copy_fields(call: &HandlerCall<'_>) -> Vec<HandlerEffect> {
     call.fields
         .iter()
@@ -90,7 +133,8 @@ fn main() {
             std::process::exit(1);
         }
         let text = read().join("\n") + "\n";
-        let golden = at(&format!("go/{name}/typed.golden"));
+        let kind = if name == "secrets" { "secrets" } else { "typed" };
+        let golden = at(&format!("go/{name}/{kind}.golden"));
         let want = std::fs::read_to_string(&golden).unwrap_or_default();
         if text == want {
             println!("golden equal go/{name}");
@@ -204,6 +248,22 @@ fn main() {
     judge("extern", "processing/bind/extern", &|| {
         let reader = checks_proc::reader(&checks).unwrap_or_else(|_| std::process::exit(1));
         lines!(checks_proc, Item, checks, reader, ["data.kdl"])
+    });
+
+    // Withheld, then handed over under the output policy that emits: what
+    // each secret field of a record holds follows the record.
+    let secrets = load!(secrets_proc, [at("go/secrets/schema.kdl")], &plain, options());
+    judge("secrets", "go/secrets", &|| {
+        let mut lines = Vec::new();
+        let plain = secrets_proc::ReadOptions::new();
+        let emits = plain.clone().with_output_policy(secrets_proc::OutputPolicy::Emit);
+        for (how, options) in [("withheld", plain), ("handed", emits)] {
+            let reader = secrets_proc::reader(&secrets)
+                .unwrap_or_else(|_| std::process::exit(1))
+                .with_options(options);
+            lines.extend(secrets_held(how, &reader));
+        }
+        lines
     });
 
     if differ > 0 {

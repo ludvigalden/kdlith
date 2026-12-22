@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "--sensitive emit writes a secret's value and changes nothing else: what a secret holds names no reference and no declaration, so a text that would refer to nothing and a name held twice pass as they do in vet data",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "data.kdl",
+    "--emit",
+    "N",
+    "--format",
+    "ndjson",
+    "--sensitive",
+    "emit"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

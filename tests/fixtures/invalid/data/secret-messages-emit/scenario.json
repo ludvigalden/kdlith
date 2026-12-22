@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "No diagnostic quotes a secret, also where the output policy writes its value",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "data.kdl",
+    "--emit",
+    "Account",
+    "--format",
+    "ndjson",
+    "--sensitive",
+    "emit"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

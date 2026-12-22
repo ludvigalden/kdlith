@@ -1346,7 +1346,7 @@ fn processor_enum(
 /// The names a meta-schema crate spells bare beside its declared types —
 /// prelude items, `Self`, its imported engine items, `BTreeMap` — which
 /// a declared or node-local type taking one would shadow.
-const SHADOWED_IN_META_SCHEMA: [&str; 27] = [
+const SHADOWED_IN_META_SCHEMA: [&str; 28] = [
     "BTreeMap",
     "Decimal",
     "Declarations",
@@ -1365,6 +1365,7 @@ const SHADOWED_IN_META_SCHEMA: [&str; 27] = [
     "OrderedMap",
     "Ref",
     "Result",
+    "Secret",
     "Self",
     "Shaped",
     "SharedContributionResolver",

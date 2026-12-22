@@ -9,8 +9,8 @@ pub(crate) use kdlith_typed::shape;
 pub use kdlith_typed::{
     Decimal, Declarations, Expression, FieldShape, Fields, FromFields, FromValue, Handler,
     ItemVariant, LogicalType, Mismatch, NodeShape, Nullable, OrderedMap, Origin, RawKdl, RawSchema,
-    ReadFn, Ref, Shaped, SlotShape, TypeShape, ValueExpr, VariantShape, member_value, object_value,
-    read_fields, reference_value, text_value, variant_value,
+    ReadFn, Ref, Secret, Shaped, SlotShape, TypeShape, ValueExpr, VariantShape, member_value,
+    object_value, read_fields, reference_value, text_value, variant_value,
 };
 #[cfg(feature = "typed-wire")]
 pub use kdlith_typed::{

@@ -103,10 +103,12 @@ pub(crate) const CONCEALED: &str = "a withheld sensitive value";
 /// reads as one.
 const UNNAMED: &str = "(name withheld)";
 
-/// What stands in an item for a payload `policy` withholds whole. An item
-/// has a payload, so one that is left out is null.
-fn withheld_whole(policy: OutputPolicy) -> Value {
-    policy.apply(Value::Null).unwrap_or(Value::Null)
+/// `pending` with its sensitive payload as `policy` shows it. An item has
+/// a payload, so one that is left out is null; no message quotes one that
+/// is shown either.
+fn withheld_whole(pending: PendingBinding, policy: OutputPolicy) -> PendingBinding {
+    let shown = policy.apply(pending.payload().clone());
+    pending.with_withheld(shown.unwrap_or(Value::Null))
 }
 
 /// The type of a value that is there: `ty` within what lets it be absent
@@ -1229,18 +1231,23 @@ impl<'d, 's> Binder<'d, 's> {
             .unwrap_or_else(|| OutputPolicy::default_for(sensitivity))
     }
 
-    /// Whether the policy withholds a field of a sensitivity.
+    /// Whether a field of a sensitivity is kept from every message, name
+    /// and link: a secret always, as a policy that hands values over
+    /// does so in the items alone, and any other the policy withholds.
     fn concealing(&self) -> impl Fn(Sensitivity) -> bool + use<> {
         let policy = self.output_policy;
-        move |held| policy.unwrap_or_else(|| OutputPolicy::default_for(held)) != OutputPolicy::Emit
+        move |held| {
+            held == Sensitivity::Secret
+                || policy.unwrap_or_else(|| OutputPolicy::default_for(held)) != OutputPolicy::Emit
+        }
     }
 
-    /// Whether a field's value is withheld from output, and so from
-    /// every diagnostic that would otherwise quote it.
+    /// Whether a field's value is kept from every diagnostic that would
+    /// otherwise quote it.
     fn conceals(&self, owner: NodeDeclId, field: usize) -> bool {
         self.tables.decls[owner.index()].fields[field]
             .sensitivity
-            .is_some_and(|sensitivity| self.policy_for(sensitivity) != OutputPolicy::Emit)
+            .is_some_and(self.concealing())
     }
 
     /// Whether no diagnostic may quote a field's value: the policy
@@ -3119,22 +3126,26 @@ impl<'d, 's> Binder<'d, 's> {
             )
             .with_choices(dep.choices.map(|choices| self.name(choices)));
         match policy {
-            OutputPolicy::Emit => pending,
-            policy => pending.with_withheld(withheld_whole(policy)),
+            None => pending,
+            Some(policy) => withheld_whole(pending, policy),
         }
     }
 
     /// How much of a pending payload may be shown: the payload is of the
     /// type a member of one of `targets` has or names, which the link stage
     /// reads, so what any such type may withhold withholds the payload
-    /// whole.
-    fn pending_policy(&self, dep: &DependentBinding, targets: &[&ObjectType]) -> OutputPolicy {
+    /// whole; `None` where none may.
+    fn pending_policy(
+        &self,
+        dep: &DependentBinding,
+        targets: &[&ObjectType],
+    ) -> Option<OutputPolicy> {
         if !self.tables.sensitive && !self.hidden {
-            return OutputPolicy::Emit;
+            return None;
         }
         let whole = self.output_policy.unwrap_or(OutputPolicy::Redact);
         if self.hidden {
-            return whole;
+            return Some(whole);
         }
         let conceals = self.concealing();
         let mut members = targets.iter().flat_map(|object| &object.fields);
@@ -3156,7 +3167,7 @@ impl<'d, 's> Binder<'d, 's> {
                         || crate::withhold::holds(self.def, &field.ty, &conceals))
             }),
         };
-        if withheld { whole } else { OutputPolicy::Emit }
+        withheld.then_some(whole)
     }
 
     /// Whether a type one of the node's cases selects, as the subject of a
@@ -3188,7 +3199,7 @@ impl<'d, 's> Binder<'d, 's> {
             return item;
         }
         let policy = self.output_policy.unwrap_or(OutputPolicy::Redact);
-        item.with_withheld(withheld_whole(policy))
+        withheld_whole(item, policy)
     }
 
     /// Bind a value-from-path node's payload: the case-selected subject
@@ -4159,12 +4170,13 @@ impl<'d, 's> Binder<'d, 's> {
             // node's own does.
             let selected = selected.as_ref();
             let chosen = selected.and_then(|held| held.field(self.name(field.name)));
-            let policy = [field.sensitivity, chosen.and_then(|held| held.sensitivity)]
-                .into_iter()
-                .flatten()
+            let sensitivities = [field.sensitivity, chosen.and_then(|held| held.sensitivity)];
+            let mut sensitivities = sensitivities.into_iter().flatten();
+            let policy = sensitivities
+                .clone()
                 .map(|sensitivity| self.policy_for(sensitivity))
                 .find(|policy| *policy != OutputPolicy::Emit);
-            if policy.is_some()
+            if sensitivities.any(self.concealing())
                 && let Some(kept) = &self.withheld_raw
                 && let Value::Raw(raw) = &value
                 && raw.schema.is_some()

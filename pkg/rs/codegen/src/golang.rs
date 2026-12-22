@@ -16,7 +16,7 @@ use kdlith_engine::{Definition, DefinitionKind, ReferenceDecl, Sym, TypeDecl, Ty
 use crate::foreign::{Backend, Embedded, ForeignPackage, Settings};
 use crate::manifest::{MANIFEST_NAME, Provenance, manifest_text};
 use crate::model::{Emission, ItemNode};
-use crate::render::{enum_variant, pascal};
+use crate::render::{enum_variant, is_secret, pascal};
 use crate::{Error, GeneratedTree, Language, Packaging};
 
 /// The exact first line of every generated Go file, in the form Go's
@@ -287,6 +287,8 @@ enum Shape {
         domain: String,
     },
     Nullable(Box<Shape>),
+    /// A secret field: its value, or withheld.
+    Secret(Box<Shape>),
     List(Box<Shape>),
     /// A map whose keys a Go map can hold.
     Map(Box<Shape>, Box<Shape>),
@@ -305,6 +307,7 @@ impl Shape {
             Shape::Declared { go, .. } => go.clone(),
             Shape::Ref { .. } => "kdlith.Ref".to_owned(),
             Shape::Nullable(inner) => format!("kdlith.Nullable[{}]", inner.go()),
+            Shape::Secret(inner) => format!("kdlith.Secret[{}]", inner.go()),
             Shape::List(inner) => format!("[]{}", inner.go()),
             Shape::Map(key, value) => format!("map[{}]{}", key.go(), value.go()),
             Shape::Ordered(key, value) | Shape::Sorted(key, value) => {
@@ -372,8 +375,8 @@ struct GoUnion {
 struct GoObject {
     go: String,
     /// Each field: its key, its Go name, its type expression, whether
-    /// optional.
-    fields: Vec<(String, String, TypeExpr)>,
+    /// secret.
+    fields: Vec<(String, String, TypeExpr, bool)>,
 }
 
 /// The Go emission of one definition.
@@ -555,8 +558,8 @@ impl<'e, 'd> GoEmission<'e, 'd> {
                     object
                         .fields
                         .into_iter()
-                        .find(|(field, _, _)| field == key)
-                        .map(|(_, _, ty)| ty)
+                        .find(|(field, ..)| field == key)
+                        .map(|(_, _, ty, _)| ty)
                 })
                 .flatten()
         })?;
@@ -583,7 +586,12 @@ impl<'e, 'd> GoEmission<'e, 'd> {
                             .iter()
                             .map(|field| {
                                 let key = names.resolve(field.name).to_owned();
-                                (key.clone(), go_name(&key), field.ty.clone())
+                                (
+                                    key.clone(),
+                                    go_name(&key),
+                                    field.ty.clone(),
+                                    is_secret(field),
+                                )
                             })
                             .collect(),
                     });
@@ -597,13 +605,31 @@ impl<'e, 'd> GoEmission<'e, 'd> {
                         .iter()
                         .filter_map(|field| {
                             let key = names.resolve(field.name).to_owned();
-                            field.ty.clone().map(|ty| (key.clone(), go_name(&key), ty))
+                            field
+                                .ty
+                                .clone()
+                                .map(|ty| (key.clone(), go_name(&key), ty, false))
                         })
                         .collect(),
                 });
             }
         }
         out
+    }
+
+    /// The shape the field `key` of `owner` reads as.
+    fn field_shape(
+        &self,
+        field: (&str, &str),
+        ty: &TypeExpr,
+        secret: bool,
+    ) -> Result<Shape, Error> {
+        let shape = self.shape(ty, Some(field))?;
+        Ok(if secret {
+            Shape::Secret(Box::new(shape))
+        } else {
+            shape
+        })
     }
 
     /// The shape a type expression reads as, in the field `key` of
@@ -782,6 +808,17 @@ impl<'e, 'd> GoEmission<'e, 'd> {
                 out.line(indent + 1, &format!("{target} = kdlith.NonNull({x})"));
                 out.line(indent, "}");
             }
+            Shape::Secret(inner) => {
+                let go = inner.go();
+                out.line(
+                    indent,
+                    &format!("{target} = kdlith.ReadSecret({value}, func(v kdlith.Value) {go} {{"),
+                );
+                let x = format!("x{depth}");
+                self.read_into(out, indent + 1, inner, "v", &x);
+                out.line(indent + 1, &format!("return {x}"));
+                out.line(indent, "})");
+            }
             Shape::List(inner) => {
                 let (list, items, element) = (
                     format!("l{depth}"),
@@ -852,9 +889,9 @@ impl<'e, 'd> GoEmission<'e, 'd> {
 
     /// Statements reading one object's fields from `f` into `out`.
     fn read_fields(&self, out: &mut GoOut, object: &GoObject) -> Result<(), Error> {
-        for (key, go, ty) in &object.fields {
+        for (key, go, ty, secret) in &object.fields {
             let optional = matches!(ty, TypeExpr::Optional(_));
-            let shape = self.shape(ty, Some((&object.go, key)))?;
+            let shape = self.field_shape((&object.go, key), ty, *secret)?;
             out.line(1, "if v, ok := f.Next(); ok {");
             if optional && !shape.nilable() {
                 self.read_into(out, 2, &shape, "v", "x");
@@ -876,7 +913,7 @@ impl<'e, 'd> GoEmission<'e, 'd> {
     fn struct_fields(&self, object: &GoObject) -> Result<Vec<Vec<String>>, Error> {
         let mut seen = BTreeSet::new();
         let mut rows = Vec::new();
-        for (key, go, ty) in &object.fields {
+        for (key, go, ty, secret) in &object.fields {
             if !exported(go) {
                 return Err(unspellable("field", &object.go, key, NOT_GO));
             }
@@ -884,7 +921,7 @@ impl<'e, 'd> GoEmission<'e, 'd> {
                 return Err(unspellable("field", &object.go, key, TAKEN_GO));
             }
             let optional = matches!(ty, TypeExpr::Optional(_));
-            let shape = self.shape(ty, Some((&object.go, key)))?;
+            let shape = self.field_shape((&object.go, key), ty, *secret)?;
             let go_ty = if optional && !shape.nilable() {
                 format!("*{}", shape.go())
             } else {
@@ -1164,7 +1201,7 @@ impl<'e, 'd> GoEmission<'e, 'd> {
             let keys: Vec<String> = object
                 .fields
                 .iter()
-                .map(|(key, _, _)| go_quoted(key))
+                .map(|(key, ..)| go_quoted(key))
                 .collect();
             out.line(
                 0,

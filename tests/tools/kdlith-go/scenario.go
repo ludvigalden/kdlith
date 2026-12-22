@@ -20,7 +20,8 @@ type scenario struct {
 	// Case is typed (records compared with a golden in every form),
 	// gc (the typed case read again and again while the collector runs
 	// and the stack moves around every call into the core), collect
-	// (references resolved across the reading), values (absent computed
+	// (references resolved across the reading), secrets (what each secret
+	// field holds, withheld and handed over), values (absent computed
 	// defaults answered by the host), digest, core, host-error,
 	// handler-error, link-escape (an import through a link out of the
 	// tree, refused alike in every form) or stale-use (a package whose
@@ -53,6 +54,9 @@ type scenario struct {
 	// Texts reads with ReadOptions.Texts and requires every document
 	// item's text to be its file's.
 	Texts bool `json:"texts"`
+	// Local reads with ReadOptions.Local: no reference is linked across
+	// the reading.
+	Local bool `json:"local"`
 	// Forms are the ways the typed case reads: disk (the core's own
 	// files), host-os (every file through the host, from the operating
 	// system), host-fs (through the host, from an fs.FS of the scenario
@@ -161,6 +165,7 @@ func (r *run) prepare() error {
 	r.options.Sites = r.Sites
 	r.options.ValueSites = r.ValueSites
 	r.options.Texts = r.Texts
+	r.options.Local = r.Local
 	if r.Case == "core" {
 		return nil
 	}
@@ -222,6 +227,8 @@ func (r *run) dispatch() error {
 		return r.gcCase()
 	case "collect":
 		return r.collectCase()
+	case "secrets":
+		return r.secretsCase()
 	case "values":
 		return r.valuesCase()
 	case "digest":

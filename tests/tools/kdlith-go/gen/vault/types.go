@@ -2,6 +2,8 @@
 
 package vault
 
+import "github.com/ludvigalden/kdlith/pkg/go/kdlith"
+
 // Stage is the object type Stage.
 type Stage struct {
 	Name string `json:"name"`
@@ -9,7 +11,7 @@ type Stage struct {
 
 // Service is the object type Service.
 type Service struct {
-	Name   string `json:"name"`
-	Region string `json:"region"`
-	Token  string `json:"token"`
+	Name   string                `json:"name"`
+	Region string                `json:"region"`
+	Token  kdlith.Secret[string] `json:"token"`
 }

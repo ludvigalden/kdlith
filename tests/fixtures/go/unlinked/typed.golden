@@ -1,0 +1,4 @@
+declaration group Group {"name":"tools"}
+record entry Entry {"id":"one","locale":"sv","group":"tools"}
+record entry Entry {"id":"two","locale":"sv","group":"missing"}
+diagnostic KDLITH-REF001

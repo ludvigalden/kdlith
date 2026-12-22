@@ -83,8 +83,13 @@ export interface ReadOptions {
 	origins?: boolean | undefined;
 	/** Follow the reading's items with its links. */
 	links?: boolean | undefined;
-	/** Check the reading's references, the failed ones following the items as diagnostics. */
-	complete?: boolean | undefined;
+	/**
+	 * Leave the reading's references unchecked, as `kdlith vet data --scope local` does. Without it each is resolved
+	 * across the reading, and one that names nothing fails it, its diagnostic following the items.
+	 */
+	local?: boolean | undefined;
+	/** Hand over the values of `sensitivity=secret` fields; without it each `Secret` is withheld. A core that predates it withholds them. */
+	secrets?: boolean | undefined;
 	/** Ask the host for absent computed defaults. */
 	hostValues?: boolean | undefined;
 	/** End each document item with the document's text, which a typed reading gives as the item's `text`; a core that predates it gives none. */
@@ -181,6 +186,7 @@ const READ_OPTIONS = 48;
 const SOURCE_OPTIONS = 40;
 const READ_HOST_FS = 1;
 const READ_HOST_VALUES = 2;
+const READ_SECRETS = 4;
 
 interface JSPI {
 	Suspending: new (fn: (...args: never[]) => unknown) => unknown;
@@ -808,8 +814,11 @@ export class Schema {
 					(options.texts ? 1 << 3 : 0) |
 					(options.links ? 1 << 8 : 0),
 			);
-			scope.u32(o + 12, options.complete ? 1 : 0);
-			scope.u32(o + 16, READ_HOST_FS | (options.hostValues ? READ_HOST_VALUES : 0));
+			scope.u32(o + 12, options.local ? 0 : 1);
+			scope.u32(
+				o + 16,
+				READ_HOST_FS | (options.hostValues ? READ_HOST_VALUES : 0) | (options.secrets ? READ_SECRETS : 0),
+			);
 			scope.u32(o + 20, options.batchBytes ?? 0);
 			const [profiles, profileCount] = scope.strs(options.profiles);
 			scope.u32(o + 24, profiles);

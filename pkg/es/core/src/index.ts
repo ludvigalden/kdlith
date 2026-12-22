@@ -92,6 +92,7 @@ export {
 	RawKDL,
 	type RawSchema,
 	Ref,
+	Secret,
 	type SourceSpan,
 	type Span,
 	sortedMap,

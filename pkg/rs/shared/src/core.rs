@@ -441,7 +441,7 @@ pub struct ReadOptions {
     /// `KDLITH_SCOPE_*`: `0` local, `1` complete.
     pub scope: u32,
     /// `KDLITH_READ_*`: [`ReadOptions::HOST_FS`],
-    /// [`ReadOptions::HOST_VALUES`].
+    /// [`ReadOptions::HOST_VALUES`], [`ReadOptions::SECRETS`].
     pub flags: u32,
     /// A batch's size before it is handed over; `0` for the core's.
     pub batch_bytes: u32,
@@ -464,6 +464,9 @@ impl ReadOptions {
     pub const COMPLETE: u32 = 1;
     pub const HOST_FS: u32 = 1;
     pub const HOST_VALUES: u32 = 1 << 1;
+    /// Hand over the values of secret fields; a core that predates it
+    /// withholds them.
+    pub const SECRETS: u32 = 1 << 2;
 }
 
 /// What the host answers a request with.

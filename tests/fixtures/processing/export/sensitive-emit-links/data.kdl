@@ -1,0 +1,11 @@
+book moby
+n {
+    cred note="see [moby] and [sekretref]" {
+        pin sekretpin
+    }
+}
+n {
+    cred {
+        pin sekretpin
+    }
+}

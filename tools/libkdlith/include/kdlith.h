@@ -107,6 +107,10 @@ extern "C" {
 #define KDLITH_READ_HOST_FS (1u << 0)
 /* An absent computed default is asked of the host (request VALUE). */
 #define KDLITH_READ_HOST_VALUES (1u << 1)
+/* The values of sensitivity=secret fields are handed over; without it
+ * each reads as the string "[redacted]". A library that predates the flag
+ * ignores it. */
+#define KDLITH_READ_SECRETS (1u << 2)
 
 /* kdlith_schema_options.flags */
 /* Check the compiled schema's digest against .digest. */

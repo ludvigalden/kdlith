@@ -114,6 +114,22 @@ func (v Value) live() bool { return v.d != nil && v.d.err == nil }
 // IsNull says whether the value is null.
 func (v Value) IsNull() bool { return v.tag == tagNull }
 
+// ReadSecret types the value of a sensitivity=secret field with read,
+// unless the reading withheld it. A failure read makes quotes neither
+// the value nor a key of it.
+func ReadSecret[T any](v Value, read func(Value) T) Secret[T] {
+	if v.tag == tagString && v.text() == withheldText {
+		return Secret[T]{}
+	}
+	clean := v.d.Clean()
+	value := read(v)
+	if clean && v.d.Failed() {
+		v.d.err = &Mismatch{Reason: "a withheld sensitive value does not fit its type"}
+		return Secret[T]{}
+	}
+	return NewSecret(value)
+}
+
 func (v Value) expected(what string) {
 	if v.live() {
 		v.d.Fail("expected %s, found %s", what, tagName(v.tag))

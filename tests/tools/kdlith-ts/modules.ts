@@ -14,6 +14,7 @@ import * as hoststale from "./gen/hoststale/index.ts";
 import * as notes from "./gen/notes/index.ts";
 import * as probe from "./gen/probe/index.ts";
 import * as probes from "./gen/probes/index.ts";
+import * as secrets from "./gen/secrets/index.ts";
 import * as shelfasset from "./gen/shelfasset/index.ts";
 import * as vault from "./gen/vault/index.ts";
 
@@ -53,6 +54,7 @@ export const modules: Readonly<Record<string, Module>> = {
 	notes: entry(notes),
 	probe: entry(probe),
 	probes: entry(probes),
+	secrets: entry(secrets),
 	shelfasset: entry(shelfasset),
 	vault: entry(vault),
 };

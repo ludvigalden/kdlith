@@ -1,0 +1,5 @@
+group tools
+locale sv {
+    entry one group=tools
+    entry two group=missing
+}
