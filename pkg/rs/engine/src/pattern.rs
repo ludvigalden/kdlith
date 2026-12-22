@@ -28,16 +28,29 @@ pub(crate) fn fault(error: &regex::Error) -> String {
     said.unwrap_or(message.trim()).to_owned()
 }
 
-/// As [`fault`], of the `pattern` as a schema writes it, with the place.
+/// As [`fault`], of the `pattern` as a schema writes it, with the place:
+/// what stands there, and of a pattern over several lines on which.
 pub(crate) fn fault_in(pattern: &str, error: &regex::Error) -> String {
-    match regex_syntax::parse(pattern) {
-        Err(regex_syntax::Error::Parse(error)) => {
-            let before = pattern.get(..error.span().start.offset);
-            let at = before.map_or(0, |before| before.chars().count()) + 1;
-            format!("{}, at character {at} of the pattern", error.kind())
-        }
-        _ => fault(error),
+    /// The most characters of the pattern shown.
+    const SHOWN: usize = 24;
+    let Err(regex_syntax::Error::Parse(error)) = regex_syntax::parse(pattern) else {
+        return fault(error);
+    };
+    let start = error.span().start;
+    let rest = pattern.get(start.offset..).unwrap_or_default();
+    let line = rest.lines().next().unwrap_or_default().trim_end();
+    let mut shown: String = line.chars().take(SHOWN).collect();
+    if shown.len() < line.len() {
+        shown.push('…');
     }
+    let mut told = error.kind().to_string();
+    if !shown.is_empty() {
+        told.push_str(&format!(", at {shown}"));
+    }
+    if pattern.trim_end().contains('\n') {
+        told.push_str(&format!(" on line {} of the pattern", start.line));
+    }
+    told
 }
 
 /// Whether `line` matches `pattern` in full: the pattern must cover the

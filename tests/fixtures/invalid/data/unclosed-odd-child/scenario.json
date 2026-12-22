@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A closed block with one oddly indented node is not taken for the open one",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

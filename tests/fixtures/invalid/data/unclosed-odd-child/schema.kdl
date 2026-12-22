@@ -1,0 +1,34 @@
+schema s version="1" {
+    types {
+        object A {
+            field name String
+            field b "list<B>"
+        }
+        object B {
+            field name String
+            field c "list<C>"
+        }
+        object C {
+            field name String
+        }
+    }
+    node a role=record type=A {
+        field name arg=0
+        field b {
+            from {
+                children b
+            }
+        }
+    }
+    node b type=B parent=a {
+        field name arg=0
+        field c {
+            from {
+                children c
+            }
+        }
+    }
+    node c type=C parent=b {
+        field name arg=0
+    }
+}

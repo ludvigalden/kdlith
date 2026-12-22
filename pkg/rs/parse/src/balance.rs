@@ -205,7 +205,9 @@ pub fn unbalanced(source: &str) -> Option<Unbalanced> {
     match kind {
         ErrorKind::Unterminated(Construct::Children) => match late {
             Some(found) if found.sure => Some(found),
-            found => doubt.or(found).filter(|_| indented),
+            Some(found) => doubt.or(Some(found)).filter(|_| indented),
+            // Nothing stands against the block the parser names.
+            None => None,
         },
         ErrorKind::UnmatchedClose => early,
         _ => None,
