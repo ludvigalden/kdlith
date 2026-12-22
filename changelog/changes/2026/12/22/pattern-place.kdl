@@ -1,7 +1,7 @@
 change pattern-place {
     summary "Show where a pattern breaks, and blame no closed block"
     category fixed
-    touches "pkg/rs/engine" "pkg/rs/parse"
+    touches "input:fixtures" "pkg/rs/engine" "pkg/rs/parse"
     commit "9445dae3f5cd94aeb88b882d10c0740de6755713"
     detail """
         A pattern that does not compile is shown from where it breaks, with its line. \

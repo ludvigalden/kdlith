@@ -2,7 +2,7 @@ change cases-lose-nothing {
     summary "Lose no value where cases bind arguments, children or ordinals"
     category breaking
     impact breaking
-    touches "pkg/rs/engine"
+    touches "input:fixtures" "pkg/rs/engine"
     commit "2167dd1a97328c1bd37d0bbf75810f90bf2bd503"
     detail """
         A list in common keeps the arguments another case reads by position. An \
