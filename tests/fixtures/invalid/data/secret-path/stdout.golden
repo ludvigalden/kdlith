@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND015","severity":"error","source_path":"data.kdl","span":{"start":0,"end":5},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares","message":"given declares value-from-path, but its path is a withheld sensitive value that names no field of the type"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Device","fields":[{"name":"path","value":{"kind":"string","value":"[redacted]"},"origin":0},{"name":"kind","value":{"kind":"string","value":"device"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:679a7a2664bc4eecc850e5f7cbce7952b5664d849542a79b16216cc7db94061d","overridden":false}]}}

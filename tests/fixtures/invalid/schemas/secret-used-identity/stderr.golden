@@ -1,0 +1,3 @@
+error[KDLITH-DLC005]: malformed node host: makes the secret field name part of an identity, which is shown
+  --> input.kdl:12:9
+  help: Spell the construct as the meta-schema declares it

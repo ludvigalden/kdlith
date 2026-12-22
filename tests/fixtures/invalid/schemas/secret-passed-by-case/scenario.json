@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A secret field handed on by ways that are easy to miss is refused at each (KDLITH-DLC005): to a field that is secret only under one of the types its node may bind as, through a slot and from the enclosing node, to an ordinal spelled with it, to a slot whose type does not say which part is secret, and to the slot of its name where the node has a handler",
+  "args": [
+    "vet",
+    "data",
+    "--handler",
+    "copy-fields",
+    "--schema",
+    "input.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

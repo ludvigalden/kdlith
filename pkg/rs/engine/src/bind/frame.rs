@@ -119,6 +119,9 @@ pub struct BindFrame {
     /// Owner fields whose supplied value was rejected, so the field is
     /// not also reported missing.
     pub(crate) rejected: Vec<usize>,
+    /// Which owner fields closing the node has come to, kept only where an
+    /// ordinal asks for the value of its key field.
+    pub(crate) settled: Vec<bool>,
     /// The entries-envelope key, once argument `key` arrives.
     pub(crate) key: Option<(String, ByteSpan)>,
     /// The key argument arrived but was rejected, so it is not also
@@ -213,6 +216,7 @@ impl BindFrame {
             carried: Vec::new(),
             empty: Vec::new(),
             rejected: Vec::new(),
+            settled: Vec::new(),
             key: None,
             key_rejected: false,
             scalar: None,

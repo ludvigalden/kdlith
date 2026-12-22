@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A secret field that spells a value-from-path path which names no field is reported without its text (KDLITH-BND015)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

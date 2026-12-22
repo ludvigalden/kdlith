@@ -5,7 +5,7 @@
 //! child's plain field, a name, the parts of an import.
 
 use crate::bind::tables::{self, DeclInfo, Derived, FieldInfo, IdentityBind};
-use crate::bindings::{Effect, NodeDecl, Role, SetFrom, Source};
+use crate::bindings::{Effect, FieldBinding, NodeDecl, Role, SetFrom, Source};
 use crate::definition::Definition;
 use crate::diag::{Diagnostics, MALFORMED, Site};
 use crate::names::Sym;
@@ -91,17 +91,65 @@ impl<'d> Check<'d> {
         Secrecy::Within(held)
     }
 
-    /// Whether `taking`, a field of `taker`, withholds what of a value is
-    /// `held` secret.
-    fn withholds(&self, held: &Secrecy, taker: &NodeDecl, taking: &FieldInfo) -> bool {
-        match (held, self.secrecy(taker, taking)) {
+    /// What of `field` is secret under each type `taker` may bind as when
+    /// it takes the field by a binding of `case`, or by one of its own:
+    /// what the node's own type says, and what the selected type adds.
+    fn taken(&self, taker: &NodeDecl, case: Option<usize>, field: &FieldInfo) -> Vec<Secrecy> {
+        let own = || match &field.ty {
+            _ if field.sensitivity.is_some_and(secret) => Secrecy::Whole,
+            Some(ty) => Secrecy::Within(withhold::holders(self.def, ty, &secret)),
+            None => Secrecy::Within(Vec::new()),
+        };
+        let name = self.name(field.name);
+        let under = |ty: &TypeExpr| {
+            let Secrecy::Within(mut held) = own() else {
+                return Secrecy::Whole;
+            };
+            let selected = withhold::object_of(self.def, ty).and_then(|(used, object)| {
+                let mut fields = object.fields.iter();
+                Some((
+                    used,
+                    fields.find(|field| used.names.resolve(field.name) == name)?,
+                ))
+            });
+            match selected {
+                Some((_, field)) if field.sensitivity.is_some_and(secret) => Secrecy::Whole,
+                Some((used, field)) => {
+                    held.extend(withhold::holders(used, &field.ty, &secret));
+                    Secrecy::Within(held)
+                }
+                None => Secrecy::Within(held),
+            }
+        };
+        match case.and_then(|at| taker.cases.get(at)) {
+            Some(case) => vec![under(&case.ty)],
+            None if taker.cases.is_empty() => vec![own()],
+            None => {
+                let cases = taker.cases.iter().map(|case| &case.ty);
+                cases.chain(&taker.otherwise).map(under).collect()
+            }
+        }
+    }
+
+    /// Whether `taking`, a field `taker` takes, withholds
+    /// what of a value is `held` secret, under every type the node may
+    /// bind as.
+    fn withholds(
+        &self,
+        held: &Secrecy,
+        taker: &NodeDecl,
+        case: Option<usize>,
+        taking: &FieldInfo,
+    ) -> bool {
+        let mut taken = self.taken(taker, case, taking).into_iter();
+        taken.all(|own| match (held, own) {
             (Secrecy::Within(held), _) if held.is_empty() => true,
             (_, Secrecy::Whole) => true,
             (Secrecy::Whole, Secrecy::Within(_)) => false,
             (Secrecy::Within(held), Secrecy::Within(own)) => {
                 held.iter().all(|holder| own.contains(holder))
             }
-        }
+        })
     }
 
     /// The field `name` of a node, and what of it is secret, where some is.
@@ -123,22 +171,29 @@ impl<'d> Check<'d> {
     fn sets(&self, node: &NodeDecl, info: &DeclInfo, found: &mut Found) {
         for group in &node.effects {
             for effect in &group.effects {
+                let mut give = |slot: Sym, field: Sym, what: &str| {
+                    let Some((_, held)) = self.held(node, info, field) else {
+                        return;
+                    };
+                    let why = self.unsaid(slot, &held).or_else(|| self.told(slot, &held));
+                    if let Some(why) = why {
+                        let (slot, field) = (self.name(slot), self.name(field));
+                        let reason =
+                            format!("{what} the slot {slot} from the secret field {field}, {why}");
+                        found.push((group.site, self.label(node), reason));
+                    }
+                };
                 match effect {
                     Effect::Set {
                         slot,
                         from: SetFrom::Field(name),
                         ..
-                    } => {
-                        let Some((_, held)) = self.held(node, info, *name) else {
-                            continue;
-                        };
-                        let what = format!(
-                            "sets the slot {} from the secret field {}",
-                            self.name(*slot),
-                            self.name(*name)
-                        );
-                        if let Some(why) = self.told(*slot, &held) {
-                            found.push((group.site, self.label(node), format!("{what}, {why}")));
+                    } => give(*slot, *name, "sets"),
+                    // A handler is given every field, and by convention
+                    // sets the slot of a field's name.
+                    Effect::Handler { .. } => {
+                        for field in &info.fields {
+                            give(field.name, field.name, "has a handler that may set");
                         }
                     }
                     Effect::RemoveArgs { field } if self.held(node, info, *field).is_some() => {
@@ -155,15 +210,33 @@ impl<'d> Check<'d> {
         }
     }
 
+    /// Whether the slot is of a type that does not say which part of a
+    /// value is secret, of which `held` is: what the slot holds is shown
+    /// by its own type.
+    fn unsaid(&self, slot: Sym, held: &Secrecy) -> Option<String> {
+        let Secrecy::Within(held) = held else {
+            return None;
+        };
+        let slot = self.def.slots.iter().find(|own| own.name == slot)?;
+        let own = withhold::holders(self.def, &slot.ty, &secret);
+        (!held.iter().all(|holder| own.contains(holder))).then(|| {
+            format!(
+                "part of which is secret, and the slot's type {} does not say so: give the \
+                 slot the field's type",
+                slot.ty.render(&self.def.names)
+            )
+        })
+    }
+
     /// How the value of `slot`, of which `held` is secret, would be shown.
     fn told(&self, slot: Sym, held: &Secrecy) -> Option<String> {
         for (node, info) in &self.infos {
-            for (binding, taking) in bindings(node, info) {
+            for (case, binding, taking) in bindings(node, info) {
                 let mut sources = binding.sources.iter();
                 let reads = sources.any(
                     |source| matches!(source, Source::Context { slot: read, .. } if *read == slot),
                 );
-                if reads && !self.withholds(held, node, taking) {
+                if reads && !self.withholds(held, node, case, taking) {
                     return Some(format!(
                         "and the field {} of node {} reads the slot without being secret: \
                          give it sensitivity=secret too",
@@ -189,7 +262,7 @@ impl<'d> Check<'d> {
             .infos
             .iter()
             .flat_map(|(node, info)| bindings(node, info))
-            .filter_map(|(binding, _)| binding.qualify_from);
+            .filter_map(|(_, binding, _)| binding.qualify_from);
         own.any(|from| match from {
             Some(from) => from == slot,
             None => self.name(slot) == tables::NAMESPACE_SLOT,
@@ -199,9 +272,24 @@ impl<'d> Check<'d> {
     /// A field that takes a secret field of the enclosing node withholds
     /// it.
     fn children(&self, node: &NodeDecl, info: &DeclInfo, found: &mut Found) {
-        for (binding, taking) in bindings(node, info) {
-            let Some(Derived::Parent { field: from }) = taking.derived else {
-                continue;
+        for (case, binding, taking) in bindings(node, info) {
+            let from = match taking.derived {
+                Some(Derived::Parent { field }) => field,
+                Some(Derived::Ordinal { key: Some(key) }) => {
+                    if self.held(node, info, key).is_some()
+                        && !self.withholds(&Secrecy::Whole, node, case, taking)
+                    {
+                        let reason = format!(
+                            "spells its field {} with the secret field {} as its ordinal's key \
+                             without being secret: give it sensitivity=secret too",
+                            self.name(taking.name),
+                            self.name(key)
+                        );
+                        found.push((binding.site, self.label(node), reason));
+                    }
+                    continue;
+                }
+                _ => continue,
             };
             for (parent, held) in &self.infos {
                 if !node.placement.parents().contains(&parent.name) {
@@ -210,7 +298,7 @@ impl<'d> Check<'d> {
                 let Some((_, held)) = self.held(parent, held, from) else {
                     continue;
                 };
-                if self.withholds(&held, node, taking) {
+                if self.withholds(&held, node, case, taking) {
                     continue;
                 }
                 let reason = format!(
@@ -237,8 +325,8 @@ impl<'d> Check<'d> {
                 return;
             }
             let mut bound = bindings(node, info);
-            let site = bound.find(|(_, own)| own.name == field.name);
-            let site = site.map_or(node.site, |(binding, _)| binding.site);
+            let site = bound.find(|(_, _, own)| own.name == field.name);
+            let site = site.map_or(node.site, |(_, binding, _)| binding.site);
             let reason = format!(
                 "makes the secret field {} {what}, which is shown",
                 self.name(field.name)
@@ -262,6 +350,11 @@ impl<'d> Check<'d> {
                 }
             }
             _ => {}
+        }
+        if let IdentityBind::Composed { fields, .. } = &info.identity {
+            for (_, at) in fields {
+                refuse(*at, "part of an identity");
+            }
         }
     }
 
@@ -305,18 +398,21 @@ impl<'d> Check<'d> {
     }
 }
 
-/// The field bindings of `node`, its cases' included, each with what the
+/// The field bindings of `node`, its cases' included, each with the case
+/// it belongs to and what the
 /// binder knows of its field.
 fn bindings<'i>(
     node: &'i NodeDecl,
     info: &'i DeclInfo,
-) -> impl Iterator<Item = (&'i crate::bindings::FieldBinding, &'i FieldInfo)> {
-    let cased = node.cases.iter().flat_map(|case| &case.fields);
-    node.fields.iter().chain(cased).filter_map(|binding| {
+) -> impl Iterator<Item = (Option<usize>, &'i FieldBinding, &'i FieldInfo)> {
+    let cases = node.cases.iter().enumerate();
+    let cased = cases.flat_map(|(at, case)| case.fields.iter().map(move |held| (Some(at), held)));
+    let own = node.fields.iter().map(|held| (None, held));
+    own.chain(cased).filter_map(|(case, binding)| {
         let field = info
             .fields
             .iter()
             .find(|field| field.name == binding.name)?;
-        Some((binding, field))
+        Some((case, binding, field))
     })
 }

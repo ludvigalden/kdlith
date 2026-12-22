@@ -351,7 +351,11 @@ fn keeps(object: &ObjectType, conceals: &dyn Fn(Sensitivity) -> bool) -> bool {
 
 /// Give `visit` each object type a value of the type `ty` may hold, once,
 /// until it answers true.
-fn objects(def: &Definition, ty: &TypeExpr, visit: &mut dyn FnMut(Holder, &ObjectType) -> bool) {
+fn objects<'d>(
+    def: &'d Definition,
+    ty: &'d TypeExpr,
+    visit: &mut dyn FnMut(Holder, &ObjectType) -> bool,
+) {
     let mut open = vec![(def, ty)];
     let mut seen: Vec<Holder> = Vec::new();
     while let Some((def, ty)) = open.pop() {
@@ -386,6 +390,15 @@ fn objects(def: &Definition, ty: &TypeExpr, visit: &mut dyn FnMut(Holder, &Objec
             TypeKind::Object(object) => {
                 if visit((std::ptr::from_ref(used), decl.name), object) {
                     return;
+                }
+                // A node with cases may have bound it as another.
+                let others = |def: &'d Definition, ty: &TypeExpr| {
+                    let held = def.runtime.get(def).decoder.bound_with(ty).iter();
+                    held.map(move |ty| (def, ty))
+                };
+                open.extend(others(def, ty));
+                if !std::ptr::eq(used, def) {
+                    open.extend(others(used, &TypeExpr::Named(decl.name)));
                 }
                 open.extend(object.fields.iter().map(|field| (used, &field.ty)));
             }

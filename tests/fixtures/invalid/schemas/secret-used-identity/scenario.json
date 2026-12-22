@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An identity composed of a field that is secret only under a type of a used schema, which a case selects, is refused (KDLITH-DLC005)",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "safe=safe",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

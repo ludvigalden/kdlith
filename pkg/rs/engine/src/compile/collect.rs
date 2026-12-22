@@ -2432,15 +2432,28 @@ pub(crate) fn open_world_arms(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
 /// The types a reference type names as its targets are declared: no
 /// declaration could be of another. The domain it looks names up in is
 /// one some node registers in: it would resolve nothing otherwise.
-pub(crate) fn reference_targets(cx: &mut Cx<'_>, symbols: &SymbolCatalog) {
+pub(crate) fn reference_targets(
+    cx: &mut Cx<'_>,
+    bindings: &BindingCatalog,
+    symbols: &SymbolCatalog,
+) {
     let mut missing = Vec::new();
     let mut empty = Vec::new();
-    let domains: BTreeSet<Sym> = symbols
+    let mut domains: BTreeSet<Sym> = symbols
         .declarations()
         .iter()
         .chain(symbols.nested())
         .map(|declared| declared.domain)
         .collect();
+    // A declaration without an identity block registers under the type
+    // its case selects.
+    for declared in symbols.declarations() {
+        if declared.identity.is_none()
+            && let Some(node) = bindings.get(declared.node)
+        {
+            domains.extend(node.bound_types());
+        }
+    }
     for reference in &cx.references {
         let targets = std::iter::once(&reference.target).chain(&reference.also_targets);
         for target in targets.filter(|target| cx.types.lookup(**target).is_none()) {

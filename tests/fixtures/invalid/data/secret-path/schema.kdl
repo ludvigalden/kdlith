@@ -1,0 +1,19 @@
+schema paths version="1" {
+    types {
+        object Given {
+            field path String sensitivity=secret
+            field kind String
+        }
+        object Device {
+            field id "optional<U64>"
+        }
+    }
+    node given role=record type=Given {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases {
+            case property=kind equals=device type=Device
+        }
+    }
+}

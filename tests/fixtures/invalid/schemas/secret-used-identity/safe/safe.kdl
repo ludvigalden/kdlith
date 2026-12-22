@@ -1,0 +1,8 @@
+schema safe version="1" {
+    types {
+        object Kept {
+            field kind String
+            field name "optional<String>" sensitivity=secret
+        }
+    }
+}

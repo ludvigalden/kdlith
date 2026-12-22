@@ -1,0 +1,33 @@
+schema pairs version="1" {
+    types {
+        object Login {
+            field user String
+            field host String
+        }
+        codec Pair output=Login {
+            match "(?<user>[a-z]+)@(?<host>[a-z]+)"
+            capture user String
+            capture host String
+        }
+        object Holder {
+            field login "optional<Pair>"
+        }
+    }
+    context {
+        slot login "optional<Pair>"
+    }
+    node with role=context-control type=Holder {
+        field login arg=0
+        effects target=following {
+            set login field=login
+        }
+    }
+    node shell role=record type=Holder {
+        field login {
+            from {
+                property login
+                context login policy=fallback
+            }
+        }
+    }
+}

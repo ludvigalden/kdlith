@@ -1,0 +1,8 @@
+patch a layer=user {
+    key hush-one
+    tag x
+}
+patch a layer=base {
+    key hush-two
+    tag y
+}

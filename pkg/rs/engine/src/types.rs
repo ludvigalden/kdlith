@@ -823,7 +823,7 @@ impl OutputPolicy {
     pub fn apply(self, value: Value) -> Option<Value> {
         match self {
             OutputPolicy::Emit => Some(value),
-            OutputPolicy::Redact => Some(Value::String("[redacted]".to_owned())),
+            OutputPolicy::Redact => Some(Value::String(kdlith_model::WITHHELD.to_owned())),
             OutputPolicy::Omit => None,
         }
     }

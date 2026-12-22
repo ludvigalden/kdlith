@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A reference looks a declaration without an identity block up under the type its case selected, a domain no node is declared to register in",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

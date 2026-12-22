@@ -331,20 +331,29 @@ pub(crate) fn build(def: &Definition) -> Tables {
 
 /// Say of each slot a field of the node sets what the field is.
 fn mark(slots: &mut [SlotInfo], decl: &NodeDecl, info: &DeclInfo) {
-    for effect in decl.effects.iter().flat_map(|group| &group.effects) {
-        let Effect::Set {
-            slot,
-            from: SetFrom::Field(name),
-            ..
-        } = effect
-        else {
-            continue;
-        };
-        let field = info.fields.iter().find(|field| field.name == *name);
-        let slot = slots.iter_mut().find(|held| held.name == *slot);
+    let mut give = |slot: Sym, field: Sym| {
+        let field = info.fields.iter().find(|held| held.name == field);
+        let slot = slots.iter_mut().find(|held| held.name == slot);
         if let (Some(field), Some(slot)) = (field, slot) {
             let said = field.sensitivity.iter().chain(&field.cased);
             slot.sensitivities.extend(said);
+        }
+    };
+    for effect in decl.effects.iter().flat_map(|group| &group.effects) {
+        match effect {
+            Effect::Set {
+                slot,
+                from: SetFrom::Field(name),
+                ..
+            } => give(*slot, *name),
+            // What a handler sets is its own to say; it is taken to set
+            // the slot of each field's name, as `copy-fields` does.
+            Effect::Handler { .. } => {
+                for field in &info.fields {
+                    give(field.name, field.name);
+                }
+            }
+            _ => {}
         }
     }
 }

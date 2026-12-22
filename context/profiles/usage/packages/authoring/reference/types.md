@@ -306,9 +306,14 @@ What a secret field holds stays secret wherever the schema hands it on,
 and a schema that would show it is `KDLITH-DLC005`:
 
 - A field that reads a context slot a secret field sets (`set token
-  field=token`), or takes it with `from { parent token }`, is
-  `sensitivity=secret` too. A secret field within an object is
-  withheld wherever the object goes, as long as its type goes with it.
+  field=token`), takes it with `from { parent token }` or spells it into
+  an ordinal (`ordinal key=token`) is `sensitivity=secret` too, under
+  every type the `cases` of its node may select.
+- A slot set from an object with a secret field has the object's type,
+  not one that looks like it without saying which field is secret.
+- A `handler` is given every field in the clear, and is taken to set the
+  slot of each field's name, as `copy-fields` does. One that sets another
+  slot from a secret field answers for it itself.
 - No name is made of one: not an identity, a declaration's `arg=0`
   where it has no identity block, an import's path, `as=`,
   `repeated=` or `project`, a contribution's `layer` or `scope`, the
