@@ -1,0 +1,15 @@
+change plain-patterns {
+    summary """
+        A misspelled identity field is refused, and exported patterns are plain
+        """
+    category fixed
+    impact public
+    touches "context" "input:fixtures" "pkg/rs/engine"
+    commit "4e507679e035926930395ef933abcb1038d8ee0f"
+    detail """
+        compose names a field the node or a type it binds as declares, or vet schema \
+        refuses it with KDLITH-SCH006; before, every document was told to add a field \
+        that does not exist. export schema leaves out the names of a pattern's groups, \
+        which Python's jsonschema could not read.
+        """
+}
