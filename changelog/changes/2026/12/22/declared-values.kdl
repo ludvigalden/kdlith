@@ -1,0 +1,21 @@
+change declared-values {
+    summary "Every bound value is held to the type its schema declares for it"
+    category fixed
+    impact public
+    touches "context" "input:fixtures" "pkg/rs/cli" "pkg/rs/engine" "pkg/rs/format"
+    commit "d5fbdfcb86a553aa8cf803e39ccf8c9331cc1fcc"
+    detail """
+        Reported as valid before and refused now: a value the type a case selects \
+        gives another type, a codec's captures that do not make its output, a key a \
+        declared map's key type does not admit, and a selected type whose fallbacks \
+        break its constraints. A list or a map gathered into a field that holds \
+        neither, a child one of whose cases binds a type its field does not hold, and \
+        a case type no bound value can fit are refused by vet schema, KDLITH-SCH020. \
+        An optional capture whose group took no part is absent. Unions that name each \
+        other and codecs that read their own captures no longer end in a crash. \
+        entries in a case body takes its key argument, and KDLITH-REF007 is given only \
+        in a reading without errors. fmt data keeps the order of arguments and compact \
+        properties that fill one list, and the JSON Schema of an inline union is an \
+        anyOf. A map of 40,000 entries takes under a second, not eight.
+        """
+}
