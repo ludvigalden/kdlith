@@ -20,7 +20,7 @@ var loginFields = []string{"how", "with"}
 
 var tokenLoginFields = []string{"how", "with"}
 
-var accountFields = []string{"id", "key", "pin", "tier", "words", "limits", "answer", "mark", "hint", "owners", "login"}
+var accountFields = []string{"id", "key", "pin", "tier", "words", "limits", "answer", "mark", "hint", "owners", "login", "proxy"}
 
 var tierMembers = []string{"basic", "premium"}
 
@@ -228,6 +228,10 @@ func fieldsAccount(f *kdlith.Fields) (out Account) {
 	if v, ok := f.Next(); ok {
 		x := readLogin(v)
 		out.Login = &x
+	}
+	if v, ok := f.Next(); ok {
+		x := readLogin(v)
+		out.Proxy = &x
 	}
 	return out
 }

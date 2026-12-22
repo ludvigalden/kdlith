@@ -286,14 +286,16 @@ pub(crate) fn object_of<'d>(
 impl Definition {
     /// Whether the field `name` of the declared object `owner` is a
     /// secret in some value read as one: by its own declaration, or by
-    /// that of a type the cases of a node nested in an item select in
-    /// place of `owner`, which the value does not name.
+    /// that of another type a node nested in an item may bind as beside
+    /// `owner`, as its cases select: the value does not say which it is.
     pub fn is_secret_field(&self, owner: Sym, name: Sym) -> bool {
         let secret = |ty: &TypeExpr| {
             field_sensitivity(self, ty, name).is_some_and(|held| held == Sensitivity::Secret)
         };
         let nested = self.bindings.iter().map(|(_, node)| node);
-        let nested = nested.filter(|node| node.role.is_none() && node.ty == Some(owner));
+        let nested = nested.filter(|node| {
+            node.role.is_none() && !node.cases.is_empty() && node.bound_types().contains(&owner)
+        });
         secret(&TypeExpr::Named(owner))
             || nested
                 .flat_map(|node| {

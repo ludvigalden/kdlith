@@ -100,6 +100,9 @@ fn secrets_held(how: &str, reader: &secrets_proc::TypedReader<'_, secrets_proc::
         for (at, owner) in account.owners.iter().enumerate() {
             own.push(held(&format!("owners.{at}.code"), Some(&owner.code)));
         }
+        for (path, login) in [("login.with", &account.login), ("proxy.with", &account.proxy)] {
+            own.push(held(path, login.as_ref().and_then(|login| login.with.as_ref())));
+        }
         lines.extend(own.into_iter().flatten().map(|line| format!("{how} {line}")));
     });
     if let Err(error) = read {

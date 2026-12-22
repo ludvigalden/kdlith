@@ -49,6 +49,7 @@ type Account struct {
 	Hint   *string                                 `json:"hint,omitempty"`
 	Owners []Owner                                 `json:"owners"`
 	Login  *Login                                  `json:"login,omitempty"`
+	Proxy  *Login                                  `json:"proxy,omitempty"`
 }
 
 // AccountMark is the inline union<U64, String>: one member is set.

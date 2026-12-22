@@ -2091,7 +2091,17 @@ fn held_references(item: &Item) -> Vec<Held<'_>> {
             declaration.fields.as_slice(),
         ),
         Item::Contribution(contribution) => {
-            collect(None, None, &contribution.value, false, &mut held);
+            if contribution
+                .members
+                .iter()
+                .any(|field| field.public.is_some())
+            {
+                for field in &contribution.members {
+                    collect(None, None, field.public(), false, &mut held);
+                }
+            } else {
+                collect(None, None, &contribution.value, false, &mut held);
+            }
             return held;
         }
         _ => return held,
@@ -2100,7 +2110,7 @@ fn held_references(item: &Item) -> Vec<Held<'_>> {
         collect(
             node,
             Some(field.name.as_str()),
-            &field.value,
+            field.public(),
             false,
             &mut held,
         );

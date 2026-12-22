@@ -12,7 +12,7 @@ const loginFields = ["how", "with"];
 
 const tokenLoginFields = ["how", "with"];
 
-const accountFields = ["id", "key", "pin", "tier", "words", "limits", "answer", "mark", "hint", "owners", "login"];
+const accountFields = ["id", "key", "pin", "tier", "words", "limits", "answer", "mark", "hint", "owners", "login", "proxy"];
 
 const tierMembers: readonly Tier[] = ["basic", "premium"];
 
@@ -100,6 +100,7 @@ function fieldsAccount(f: k.Fields): Account {
 		hint: f.next() ? d.string() : undefined,
 		owners: f.next() ? shape3(d) : f.absent(),
 		login: f.next() ? readLogin(d) : undefined,
+		proxy: f.next() ? readLogin(d) : undefined,
 	};
 }
 

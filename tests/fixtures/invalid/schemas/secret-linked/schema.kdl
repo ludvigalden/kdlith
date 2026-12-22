@@ -17,6 +17,19 @@ schema linked version="1" {
             field kind "optional<String>" sensitivity=secret
             field contract "optional<String>" sensitivity=secret
         }
+        // Its kinds hold no choice, so its choices are never read.
+        enum Sort {
+            member flag
+            member number
+        }
+        object Switch {
+            field id String
+            field sort Sort
+            field choices "optional<list<String>>" sensitivity=secret
+        }
+        object Flip {
+            field target SwitchRef
+        }
         object System {
             field name String
             field origin String sensitivity=secret
@@ -68,6 +81,16 @@ schema linked version="1" {
         field kind property=kind
         field contract property=contract
     }
+    node switch role=declaration type=Switch {
+        field id arg=0
+        field sort property=sort
+    }
+    node flip role=record type=Flip {
+        field target arg=0
+        value codec=from-kind {
+            against target=target member=sort
+        }
+    }
     node system role=declaration type=System {
         field name arg=0
         field origin property=origin
@@ -99,6 +122,7 @@ schema linked version="1" {
         field concept arg=0
     }
     reference SettingRef target=Setting codec=Name qualification=explicit
+    reference SwitchRef target=Switch codec=Name qualification=explicit
     reference ToolRef target=Tool codec=ToolName qualification=explicit {
         qualifier contract String
     }

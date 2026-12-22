@@ -379,6 +379,7 @@ impl<'d> Check<'d> {
             };
             if value.codec == BindingCodec::FromKind {
                 let choices = value.choices.or_else(|| self.def.names.get(CHOICES));
+                let choices = choices.filter(|_| self.chooses(value.member));
                 members.extend(choices.map(|choices| (choices, "the choices of a payload")));
             }
             let field = info.fields.iter().find(|field| field.name == value.target);
@@ -431,6 +432,33 @@ impl<'d> Check<'d> {
                 found.push((site, self.label(node), reason));
             }
         }
+    }
+
+    /// Whether a declaration's field `member` may hold the kind `choice`,
+    /// the one whose payload is one of the declaration's choices: an enum
+    /// without it may not.
+    fn chooses(&self, member: Sym) -> bool {
+        let fields = self.infos.iter().flat_map(|(_, info)| &info.fields);
+        let mut types = fields.filter(|field| field.name == member);
+        types.any(|field| {
+            let mut ty = field.ty.as_ref();
+            while let Some(TypeExpr::Optional(inner) | TypeExpr::Nullable(inner)) = ty {
+                ty = Some(inner);
+            }
+            let Some(TypeExpr::Named(name)) = ty else {
+                return true;
+            };
+            let id = self.def.types.lookup(*name);
+            match id
+                .and_then(|id| self.def.types.get(id))
+                .map(|decl| &decl.kind)
+            {
+                Some(TypeKind::Enum(held)) => {
+                    held.members.iter().any(|member| member.name == "choice")
+                }
+                _ => true,
+            }
+        })
     }
 
     /// The types a field of type `ty` refers to; `None` where that is not

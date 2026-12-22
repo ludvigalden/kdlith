@@ -3,7 +3,7 @@
 import type * as k from "../../../../../pkg/es/core/src/index.ts";
 
 /** The digest of the compiled schema this module's types read. */
-export const SCHEMA_DIGEST = 0x8f6363704f1fd0d2n;
+export const SCHEMA_DIGEST = 0x4feb483388e6a95cn;
 
 const schemaName = "schema.kdl";
 
@@ -43,6 +43,7 @@ schema accounts version="1" {
             field hint "optional<String>" sensitivity=reference
             field owners "list<Owner>"
             field login "optional<Login>"
+            field proxy "optional<Login>"
         }
     }
     node account role=record type=Account {
@@ -75,10 +76,24 @@ schema accounts version="1" {
                 child login
             }
         }
+        field proxy {
+            from {
+                child proxy
+            }
+        }
     }
     node login parent=account type=Login {
         field how property=how
         field with property=with
+        cases {
+            case property=how equals=token type=TokenLogin
+            otherwise type=Login
+        }
+    }
+    // The same of a node without a type of its own.
+    node proxy parent=account {
+        field how String property=how
+        field with "optional<String>" property=with
         cases {
             case property=how equals=token type=TokenLogin
             otherwise type=Login

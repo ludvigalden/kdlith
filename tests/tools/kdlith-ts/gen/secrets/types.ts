@@ -47,6 +47,7 @@ export interface Account {
 	hint?: string | undefined;
 	owners: Owner[];
 	login?: Login | undefined;
+	proxy?: Login | undefined;
 }
 
 /** The inline union<U64, String>: one member, as itself. */

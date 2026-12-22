@@ -1258,6 +1258,32 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
+    /// `value` without the secrets a policy hands over: nothing of it
+    /// where the `whole` field is one, and else what every one of `types`
+    /// leaves; `None` where no secret is handed over with it.
+    fn without_secrets<'t>(
+        &self,
+        value: &Value,
+        whole: bool,
+        types: impl Iterator<Item = (&'t Definition, &'t TypeExpr)>,
+    ) -> Option<Value> {
+        if !self.tables.sensitive || self.policy_for(Sensitivity::Secret) != OutputPolicy::Emit {
+            return None;
+        }
+        if whole {
+            return Some(Value::Null);
+        }
+        let conceals = self.concealing();
+        let policy = |held| match conceals(held) {
+            true => OutputPolicy::Redact,
+            false => OutputPolicy::Emit,
+        };
+        let public = types.fold(value.clone(), |value, (def, ty)| {
+            withhold(def, ty, value, &policy)
+        });
+        (public != *value).then_some(public)
+    }
+
     /// Whether a field's value is kept from every diagnostic that would
     /// otherwise quote it.
     fn conceals(&self, owner: NodeDeclId, field: usize) -> bool {
@@ -4193,12 +4219,13 @@ impl<'d, 's> Binder<'d, 's> {
             let selected = selected.as_ref();
             let chosen = selected.and_then(|held| held.field(self.name(field.name)));
             let sensitivities = [field.sensitivity, chosen.and_then(|held| held.sensitivity)];
-            let mut sensitivities = sensitivities.into_iter().flatten();
+            let sensitivities = sensitivities.into_iter().flatten();
+            let whole = sensitivities.clone().any(self.concealing());
             let policy = sensitivities
                 .clone()
                 .map(|sensitivity| self.policy_for(sensitivity))
                 .find(|policy| *policy != OutputPolicy::Emit);
-            if sensitivities.any(self.concealing())
+            if whole
                 && let Some(kept) = &self.withheld_raw
                 && let Value::Raw(raw) = &value
                 && raw.schema.is_some()
@@ -4221,11 +4248,14 @@ impl<'d, 's> Binder<'d, 's> {
             };
             let own = own.filter(|own| !chosen.is_some_and(|chosen| same(own, &chosen)));
             let types = chosen.into_iter().chain(own).filter(|_| tables.sensitive);
+            let public = self.without_secrets(&value, whole, types.clone());
             let value = types.fold(value, |value, (def, ty)| {
                 withhold(def, ty, value, &|held| self.policy_for(held))
             });
             fields.push(
-                Field::new(self.name(field.name), value, origin).with_provenance(trace, redacted),
+                Field::new(self.name(field.name), value, origin)
+                    .with_provenance(trace, redacted)
+                    .with_public(public),
             );
         }
         // A field only the case-selected type declares rides the payload
@@ -4241,16 +4271,23 @@ impl<'d, 's> Binder<'d, 's> {
             let Some(value) = policy.apply(value.clone()) else {
                 continue;
             };
+            let whole = held
+                .and_then(|(_, held)| held.sensitivity)
+                .is_some_and(self.concealing());
+            let types = held.map(|(def, held)| (def, &held.ty)).into_iter();
+            let public = self.without_secrets(&value, whole, types);
             let value = match held {
                 Some((def, held)) if tables.sensitive => {
                     withhold(def, &held.ty, value, &|held| self.policy_for(held))
                 }
                 _ => value,
             };
-            fields.push(Field::new(*name, value, origin).with_provenance(
-                Trace::derived(Derivation::Default, node_site, Vec::new()),
-                policy == OutputPolicy::Redact,
-            ));
+            let trace = Trace::derived(Derivation::Default, node_site, Vec::new());
+            fields.push(
+                Field::new(*name, value, origin)
+                    .with_provenance(trace, policy == OutputPolicy::Redact)
+                    .with_public(public),
+            );
         }
         let item = match role {
             Role::Record => BoundItem::Record(
