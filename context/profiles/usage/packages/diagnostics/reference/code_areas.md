@@ -8,7 +8,8 @@ full census; these are the areas a consumer most often meets.
 `KDLITH-BND001` an unbound node in its position; `BND002` an
 occurrence count outside its rule; `BND003` a value that does not
 decode as its type; `BND004` a missing required field or argument;
-`BND005` an argument, property, or annotation no binding consumes;
+`BND005` an argument, property, or annotation no binding consumes, or
+an empty children block on a node that admits no child;
 `BND006` a repeated key; `BND008` an unknown enum value; `BND009` a
 declined value resolution; `BND010` a map key of unusable type;
 `BND011`–`BND014` broken object constraints, numeric bounds, field

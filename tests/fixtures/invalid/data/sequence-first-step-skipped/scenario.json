@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A sequence step whose minimum is unmet cannot be left for a later step, the first step included: thing arriving before any mid is rejected where it stands (issue 87)",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

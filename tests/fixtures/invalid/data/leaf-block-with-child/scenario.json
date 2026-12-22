@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A node written in the block of a node that admits no child is reported once, as the unknown node it is, and the block is not reported beside it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}

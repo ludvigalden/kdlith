@@ -1,0 +1,23 @@
+schema demo version="1" {
+    types {
+        object Point {
+            field text String
+        }
+        object Card {
+            field title String
+            field note "optional<String>"
+        }
+    }
+    node card role=record type=Card {
+        field title child=title
+        field note child=note
+        children title min-occurs=1 max-occurs=1
+        children note max-occurs=1
+        children point
+        children divider
+    }
+    node point role=record type=Point parent=card {
+        field text arg=0
+    }
+    node divider role=container parent=card
+}

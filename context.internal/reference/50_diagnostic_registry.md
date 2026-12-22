@@ -12,7 +12,7 @@ on every reading path: when a processor binds it (the item stream
 | A child that occurs more or fewer times than its rule allows, including the first-node rule         | `KDLITH-BND002` |
 | A value that does not decode as its declared type                                                   | `KDLITH-BND003` |
 | A required field or argument that is absent                                                         | `KDLITH-BND004` |
-| An argument, property, or type annotation that no binding consumes                                  | `KDLITH-BND005` |
+| An argument, property, or type annotation that no binding consumes, or an empty children block on a node that admits no child | `KDLITH-BND005` |
 | A repeated key of a keyed collection                                                                | `KDLITH-BND006` |
 | A value that names no member of its enum                                                            | `KDLITH-BND008` |
 | A value-resolution decline at an absent computed-default field                                      | `KDLITH-BND009` |

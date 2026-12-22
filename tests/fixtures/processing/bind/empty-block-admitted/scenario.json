@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "An empty block stands where children may: a container keeps one though it admits no child, a node that admits children may hold none, a case that admits one counts for the node that matched it, and a slashdashed block is no block",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"type_name\":\"Card\"",
+      "\"type_name\":\"Point\""
+    ]
+  }
+}

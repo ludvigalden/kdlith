@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "Pinned rendering: a broken ordered sequence is reported once, at the child that broke it; the steps after it, the closing scope and the child's own minimum add nothing to it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

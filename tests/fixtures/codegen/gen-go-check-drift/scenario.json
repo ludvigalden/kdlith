@@ -8,7 +8,7 @@
     "--lang",
     "go",
     "--out",
-    "out",
+    "dest",
     "--check"
   ],
   "expect": {

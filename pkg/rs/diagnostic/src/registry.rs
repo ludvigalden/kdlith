@@ -955,7 +955,7 @@ pub const CODES: &[CodeDefinition] = &[
         label: "unbound-entry",
         severity: Severity::Error,
         exit_class: 1,
-        trigger: "a node carries an argument, property, or type annotation no binding consumes",
+        trigger: "a node carries an argument, property, or type annotation no binding consumes, or an empty children block where it admits no child",
         message_template: "<entry> of <node> is not bound",
         correction: "Remove it, or bind it in the schema",
         retired: false,

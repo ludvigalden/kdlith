@@ -1,0 +1,6 @@
+card {
+    title "a"
+    point "p" {
+        /- extra "x"
+    }
+}

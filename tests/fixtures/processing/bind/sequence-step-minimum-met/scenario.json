@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A step with min-occurs=2 that has matched twice is met, so the next step's child is admitted though the first step had room for a third",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"type_name\":\"Thing\""
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+error[KDLITH-BND002]: thing under box occurs step 1 times; expected a position the ordered sequence admits
+  --> data.kdl:2:5
+  help: Adjust the occurrences to the declared cardinality

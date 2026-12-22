@@ -1,0 +1,13 @@
+schema demo version="1" {
+    types {
+        string Name {
+            min-length 1 {}
+        }
+        object Thing {
+            field name Name
+        }
+    }
+    node thing role=record type=Thing {
+        field name arg=0
+    }
+}

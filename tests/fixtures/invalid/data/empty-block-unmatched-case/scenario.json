@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A case of the node that admits children does not admit an empty block for a node that matched another: under kind=closed the figure admits no child",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect-invalid": {
+    "input": "expect-invalid.txt"
+  }
+}
