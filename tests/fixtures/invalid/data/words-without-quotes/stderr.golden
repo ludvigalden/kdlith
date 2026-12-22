@@ -1,0 +1,11 @@
+error[KDLITH-BND005]: argument 1 of note is not bound
+  --> data.kdl:1:33
+  note: a text of several words is written in double quotes (data.kdl:1:33)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: argument 1 of note is not bound
+  --> data.kdl:2:13
+  note: a property is written role=VALUE (data.kdl:2:13)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: argument 1 of note is not bound
+  --> data.kdl:3:13
+  help: Remove it, or bind it in the schema

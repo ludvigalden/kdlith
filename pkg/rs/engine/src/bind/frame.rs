@@ -98,6 +98,9 @@ pub struct BindFrame {
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,
+    /// Whether an argument past the last bound one was reported; those
+    /// after it say nothing new.
+    pub(crate) overfull: bool,
     /// Declared nodes: the owner's fields, by field position.
     pub(crate) fields: Vec<Option<Supplied>>,
     /// Nested and scalar nodes: supplies carried up to the owner.
@@ -192,6 +195,7 @@ impl BindFrame {
             span: opened.span,
             args: 0,
             props: Vec::new(),
+            overfull: false,
             fields,
             carried: Vec::new(),
             rejected: Vec::new(),

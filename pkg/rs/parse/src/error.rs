@@ -155,6 +155,7 @@ impl fmt::Display for ErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ErrorKind::DisallowedCharacter(ch) => write!(f, "disallowed character {ch:?}"),
+            ErrorKind::UnexpectedCharacter('{') => f.write_str("unexpected character '{'; a node's block opens once, on the line of its name"),
             ErrorKind::UnexpectedCharacter(ch) => write!(f, "unexpected character {ch:?}"),
             ErrorKind::UnexpectedEnd => f.write_str("unexpected end of input"),
             ErrorKind::Unterminated(construct) => write!(f, "unterminated {}", construct.name()),

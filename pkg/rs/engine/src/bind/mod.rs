@@ -315,6 +315,9 @@ pub struct Binder<'d, 's> {
     /// definition declares none and none was named. Otherwise the first
     /// root node fails closed (`KDLITH-SCH011`).
     profile_reported: bool,
+    /// Whether the first root node was passed over for want of a profile,
+    /// so that no count of root nodes holds.
+    unselected: bool,
     /// A root node broke the document's order rule, so the missing first
     /// node is not reported again at the end.
     order_broken: bool,
@@ -465,6 +468,7 @@ impl<'d, 's> Binder<'d, 's> {
             profile_roots,
             profile_named,
             profile_reported,
+            unselected: false,
             order_broken: false,
             root_name: None,
             root_title: None,
@@ -1255,6 +1259,29 @@ impl<'d, 's> Binder<'d, 's> {
         self.hidden
             || self.conceals(owner, field)
             || info.cased.iter().any(|held| self.concealing()(*held))
+    }
+
+    /// What an unbound argument written without quotes was probably meant
+    /// as: a property of the node, or one word of a longer text.
+    fn unquoted_label(&self, frame: &BindFrame, span: ByteSpan, value: &Value) -> Option<Label> {
+        let Value::String(word) = value else {
+            return None;
+        };
+        let written = self.text.get(span.start as usize..span.end as usize)?;
+        if self.hidden || written.trim() != word {
+            return None;
+        }
+        let named = self.def.names.get(word.trim_end_matches(':'));
+        let property = named.filter(|sym| {
+            let table = frame.table(self.tables);
+            table.is_some_and(|table| table.prop(*sym).is_some())
+        });
+        let message = match property {
+            Some(sym) => format!("a property is written {}=VALUE", self.name(sym)),
+            None => "a text of several words is written in double quotes".to_owned(),
+        };
+        let at = self.locator.locate(span).start;
+        Some(Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column))
     }
 
     /// Whether a field no diagnostic may quote reads from within a child
@@ -2575,9 +2602,10 @@ impl<'d, 's> Binder<'d, 's> {
         let (kind, spelled) = match sources {
             Some([Source::Property(spelled)]) => ("property", *spelled),
             Some([Source::Child { name, .. } | Source::Children { name, .. }]) => ("child", *name),
-            // The first is where a reader looks; a later one is counted.
+            // The first is where a reader looks; a later one is counted
+            // from 0, as `arg=` and an unbound argument are.
             Some([Source::Argument(at)]) if *at > 0 => {
-                return format!("{field} (argument {})", at + 1);
+                return format!("{field} (argument {at})");
             }
             _ => return field.to_owned(),
         };
@@ -4928,10 +4956,23 @@ impl<'s> Processor for Binder<'_, 's> {
             // content. A name that selected nothing reports itself; no
             // selection at all reports the missing one.
             self.profile_reported = true;
+            self.unselected = true;
             let named = self.profile_named.as_deref().unwrap_or("(none)");
             let shown = format!("profile {named}");
             let values = [shown.as_str(), &def.name];
-            self.diagnose(cx, PROFILE_NOT_SELECTED, span, &values);
+            let declared = def.profiles.iter().map(|held| self.name(held.name));
+            let declared = declared.collect::<Vec<_>>().join(", ");
+            let message = if self.profile_named.is_some() {
+                format!("the profiles are {declared}")
+            } else {
+                format!(
+                    "none was named, and none is the default or matches this path; the profiles are {declared}"
+                )
+            };
+            let at = self.locator.locate(span).start;
+            let note = Label::new(Some(self.path.clone()), span, message)
+                .with_position(at.line, at.column);
+            self.diagnose_labeled(cx, PROFILE_NOT_SELECTED, span, &values, vec![note]);
             return Disposition::Skip;
         }
         // An undeclared child of a node declaring value-from-path is its
@@ -5178,8 +5219,13 @@ impl<'s> Processor for Binder<'_, 's> {
                         frame.payload.push((entry.value, span));
                         return;
                     }
+                    if std::mem::replace(&mut frame.overfull, true) {
+                        return;
+                    }
                     let what = format!("argument {at}");
-                    self.diagnose(cx, UNBOUND_ENTRY, span, &[&what, node]);
+                    let notes = self.unquoted_label(frame, span, &entry.value);
+                    let notes = notes.into_iter().collect();
+                    self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
                 }
             }
             return;
@@ -5301,7 +5347,7 @@ impl<'s> Processor for Binder<'_, 's> {
 
     fn finish(&mut self, cx: &mut Cx<'_>) {
         self.left = Some(cx.context().snapshot_values());
-        if self.window.is_some() {
+        if self.window.is_some() || self.unselected {
             return;
         }
         let def = self.def;

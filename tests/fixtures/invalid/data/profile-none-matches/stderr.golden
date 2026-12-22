@@ -1,0 +1,4 @@
+error[KDLITH-SCH011]: invocation profile (none) is not one of the profiles schema notes declares
+  --> data.kdl:1:1
+  note: none was named, and none is the default or matches this path; the profiles are daily, weekly (data.kdl:1:1)
+  help: Name one of the schema's declared profiles at invocation, or declare a match rule or a default profile that selects one
