@@ -9,7 +9,7 @@ mod spelling;
 pub(crate) mod tables;
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label, Severity};
@@ -20,8 +20,7 @@ use kdlith_model::{
     Trace, ValidationState, Value, WITHHELD,
 };
 use kdlith_parse::{
-    BRACE_IN_WORD, Event, Locator, Parser, is_newline, last_quoted_argument, runs_into_brace,
-    unbalanced,
+    BRACE_IN_WORD, Event, Locator, Parser, arguments_ahead, is_newline, runs_into_brace, unbalanced,
 };
 use kdlith_runtime::{
     Completion, Context, ContextEffect, ContextTarget, Cx, Disposition, FollowingEffects,
@@ -173,6 +172,23 @@ type NodeParts = (
 struct Closing<'a> {
     key: Option<u64>,
     state: Option<&'a ScopeState>,
+    /// The children misspelt ones stand for.
+    stood: &'a [Sym],
+}
+
+/// Whether the children misspelt ones stand for, `stood`, make up what
+/// `violation` says is missing.
+fn stands_in(stood: &[Sym], violation: &Violation) -> bool {
+    match violation {
+        Violation::TooFew { child, count, min } => {
+            let stand = stood.iter().filter(|name| *name == child).count();
+            stand > 0 && count + stand as u64 >= *min
+        }
+        Violation::GroupMissing { members, .. } | Violation::GroupEmpty { members, .. } => {
+            members.iter().any(|member| stood.contains(member))
+        }
+        _ => false,
+    }
 }
 
 /// The outcome of a node's case dispatch.
@@ -601,7 +617,11 @@ impl<'d, 's> Binder<'d, 's> {
         let candidates = self.admitted_children(scope);
         let unlisted = self.unlisted(owner, node);
         if unlisted.is_none() {
-            let meant = nearest_names(node, candidates.iter().copied());
+            // A child only cases take is near too: another error tells which.
+            let scope = scope.and_then(|scope| self.def.bindings.scope(scope));
+            let cased = scope.into_iter().flat_map(|scope| scope.case_plans.keys());
+            let cased = cased.map(|name| self.def.names.resolve(*name));
+            let meant = nearest_names(node, candidates.iter().copied().chain(cased));
             near.extend(meant.iter().filter_map(|name| self.def.names.get(name)));
             notes.extend(near_miss_note(&meant).map(|message| self.labelled(span, message)));
             // A name cut short at a hyphen is no small slip, but a likely one.
@@ -631,6 +651,20 @@ impl<'d, 's> Binder<'d, 's> {
             }));
         }
         self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[node, owner], notes);
+        // A withheld child under a misspelt name may go on after it, and so
+        // may a withheld property written as a child.
+        let property = |decl: NodeDeclId| {
+            let table = self.tables.scopes.get(scope?.index())?.as_ref()?;
+            let binds = table.props_named(self.def.names.get(node)?);
+            let mut fields = binds.map(|bind| bind.field);
+            Some(fields.any(|field| self.spells_withheld(decl, field)))
+        };
+        if within.is_some_and(|decl| {
+            near.iter().any(|name| self.feeds_withheld(decl, *name))
+                || property(decl).unwrap_or(false)
+        }) {
+            self.withhold_line(span.end);
+        }
         near
     }
 
@@ -695,13 +729,18 @@ impl<'d, 's> Binder<'d, 's> {
     fn withheld_before(&self, frame: &BindFrame, span: ByteSpan) -> bool {
         match frame.tail {
             Some((end, withheld)) => {
-                (withheld || self.awaits_withheld(frame)) && self.in_a_value(end, span)
+                // What is in quotes ends with them, but for a `{` right after.
+                let word = self.text[..end as usize].trim_end();
+                let adjoins = self.text[word.len()..].starts_with('{');
+                let rest = withheld && (adjoins || !word.ends_with(['"', '#']));
+                (rest || self.awaits_withheld(frame)) && self.in_a_value(end, span)
             }
             None => {
                 let fields = 0..self.tables.decls[frame.owner.index()].fields.len();
                 let mut fields = fields.into_iter();
                 (self.awaits_withheld(frame)
-                    || frame.declared() && fields.any(|field| self.unquotable(frame.owner, field)))
+                    || frame.declared()
+                        && fields.any(|field| self.spells_withheld(frame.owner, field)))
                     && self.in_a_value(frame.span.end, span)
             }
         }
@@ -719,7 +758,7 @@ impl<'d, 's> Binder<'d, 's> {
         let table = frame.table(self.tables);
         if let Some(table) = table.filter(|table| table.arg(frame.args).is_some()) {
             let mut binds = table.args_at(frame.args);
-            return binds.any(|bind| self.unquotable(frame.owner, bind.field));
+            return binds.any(|bind| self.spells_withheld(frame.owner, bind.field));
         }
         // What a payload is for is known once the whole node is read.
         let info = &self.tables.decls[frame.owner.index()];
@@ -730,13 +769,27 @@ impl<'d, 's> Binder<'d, 's> {
             }) || info.path_value.is_some() && self.subjects_withhold(frame.owner))
     }
 
-    /// Whether an argument in quotes stands after `end` in `frame`'s node.
-    /// The entries come in order, so the node is read ahead once.
-    fn quotes_follow(&self, frame: &mut BindFrame, end: u32) -> bool {
-        let last = *frame
-            .last_quoted
-            .get_or_insert_with(|| last_quoted_argument(self.text, end as usize));
-        last.is_some_and(|last| last >= end as usize)
+    /// Whether the withheld argument `frame`'s node awaits after `end` is
+    /// the next one, written in quotes: the arguments still to come leave
+    /// room for no other. They are read ahead once for a node.
+    fn settled(&self, frame: &mut BindFrame, end: u32) -> bool {
+        let end = end as usize;
+        let ahead = frame
+            .ahead
+            .get_or_insert_with(|| arguments_ahead(self.text, end));
+        let Some(ahead) = ahead else {
+            return false;
+        };
+        let to_come = &ahead[ahead.partition_point(|(at, _)| *at < end)..];
+        let quoted = to_come.first().is_some_and(|(_, quoted)| *quoted);
+        let count = frame.args + to_come.len() as u64;
+        let room = match frame.kind {
+            Kind::Scalar => false,
+            _ => frame
+                .table(self.tables)
+                .is_none_or(|table| table.arg(frame.args).is_none() || table.arg(count).is_some()),
+        };
+        quoted && !room
     }
 
     /// Withhold the names of the nodes after `end` on its line: after a `;`
@@ -753,7 +806,8 @@ impl<'d, 's> Binder<'d, 's> {
     fn in_a_value(&self, end: u32, span: ByteSpan) -> bool {
         let between = self.text.get(end as usize..span.start as usize);
         between.is_some_and(|text| {
-            text.starts_with('{')
+            let word = self.text[..end as usize].trim_end();
+            text.starts_with('{') && word.len() == end as usize
                 || !text.contains(is_newline)
                 || span.start as usize <= kdlith_parse::line_end(self.text, end as usize)
         })
@@ -1328,9 +1382,9 @@ impl<'d, 's> Binder<'d, 's> {
             }
             if !property || self.admits_compact(frame, name) {
                 children.push(name);
-                self.reported_absent(frame, name);
             }
         }
+        self.reported_absent(frame, &children.iter().copied().collect());
         children
     }
 
@@ -1356,26 +1410,27 @@ impl<'d, 's> Binder<'d, 's> {
         Some(format!("did you mean {one}, which {node} requires?"))
     }
 
-    /// Hold the fields of a node that only the child `name` fills as
+    /// Hold the fields of a node that only one of `children` fills as
     /// reported: the child's own count says that it is missing.
-    fn reported_absent(&self, frame: &mut BindFrame, name: Sym) {
-        let fields = &self.tables.decls[frame.owner.index()].fields;
-        let Some(decl) = self
-            .def
-            .bindings
-            .get(frame.owner)
-            .filter(|_| frame.declared())
-        else {
+    fn reported_absent(&self, frame: &mut BindFrame, children: &BTreeSet<Sym>) {
+        let decl = self.def.bindings.get(frame.owner);
+        let Some(decl) = decl.filter(|_| frame.declared() && !children.is_empty()) else {
             return;
         };
-        for (at, info) in fields.iter().enumerate() {
-            let mut bound = decl.fields.iter().filter(|held| held.name == info.name);
+        // Each field one of them fills, unless something else does too.
+        let mut filled: BTreeMap<Sym, bool> = BTreeMap::new();
+        for held in &decl.fields {
             let only = matches!(
-                (bound.next().map(|held| &*held.sources), bound.next()),
-                (Some([Source::Child { name: held, .. } | Source::Children { name: held, .. }]), None)
-                    if *held == name
+                &*held.sources,
+                [Source::Child { name, .. } | Source::Children { name, .. }]
+                    if children.contains(name)
             );
-            if only {
+            let first = !filled.contains_key(&held.name);
+            filled.insert(held.name, only && first);
+        }
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        for (at, info) in fields.iter().enumerate() {
+            if filled.get(&info.name) == Some(&true) {
                 frame.rejected.push(at);
             }
         }
@@ -1678,6 +1733,15 @@ impl<'d, 's> Binder<'d, 's> {
             || info.cased.iter().any(|held| self.concealing()(*held))
     }
 
+    /// Whether a text read into a field may not be quoted: the field's own
+    /// value, or one its type reads from the text.
+    fn spells_withheld(&self, owner: NodeDeclId, field: usize) -> bool {
+        self.unquotable(owner, field)
+            || self.tables.spells_sensitive(self.def, owner.index(), field)
+                && (self.tables.decls[owner.index()].fields[field].ty.as_ref())
+                    .is_some_and(|ty| crate::withhold::holds(self.def, ty, &self.concealing()))
+    }
+
     fn labelled(&self, span: ByteSpan, message: String) -> Label {
         let at = self.locator.locate(span).start;
         Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
@@ -1748,7 +1812,7 @@ impl<'d, 's> Binder<'d, 's> {
         });
         feeding.any(|held| {
             let mut declared = fields.iter().enumerate();
-            declared.any(|(at, info)| info.name == held.name && self.unquotable(owner, at))
+            declared.any(|(at, info)| info.name == held.name && self.spells_withheld(owner, at))
         })
     }
 
@@ -4987,16 +5051,19 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
-        state: Option<&ScopeState>,
+        closing: Closing<'_>,
         held: impl Fn(Sym) -> Option<&'v Value>,
     ) {
         let def = self.def;
-        let (Some(state), Some(scope)) = (state, frame.scope.and_then(|s| def.bindings.scope(s)))
-        else {
+        let scope = frame.scope.and_then(|s| def.bindings.scope(s));
+        let (Some(state), Some(scope)) = (closing.state, scope) else {
             return;
         };
         let owner = self.name(frame.name);
         for violation in scope.rules.complete_conditional(state, held) {
+            if stands_in(closing.stood, &violation) {
+                continue;
+            }
             let around = Around {
                 owner,
                 previous: None,
@@ -5083,7 +5150,7 @@ impl<'d, 's> Binder<'d, 's> {
             let at = infos.iter().position(|info| info.name == property)?;
             values.get(at)?.as_ref()
         };
-        self.conditional_bounds(cx, frame, closing.state, held);
+        self.conditional_bounds(cx, frame, closing, held);
         if self.errors - frame.mark > frame.excluded {
             self.refuse(frame, &values);
             // A part that failed is reported already; its owner's field
@@ -5464,15 +5531,17 @@ impl<'d, 's> Binder<'d, 's> {
                     .map(|scope| scope.rules.complete(state));
                 if let Some(violations) = compiled {
                     let owner = self.name(frame.name);
+                    let mut lacking: BTreeSet<Sym> = BTreeSet::new();
+                    lacking.extend(violations.iter().filter_map(|held| match held {
+                        Violation::TooFew {
+                            child, count: 0, ..
+                        } => Some(*child),
+                        _ => None,
+                    }));
+                    self.reported_absent(&mut frame, &lacking);
                     for violation in violations {
-                        if let Violation::TooFew { child, count, min } = &violation {
-                            if *count == 0 {
-                                self.reported_absent(&mut frame, *child);
-                            }
-                            let stand = stood.iter().filter(|name| *name == child).count();
-                            if count + stand as u64 >= *min {
-                                continue;
-                            }
+                        if stands_in(&stood, &violation) {
+                            continue;
                         }
                         let around = Around {
                             owner,
@@ -5502,6 +5571,7 @@ impl<'d, 's> Binder<'d, 's> {
                 let closing = Closing {
                     key,
                     state: state.as_ref(),
+                    stood: &stood,
                 };
                 self.close_declared(cx, parent.as_deref_mut(), &mut frame, closing, following);
                 def.bindings.get(decl).is_some_and(|d| d.role.is_some())
@@ -5509,7 +5579,12 @@ impl<'d, 's> Binder<'d, 's> {
             Kind::Nested => {
                 // A nested scope's node holds no values of its own, so no
                 // branch can match: its base bounds apply.
-                self.conditional_bounds(cx, &frame, state.as_ref(), |_| None);
+                let closing = Closing {
+                    key: None,
+                    state: state.as_ref(),
+                    stood: &stood,
+                };
+                self.conditional_bounds(cx, &frame, closing, |_| None);
                 let gathers = frame.table(self.tables).and_then(|table| table.gathers);
                 if let Some(field) = gathers
                     && frame.carried.is_empty()
@@ -6014,15 +6089,24 @@ impl<'s> Processor for Binder<'_, 's> {
                 (Some(name), Some(table)) => (self.def.names.get(name))
                     .map_or_else(Vec::new, |sym| table.props_named(sym).collect()),
             };
+            // A property may name a child, though the node may not take it so.
+            let child = entry.name.as_ref().and_then(|name| {
+                let (sym, scope) = self.def.names.get(name).zip(frame.scope)?;
+                let scope = self.def.bindings.scope(scope)?;
+                let takes = scope.child(sym).is_some() || scope.case_plans.contains_key(&sym);
+                (takes && binds.is_empty()).then_some(sym)
+            });
+            let known = child.is_some() || !binds.is_empty();
             let withheld = if frame.kind == Kind::Scalar {
-                self.feeds_withheld(frame.owner, frame.name)
+                frame.veiled || self.feeds_withheld(frame.owner, frame.name)
+            } else if let Some(child) = child {
+                frame.veiled || self.feeds_withheld(frame.owner, child)
             } else {
                 let mut fields = binds.iter().map(|bind| bind.field);
-                binds.is_empty() || fields.any(|field| self.unquotable(frame.owner, field))
+                binds.is_empty() || fields.any(|field| self.spells_withheld(frame.owner, field))
             };
-            part = binds.is_empty()
-                && (frame.loose
-                    || self.awaits_withheld(frame) && !self.quotes_follow(frame, span.end));
+            part = !known
+                && (frame.loose || self.awaits_withheld(frame) && !self.settled(frame, span.end));
             let written = self.text.get(span.start as usize..span.end as usize);
             // What follows an argument is within its span, a comment too;
             // a property's ends with its value.
@@ -6030,9 +6114,11 @@ impl<'s> Processor for Binder<'_, 's> {
                 None if !entry.annotated => !text.trim_start_matches('#').starts_with('"'),
                 _ => !text.ends_with(['"', '#']),
             });
-            frame.loose = bare && if binds.is_empty() { part } else { withheld };
+            // A further argument may be a part of that value too.
+            let goes_on = frame.loose && entry.name.is_none();
+            frame.loose = bare && if known { withheld || goes_on } else { part };
             frame.tail = Some((span.end, withheld));
-            if withheld {
+            if withheld && bare {
                 self.withhold_line(span.end);
             }
         }
@@ -6190,6 +6276,7 @@ impl<'s> Processor for Binder<'_, 's> {
                     .map(|sym| self.name(sym))
                     .collect();
                 let child_form = self.child_form_label(frame.scope, span, &name);
+                let spelt = child_form.as_ref().and(self.def.names.get(&name));
                 let meant = meant_names(&name, &bound);
                 let near = self.meant_note(frame, &meant);
                 let near = near.map(|message| self.labelled(span, message));
@@ -6211,13 +6298,24 @@ impl<'s> Processor for Binder<'_, 's> {
                 let meant = meant.iter().filter_map(|name| self.def.names.get(name));
                 let meant: Vec<Sym> = meant.collect();
                 // A secret under a misspelt name may go on after it too.
-                let mut fed = frame
-                    .table(self.tables)
-                    .into_iter()
-                    .flat_map(|table| meant.iter().flat_map(|name| table.props_named(*name)));
-                let secret = fed.any(|bind| self.unquotable(frame.owner, bind.field));
-                frame.loose |= bare && secret;
-                Self::misspelt(frame, Meant::Property(meant));
+                if bare && !frame.loose && self.tables.sensitive {
+                    let mut fed = frame
+                        .table(self.tables)
+                        .into_iter()
+                        .flat_map(|table| meant.iter().flat_map(|name| table.props_named(*name)));
+                    let children = self.admitted_children(frame.scope);
+                    let near = nearest_names(&name, children);
+                    let mut near = near.iter().filter_map(|name| self.def.names.get(name));
+                    frame.loose = fed.any(|bind| self.spells_withheld(frame.owner, bind.field))
+                        || near.any(|child| self.feeds_withheld(frame.owner, child));
+                }
+                Self::misspelt(
+                    frame,
+                    match spelt {
+                        Some(child) => Meant::Child(vec![child]),
+                        None => Meant::Property(meant),
+                    },
+                );
             }
         }
     }

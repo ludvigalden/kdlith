@@ -24,7 +24,7 @@ pub use event::{Entry, Event, Number, NumberKind, Radix, Spanned, Value};
 pub use limits::Limits;
 pub use line::line_end;
 pub use number::is_number;
-pub use parse::{Parser, last_quoted_argument};
+pub use parse::{Parser, arguments_ahead};
 pub use write::{
     WriteDocument, WriteNode, WriteValue, is_bare_string, write_name, write_string, write_value,
 };

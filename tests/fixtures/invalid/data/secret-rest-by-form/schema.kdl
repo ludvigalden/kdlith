@@ -1,0 +1,88 @@
+schema logins version="1" {
+    types {
+        string Token {
+            pattern "[a-z]{2,}"
+        }
+        object Login {
+            field user String
+            field token Token sensitivity=secret
+        }
+        object Door {
+            field code Token sensitivity=secret
+            field label "optional<String>"
+        }
+        object Address {
+            field user String
+            field pass String sensitivity=secret
+            field port U64
+        }
+        object Wide {
+            field name String
+            field opts "optional<list<String>>" sensitivity=secret
+        }
+        object Mark {
+            field name "optional<String>"
+            field code "optional<String>" sensitivity=secret
+        }
+        codec AddressText output=Address {
+            match #"(?<user>[a-z]+):(?<pass>[a-z]+)@(?<port>\d+)"#
+            capture user String
+            capture pass String
+            capture port U64
+        }
+        object Store {
+            field name String
+            field at "optional<AddressText>"
+            field others "optional<list<AddressText>>"
+        }
+    }
+    node login role=record type=Login root=#true {
+        field user arg=0
+        field token {
+            from {
+                child token {
+                    argument 0
+                }
+            }
+        }
+    }
+    node compact role=record type=Login root=#true {
+        field user arg=0
+        field token {
+            from {
+                child token compact=#true {
+                    argument 0
+                }
+            }
+        }
+    }
+    node door role=record type=Door root=#true {
+        field code arg=0
+        field label arg=1
+    }
+    node store role=record type=Store root=#true {
+        field name arg=0
+        field at property=at
+        field others {
+            from {
+                child others {
+                    args
+                }
+            }
+        }
+    }
+    node wide role=record type=Wide root=#true {
+        field name arg=0
+        field opts {
+            from {
+                child inner {
+                    children opt
+                }
+            }
+        }
+    }
+    node mark role=record type=Mark root=#true {
+        field name arg=0
+        field code property=code
+    }
+}

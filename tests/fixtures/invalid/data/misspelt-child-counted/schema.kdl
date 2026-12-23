@@ -1,0 +1,42 @@
+schema plans version="1" {
+    types {
+        object Plan {
+            field name String
+            field kind String
+            field sections "optional<list<String>>"
+            field note "optional<String>"
+        }
+    }
+    node plan role=record type=Plan root=#true {
+        field name arg=0
+        field kind property=kind
+        field sections {
+            from {
+                children section {
+                    argument 0
+                }
+            }
+        }
+        exactly-one start stop
+        cases {
+            case property=kind equals=noted type=Plan {
+                field note {
+                    from {
+                        child note {
+                            argument 0
+                        }
+                    }
+                }
+                children note min-occurs=1 max-occurs=1
+            }
+            otherwise type=Plan
+        }
+        children section min-occurs=0 {
+            when property=kind equals=full min-occurs=1
+        }
+        children start
+        children stop
+    }
+    node start parent=plan
+    node stop parent=plan
+}

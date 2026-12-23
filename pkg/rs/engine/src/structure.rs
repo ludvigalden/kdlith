@@ -342,10 +342,15 @@ impl ScopeRules {
             .unwrap_or(0)
     }
 
-    /// How many of the child `name` the scope asks for at least.
+    /// How many of the child `name` the scope asks for at least, or may
+    /// where a branch asks for more.
     pub(crate) fn least(&self, name: Sym) -> u64 {
-        let at = self.by_name.get(&name);
-        at.map_or(0, |at| self.counters[*at].min)
+        let Some(at) = self.by_name.get(&name) else {
+            return 0;
+        };
+        let branches = self.conditional.get(at).into_iter().flatten();
+        let asked = branches.filter_map(|branch| branch.min).max();
+        self.counters[*at].min.max(asked.unwrap_or(0))
     }
 
     /// A fresh state for a newly opened scope.

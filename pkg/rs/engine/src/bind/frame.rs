@@ -143,9 +143,9 @@ pub struct BindFrame {
     /// For each unknown name within the node, those it was likely meant to
     /// be: what one of them would have filled is not also missing.
     pub(crate) misspelt: Vec<Meant>,
-    /// Where the last argument in quotes begins, once that was asked: from
-    /// the entry it was asked at on, `None` where there is none.
-    pub(crate) last_quoted: Option<Option<usize>>,
+    /// The arguments still to come, once that was asked: from the entry it
+    /// was asked at on, as [`kdlith_parse::arguments_ahead`] tells them.
+    pub(crate) ahead: Option<Option<Vec<(usize, bool)>>>,
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,
@@ -275,7 +275,7 @@ impl BindFrame {
             tail: None,
             loose: false,
             misspelt: Vec::new(),
-            last_quoted: None,
+            ahead: None,
             args: 0,
             props: Vec::new(),
             overfull: false,

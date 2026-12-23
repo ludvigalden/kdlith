@@ -67,15 +67,17 @@ one property the node takes that does, or begins it, in at least three
 letters. When the node ends, each unknown name stands for the nearest of
 those near ones that is still missing (`Binder::settle_misspelt`): a
 property for a property, a child for a child, counted toward its
-`min-occurs`. What it stands for is not reported missing beside it. What a
+`min-occurs`, that of a `when` branch and a group it is a member of. What it stands for is not reported missing beside it. What a
 compile compares is bounded, 100,000 names in one definition
 (`Diagnostics::nearest`), as thousands of undeclared names would each be
 compared with thousands of declared ones. A property that follows a secret
 written without quotes keeps its name from the message, since the secret
 may be cut at a space, `=` or the like: `BindFrame::loose` says that one
 did, or a misspelt secret property. Before a secret argument is read, the
-rest of the node is parsed ahead once (`last_quoted_argument`), and only a
-quoted argument still to come keeps the names before it shown. And an unbound property whose name the node admits as a child first
+rest of the node is parsed ahead once (`arguments_ahead`), and the names
+before it are shown only where the next argument, which is the secret, is in
+quotes and the node has no place for one more (`Binder::settled`). A text a
+codec reads a secret from counts as one (`Binder::spells_withheld`). And an unbound property whose name the node admits as a child first
 carries a note saying to write it as that child. Every record-rendered
 diagnostic ends with a `help:` line carrying its code's registered
 correction; argument faults (`CLI001`–`CLI004`) precede any record

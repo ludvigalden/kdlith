@@ -1,0 +1,107 @@
+error[KDLITH-BND005]: property token of login is not bound
+  --> data.kdl:1:9
+  note: token is a child here: write it as a `token` child (data.kdl:1:9)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:1:18
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:1:18)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property tokne of login is not bound
+  --> data.kdl:2:9
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:2:18
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:2:18)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: login is missing required child token
+  --> data.kdl:2:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node tokne under login
+  --> data.kdl:4:5
+  note: did you mean token? (data.kdl:4:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under login
+  --> data.kdl:4:15
+  note: the one node admitted here is token (data.kdl:4:15)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property (name withheld) of compact is not bound
+  --> data.kdl:6:20
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:6:20)
+  note: the one property here is token (data.kdl:6:20)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property tokne of compact is not bound
+  --> data.kdl:7:11
+  note: did you mean token? (data.kdl:7:11)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of compact is not bound
+  --> data.kdl:7:20
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:7:20)
+  note: the one property here is token (data.kdl:7:20)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property colour of compact is not bound
+  --> data.kdl:8:22
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of door is not bound
+  --> data.kdl:9:6
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:9:6)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of door is not bound
+  --> data.kdl:10:6
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:10:6)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property colour of door is not bound
+  --> data.kdl:11:6
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND003]: store.at expects AddressText, found a withheld sensitive value
+  --> data.kdl:12:9
+  note: the codec's match is (?<user>[a-z]+):(?<pass>[a-z]+)@(?<port>\d+), which must match the whole value (data.kdl:12:9)
+  help: Supply a value of the declared type
+error[KDLITH-BND005]: property (name withheld) of store is not bound
+  --> data.kdl:12:17
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:12:17)
+  note: the one property here is at (data.kdl:12:17)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND003]: store.at expects AddressText, found a withheld sensitive value
+  --> data.kdl:13:9
+  note: the codec's match is (?<user>[a-z]+):(?<pass>[a-z]+)@(?<port>\d+), which must match the whole value (data.kdl:13:9)
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:13:15
+  note: the nodes admitted here are compact, door, login, mark, store, wide (data.kdl:13:15)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND003]: store.at expects AddressText, found a withheld sensitive value
+  --> data.kdl:14:9
+  note: the codec's match is (?<user>[a-z]+):(?<pass>[a-z]+)@(?<port>\d+), which must match the whole value (data.kdl:14:9)
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node (name withheld) under store
+  --> data.kdl:14:15
+  note: this { opens a block, right after a word: a value that holds a brace is written in quotes (data.kdl:14:14)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND003]: store.others expects AddressText, found a withheld sensitive value
+  --> data.kdl:16:12
+  note: the codec's match is (?<user>[a-z]+):(?<pass>[a-z]+)@(?<port>\d+), which must match the whole value (data.kdl:16:12)
+  help: Supply a value of the declared type
+error[KDLITH-BND005]: property (name withheld) of others is not bound
+  --> data.kdl:16:15
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property colour of store is not bound
+  --> data.kdl:18:22
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of inner is not bound
+  --> data.kdl:19:16
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node (name withheld) under wide
+  --> data.kdl:19:23
+  note: the one node admitted here is inner (data.kdl:19:23)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node code under mark
+  --> data.kdl:21:5
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under mark
+  --> data.kdl:21:13
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property (name withheld) of mark is not bound
+  --> data.kdl:23:21
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:23:21)
+  note: the one property here is code (data.kdl:23:21)
+  help: Remove it, or bind it in the schema

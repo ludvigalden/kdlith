@@ -45,8 +45,8 @@ A secret written without quotes may go on in what follows it on the line, so
 an unbound property there is reported as `(name withheld)`, with the names
 the node takes where they are few. One that is near a name the node takes is
 shown, unless it is of three letters or fewer: then only the name it is near
-is. An argument in quotes later in the node, not one behind `/-`, is taken
-as the secret, and the names before it are shown. A secret that is refused is
+is. Before the secret argument the names are shown where that argument is
+in quotes and the node has no room for another. A secret that is refused is
 never shown, nor which of its rules it breaks.
 
 Argument faults (`KDLITH-CLI001` through

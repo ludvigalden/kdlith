@@ -1,0 +1,15 @@
+plan a kind=full {
+    secton x
+    start
+}
+plan b kind=short {
+    strat
+}
+plan c kind=full {
+    start
+}
+plan d kind=short
+plan e kind=noted {
+    ntoe x
+    start
+}
