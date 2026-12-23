@@ -31,8 +31,9 @@ const CLASSES: [(EntryClass, &str, &str); 2] = [
 pub const CACHE_FORMAT: u32 = 3;
 /// The item canonicalization version: how bound items are serialized
 /// into an entry. A change to the serialized item shape takes a new
-/// number, so an entry written under another one is never misread.
-pub const CACHE_CANONICALIZATION: u32 = 1;
+/// number, so an entry written under another one is never misread: 2
+/// writes the `parent` of an item that has one.
+pub const CACHE_CANONICALIZATION: u32 = 2;
 /// The snapshot entry format version this build reads and writes:
 /// format 2 indexes one context snapshot per record, where format 1
 /// held one per entry document.

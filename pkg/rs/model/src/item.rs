@@ -179,9 +179,8 @@ pub struct BoundRecord {
     #[serde(skip)]
     pub site: Option<Location>,
     /// The nearest enclosing node whose role yields an item, in the same
-    /// source; `None` at the document's root level. Not part of the
-    /// item's serialized form.
-    #[serde(skip)]
+    /// source; `None` at the document's root level.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub parent: Option<NodeId>,
     /// The position of the node declaration that bound the item among
     /// the definition's node declarations, in contribution order, as
@@ -218,8 +217,8 @@ pub struct BoundDeclaration {
     #[serde(skip)]
     pub site: Option<Location>,
     /// The nearest enclosing node whose role yields an item, as on a
-    /// record; not part of the item's serialized form.
-    #[serde(skip)]
+    /// record.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub parent: Option<NodeId>,
     /// The position of the node declaration that bound the item among
     /// the definition's node declarations, in contribution order, as

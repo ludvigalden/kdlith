@@ -22,13 +22,19 @@ nested in it, so the items of
 section "a" { card "a1"; section "b" { card "b1" } }
 ```
 
-arrive as `a1`, `b1`, `b`, `a`. A typed reader's record and declaration
-carries, as `parent`, the nearest enclosing node whose role yields an
-item, or none at the document's root level — including the root of an
-imported document. Readers may rely on this order and linkage. The JSON
-of an item, exported or listed, has no `parent`: where an item must name
-its owner there, give it a field that takes the owner's name:
-`field job { from { parent id } }`.
+arrive as `a1`, `b1`, `b`, `a`. A record and a declaration carry, as
+`parent`, the nearest enclosing node whose role yields an item, or none at
+the document's root level — including the root of an imported document.
+Readers may rely on this order and linkage. In the JSON of an item,
+exported or listed, `parent` is that item's `node`,
+`"parent":{"source":0,"index":2}`, and is left out where there is none. An
+export of one type (`--emit`) writes it too, though the item it names is
+then not among the lines: where each line must name its owner by itself,
+give the item a field that takes the owner's name:
+`field job { from { parent id } }`. A `parent` can also name an item that
+is not in the stream, where an error kept that one from being yielded. A
+`contribution` has no `parent`, wherever it is written, and neither have the
+items `inspect schema` prints.
 
 ## Within an item
 

@@ -11,7 +11,7 @@
   "expect": {
     "exit": 0,
     "stdout-contains": [
-      "{\"item\":\"record\",\"data\":{\"node\":{\"source\":0,\"index\":1},\"type_name\":\"Extra\",\"fields\":[{\"name\":\"id\",\"value\":{\"kind\":\"string\",\"value\":\"e\"},\"origin\":1}],\"origin\":1,\"validation\":\"valid\"}}\n"
+      "{\"item\":\"record\",\"data\":{\"node\":{\"source\":0,\"index\":1},\"type_name\":\"Extra\",\"fields\":[{\"name\":\"id\",\"value\":{\"kind\":\"string\",\"value\":\"e\"},\"origin\":1}],\"origin\":1,\"validation\":\"valid\",\"parent\":{\"source\":0,\"index\":0}}}\n"
     ]
   }
 }
