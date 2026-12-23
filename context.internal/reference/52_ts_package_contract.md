@@ -78,7 +78,8 @@ nothing else of kdlith.
   record's field block by position, and every mismatch is a `Mismatch`
   naming its path. Diagnostics are `Diagnostic` values from a reading's
   diagnostic items, and from the batch the core hands back with a
-  failure (`KdlithError.diagnostics`). A batch is decoded in the
+  failure (`KdlithError.diagnostics`); `renderDiagnostic` gives the
+  command line's text of one. A batch is decoded in the
   instance's memory, inside the call that hands it over, with no copy
   in the synchronous and JSPI forms.
 

@@ -1,0 +1,10 @@
+note "One" dya="2026-12" {
+    section intro {
+        para "Says[^acme]."
+        para "Å[^acm]." 5
+    }
+    source acme "Annual report"
+}
+note "Two" {
+    source acme 443 publisher="A"
+}

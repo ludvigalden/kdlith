@@ -147,7 +147,8 @@ with `==`: compare what `Value` gives. A document whose value is itself the text
   starting (`Path`), a `Record` (role, node and type names, identity
   of a declaration, span, `Site`, `Parent`, `Document`, the `Value` as
   the package's type or `Err`), a `Diagnostic` (code, severity,
-  message, source, span, line and column, labels, notes), a `Link`, or
+  message, source, span, line and column, labels, notes; `Render()` is
+  the text the command line prints for it), a `Link`, or
   another kind with its `Payload`, whose `Bytes` hold a contribution's
   secrets under `Secrets`, and which prints as its length alone. Every item node's type implements
   the package's `Item` interface (`ItemKind` when the schema has a type

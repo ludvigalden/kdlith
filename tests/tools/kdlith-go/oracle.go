@@ -262,3 +262,23 @@ func (r *run) valuesCase() error {
 	}
 	return r.golden("calls and records", lines)
 }
+
+// judgeRendered requires the diagnostics to render as the CLI printed
+// them, when the scenario names its golden.
+func (r *run) judgeRendered(form string, diagnostics []*kdlith.Diagnostic) error {
+	if r.Expect.Rendered == "" {
+		return nil
+	}
+	want, err := os.ReadFile(filepath.Join(r.suite, r.Expect.Rendered))
+	if err != nil {
+		return err
+	}
+	var got strings.Builder
+	for _, diagnostic := range diagnostics {
+		got.WriteString(diagnostic.Render() + "\n")
+	}
+	if got.String() == string(want) {
+		return nil
+	}
+	return fmt.Errorf("%s: the diagnostics do not render as %s\n%s", form, r.Expect.Rendered, diff(string(want), got.String()))
+}

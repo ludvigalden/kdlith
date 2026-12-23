@@ -134,7 +134,8 @@ option withholds.
   identity, span, site, parent, document, and the module's `Item`
   spread into it: its `typeName` narrows its `value`; or its `error`), a
   `diagnostic` (code, severity, message, source, span, line and
-  column, labels, notes), a `link`, or another kind with its `payload`,
+  column, labels, notes; `k.renderDiagnostic(diagnostic)` is the text the
+  command line prints for it), a `link`, or another kind with its `payload`,
   whose `bytes()` hold a contribution's secrets under `secrets`, and
   which prints as its length alone.
 - **Options.** `reader.withOptions({ … })`: `sites` (the site of
