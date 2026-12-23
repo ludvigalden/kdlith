@@ -1,0 +1,12 @@
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> data.kdl:1:15
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> data.kdl:2:16
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> data.kdl:4:14
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+warning[KDLITH-SYN004]: /* right after a word begins a comment, which cuts the value there
+  --> data.kdl:8:15
+  help: Write a value that holds // or /* in quotes; put a space before a comment

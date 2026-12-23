@@ -2528,8 +2528,9 @@ pub(crate) fn reference_targets(
                 let targets = shown(&targets);
                 let right = match right.as_slice() {
                     [] if targets_replaced => format!(
-                        "each case of a node of type {targets} gives it another type, and it \
-                         registers as that"
+                        "a node of type {targets} registers as the type its case selects, never \
+                         as {targets}: name those types with target or \
+                         also-target"
                     ),
                     [] => format!("no node of type {targets} registers a name"),
                     right => format!("nodes of type {targets} register in: {}", shown(right)),

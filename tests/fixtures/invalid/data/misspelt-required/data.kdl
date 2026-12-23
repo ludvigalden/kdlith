@@ -10,3 +10,9 @@ host c kind=web {
 host d knid=web kind=web {
     addr "10.0.0.1"
 }
+host e namekind=web {
+    addr "10.0.0.1"
+}
+host f kindred=web {
+    addr "10.0.0.1"
+}

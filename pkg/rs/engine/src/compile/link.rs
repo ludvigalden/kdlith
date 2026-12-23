@@ -877,7 +877,7 @@ fn absent_under_cases(cx: &mut Cx<'_>, node: &NodeDecl) {
         })
         .collect();
     if node.otherwise.as_ref().is_some_and(own) {
-        shared.push(("otherwise".to_owned(), &[]));
+        shared.push(("the otherwise case".to_owned(), &[]));
     }
     let mut told = BTreeSet::new();
     let mut found = Vec::new();
@@ -898,10 +898,11 @@ fn absent_under_cases(cx: &mut Cx<'_>, node: &NodeDecl) {
         let without: Vec<&str> = without.map(|(name, _)| name.as_str()).collect();
         if !without.is_empty() {
             let more = without.len().saturating_sub(NAMED);
-            let mut named = without[..without.len() - more].join(", ");
-            if more > 0 {
-                named.push_str(&format!(" and {more} more"));
-            }
+            let named = match without.split_last() {
+                _ if more > 0 => format!("{} or {more} more", without[..NAMED].join(", ")),
+                Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+                _ => without.join(", "),
+            };
             found.push((binding.site, says, binding.name, named));
         }
     }

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A value the type a case selects refuses is reported where it was written, as one its node's own type refuses is; a secret one is withheld",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

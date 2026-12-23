@@ -11,6 +11,7 @@ use crate::names::Sym;
 use crate::structure::ScopeState;
 
 use super::tables::{Bind, Table, Tables};
+use super::written_at;
 
 /// The node bound last among one open scope's children: the sibling an
 /// unknown node written after it is compared against.
@@ -221,6 +222,13 @@ pub(crate) struct Opened {
 }
 
 impl BindFrame {
+    /// Where the value of the field at `at` was written, else the node.
+    pub(crate) fn written_at(&self, at: usize) -> ByteSpan {
+        let trace = self.traces.get(at).filter(|trace| !trace.is_empty());
+        let written = trace.and_then(|trace| written_at(trace, 1).first().copied().flatten());
+        written.unwrap_or(self.span)
+    }
+
     pub(crate) fn new(opened: Opened) -> Self {
         let mut fields = Vec::new();
         fields.resize_with(opened.width, || None);

@@ -1,0 +1,6 @@
+hook kind=plain path="A1" {
+    token "A1"
+}
+hook kind=signed path="A1" {
+    token "A1"
+}

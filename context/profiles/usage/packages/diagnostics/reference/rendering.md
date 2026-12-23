@@ -30,16 +30,21 @@ the kind asked for is written (`443` without quotes, `#true`), a text a
 codec matches which of its parts is of another type, and a property that
 spells out or shortens the name of one the node takes that name
 (`argument` for `arg`). A name that is near a required one stands for it:
-what it left out is no second error.
+what it left out is no second error, and the note says that the node
+requires it.
 
 A block nobody closes, a node whose block was never opened and a brace too
 many are reported where the indentation stops matching, with a note at the
-brace the parser stopped at, or at the one left open; the nodes after that
-get no errors of their own, as they were read in the wrong place.
+brace the parser stopped at, or at the one left open. Where the indentation
+does not settle it, the error stands at the brace and the note at the line
+that differs. The nodes after that get no errors of their own, as they were
+read in the wrong place.
 
 A secret written without quotes may go on in what follows it on the line, so
 an unbound property there is reported as `(name withheld)`, with the names
-the node takes, unless it is near one of them. A secret that is refused is
+the node takes where they are few. One that is near a name the node takes is
+shown, unless it is of three letters or fewer: then only the name it is near
+is. A secret that is refused is
 never shown, nor which of its rules it breaks.
 
 Argument faults (`KDLITH-CLI001` through

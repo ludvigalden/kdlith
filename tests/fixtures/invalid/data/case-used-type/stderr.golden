@@ -8,8 +8,8 @@ error[KDLITH-BND014]: item binds extra, which probe.Page does not declare
   --> data.kdl:3:26
   help: Remove the field, or spell the case the type belongs under
 error[KDLITH-BND003]: item.url expects Url, found string "nocolon"
-  --> data.kdl:4:1
-  note: the pattern is [a-z]+:.*, which must match the whole value (data.kdl:4:1)
+  --> data.kdl:4:16
+  note: the pattern is [a-z]+:.*, which must match the whole value (data.kdl:4:16)
   help: Supply a value of the declared type
 error[KDLITH-BND004]: part is missing required probe.Page.url
   --> data.kdl:6:5

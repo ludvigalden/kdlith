@@ -81,7 +81,7 @@ const EXCLUSIVITY_VIOLATED: &str = "KDLITH-BND013";
 const OFF_TYPE_FIELD: &str = "KDLITH-BND014";
 
 const DOCUMENT_ROOT: &str = "the document root";
-const COMMENT_IN_WORD: &str = "KDLITH-SYN004";
+pub(crate) const COMMENT_IN_WORD: &str = "KDLITH-SYN004";
 const CASE_TAKES: &str = "the case that binds it takes";
 
 /// The most characters a name may have that is withheld though it is near
@@ -1284,6 +1284,28 @@ impl<'d, 's> Binder<'d, 's> {
             frame.rejected.extend(fields);
         }
         frame.misspelt.extend(names);
+    }
+
+    /// The note that names what a property of `frame`'s node was likely
+    /// meant to be. A required one is said to be so: where it is missing,
+    /// this is all that is said of it.
+    fn meant_note(&self, frame: &BindFrame, meant: &[String]) -> Option<String> {
+        let note = near_miss_note(meant)?;
+        let [one] = meant else {
+            return Some(note);
+        };
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        let name = self.def.names.get(one);
+        let table = frame.table(self.tables).filter(|_| frame.declared());
+        let required = table.zip(name).is_some_and(|(table, name)| {
+            let mut fed = table.props_named(name).map(|bind| &fields[bind.field]);
+            fed.any(|info| info.required && info.fallback.is_none() && info.derived.is_none())
+        });
+        if !required {
+            return Some(note);
+        }
+        let node = self.name(frame.name);
+        Some(format!("did you mean {one}, which {node} requires?"))
     }
 
     /// Hold the fields of a node that only the child `name` fills as
@@ -3141,12 +3163,7 @@ impl<'d, 's> Binder<'d, 's> {
             .enumerate()
             .filter(|(_, (info, value))| value.is_some() && Some(info.name) != selected_on)
             .filter(|(_, (info, _))| chosen.field(self.name(info.name)).is_none())
-            .map(|(at, (info, _))| {
-                let written = frame.traces.get(at).filter(|trace| !trace.is_empty());
-                let span =
-                    written.and_then(|trace| written_at(trace, 1).first().copied().flatten());
-                (info.name, span.unwrap_or(frame.span))
-            })
+            .map(|(at, (info, _))| (info.name, frame.written_at(at)))
             .collect();
         let node = self.name(frame.name);
         let type_name = &chosen.shown;
@@ -3190,7 +3207,8 @@ impl<'d, 's> Binder<'d, 's> {
             };
             let conceal = self.unquotable(frame.owner, at);
             let what = What::Field(frame.owner, at);
-            self.mismatched_in(cx, (chosen.def, ty), what, &value, frame.span, conceal);
+            let span = frame.written_at(at);
+            self.mismatched_in(cx, (chosen.def, ty), what, &value, span, conceal);
         }
     }
 
@@ -5890,16 +5908,26 @@ impl<'s> Processor for Binder<'_, 's> {
                 self.root_title = Some(title.clone());
             }
         }
-        if let Value::String(text) = &entry.value
-            && !entry.annotated
-        {
+        if !entry.annotated {
             // The span of a property ends with its value; that of an
             // argument goes on over what may stand between two entries.
-            let end = match &entry.name {
-                Some(_) => span.end as usize,
-                None => span.start as usize + text.len(),
+            let start = span.start as usize;
+            let end = match (&entry.name, &entry.value) {
+                (Some(_), _) => span.end as usize,
+                (None, Value::String(text)) => start + text.len(),
+                // A number or a keyword ends where no word goes on.
+                (None, _) => {
+                    let rest = self.text.get(start..).unwrap_or_default();
+                    let word = |ch: char| {
+                        !matches!(ch, '/' | ';' | '{' | '}' | '\\') && !ch.is_whitespace()
+                    };
+                    start + rest.find(|ch| !word(ch)).unwrap_or(rest.len())
+                }
             };
-            let bare = |held: &str| held.get(..end).is_some_and(|held| held.ends_with(&**text));
+            let bare = |held: &str| match &entry.value {
+                Value::String(text) => held.get(..end).is_some_and(|held| held.ends_with(&**text)),
+                _ => true,
+            };
             if self.text.as_bytes().get(end) == Some(&b'/') && bare(self.text) {
                 self.comment_in_word(cx, end);
             }
@@ -6087,7 +6115,8 @@ impl<'s> Processor for Binder<'_, 's> {
                     .collect();
                 let child_form = self.child_form_label(frame.scope, span, &name);
                 let meant = meant_names(&name, &bound);
-                let near = near_miss_note(&meant).map(|message| self.labelled(span, message));
+                let near = self.meant_note(frame, &meant);
+                let near = near.map(|message| self.labelled(span, message));
                 let told = !meant.is_empty() && name.chars().count() > SHORT_NAME;
                 let mut notes: Vec<Label> = child_form.into_iter().collect();
                 let named = !part || told || !notes.is_empty();
@@ -6212,7 +6241,7 @@ const USE_PATH: &str = "UsePath";
 
 /// Where the document spells each of the `count` values a field gathered
 /// as `trace` tells: `None` for one something else supplied.
-fn written_at(trace: &Trace, count: usize) -> Vec<Option<ByteSpan>> {
+pub(super) fn written_at(trace: &Trace, count: usize) -> Vec<Option<ByteSpan>> {
     let records = trace.origins();
     let literal = |origin: &Origin| match origin {
         Origin::Literal { location } => {

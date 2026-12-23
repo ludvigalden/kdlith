@@ -823,7 +823,7 @@ pub const CODES: &[CodeDefinition] = &[
         severity: Severity::Warning,
         exit_class: 0,
         trigger: "a field that some of a node's cases bind, and the node in common does not, is required or has a fallback in the node's own type while another case binds that type too: a record of that case holds no such field, though the type says each has one; the definition compiles",
-        message_template: "node <node>: <type> <says> field <field>, which records of <cases> are without: only other cases bind it",
+        message_template: "node <node>: <type> <says> field <field>, which no record of <cases> holds: only other cases bind it",
         correction: "Type the field as optional, bind it for every case of the type, or give those cases a type without it",
         retired: false,
     },

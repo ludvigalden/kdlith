@@ -28,6 +28,7 @@ mod uses;
 use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_model::Value;
 
+use crate::bind::COMMENT_IN_WORD;
 use crate::bindings::NodeDecl;
 use crate::compile::reader::Construct;
 use crate::definition::{
@@ -249,7 +250,16 @@ fn compile_input(
         return Err(cx.diags.into_records());
     }
     collect::all(&mut cx, input);
-    let mut definition = finish(cx, documents, governing, uses)?;
+    // A comment that cuts a name short explains the errors after it.
+    let cuts = |mut records: Vec<DiagnosticRecord>| {
+        let cut = input
+            .notes
+            .iter()
+            .filter(|note| note.code == COMMENT_IN_WORD);
+        records.splice(0..0, cut.cloned());
+        records
+    };
+    let mut definition = finish(cx, documents, governing, uses).map_err(cuts)?;
     definition.notes.splice(0..0, input.notes.iter().cloned());
     Ok(definition)
 }

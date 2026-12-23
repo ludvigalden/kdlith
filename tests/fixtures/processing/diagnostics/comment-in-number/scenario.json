@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A comment that cuts a number or a keyword short is warned of as one that cuts a word is: a port, a range within a list, a property that is on; one after a space is none",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

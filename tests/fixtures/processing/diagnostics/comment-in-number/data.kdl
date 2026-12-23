@@ -1,0 +1,9 @@
+host a port=80//90
+host b on=#true//x
+host c {
+    ports 1 2//3
+}
+host d port=80 /* the usual */ on=#true // fine
+host e {
+    ports 0x10/* sixteen */ 1_000
+}
