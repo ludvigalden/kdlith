@@ -817,6 +817,16 @@ pub const CODES: &[CodeDefinition] = &[
         message_template: "use <path> as <namespace> does not resolve; tried <layers>",
         correction: "Register the source (--source NAME=DIR, or one the host provides), add a checkout under a KDLITH_WORKSPACE_DIRS directory, or declare the origin in kdlith.lock and place its tree in the store; kdlith sources plan names the store path",
         retired: false,
+    CodeDefinition {
+        code: "KDLITH-SCH025",
+        label: "field-absent-under-cases",
+        severity: Severity::Warning,
+        exit_class: 0,
+        trigger: "a field that some of a node's cases bind, and the node in common does not, is required or has a fallback in the node's own type while another case binds that type too: a record of that case holds no such field, though the type says each has one; the definition compiles",
+        message_template: "node <node>: <type> <says> field <field>, which records of <cases> are without: only other cases bind it",
+        correction: "Type the field as optional, bind it for every case of the type, or give those cases a type without it",
+        retired: false,
+    },
     },
     CodeDefinition {
         code: "KDLITH-USE002",

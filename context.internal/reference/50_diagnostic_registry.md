@@ -111,6 +111,11 @@ names the rule broken, which is the same rule either way; a second code
 per rule would say nothing the severity does not. Whatever no schema
 sets keeps the severity the registry gives it.
 
+Three warnings tell of a document or schema that is accepted and likely
+means something else, each a code of its own as nothing is refused:
+`SYN004` a comment that cuts a word, `BND016` a secret written as the text
+a withheld one is shown as, and `SCH025` a field a type requires that some
+cases binding the type do not bind.
 The shipped resolver adds `DLC010` (a resolver refusal), leaving
 `DLC006` the not-installed and no-policy cases.
 The `FMT` area joins with `kdlith fmt`: `FMT001` an unformatted

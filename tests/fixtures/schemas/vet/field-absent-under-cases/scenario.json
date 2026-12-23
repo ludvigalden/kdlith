@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A field some cases of a node bind, required or with a fallback in the type others bind too, is a warning that names those, and the schema compiles; an optional one is none, and a case of another type is not named",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stderr-golden": "stderr.golden"
+  }
+}

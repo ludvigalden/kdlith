@@ -1,6 +1,9 @@
 //! Diagnostic construction for definition documents: registered codes,
 //! rendered messages, located spans, and duplicate labels.
 
+use std::cell::Cell;
+use std::collections::HashMap;
+
 use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label};
 use kdlith_model::Value;
@@ -30,6 +33,7 @@ pub(crate) const INSTANTIATION_CYCLE: &str = "KDLITH-SCH009";
 pub(crate) const DISPATCH_PREFIX: &str = "KDLITH-SCH010";
 pub(crate) const INHERITANCE_CYCLE: &str = "KDLITH-SCH012";
 pub(crate) const SECOND_DEFAULT: &str = "KDLITH-SCH013";
+pub(crate) const ABSENT_UNDER_CASES: &str = "KDLITH-SCH025";
 pub(crate) const FALLBACK_IDENTITY: &str = "KDLITH-SCH014";
 pub(crate) const EMPTY_NODE_GROUP: &str = "KDLITH-SCH015";
 pub(crate) const INVALID_CONDITION_PROPERTY: &str = "KDLITH-SCH016";
@@ -101,6 +105,12 @@ pub(crate) struct Diagnostics<'d> {
     locators: Vec<Locator<'d>>,
     origin: &'static str,
     records: Vec<DiagnosticRecord>,
+    /// Where the first record of each code and message stands, of the first
+    /// `indexed` records.
+    firsts: HashMap<(String, Option<String>), usize>,
+    indexed: usize,
+    /// The names [`Self::nearest`] may still compare.
+    compare: Cell<usize>,
     notes: Vec<DiagnosticRecord>,
 }
 
@@ -113,6 +123,9 @@ impl<'d> Diagnostics<'d> {
                 .collect(),
             origin,
             records: Vec::new(),
+            firsts: HashMap::new(),
+            indexed: 0,
+            compare: Cell::new(COMPARED),
             notes: Vec::new(),
         }
     }
@@ -197,18 +210,38 @@ impl<'d> Diagnostics<'d> {
         self.records.push(record);
     }
 
+    /// As [`nearest_names`], among the `count` names of `admitted`, until
+    /// the definition's errors have compared [`COMPARED`] names: each of
+    /// thousands of undeclared names would otherwise be held against each
+    /// declared one.
+    pub(crate) fn nearest<'n>(
+        &self,
+        given: &str,
+        count: usize,
+        admitted: impl IntoIterator<Item = &'n str>,
+    ) -> Vec<String> {
+        let Some(left) = self.compare.get().checked_sub(count) else {
+            return Vec::new();
+        };
+        self.compare.set(left);
+        nearest_names(given, admitted)
+    }
+
     /// Whether the error stands already, made elsewhere: `site` is then
     /// noted on it, up to a few.
     pub(crate) fn again(&mut self, code: &'static str, site: Site, values: &[&str]) -> bool {
         const NOTED: usize = 3;
         let wanted = self.record(code, values);
         let document = self.documents.get(site.document);
-        let same = |held: &&mut DiagnosticRecord| {
-            held.code == wanted.code && held.message == wanted.message
-        };
-        let Some(held) = self.records.iter_mut().find(same) else {
+        for (at, held) in self.records.iter().enumerate().skip(self.indexed) {
+            let key = (held.code.clone(), held.message.clone());
+            self.firsts.entry(key).or_insert(at);
+        }
+        self.indexed = self.records.len();
+        let Some(at) = self.firsts.get(&(wanted.code, wanted.message)) else {
             return false;
         };
+        let held = &mut self.records[*at];
         let Some(document) = document else {
             return true;
         };
@@ -384,6 +417,10 @@ pub(crate) fn near_miss_note(candidates: &[String]) -> Option<String> {
         many => Some(format!("did you mean one of {}?", many.join(", "))),
     }
 }
+
+/// The most declared names compared to those of one reading or definition
+/// that name nothing.
+pub(crate) const COMPARED: usize = 100_000;
 
 /// The most changes a name may be away and still be near.
 const NEAR: usize = 2;

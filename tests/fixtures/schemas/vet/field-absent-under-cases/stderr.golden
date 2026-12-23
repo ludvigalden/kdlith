@@ -1,0 +1,6 @@
+warning[KDLITH-SCH025]: node figure: Figure requires field depth, which records of case kind=bar are without: only other cases bind it
+  --> schema.kdl:28:17
+  help: Type the field as optional, bind it for every case of the type, or give those cases a type without it
+warning[KDLITH-SCH025]: node figure: Figure gives a fallback to field note, which records of case kind=funnel are without: only other cases bind it
+  --> schema.kdl:32:17
+  help: Type the field as optional, bind it for every case of the type, or give those cases a type without it

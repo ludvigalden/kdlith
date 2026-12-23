@@ -16,7 +16,7 @@ use crate::bind::CONCEALED;
 use crate::bindings::{BindingCodec, DomainScope, NodeDecl};
 use crate::decode::{Decoder, found};
 use crate::definition::{Definition, OpenWorldDecl, Qualification, ReferenceDecl};
-use crate::diag::{near_miss_note, nearest_names, record};
+use crate::diag::{COMPARED, near_miss_note, nearest_names, record};
 use crate::names::Sym;
 use crate::summary;
 use crate::types::{Builtin, ObjectType, TypeExpr, TypeKind};
@@ -2265,10 +2265,6 @@ fn duplicate_record(
         None => record,
     }
 }
-
-/// The most declared names compared to the references of one reading that
-/// find nothing.
-const COMPARED: usize = 100_000;
 
 fn link_records(
     link: &Link,

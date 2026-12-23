@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "--warnings-as-errors fails a schema whose type requires a field some of its cases do not bind, otherwise among them",
+  "args": [
+    "vet",
+    "schema",
+    "--warnings-as-errors",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

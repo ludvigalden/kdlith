@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A reference to a type each case of its only node replaces could match nothing: a declaration registers as the type its case selects. One to a type a case selects is accepted",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

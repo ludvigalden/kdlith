@@ -1,0 +1,39 @@
+schema shelves version="1" {
+    types {
+        object Item {
+            field id String
+            field kind String
+        }
+        object Book {
+            field id String
+            field kind String
+        }
+        object Note {
+            field id String
+            field about "optional<ItemRef>"
+            field book "optional<BookRef>"
+        }
+        codec Id output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+    }
+    reference ItemRef target=Item codec=Id lookup=items qualification=explicit
+    reference BookRef target=Book codec=Id lookup=items qualification=explicit
+    node item role=declaration type=Item root=#true {
+        field id arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=book type=Book
+        }
+        identity {
+            domain items
+            compose qualified-name id
+        }
+    }
+    node note role=record type=Note root=#true {
+        field id arg=0
+        field about property=about
+        field book property=book
+    }
+}

@@ -1,0 +1,37 @@
+schema figures version="1" {
+    types {
+        enum Kind {
+            member funnel
+            member bar
+            member pie
+        }
+        object Figure {
+            field id String
+            field kind Kind
+            field depth U64
+            field note String {
+                fallback "none"
+            }
+            field title "optional<String>"
+            field parts "optional<list<String>>"
+        }
+        object Pie {
+            field id String
+            field kind Kind
+        }
+    }
+    node figure role=record type=Figure root=#true {
+        field id arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=funnel type=Figure {
+                field depth property=depth
+                field title property=title
+            }
+            case property=kind equals=bar type=Figure {
+                field note property=note
+            }
+            otherwise type=Pie
+        }
+    }
+}
