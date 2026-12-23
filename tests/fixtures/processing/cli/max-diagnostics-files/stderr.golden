@@ -1,0 +1,6 @@
+error[KDLITH-FMT001]: one.kdl is not formatted
+  --> one.kdl
+  help: Run kdlith fmt without --check to write the canonical layout
+error[KDLITH-FMT001]: two.kdl is not formatted
+  --> two.kdl
+  help: Run kdlith fmt without --check to write the canonical layout

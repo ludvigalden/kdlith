@@ -1,0 +1,22 @@
+{
+  "binary": "kdlith",
+  "description": "That a provisional export is to be discarded is told whatever --max-diagnostics says, the errors behind it only counted",
+  "args": [
+    "export",
+    "--delivery",
+    "provisional",
+    "--max-diagnostics",
+    "0",
+    "--emit",
+    "Item",
+    "--format",
+    "ndjson",
+    "--schema",
+    "{fx-suite}/processing/bind/schema.kdl",
+    "{fx-suite}/invalid/export/exp002-provisional-incomplete/failing.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

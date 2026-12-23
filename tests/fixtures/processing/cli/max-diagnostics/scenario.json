@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "--max-diagnostics 2 shows two errors and two warnings on standard error, whatever their order, then one line that counts the rest by code; the item stream has every one, and the exit is that of all",
+  "args": [
+    "vet",
+    "data",
+    "--max-diagnostics",
+    "2",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

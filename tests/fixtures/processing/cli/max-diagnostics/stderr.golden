@@ -1,0 +1,14 @@
+warning[KDLITH-BND013]: source violates at-least-one-field publisher url of Source: fields holding a value: none
+  --> data.kdl:2:5
+  help: Give a value to as many of the listed fields as the constraint asks for
+warning[KDLITH-BND013]: source violates at-least-one-field publisher url of Source: fields holding a value: none
+  --> data.kdl:3:5
+  help: Give a value to as many of the listed fields as the constraint asks for
+error[KDLITH-BND003]: source.url expects Link, found string "ftp://c"
+  --> data.kdl:4:18
+  note: a url starts with https:// or mailto: (lowercase) (data.kdl:4:18)
+  help: Supply a value of the declared type
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:4:32
+  help: Remove it, or bind it in the schema
+kdlith: 3 more diagnostics are not shown: 2 KDLITH-BND003, 1 KDLITH-BND005 (--max-diagnostics all shows them)

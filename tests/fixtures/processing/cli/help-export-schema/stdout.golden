@@ -15,5 +15,6 @@ Options:
       --store <DIR>          The store origin sources resolve from; kdlith never fetches
       --lock <FILE>          A kdlith.lock to read beside the sources manifest; schema verbs otherwise read the one beside the schema's root document
       --warnings-as-errors   Fail the run on any warning, an overridden source among them; notes, such as an unpinned source, never fail it
+      --max-diagnostics <N>  How many errors, and how many warnings and notes, standard error shows: a number, or `all`; a last line counts the rest by code. A file `--check` finds is always named, and what goes to standard output is whole [default: 100]
   -h, --help                 Print help
 

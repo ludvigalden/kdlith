@@ -2,10 +2,13 @@
 //! record with its location, and the exit stratum the records decide;
 //! `--diagnostics json` also mirrors each to stdout as a JSON line.
 
+use std::collections::BTreeMap;
+use std::fmt;
 use std::io::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 
-use kdlith_diagnostic::{DiagnosticRecord, ExitStatus};
+use kdlith_diagnostic::{DiagnosticRecord, ExitStatus, Severity};
 
 /// `println!`, save that a reader that closed standard output ends no
 /// command: what it asked for it has.
@@ -30,6 +33,121 @@ static WARNINGS_AS_ERRORS: AtomicBool = AtomicBool::new(false);
 /// Whether every printed diagnostic is also written to stdout as one
 /// compact JSON line, as `--diagnostics json` arms on the data verbs.
 static DIAGNOSTICS_JSON: AtomicBool = AtomicBool::new(false);
+
+/// How many diagnostics of each kind standard error shows, as
+/// `--max-diagnostics` says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Shown {
+    AtMost(u64),
+    All,
+}
+
+impl Default for Shown {
+    fn default() -> Self {
+        Self::AtMost(100)
+    }
+}
+
+impl Shown {
+    pub(crate) fn parse(text: &str) -> Result<Self, String> {
+        if text == "all" {
+            return Ok(Self::All);
+        }
+        let number = text.bytes().all(|b| b.is_ascii_digit());
+        let most = number.then(|| text.parse().ok()).flatten();
+        most.map(Self::AtMost)
+            .ok_or_else(|| "expected a number, or all".to_owned())
+    }
+
+    fn admits(self, before: u64) -> bool {
+        match self {
+            Self::AtMost(most) => before < most,
+            Self::All => true,
+        }
+    }
+}
+
+impl fmt::Display for Shown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AtMost(most) => write!(f, "{most}"),
+            Self::All => f.write_str("all"),
+        }
+    }
+}
+
+/// What standard error has shown of the running command's diagnostics.
+/// Errors are counted apart, so no run of warnings hides one.
+struct Tally {
+    most: Shown,
+    errors: u64,
+    others: u64,
+    /// Those not shown, by code.
+    rest: BTreeMap<String, u64>,
+}
+
+static TALLY: Mutex<Tally> = Mutex::new(Tally {
+    most: Shown::All,
+    errors: 0,
+    others: 0,
+    rest: BTreeMap::new(),
+});
+
+/// Start a command that shows at most `most` diagnostics of each kind.
+pub(crate) fn show_at_most(most: Shown) {
+    *TALLY.lock().unwrap_or_else(PoisonError::into_inner) = Tally {
+        most,
+        errors: 0,
+        others: 0,
+        rest: BTreeMap::new(),
+    };
+}
+
+/// The codes that are shown whatever the limit: a file that differs, which
+/// is what `--check` was asked for, one line each, and that the output of a
+/// failed run is to be discarded.
+const ALWAYS_SHOWN: [&str; 3] = ["KDLITH-FMT001", "KDLITH-GEN002", "KDLITH-EXP002"];
+
+/// Count `record`, and say whether it is one of those shown.
+fn is_shown(record: &DiagnosticRecord) -> bool {
+    if ALWAYS_SHOWN.contains(&record.code.as_str()) {
+        return true;
+    }
+    let mut tally = TALLY.lock().unwrap_or_else(PoisonError::into_inner);
+    let most = tally.most;
+    let before = match record.severity {
+        Severity::Warning | Severity::Note => &mut tally.others,
+        _ => &mut tally.errors,
+    };
+    let shown = most.admits(*before);
+    *before += 1;
+    if !shown {
+        *tally.rest.entry(record.code.to_string()).or_default() += 1;
+    }
+    shown
+}
+
+/// Count, on the last line, the diagnostics that were not shown.
+pub(crate) fn tell_rest() {
+    let mut tally = TALLY.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut rest: Vec<(String, u64)> = std::mem::take(&mut tally.rest).into_iter().collect();
+    if rest.is_empty() {
+        return;
+    }
+    let count: u64 = rest.iter().map(|(_, count)| count).sum();
+    rest.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let codes: Vec<String> = (rest.iter())
+        .map(|(code, count)| format!("{count} {code}"))
+        .collect();
+    let (what, them) = match count {
+        1 => ("diagnostic is", "it"),
+        _ => ("diagnostics are", "them"),
+    };
+    eprintln!(
+        "kdlith: {count} more {what} not shown: {} (--max-diagnostics all shows {them})",
+        codes.join(", ")
+    );
+}
 
 /// Set whether a warning fails the run this command decides.
 pub(crate) fn fail_on_warnings(on: bool) {
@@ -61,14 +179,17 @@ pub(crate) fn report_all(records: &[DiagnosticRecord]) -> ExitStatus {
     )
 }
 
-/// Print records without deciding an exit, as advisory records are.
+/// Print records without deciding an exit, as advisory records are: on
+/// stderr as many as `--max-diagnostics` admits.
 /// An armed mirror writes each record to stdout as one compact JSON
 /// line, in print order; write errors there are ignored, as the stderr
 /// write's are.
 pub(crate) fn print_notes(records: &[DiagnosticRecord]) {
     let mirror = DIAGNOSTICS_JSON.load(Ordering::Relaxed);
     for record in records {
-        eprintln!("{}", record.render());
+        if is_shown(record) {
+            eprintln!("{}", record.render());
+        }
         if mirror {
             let mut out = std::io::stdout().lock();
             let _ = serde_json::to_writer(&mut out, record);

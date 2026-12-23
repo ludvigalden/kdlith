@@ -1,0 +1,23 @@
+{
+  "binary": "kdlith",
+  "description": "--max-diagnostics 0 shows the count alone, and --diagnostics json still mirrors every record to standard output",
+  "args": [
+    "export",
+    "--max-diagnostics",
+    "0",
+    "--diagnostics",
+    "json",
+    "--emit",
+    "Note",
+    "--format",
+    "ndjson",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

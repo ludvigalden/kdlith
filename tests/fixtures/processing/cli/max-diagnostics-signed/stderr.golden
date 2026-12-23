@@ -1,0 +1,4 @@
+error[KDLITH-CLI001]: invalid value '+3' for '--max-diagnostics <N>': expected a number, or all
+
+For more information, try '--help'.
+  help: Pass a value of the documented form; see the command's --help

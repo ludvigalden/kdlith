@@ -62,6 +62,17 @@ messages withhold them.
 Argument faults (`KDLITH-CLI001` through
 `CLI004`) print before any record exists and carry no help line.
 
+A run with many diagnostics shows the first 100 errors and the first 100
+warnings and notes, and ends by counting the rest by code:
+
+```
+kdlith: 4312 more diagnostics are not shown: 4300 KDLITH-BND005, 12 KDLITH-REF001 (--max-diagnostics all shows them)
+```
+
+`--max-diagnostics N` shows more or fewer; what is shown whatever it says
+is in the `cli` package's `reference/host_inputs.md`. The JSON forms below
+are never cut.
+
 ## JSON form
 
 The machine-readable form is the data path's JSON item stream on

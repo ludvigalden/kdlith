@@ -9,7 +9,7 @@ use clap::Parser;
 use kdlith_diagnostic::ExitStatus;
 use kdlith_engine::SourceTree;
 
-use crate::report::{fail_on_warnings, report};
+use crate::report::{fail_on_warnings, report, show_at_most};
 use crate::vet::{DataOptions, definition_extensions};
 use crate::{ExportSchemaArgs, usage};
 
@@ -25,6 +25,7 @@ pub(crate) fn run(args: &[OsString], sources: Vec<(String, SourceTree)>) -> Exit
     };
     args.locations.hosted = sources;
     fail_on_warnings(args.locations.warnings_as_errors);
+    show_at_most(args.locations.max_diagnostics);
     let options = args
         .locations
         .apply(DataOptions::new(None, Vec::new()))

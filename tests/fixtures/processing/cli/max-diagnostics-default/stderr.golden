@@ -1,0 +1,301 @@
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:2:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:3:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:4:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:5:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:6:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:7:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:8:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:9:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:10:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:11:33
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:12:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:13:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:14:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:15:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:16:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:17:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:18:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:19:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:20:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:21:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:22:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:23:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:24:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:25:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:26:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:27:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:28:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:29:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:30:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:31:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:32:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:33:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:34:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:35:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:36:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:37:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:38:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:39:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:40:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:41:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:42:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:43:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:44:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:45:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:46:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:47:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:48:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:49:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:50:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:51:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:52:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:53:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:54:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:55:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:56:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:57:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:58:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:59:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:60:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:61:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:62:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:63:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:64:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:65:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:66:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:67:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:68:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:69:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:70:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:71:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:72:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:73:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:74:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:75:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:76:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:77:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:78:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:79:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:80:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:81:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:82:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:83:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:84:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:85:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:86:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:87:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:88:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:89:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:90:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:91:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:92:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:93:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:94:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:95:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:96:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:97:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:98:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:99:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:100:34
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property page of source is not bound
+  --> data.kdl:101:34
+  help: Remove it, or bind it in the schema
+kdlith: 4 more diagnostics are not shown: 4 KDLITH-BND005 (--max-diagnostics all shows them)

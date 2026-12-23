@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A --max-diagnostics that is no number and not all is refused (KDLITH-CLI001, exit 2)",
+  "args": [
+    "vet",
+    "data",
+    "--max-diagnostics",
+    "many",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "{fx-suite}/processing/cli/max-diagnostics/data.kdl"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-golden": "stderr.golden"
+  }
+}
