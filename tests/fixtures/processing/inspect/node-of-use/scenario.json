@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "A type of a used schema is named with its namespace and told as that schema has it, and a raw binding says whose block it keeps",
+  "args": [
+    "inspect",
+    "node",
+    "--source",
+    "part=.",
+    "--schema",
+    "schema.kdl",
+    "order"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

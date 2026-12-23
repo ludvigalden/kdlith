@@ -1,0 +1,59 @@
+schema shop version="1" {
+    types {
+        enum Kind { member web; member db; member other }
+        string Path {
+            pattern #"""
+                (?x)
+                /[a-z]+
+                (/[a-z]+)*
+                """#
+        }
+        object Base {
+            field name String
+            field kind Kind
+            field port "optional<U64>"
+            field path "optional<Path>"
+            field tags "optional<list<String>>"
+            field mode String
+            field note "optional<String>"
+        }
+        object Web {
+            field name String
+            field kind Kind
+            field port U64
+            field tags "list<String>"
+            field mode String
+        }
+        object Db {
+            field name String
+            field kind Kind
+            field port "optional<U64>"
+            field path Path { fallback "/x" }
+            field mode String
+            constraints { at-most-one port path }
+        }
+    }
+    node service role=record type=Base {
+        field name arg=0
+        field kind property=kind
+        field port property=port
+        field path property=path
+        field tags { from { children tag { argument 0 } } }
+        field mode { from { child mode { argument 0; property value } } }
+        field note { from { child note { argument 0 } } }
+        cases {
+            case property=kind equals=web type=Web
+            case property=kind equals=db type=Db
+            otherwise type=Base
+        }
+    }
+    node head role=record type=Base {
+        field name arg=0
+        field kind property=kind
+        field mode { from { child mode { argument 0 } } }
+    }
+    document {
+        first { exactly-one head }
+        following service
+    }
+}

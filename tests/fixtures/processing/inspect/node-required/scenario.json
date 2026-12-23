@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node says what a node must hold: a list the case's type asks for, a value within a child that a required field is read from, or one of its two spellings, a fallback only the case gives, and that it stands after the first node; a pattern of several lines is one",
+  "args": [
+    "inspect",
+    "node",
+    "service",
+    "--schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

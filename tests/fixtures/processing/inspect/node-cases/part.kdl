@@ -1,0 +1,18 @@
+schema part version="1" {
+    types {
+        string Id {
+            pattern "[a-z]+"
+        }
+        union Any {
+            variant id Id
+            variant num U64
+        }
+        object Card {
+            field title String
+            field size U64
+            constraints {
+                bound size max=5
+            }
+        }
+    }
+}

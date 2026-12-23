@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "What each case adds is told as a document writes it: the property that chooses it, what the type it selects requires and what that type fills, a used schema's type too, a child's rule under its own case alone, nested conditions in brackets, and that a value no case names is refused",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "schema.kdl",
+    "--source",
+    "parts=.",
+    "figure"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

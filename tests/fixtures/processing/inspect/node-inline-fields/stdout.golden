@@ -1,0 +1,17 @@
+house at the root (record)
+  arguments:
+    0: String, the name, required
+  properties:
+    levels: U64, the floors, required
+    year: U64
+    area: union<U64, String>, required
+    sold: String or #null, required
+    number: String, or as its number among its siblings
+  children:
+    desc: at most one
+      arguments:
+        0: String, required
+    owner: exactly one
+      arguments:
+        0: String, required
+    room: any number, for rooms

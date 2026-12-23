@@ -28,6 +28,10 @@ version="0"`, whose canonical documents live under
 `pkg/kdl/schemas/schema/`) and author a schema definition for their
 domain; data documents are authored against that schema.
 
+`kdlith inspect node NAME` prints how a node of the schema language is
+written (`field`, `children`, `codec`), and with `--schema FILE` one of
+that schema.
+
 Read on demand:
 
 - the authoring levels, roots, and vocabulary —

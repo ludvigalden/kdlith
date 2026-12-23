@@ -1,0 +1,29 @@
+figure at the root, read as Figure (record)
+  arguments:
+    0: String, the id, required
+  properties:
+    as: Kind, the kind, required
+    source: String, required
+    level: String, else "low"
+    title: part.Any
+    size: U64
+    key: String, which names a secret
+  children:
+    note: none; at least one when (as=plot or as=table) and level=high
+  with as=plot, read as Plot
+    children:
+      mark: at least one
+    required: size
+    not required: source, else "none"
+    not taken: title, key
+  with as=table, read as Figure
+  with as=card, read as part.Card
+    required: title, size
+    not taken: id, source, level, key
+    size: at most 5
+  with any other as, refused
+
+types:
+  Kind: one of plot, table, card, photo
+  part.Any: one of part.Id, U64
+  part.Id: a text matching [a-z]+

@@ -1,0 +1,69 @@
+schema figures version="1" {
+    use "$parts/part.kdl" as=part version="1"
+    types {
+        enum Kind {
+            member plot
+            member table
+            member card
+            member photo
+        }
+        object Figure {
+            field id String
+            field kind Kind
+            field source String
+            field level String {
+                fallback "low"
+            }
+            field title "optional<part.Any>"
+            field size "optional<U64>"
+            field key "optional<String>" sensitivity=reference
+        }
+        object Plot {
+            field id String
+            field kind Kind
+            field source String {
+                fallback "none"
+            }
+            field level String
+            field size U64
+        }
+        object Mark {
+            field at U64
+        }
+    }
+    node figure role=record type=Figure root=#true {
+        field id arg=0
+        field kind property=as
+        field source property=source
+        field level property=level
+        field title property=title
+        field size property=size
+        field key property=key
+        cases {
+            case property=kind equals=plot type=Plot {
+                children mark min-occurs=1
+            }
+            case property=kind equals=table type=Figure {
+                children mark max-occurs=2 {
+                    when property=level equals=high min-occurs=1
+                }
+            }
+            case property=kind equals=card type=part.Card
+        }
+        children note max-occurs=0 {
+            when-all min-occurs=1 {
+                when-any {
+                    when property=kind equals=plot
+                    when property=kind equals=table
+                }
+                when property=level equals=high
+            }
+        }
+    }
+    node mark role=record type=Mark parent=figure {
+        field at arg=0
+    }
+    node note role=record type=Mark parent=figure {
+        field at arg=0
+    }
+}

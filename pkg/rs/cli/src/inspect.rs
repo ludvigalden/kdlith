@@ -10,7 +10,7 @@ use kdlith_engine::{
     AccumulateOp, CheckScope, ContextPolicy, DeferredBinding, Definition, EffectStep, EffectSteps,
     EntryContext, Extensions, ImportDecl, LinkOutcome, Names, NodeDecl, ReadOptions, Role, ScopeId,
     ScopeRules, SetFrom, Site, SlotDecl, SlotSecrets, SourceRevisions, Sym, TypedItem, list_nodes,
-    list_profiles, list_types,
+    list_profiles, list_types, near_nodes, node_forms,
 };
 use kdlith_model::Location;
 use kdlith_schema_kdl::{Item, load_meta_schema, load_schema_with, reader};
@@ -101,6 +101,51 @@ pub(crate) fn run(command: InspectCommand) -> ExitStatus {
                 .with_meta_schema(args.meta_schema);
             inspect_wire(args.schema.as_deref(), args.file.as_deref(), &options)
         }
+        InspectCommand::Node(args) => {
+            let options = args
+                .locations
+                .apply(crate::vet::DataOptions::new(None, Vec::new()))
+                .with_meta_schema(args.meta_schema);
+            inspect_node(args.schema.as_deref(), &args.node, &options)
+        }
+    }
+}
+
+/// `inspect node`: how the nodes named `node` are written under the schema
+/// the options name, or the meta-schema.
+fn inspect_node(
+    schema: Option<&Path>,
+    node: &str,
+    options: &crate::vet::DataOptions,
+) -> ExitStatus {
+    use std::io::Write as _;
+    let definition = match schema {
+        Some(schema) => {
+            match crate::list::load(schema, options, &crate::vet::definition_extensions()) {
+                Ok(definition) => definition,
+                Err(status) => return status,
+            }
+        }
+        None => match options.governing(&options.extensions()) {
+            Ok(governing) => governing.into_definition(),
+            Err(records) => return report_all(&records),
+        },
+    };
+    let Some(forms) = node_forms(&definition, node) else {
+        let near = near_nodes(&definition, node);
+        let meant = match near.is_empty() {
+            true => "`list nodes` names those it has".to_owned(),
+            false => format!("did you mean {}?", near.join(" or ")),
+        };
+        let name = &definition.name;
+        return crate::usage::report_invalid_argument(&format!(
+            "the schema {name} declares no node {node}; {meant}"
+        ));
+    };
+    let mut out = crate::vet::stdout();
+    match out.write_all(forms.as_bytes()).and_then(|()| out.flush()) {
+        Ok(()) => ExitStatus::Success,
+        Err(_) => ExitStatus::Failure,
     }
 }
 

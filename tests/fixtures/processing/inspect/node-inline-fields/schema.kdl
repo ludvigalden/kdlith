@@ -1,0 +1,42 @@
+schema home version="1" {
+    types {
+        object Page {
+            field title String
+        }
+        object Room {
+            field area U64
+        }
+    }
+    node page role=record type=Page root=#true {
+        field title arg=0
+    }
+    node desc role=record type=Page parent=page {
+        field title arg=0
+    }
+    node house role=record root=#true {
+        field name String arg=0
+        field floors U64 property=levels
+        field year "optional<U64>" property=year
+        field area "union<U64, String>" property=area
+        field sold "nullable<String>" property=sold
+        field desc "optional<String>" child=desc
+        field owner String child=owner
+        field number String {
+            from {
+                property number
+                ordinal
+            }
+        }
+        field rooms "list<Room>" {
+            from {
+                children room
+            }
+        }
+    }
+    node plan role=record parent=house {
+        raw notes
+    }
+    node room type=Room parent=house {
+        field area arg=0
+    }
+}

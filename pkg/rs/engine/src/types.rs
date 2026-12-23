@@ -513,6 +513,26 @@ impl StringFormat {
         })
     }
 
+    pub fn name(self) -> &'static str {
+        match self {
+            StringFormat::KebabCase => "kebab-case",
+            StringFormat::CamelCase => "camel-case",
+            StringFormat::LowerSnake => "lower-snake",
+            StringFormat::UpperSnake => "upper-snake",
+            StringFormat::Uuid => "uuid",
+            StringFormat::ZeroPadded => "zero-padded",
+            StringFormat::Duration => "duration",
+            StringFormat::ByteSize => "byte-size",
+            StringFormat::Url => "url",
+            StringFormat::HttpMethod => "http-method",
+            StringFormat::Glob => "glob",
+            StringFormat::Regex => "regex",
+            StringFormat::Timestamp => "timestamp",
+            StringFormat::Selector => "selector",
+            StringFormat::Date => "date",
+        }
+    }
+
     /// Whether `text` follows the format; `width` applies to `zero-padded`.
     pub fn matches(self, text: &str, width: Option<u64>) -> bool {
         match self.semantic_check(text) {

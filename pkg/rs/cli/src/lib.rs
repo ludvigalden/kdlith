@@ -742,6 +742,27 @@ enum InspectCommand {
     /// names restored from the schema; an item kind this version does
     /// not know is skipped and counted on stderr
     Wire(InspectWireArgs),
+    /// Show how a node is written: the arguments, properties and children
+    /// each declaration of the name takes, with their types, which are
+    /// required, and the rules over them; without --schema, a node of the
+    /// schema language itself
+    Node(InspectNodeArgs),
+}
+
+#[derive(Args)]
+struct InspectNodeArgs {
+    /// A meta-schema definition document replacing the bundled one
+    #[arg(long = "meta-schema", value_name = "FILE")]
+    meta_schema: Option<PathBuf>,
+    /// The schema definition document that declares the node; without
+    /// one, the meta-schema
+    #[arg(long = "schema", value_name = "FILE")]
+    schema: Option<PathBuf>,
+    #[command(flatten)]
+    locations: LocationArgs,
+    /// The node's name, as `list nodes` gives it
+    #[arg(value_name = "NODE")]
+    node: String,
 }
 
 #[derive(Args)]
@@ -1319,6 +1340,7 @@ impl Command {
                 InspectCommand::Schema(args) => &mut args.locations,
                 InspectCommand::Data(args) => &mut args.locations,
                 InspectCommand::Wire(args) => &mut args.locations,
+                InspectCommand::Node(args) => &mut args.locations,
             },
             Command::List(args) => match &mut args.command {
                 ListCommand::Types(args)

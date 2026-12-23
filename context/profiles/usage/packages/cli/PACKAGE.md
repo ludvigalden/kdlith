@@ -20,6 +20,8 @@ kdlith is a single binary with nine verbs, all implemented:
   declared type's JSON Schema
 - `inspect schema|data` — show a reading seven ways with
   `--view`
+- `inspect node NAME` — show how a node is written: its arguments,
+  properties and children, with their types and rules
 - `list types|nodes|items` — list a definition's types and nodes, or
   a data reading's items
 - `read data` — read one record, optionally from a cached snapshot

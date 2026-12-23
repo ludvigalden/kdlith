@@ -1,0 +1,206 @@
+schema shop version="1" {
+    types {
+        string Id {
+            format kebab-case
+        }
+        string Code {
+            format zero-padded width=3
+        }
+        string Day {
+            format date precision=month
+        }
+        string Site {
+            format url schemes="https"
+        }
+        string Title {
+            min-length 1
+        }
+        string Prose {
+            references ShelfRef match=#"\[(shelf:[^\]]*)\]"#
+        }
+        string Mark {
+            pattern "@[a-z]+"
+        }
+        string Pin {
+            pattern "[a-z]{8,}"
+        }
+        enum Kind {
+            member book description="Bound pages"
+            member map
+        }
+        enum Only {
+            member yes
+        }
+        codec Amount output=AmountOf {
+            match #"(?<n>[0-9]+)(?<unit>[a-z]+)"#
+            capture n U64
+            capture unit Unit
+        }
+        enum Unit {
+            member g
+            member kg
+        }
+        object AmountOf {
+            field n U64
+            field unit Unit
+        }
+        codec ShelfName output=ShelfOf {
+            match "shelf:(?<id>[a-z-]+)"
+            capture id Id
+        }
+        object ShelfOf {
+            field id Id
+        }
+        union Size {
+            variant amount Amount
+            variant shelf Mark prefix="@"
+        }
+        asset Cover {
+            kind file
+            extensions png jpg
+        }
+        object Shelf {
+            field id Id
+        }
+        object Item {
+            field id Id
+            field kind Kind description="What it is"
+            field title Title {
+                fallback "untitled"
+            }
+            field note "optional<Prose>"
+            field size "optional<Size>"
+            field cover "optional<Cover>"
+            field day "nullable<Day>"
+            field shelf "optional<ShelfRef>"
+            field pin "optional<Pin>" sensitivity=secret
+            field owner String {
+                fallback computed=#true {
+                    dependency OWNER
+                }
+            }
+            field tags "optional<list<Id>>"
+            field codes "list<Code>"
+            field pages "optional<U64>"
+            field scale "optional<Decimal>"
+            field pinned "optional<Only>"
+            field prices "map<Id, Price>"
+            field site "optional<Site>"
+            field number String
+            field branch "optional<String>"
+            constraints {
+                requires cover title
+                at-most-one note size
+                all-or-none day site severity=warning
+                bound pages min=1 max=9000
+                bound scale max=10
+                length tags min=1 max=4
+            }
+        }
+        object Map {
+            field id Id
+            field kind Kind
+            field scale Decimal
+            constraints {
+                bound scale min=2
+            }
+        }
+        object Price {
+            field value Decimal
+        }
+        object Store {
+            field branch String
+        }
+    }
+    reference ShelfRef target=Shelf codec=ShelfName lookup=shelves qualification=explicit
+    node store role=container type=Store root=#true {
+        field branch property=branch
+        children item
+        children shelf
+    }
+    node shelf role=declaration type=Shelf parent=store {
+        field id arg=0
+        identity {
+            domain shelves
+            compose qualified-name id
+            referenced severity=warning
+        }
+    }
+    node item role=record type=Item parent=store description="A thing the shop sells." {
+        field id arg=0
+        field kind property=kind
+        field title {
+            from {
+                property title
+                child title {
+                    argument 0
+                }
+            }
+            collision reject
+        }
+        field note {
+            from {
+                child note compact=#true {
+                    argument 0
+                }
+            }
+        }
+        field size property=size
+        field cover property=cover
+        field day property=day
+        field shelf property=on
+        field pin property=pin
+        field owner property=owner
+        field tags {
+            from {
+                args
+            }
+        }
+        field codes {
+            from {
+                children code {
+                    argument 0
+                }
+            }
+        }
+        field prices {
+            from {
+                entries price key="arg(0)" value=Price
+            }
+        }
+        field site property=site
+        field number {
+            from {
+                ordinal
+            }
+        }
+        field branch {
+            from {
+                parent branch
+            }
+        }
+        cases {
+            case property=kind equals=book type=Item {
+                field pages property=pages
+                children chapter min-occurs=1
+            }
+            case property=kind equals=map type=Map {
+                field scale property=scale
+            }
+        }
+        children part max-occurs=3 {
+            when property=kind equals=map max-occurs=0
+        }
+        at-least-one code price severity=warning
+        descendants chapter max-occurs=9
+    }
+    node chapter role=record type=Price parent=item {
+        field value arg=0
+    }
+    node part role=record type=Price parent=item {
+        field value property=value
+    }
+    node price type=Price parent=item {
+        field value arg=1
+    }
+}

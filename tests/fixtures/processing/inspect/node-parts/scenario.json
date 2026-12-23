@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node prints how a node is written: each argument, property and child with its type, what is required, secret or filled otherwise, what each case adds, the rules over them, and the types named, each once",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "schema.kdl",
+    "item"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}
