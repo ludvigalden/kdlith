@@ -1,0 +1,19 @@
+change max-diagnostics {
+    summary "Standard error shows 100 diagnostics and counts the rest"
+    category changed
+    impact breaking
+    touches "context" "input:fixtures" "pkg/rs/cli"
+    commit "757954695bba0b407a50457622e7f0e306a34e29"
+    detail """
+        A run prints its first 100 errors and its first 100 warnings and notes on \
+        standard error, then one line that says how many more there are, by code. \
+        --max-diagnostics N shows another number and --max-diagnostics all shows them \
+        all. What goes to standard output stays whole, the exit code still counts \
+        every one, and the files fmt --check and gen --check find to differ are always \
+        listed.
+        """
+    migration """
+        Pass --max-diagnostics all where a script reads every diagnostic from standard \
+        error.
+        """
+}
