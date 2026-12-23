@@ -334,6 +334,14 @@ impl ScopeRules {
         self.by_name.contains_key(&child)
     }
 
+    /// How many of the child `name` arrived.
+    pub(crate) fn count(&self, state: &ScopeState, name: Sym) -> u64 {
+        let at = self.by_name.get(&name);
+        at.and_then(|at| state.counts.get(*at))
+            .copied()
+            .unwrap_or(0)
+    }
+
     /// A fresh state for a newly opened scope.
     pub fn start(&self) -> ScopeState {
         ScopeState {

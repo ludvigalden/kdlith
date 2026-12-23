@@ -1326,22 +1326,27 @@ impl Decoder {
             if fits(def, ty, &value) {
                 return None;
             }
-            let why = match mismatch(def, ty, &value) {
-                Mismatch::Member { ty } => {
-                    let members = members_of(def, ty.as_str());
-                    match members.filter(|members| members.len() <= LISTED_VARIANTS) {
-                        Some(members) => format!("is no member of {ty}: {}", members.join(", ")),
-                        None => format!("is no member of {ty}"),
+            let named = || format!("is no {}", summary::expr(&def.names, ty));
+            // A codec's own reason is of a part of the part, and one that
+            // reads itself has as many of those as the text is long.
+            let why = if is_codec(&def.types, ty) {
+                named()
+            } else {
+                match mismatch(def, ty, &value) {
+                    Mismatch::Member { ty } => {
+                        let members = members_of(def, ty.as_str());
+                        match members.filter(|members| members.len() <= LISTED_VARIANTS) {
+                            Some(members) => {
+                                format!("is no member of {ty}: {}", members.join(", "))
+                            }
+                            None => format!("is no member of {ty}"),
+                        }
                     }
+                    Mismatch::Format { reason } | Mismatch::TypeExpression { reason } => {
+                        format!("{}: {reason}", named())
+                    }
+                    _ => named(),
                 }
-                // A codec's own reason is of a part of the part, and one
-                // that reads itself has as many of those as the text is long.
-                Mismatch::Format { reason } | Mismatch::TypeExpression { reason }
-                    if !is_codec(&def.types, ty) =>
-                {
-                    format!("is no {}: {reason}", summary::expr(&def.names, ty))
-                }
-                _ => format!("is no {}", summary::expr(&def.names, ty)),
             };
             let shown = if part.chars().count() <= QUOTED_PATTERN {
                 format!("{part:?}")

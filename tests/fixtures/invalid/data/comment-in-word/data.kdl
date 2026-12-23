@@ -6,3 +6,8 @@ link d {
 }
 link//e
 link f url=x /* a comment */
+link g url=""// fine
+link h url="\""// fine
+link i url=#"#"#// fine
+link j url=""/* fine */ {
+}

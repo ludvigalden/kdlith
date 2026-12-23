@@ -123,9 +123,9 @@ pub struct BindFrame {
     /// Whether the last entry is a withheld value written without quotes,
     /// or may be a part of one, so that the next may be the rest of it.
     pub(crate) loose: bool,
-    /// The names that unknown ones within the node were likely meant to
-    /// be: what they would have filled is not also missing.
-    pub(crate) misspelt: Vec<Sym>,
+    /// For each unknown name within the node, those it was likely meant to
+    /// be: what one of them would have filled is not also missing.
+    pub(crate) misspelt: Vec<Vec<Sym>>,
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,

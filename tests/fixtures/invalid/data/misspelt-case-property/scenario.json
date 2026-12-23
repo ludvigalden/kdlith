@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A name near the property that picks a case leaves the case undecided only where nothing wrote that property: the children of the case it does pick are read, and what is wrong in them is reported",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -84,6 +84,11 @@ fn secrets_held(how: &str, reader: &secrets_proc::TypedReader<'_, secrets_proc::
         let value = match item {
             secrets_proc::TypedItem::Record { value, .. } => value,
             secrets_proc::TypedItem::Declaration { value, .. } => value,
+            secrets_proc::TypedItem::Diagnostic(record) => {
+                let message = record.message.as_deref().unwrap_or_default();
+                lines.push(format!("{how} diagnostic {} {message}", record.code));
+                return;
+            }
             _ => return,
         };
         let account = match &value {

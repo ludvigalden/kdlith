@@ -1,0 +1,20 @@
+schema links version="1" {
+    types {
+        object Link {
+            field name String
+            field url "optional<String>"
+            field paths "optional<list<String>>"
+        }
+    }
+    node link role=record type=Link root=#true {
+        field name arg=0
+        field url property=url
+        field paths {
+            from {
+                child paths {
+                    args
+                }
+            }
+        }
+    }
+}

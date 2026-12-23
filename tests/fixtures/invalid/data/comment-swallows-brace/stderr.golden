@@ -1,0 +1,8 @@
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> data.kdl:2:12
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+error[KDLITH-SYN001]: invalid KDL: unmatched '}'
+  --> data.kdl:2:1
+  note: this node opens no block with {, though the node after it is indented as a part of it (data.kdl:2:1)
+  note: so no block is open for this } (data.kdl:4:1)
+  help: Fix the syntax at the reported span

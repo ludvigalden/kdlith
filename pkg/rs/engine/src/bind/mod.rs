@@ -722,11 +722,53 @@ impl<'d, 's> Binder<'d, 's> {
             }) || info.path_value.is_some() && self.subjects_withhold(frame.owner))
     }
 
-    /// Whether a value in quotes stands after `end` on its line.
+    /// Whether an argument in quotes stands after `end` on its line.
     fn quotes_follow(&self, end: u32) -> bool {
-        let rest = self.text.get(end as usize..).unwrap_or_default();
-        let line = rest.split(['\n', '\r', '{', ';']).next();
-        line.is_some_and(|line| line.contains('"'))
+        let mut rest = self.text.get(end as usize..).unwrap_or_default();
+        loop {
+            let entry = rest.trim_start_matches([' ', '\t']);
+            let apart = entry.len() < rest.len();
+            if entry.is_empty()
+                || entry.starts_with(['\n', '\r', '{', '}', ';'])
+                || entry.starts_with("//")
+            {
+                return false;
+            }
+            if let Some(comment) = entry.strip_prefix("/*") {
+                let Some((_, after)) = comment.split_once("*/") else {
+                    return false;
+                };
+                rest = after;
+                continue;
+            }
+            let quoted = entry.trim_start_matches('#');
+            if let Some(body) = quoted.strip_prefix('"') {
+                if apart {
+                    return true;
+                }
+                // The value of a property: what follows its closing quote.
+                let hashes = &entry[..entry.len() - quoted.len()];
+                let mut escaped = false;
+                let close = body.char_indices().find(|&(at, ch)| {
+                    let ends = ch == '"' && !escaped && body[at + 1..].starts_with(hashes);
+                    escaped = ch == '\\' && !escaped && hashes.is_empty();
+                    ends
+                });
+                let Some((at, _)) = close else {
+                    return false;
+                };
+                rest = &body[at + 1 + hashes.len()..];
+                continue;
+            }
+            let word = entry.find(|ch: char| {
+                ch.is_whitespace() || matches!(ch, '"' | '#' | '{' | '}' | ';' | '/')
+            });
+            rest = match word {
+                Some(0) => entry.get(1..).unwrap_or_default(),
+                Some(at) => &entry[at..],
+                None => return false,
+            };
+        }
     }
 
     /// Withhold the names of the nodes after `end` on its line: after a `;`
@@ -1182,7 +1224,8 @@ impl<'d, 's> Binder<'d, 's> {
         values: &[&str],
         notes: Vec<Label>,
     ) {
-        if self.misread(span) {
+        // A comment that cuts a line short may be what broke the braces.
+        if code != COMMENT_IN_WORD && self.misread(span) {
             self.errors += u64::from(severity == Severity::Error);
             return;
         }
@@ -1270,20 +1313,49 @@ impl<'d, 's> Binder<'d, 's> {
         Vec::new()
     }
 
-    /// Hold what `names`, which an unknown name of `frame`'s node was
-    /// likely meant to be, would have filled as reported.
-    fn misspelt(&self, frame: &mut BindFrame, names: &[Sym]) {
-        for name in names {
-            self.reported_absent(frame, *name);
+    /// Remember that an unknown name of `frame`'s node was likely meant to
+    /// be one of `names`, the nearest first.
+    fn misspelt(frame: &mut BindFrame, names: Vec<Sym>) {
+        if !names.is_empty() {
+            frame.misspelt.push(names);
+        }
+    }
+
+    /// Whether nothing the node holds is written as `name`: no property,
+    /// and no child where it takes children.
+    fn unwritten(&self, frame: &BindFrame, state: Option<&ScopeState>, name: Sym) -> bool {
+        let rules = frame
+            .scope
+            .and_then(|scope| self.def.bindings.scope(scope))
+            .map(|scope| &scope.rules);
+        !frame.props.contains(&name)
+            && !rules
+                .zip(state)
+                .is_some_and(|(rules, state)| rules.count(state, name) > 0)
+    }
+
+    /// Once `frame`'s node is read: each name nothing knew stands for the
+    /// nearest of those it was likely meant to be that nothing else wrote,
+    /// and one for each name. What that would have filled is reported by
+    /// the unknown name, and not missing too.
+    fn settle_misspelt(&self, frame: &mut BindFrame, state: Option<&ScopeState>) -> Vec<Sym> {
+        let mut stood = Vec::new();
+        for names in std::mem::take(&mut frame.misspelt) {
+            let free = |name: &Sym| !stood.contains(name) && self.unwritten(frame, state, *name);
+            let Some(name) = names.into_iter().find(free) else {
+                continue;
+            };
+            stood.push(name);
+            self.reported_absent(frame, name);
             let table = frame.table(self.tables).filter(|_| frame.declared());
             let fields: Vec<usize> = table
                 .into_iter()
-                .flat_map(|table| table.props_named(*name))
+                .flat_map(|table| table.props_named(name))
                 .map(|bind| bind.field)
                 .collect();
             frame.rejected.extend(fields);
         }
-        frame.misspelt.extend(names);
+        stood
     }
 
     /// The note that names what a property of `frame`'s node was likely
@@ -1334,17 +1406,26 @@ impl<'d, 's> Binder<'d, 's> {
     }
 
     /// Whether the child `name` is one a case of `parent` takes, and the
-    /// value that picks its case was refused: which case holds, and so
-    /// what the node takes, is not known until that value is right.
+    /// value that picks its case was refused, or is likely under a name
+    /// nothing knows: which case holds, and so what the node takes, is not
+    /// known until that is right.
     fn undecided(&self, scope: ScopeId, parent: Option<&BindFrame>, name: Sym) -> bool {
         let Some((parent, scope)) = parent.zip(self.def.bindings.scope(scope)) else {
             return false;
         };
         let info = &self.tables.decls[parent.owner.index()];
+        let table = parent.table(self.tables);
+        let misspelt = |at: usize| {
+            let mut names = parent.misspelt.iter().flatten();
+            names.any(|name| {
+                let mut fed = table.into_iter().flat_map(|table| table.props_named(*name));
+                fed.any(|bind| bind.field == at) && !parent.props.contains(name)
+            })
+        };
         let refused = |rule: &CaseRule| {
             let mut fields = info.fields.iter();
             let at = fields.position(|field| field.name == rule.property);
-            at.is_some_and(|at| parent.rejected.contains(&at))
+            at.is_some_and(|at| parent.rejected.contains(&at) || misspelt(at))
         };
         parent.declared() && scope.case_plans.contains_key(&name) && info.cases.iter().any(refused)
     }
@@ -5388,6 +5469,7 @@ impl<'d, 's> Binder<'d, 's> {
         }
         let def = self.def;
         let state = frame.state.take();
+        let stood = self.settle_misspelt(&mut frame, state.as_ref());
         let subtree = state
             .as_ref()
             .map(|state| {
@@ -5403,7 +5485,7 @@ impl<'d, 's> Binder<'d, 's> {
                         } = &violation
                         {
                             self.reported_absent(&mut frame, *child);
-                            if frame.misspelt.contains(child) {
+                            if stood.contains(child) {
                                 continue;
                             }
                         }
@@ -5747,7 +5829,7 @@ impl<'s> Processor for Binder<'_, 's> {
         let (Some(sym), Some(scope_id)) = (def.names.get(&node.name), scope) else {
             let near = self.unknown(cx, span, &node.name, around);
             if let Some(parent) = parent {
-                self.misspelt(parent, &near);
+                Self::misspelt(parent, near);
             }
             return Disposition::Skip;
         };
@@ -5774,7 +5856,7 @@ impl<'s> Processor for Binder<'_, 's> {
             }
             let near = self.violation(cx, span, &violation, around);
             if let Some(parent) = parent {
-                self.misspelt(parent, &near);
+                Self::misspelt(parent, near);
             }
             return Disposition::Skip;
         }
@@ -5799,7 +5881,7 @@ impl<'s> Processor for Binder<'_, 's> {
             _ => {
                 let near = self.unknown(cx, span, &node.name, around);
                 if let Some(parent) = parent {
-                    self.misspelt(parent, &near);
+                    Self::misspelt(parent, near);
                 }
                 return Disposition::Skip;
             }
@@ -5820,7 +5902,7 @@ impl<'s> Processor for Binder<'_, 's> {
             {
                 let near = self.unknown(cx, span, &node.name, around);
                 if let Some(parent) = parent {
-                    self.misspelt(parent, &near);
+                    Self::misspelt(parent, near);
                 }
                 return Disposition::Skip;
             }
@@ -5925,7 +6007,9 @@ impl<'s> Processor for Binder<'_, 's> {
                 }
             };
             let bare = |held: &str| match &entry.value {
-                Value::String(text) => held.get(..end).is_some_and(|held| held.ends_with(&**text)),
+                Value::String(text) => held
+                    .get(..end)
+                    .is_some_and(|held| held.ends_with(&**text) && !held.ends_with(['"', '#'])),
                 _ => true,
             };
             if self.text.as_bytes().get(end) == Some(&b'/') && bare(self.text) {
@@ -6117,7 +6201,9 @@ impl<'s> Processor for Binder<'_, 's> {
                 let meant = meant_names(&name, &bound);
                 let near = self.meant_note(frame, &meant);
                 let near = near.map(|message| self.labelled(span, message));
-                let told = !meant.is_empty() && name.chars().count() > SHORT_NAME;
+                // One that only starts as a name does may be a value that does.
+                let told = name.chars().count() > SHORT_NAME
+                    && !nearest_names(&name, bound.iter().copied()).is_empty();
                 let mut notes: Vec<Label> = child_form.into_iter().collect();
                 let named = !part || told || !notes.is_empty();
                 notes.extend(near);
@@ -6132,7 +6218,7 @@ impl<'s> Processor for Binder<'_, 's> {
                 self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
                 let meant = meant.iter().filter_map(|name| self.def.names.get(name));
                 let meant: Vec<Sym> = meant.collect();
-                self.misspelt(frame, &meant);
+                Self::misspelt(frame, meant);
             }
         }
     }
