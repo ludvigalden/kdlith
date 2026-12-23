@@ -62,7 +62,16 @@ column; KDL indentation is not structure. Unknown nodes
 (`BND001`), unbound properties (`BND005`), and unknown enum values
 (`BND008`) carry a `did you mean` note for candidates within an edit
 distance of 2 that is shorter than the name (Unicode scalars; distance, then name — deterministic),
-and an unbound property whose name the node admits as a child first
+as does an unbound property (`BND005`) that begins with the name of the
+one property the node takes that does, or begins it, in at least three
+letters. A required field whose own name is among the near ones is not
+reported missing beside them: the rejected name is its one error. What a
+compile compares is bounded, 100,000 names in one definition
+(`Diagnostics::nearest`), as thousands of undeclared names would each be
+compared with thousands of declared ones. A property that follows a secret
+written without quotes keeps its name from the message, since the secret
+may be cut at a space, `=` or the like: `BindFrame::loose` says that one
+did. And an unbound property whose name the node admits as a child first
 carries a note saying to write it as that child. Every record-rendered
 diagnostic ends with a `help:` line carrying its code's registered
 correction; argument faults (`CLI001`–`CLI004`) precede any record
@@ -102,6 +111,11 @@ misuses reuse `DLC005`.
 `REF007` joins with `referenced` in an identity block: a declaration no
 reference resolves to. A reading that reported an error reports none, as
 the reference may stand in a node it refused.
+Three warnings tell of a document or schema that is accepted and likely
+means something else, each a code of its own as nothing is refused:
+`SYN004` a comment that cuts a word, `BND016` a secret written as the text
+a withheld one is shown as, and `SCH025` a field a type requires that some
+cases binding the type do not bind.
 
 A code's severity is what its breach reports unless the schema says
 otherwise: `severity=warning` on an object constraint (`BND011` to
@@ -111,11 +125,6 @@ names the rule broken, which is the same rule either way; a second code
 per rule would say nothing the severity does not. Whatever no schema
 sets keeps the severity the registry gives it.
 
-Three warnings tell of a document or schema that is accepted and likely
-means something else, each a code of its own as nothing is refused:
-`SYN004` a comment that cuts a word, `BND016` a secret written as the text
-a withheld one is shown as, and `SCH025` a field a type requires that some
-cases binding the type do not bind.
 The shipped resolver adds `DLC010` (a resolver refusal), leaving
 `DLC006` the not-installed and no-policy cases.
 The `FMT` area joins with `kdlith fmt`: `FMT001` an unformatted

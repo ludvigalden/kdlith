@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "The text a withheld value is shown as, written as the value of a secret, is a warning at each place it is written, and of a field that is no secret none; --warnings-as-errors fails it",
+  "args": [
+    "vet",
+    "data",
+    "--warnings-as-errors",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

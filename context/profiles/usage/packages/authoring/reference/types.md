@@ -184,13 +184,14 @@ The `match` must cover the whole string; `capture` children type each
 named group and the capture set must cover the named groups exactly
 (`KDLITH-DLC005`). `output` may be a scalar, for a single capture, or an
 object with a field for each capture, and with no required field that
-nothing captures, whatever its `fallback`. A captured text is checked
+nothing captures, whatever its `fallback`: a value a codec reads holds what
+its captures give and no more, while the same type bound from a child gets
+its fallbacks. A captured text is checked
 against the field's type too, so an enum or a pattern may stand there; a
 type of another kind is refused. A capture typed `optional<T>` whose
 group takes no part in the match is absent. An object's `constraints`
 hold for what the codec reads as well: a text that breaks one is not of
-the type, with the constraint in a note. They are asked of what the
-captures give: a field's `fallback` fills in nothing there. A constraint that only warns
+the type, with the constraint in a note. A constraint that only warns
 (`severity=warning`) says nothing there.
 
 A codec name is usable wherever a type expression names a type; the
@@ -337,7 +338,7 @@ and a schema that would show it is `KDLITH-DLC005`:
 
 `documented-default` is metadata only; `fallback VALUE`, a child of the
 type's field as above (a node's own `field` takes none), supplies an
-absent value. A computed fallback (`fallback computed=#true { dependency
+absent value of a node that binds the type; what a codec reads gets none. A computed fallback (`fallback computed=#true { dependency
 "region" }`) is a descriptor the processor never computes — its value
 arrives through the value-resolution hook (`--resolve-from` on the
 CLI).

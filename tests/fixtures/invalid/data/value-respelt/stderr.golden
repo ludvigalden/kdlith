@@ -1,0 +1,34 @@
+error[KDLITH-BND003]: host.port expects U64, found string "443"
+  --> data.kdl:1:8
+  note: a number is written without quotes: 443 (data.kdl:1:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.load expects Decimal, found string "1.5"
+  --> data.kdl:2:8
+  note: a number is written without quotes: 1.5 (data.kdl:2:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.on expects Bool, found string "true"
+  --> data.kdl:2:19
+  note: write it #true, without quotes (data.kdl:2:19)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.label expects String, found number 443
+  --> data.kdl:3:8
+  note: a text is written in quotes: "443" (data.kdl:3:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.on expects Bool, found number 1
+  --> data.kdl:3:18
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.port expects U64, found string "https"
+  --> data.kdl:4:8
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.label expects String, found #true
+  --> data.kdl:4:19
+  note: a text is written in quotes: "true" (data.kdl:4:19)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.ports expects U64, found string "80"
+  --> data.kdl:6:11
+  note: a number is written without quotes: 80 (data.kdl:6:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: host.name expects String, found number 7
+  --> data.kdl:8:6
+  note: a text is written in quotes: "7" (data.kdl:8:6)
+  help: Supply a value of the declared type

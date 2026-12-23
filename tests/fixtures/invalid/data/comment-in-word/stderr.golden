@@ -1,0 +1,12 @@
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> data.kdl:1:18
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+warning[KDLITH-SYN004]: /* right after a word begins a comment, which cuts the value there
+  --> data.kdl:5:14
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> data.kdl:7:5
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+error[KDLITH-BND004]: link is missing required name
+  --> data.kdl:7:1
+  help: Add the required field

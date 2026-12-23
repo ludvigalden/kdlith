@@ -25,9 +25,24 @@ names the nodes it goes inside, else the nodes admitted there
 when they are at most 12; a rejected string's note gives the format,
 pattern or length it breaks, naming the type where the pattern is too
 long to show, with the field's description where the schema has one, and a
-broken order's the whole sequence. A block nobody closes, a node whose
-block was never opened and a brace too many are noted where the indentation stops matching; the nodes after that
-get no errors of their own, as they were read in the wrong place. Argument faults (`KDLITH-CLI001` through
+broken order's the whole sequence. A value of another kind is told how
+the kind asked for is written (`443` without quotes, `#true`), a text a
+codec matches which of its parts is of another type, and a property that
+spells out or shortens the name of one the node takes that name
+(`argument` for `arg`). A name that is near a required one stands for it:
+what it left out is no second error.
+
+A block nobody closes, a node whose block was never opened and a brace too
+many are reported where the indentation stops matching, with a note at the
+brace the parser stopped at, or at the one left open; the nodes after that
+get no errors of their own, as they were read in the wrong place.
+
+A secret written without quotes may go on in what follows it on the line, so
+an unbound property there is reported as `(name withheld)`, with the names
+the node takes, unless it is near one of them. A secret that is refused is
+never shown, nor which of its rules it breaks.
+
+Argument faults (`KDLITH-CLI001` through
 `CLI004`) print before any record exists and carry no help line.
 
 ## JSON form

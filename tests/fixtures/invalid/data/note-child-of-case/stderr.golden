@@ -1,5 +1,6 @@
 error[KDLITH-BND001]: unknown node pages under book
   --> data.kdl:2:5
+  note: the case that binds it takes kind paper (data.kdl:2:5)
   help: Remove the node or use one the schema binds here
 error[KDLITH-BND001]: unknown node pages under the document root
   --> data.kdl:4:1

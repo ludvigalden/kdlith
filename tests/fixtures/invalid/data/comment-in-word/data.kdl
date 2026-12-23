@@ -1,0 +1,8 @@
+link a url=https://example.org
+link b url="https://example.org" // a comment
+link c url="x"// a comment
+link d {
+    paths src/**/*.rs lib // both
+}
+link//e
+link f url=x /* a comment */

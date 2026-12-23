@@ -1,0 +1,6 @@
+warning[KDLITH-BND016]: login.token is written as [redacted], the text a withheld value is shown as
+  --> data.kdl:1:11
+  help: Write the value itself: a text copied from an output that withholds secrets is not it
+warning[KDLITH-BND016]: login.tokens is written as [redacted], the text a withheld value is shown as
+  --> data.kdl:3:19
+  help: Write the value itself: a text copied from an output that withholds secrets is not it

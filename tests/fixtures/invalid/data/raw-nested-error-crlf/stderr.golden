@@ -1,5 +1,6 @@
 error[KDLITH-BND003]: part.id expects String, found number 1
   --> data.kdl:1:18
+  note: a text is written in quotes: "1" (data.kdl:1:18)
   note: in used schema lib, read as schema lib version 0 ($lib/lib.kdl)
   help: Supply a value of the declared type
 error[KDLITH-BND001]: unknown node prt under the document root

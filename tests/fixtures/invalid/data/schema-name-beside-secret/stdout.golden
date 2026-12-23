@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":17,"end":24},"line":1,"col":18,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":17,"end":24},"line":1,"col":18,"message":"the one node admitted here is tokens"}],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node (name withheld) under login"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND001","severity":"error","source_path":"data.kdl","span":{"start":45,"end":50},"line":2,"col":18,"origin":"data-document","labels":[{"source_path":"data.kdl","span":{"start":45,"end":50},"line":2,"col":18,"message":"the one node admitted here is tokens"}],"related":[],"correction":"Remove the node or use one the schema binds here","message":"unknown node group under login"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:2ec2a570fcb8cdf87486187d5a0a632657f7db837e8e019ec76664c0485f048a","overridden":false}]}}

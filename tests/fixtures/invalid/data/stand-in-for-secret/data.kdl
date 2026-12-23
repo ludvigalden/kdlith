@@ -1,0 +1,4 @@
+login ada "[redacted]" label="[redacted]"
+login bob "abcd" {
+    tokens "abcd" "[redacted]"
+}

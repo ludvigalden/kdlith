@@ -1,0 +1,19 @@
+schema logins version="1" {
+    types {
+        string Token {
+            pattern "[a-z]{4,}"
+        }
+        object Login {
+            field user String
+            field token Token sensitivity=secret {
+                fallback computed=#true {
+                    dependency TOKEN
+                }
+            }
+        }
+    }
+    node login role=record type=Login root=#true {
+        field user arg=0
+        field token property=token
+    }
+}

@@ -3,6 +3,7 @@ error[KDLITH-BND003]: item.value expects Outer, found string "word"
   help: Supply a value of the declared type
 error[KDLITH-BND003]: item.rows expects Rows, found string "a,b,4"
   --> data.kdl:4:6
+  note: its part tail is "b,4", which is no Rows (data.kdl:4:6)
   help: Supply a value of the declared type
 error[KDLITH-BND003]: item.same expects Same, found string "word"
   --> data.kdl:5:6
@@ -18,4 +19,5 @@ error[KDLITH-BND003]: item.of expects ItemRef, found string "word"
   help: Supply a value of the declared type
 error[KDLITH-BND003]: item.rows expects Rows, found string "a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a,a"
   --> data.kdl:11:6
+  note: its part tail is a longer text, which is no Rows (data.kdl:11:6)
   help: Supply a value of the declared type

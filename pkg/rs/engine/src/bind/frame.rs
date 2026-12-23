@@ -119,6 +119,12 @@ pub struct BindFrame {
     /// Where the last entry ends, and whether its value is withheld or
     /// may be, as no binding takes it.
     pub(crate) tail: Option<(u32, bool)>,
+    /// Whether the last entry is a withheld value written without quotes,
+    /// or may be a part of one, so that the next may be the rest of it.
+    pub(crate) loose: bool,
+    /// The names that unknown ones within the node were likely meant to
+    /// be: what they would have filled is not also missing.
+    pub(crate) misspelt: Vec<Sym>,
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,
@@ -231,6 +237,8 @@ impl BindFrame {
             state: opened.state,
             span: opened.span,
             tail: None,
+            loose: false,
+            misspelt: Vec::new(),
             args: 0,
             props: Vec::new(),
             overfull: false,

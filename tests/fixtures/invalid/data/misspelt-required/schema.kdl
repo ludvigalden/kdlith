@@ -1,0 +1,20 @@
+schema hosts version="1" {
+    types {
+        object Host {
+            field name String
+            field kind String
+            field addr String
+        }
+    }
+    node host role=record type=Host root=#true {
+        field name arg=0
+        field kind property=kind
+        field addr {
+            from {
+                child addr {
+                    argument 0
+                }
+            }
+        }
+    }
+}

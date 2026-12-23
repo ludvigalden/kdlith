@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A value of another kind says how the kind the schema asks for is written: a number without quotes, a truth value as #true, a text with quotes; a text that spells no such value, and one of a list, say what they are",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

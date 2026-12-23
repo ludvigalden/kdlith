@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A comment that begins right after a word written without quotes cuts it there, which is a warning at the comment: the rest of the line is lost, or, after /* */, read as further values; a comment after a space, or after a quoted text, is none",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

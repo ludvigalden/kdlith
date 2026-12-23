@@ -1,0 +1,9 @@
+error[KDLITH-BND003]: login.token expects Token, found a withheld sensitive value
+  --> data.kdl:1:11
+  note: a text is wanted, written in quotes unless it is a plain word; the pattern is [a-z]{4,}, which must match the whole value (data.kdl:1:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: login.token expects Token, found a withheld sensitive value
+  --> data.kdl:2:1
+  note: the value is not written here: it is resolved from TOKEN (data.kdl:2:1)
+  note: a text is wanted, written in quotes unless it is a plain word; the pattern is [a-z]{4,}, which must match the whole value (data.kdl:2:1)
+  help: Supply a value of the declared type

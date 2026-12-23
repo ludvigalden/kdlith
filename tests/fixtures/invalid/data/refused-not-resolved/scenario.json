@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A written value that is refused is reported where it stands, once: its computed fallback is not asked for; a value that was resolved says so, as it stands nowhere in the document",
+  "args": [
+    "vet",
+    "data",
+    "--resolve-from",
+    "values.kdl",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

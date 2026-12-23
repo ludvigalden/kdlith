@@ -1,0 +1,6 @@
+login ada abcd hunter2=4
+login ada abcd prot=4
+login ada abcd pot=4
+login ada abcd port=4 colour=red
+login ada "abcd" colour=red
+login ada colour=red "abcd"

@@ -17,10 +17,10 @@ use kdlith_model::{
     BoundContribution, BoundDeclaration, BoundItem, BoundRecord, Derivation, Entry,
     ExpansionRequest, Field, Identity, ImportRequest, Location, NodeId, Origin, OriginId,
     PendingBinding, QualifiedName, RawSubtree, Reference, Repeated, ScopeCompletion, SourceId,
-    Trace, ValidationState, Value,
+    Trace, ValidationState, Value, WITHHELD,
 };
 use kdlith_parse::{
-    BRACE_IN_WORD, Event, Locator, Parser, is_newline, runs_into_brace, unbalanced, write_name,
+    BRACE_IN_WORD, Event, Locator, Parser, is_newline, runs_into_brace, unbalanced,
 };
 use kdlith_runtime::{
     Completion, Context, ContextEffect, ContextTarget, Cx, Disposition, FollowingEffects,
@@ -76,10 +76,30 @@ const UNRESOLVED_VALUE: &str = "KDLITH-BND009";
 const UNSUPPORTED_KEY: &str = "KDLITH-BND010";
 const CONSTRAINT_VIOLATED: &str = "KDLITH-BND011";
 const OUT_OF_BOUND: &str = "KDLITH-BND012";
+const STAND_IN: &str = "KDLITH-BND016";
 const EXCLUSIVITY_VIOLATED: &str = "KDLITH-BND013";
 const OFF_TYPE_FIELD: &str = "KDLITH-BND014";
 
 const DOCUMENT_ROOT: &str = "the document root";
+const COMMENT_IN_WORD: &str = "KDLITH-SYN004";
+const CASE_TAKES: &str = "the case that binds it takes";
+
+/// The most characters a name may have that is withheld though it is near
+/// one the node takes: of so short a name, near says little.
+const SHORT_NAME: usize = 3;
+
+/// Where a node no binding accepts stands.
+#[derive(Clone, Copy)]
+struct Around<'a> {
+    /// What the node stands in, as a message names it.
+    owner: &'a str,
+    /// The sibling bound just before it.
+    previous: Option<Sibling>,
+    scope: Option<ScopeId>,
+    /// The declaration of the node it stands in, where that has one of its
+    /// own.
+    within: Option<NodeDeclId>,
+}
 
 /// How a position checks a scalar against its type: whether a
 /// concealed value's mismatch names the value, and the context slot an
@@ -366,6 +386,8 @@ pub struct Binder<'d, 's> {
     /// Whether the resolver supplied a value for a `secret` field; such
     /// a result is never cached.
     resolved_secret: bool,
+    /// The dependencies a value now checked was resolved from.
+    resolving: Option<String>,
     /// The context the document's root level left, captured as the
     /// stream ends and before its scope restores the entry context.
     left: Option<Vec<Option<SlotValue>>>,
@@ -395,6 +417,8 @@ pub struct Binder<'d, 's> {
     unbalanced: Option<Option<u32>>,
     /// Where the line of the last withheld entry of the document ends.
     withheld_to: Option<u32>,
+    /// Where the last comment that cuts a word begins, once reported.
+    cut_at: Option<u32>,
 }
 
 impl<'d, 's> Binder<'d, 's> {
@@ -506,12 +530,14 @@ impl<'d, 's> Binder<'d, 's> {
             ordinals: HashMap::new(),
             skips: None,
             resolved_secret: false,
+            resolving: None,
             hidden: false,
             veiled: false,
             errors: 0,
             refused: Vec::new(),
             unbalanced: None,
             withheld_to: None,
+            cut_at: None,
         }
     }
 
@@ -540,14 +566,18 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         span: ByteSpan,
         node: &str,
-        owner: &str,
-        previous: Option<Sibling>,
-        scope: Option<ScopeId>,
-    ) {
+        around: Around<'_>,
+    ) -> Vec<Sym> {
+        let Around {
+            owner,
+            previous,
+            scope,
+            within,
+        } = around;
         // After a `;` on the line of a withheld value, a node may be the
-        // rest of it.
+        // rest of it, unless the schema has the name itself.
         let rest = self.withheld_to.is_some_and(|end| span.start < end);
-        if self.veiled || rest {
+        if (self.veiled || rest) && !self.names_node(node) {
             let note = admitted_note(&self.admitted_children(scope)).map(|message| {
                 let at = self.locator.locate(span).start;
                 Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
@@ -555,8 +585,14 @@ impl<'d, 's> Binder<'d, 's> {
             let quoted = self.brace_label(span);
             let notes = quoted.or(note).into_iter().collect();
             self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[UNNAMED, owner], notes);
-            return;
+            return Vec::new();
         }
+        let cased = within.map_or_else(Vec::new, |decl| self.cased_child(span, decl, scope, node));
+        if !cased.is_empty() {
+            self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[node, owner], cased);
+            return Vec::new();
+        }
+        let mut near = Vec::new();
         let mut notes: Vec<Label> = previous
             .and_then(|sibling| self.sibling_label(span, node, sibling))
             .into_iter()
@@ -564,7 +600,9 @@ impl<'d, 's> Binder<'d, 's> {
         let candidates = self.admitted_children(scope);
         let unlisted = self.unlisted(owner, node);
         if unlisted.is_none() {
-            notes.extend(self.near_miss_label(span, node, candidates.iter().copied()));
+            let meant = nearest_names(node, candidates.iter().copied());
+            near.extend(meant.iter().filter_map(|name| self.def.names.get(name)));
+            notes.extend(near_miss_note(&meant).map(|message| self.labelled(span, message)));
             // A name cut short at a hyphen is no small slip, but a likely one.
             let longer = candidates.iter().copied().filter(|name| {
                 let rest = name.strip_prefix(node);
@@ -592,6 +630,55 @@ impl<'d, 's> Binder<'d, 's> {
             }));
         }
         self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[node, owner], notes);
+        near
+    }
+
+    /// Whether the schema declares a node of this name, somewhere.
+    fn names_node(&self, node: &str) -> bool {
+        let bindings = &self.def.bindings;
+        let sym = self.def.names.get(node);
+        sym.is_some_and(|sym| bindings.iter().any(|(_, decl)| decl.name == sym))
+    }
+
+    /// What picks a case of `decl` that takes a child `node`, where only
+    /// cases of it do.
+    fn cased_child(
+        &mut self,
+        span: ByteSpan,
+        decl: NodeDeclId,
+        scope: Option<ScopeId>,
+        node: &str,
+    ) -> Vec<Label> {
+        let def = self.def;
+        let tables: &'d Tables = self.tables;
+        let held = def.names.get(node).zip(scope);
+        let Some((sym, scope)) = held.and_then(|(sym, at)| Some((sym, def.bindings.scope(at)?)))
+        else {
+            return Vec::new();
+        };
+        if scope.child(sym).is_some() {
+            return Vec::new();
+        }
+        let cases = tables.decls[decl.index()].cases.iter().enumerate();
+        let gates = cases.filter(|(at, _)| scope.case_child(sym, *at).is_some());
+        let gates: Vec<_> = gates.map(|(_, case)| case).collect();
+        self.selecting(span, CASE_TAKES, decl, gates)
+    }
+
+    /// Warn of a comment that begins within the word that ends at `end`,
+    /// one written without quotes, and so cuts it there.
+    fn comment_in_word(&mut self, cx: &mut Cx<'_>, end: usize) {
+        let opens = self.text.get(end..).and_then(comment_opener);
+        // A property that spells a child is read as an entry of both.
+        let at = u32::try_from(end)
+            .ok()
+            .filter(|at| self.cut_at != Some(*at));
+        let (Some(opener), Some(at)) = (opens, at) else {
+            return;
+        };
+        self.cut_at = Some(at);
+        let span = ByteSpan::new(at, at + 2);
+        self.breach(cx, COMMENT_IN_WORD, Severity::Warning, span, &[opener]);
     }
 
     /// Whether the node at `span`, the first in the block of `frame`, may
@@ -633,6 +720,13 @@ impl<'d, 's> Binder<'d, 's> {
                 let targets = self.payload_targets(info, dep);
                 self.pending_policy(dep, &targets).is_some()
             }) || info.path_value.is_some() && self.subjects_withhold(frame.owner))
+    }
+
+    /// Whether a value in quotes stands after `end` on its line.
+    fn quotes_follow(&self, end: u32) -> bool {
+        let rest = self.text.get(end as usize..).unwrap_or_default();
+        let line = rest.split(['\n', '\r', '{', ';']).next();
+        line.is_some_and(|line| line.contains('"'))
     }
 
     /// Withhold the names of the nodes after `end` on its line: after a `;`
@@ -894,6 +988,14 @@ impl<'d, 's> Binder<'d, 's> {
         self.mismatched_as(cx, ty, What::Named(what), value, span, false);
     }
 
+    fn spelled<'w>(&self, what: What<'w>) -> Cow<'w, str> {
+        match what {
+            What::Field(owner, field) => Cow::Owned(self.field_label(owner, field)),
+            What::KeyOf(node) => Cow::Owned(format!("the key of {node}")),
+            What::Named(what) => Cow::Borrowed(what),
+        }
+    }
+
     /// Report a value that fails its type; a concealed value never
     /// reaches the diagnostic, only the fact that it failed.
     fn mismatched_as(
@@ -919,11 +1021,7 @@ impl<'d, 's> Binder<'d, 's> {
         span: ByteSpan,
         conceal: bool,
     ) {
-        let what = match what {
-            What::Field(owner, field) => Cow::Owned(self.field_label(owner, field)),
-            What::KeyOf(node) => Cow::Owned(format!("the key of {node}")),
-            What::Named(what) => Cow::Borrowed(what),
-        };
+        let what = self.spelled(what);
         let what: &str = &what;
         // A text a type decodes to an object may spell a secret of it, and
         // one written without quotes reads as a number.
@@ -949,7 +1047,9 @@ impl<'d, 's> Binder<'d, 's> {
         match decode::mismatch(def, ty, value) {
             Mismatch::Value => {
                 let expected = summary::expr(&def.names, ty);
-                let notes = self.rule_label(span, rules(self.told_of(what)));
+                let respelt = decode::respelt(def, ty, value).filter(|_| !conceal);
+                let mut notes = self.rule_label(span, respelt);
+                notes.extend(self.rule_label(span, rules(self.told_of(what))));
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::Member { ty: member_of } => {
@@ -1099,7 +1199,10 @@ impl<'d, 's> Binder<'d, 's> {
             .with_source(self.path.clone())
             .with_span(span, Some(at.line), Some(at.column))
             .with_origin("data-document");
-        let mut record = notes.into_iter().fold(record, DiagnosticRecord::with_label);
+        let from = (self.resolving.as_ref())
+            .map(|from| format!("the value is not written here: it is resolved from {from}"));
+        let notes = self.rule_label(span, from).into_iter().chain(notes);
+        let mut record = notes.fold(record, DiagnosticRecord::with_label);
         if severity == Severity::Error {
             self.errors += 1;
         } else {
@@ -1129,11 +1232,10 @@ impl<'d, 's> Binder<'d, 's> {
         &mut self,
         cx: &mut Cx<'_>,
         span: ByteSpan,
-        owner: &str,
         violation: &Violation,
-        previous: Option<Sibling>,
-        scope: Option<ScopeId>,
-    ) {
+        around: Around<'_>,
+    ) -> Vec<Sym> {
+        let Around { owner, scope, .. } = around;
         let code = violation.code();
         if let Some(counted) = violation.counted(&self.def.names, owner) {
             let values = counted.each_ref().map(String::as_str);
@@ -1146,15 +1248,14 @@ impl<'d, 's> Binder<'d, 's> {
                 let note = Label::new(Some(self.path.clone()), span, message)
                     .with_position(at.line, at.column);
                 self.diagnose_labeled(cx, code, span, &values, vec![note]);
-                return;
+                return Vec::new();
             }
             self.breach(cx, code, violation.severity(), span, &values);
-            return;
+            return Vec::new();
         }
         match violation {
             Violation::NotPermitted { child } => {
-                let child = self.name(*child);
-                self.unknown(cx, span, child, owner, previous, scope);
+                return self.unknown(cx, span, self.name(*child), around);
             }
             Violation::FirstNotAllowed { child } => {
                 let place = format!("{owner} as its first node");
@@ -1166,6 +1267,23 @@ impl<'d, 's> Binder<'d, 's> {
             }
             _ => {}
         }
+        Vec::new()
+    }
+
+    /// Hold what `names`, which an unknown name of `frame`'s node was
+    /// likely meant to be, would have filled as reported.
+    fn misspelt(&self, frame: &mut BindFrame, names: &[Sym]) {
+        for name in names {
+            self.reported_absent(frame, *name);
+            let table = frame.table(self.tables).filter(|_| frame.declared());
+            let fields: Vec<usize> = table
+                .into_iter()
+                .flat_map(|table| table.props_named(*name))
+                .map(|bind| bind.field)
+                .collect();
+            frame.rejected.extend(fields);
+        }
+        frame.misspelt.extend(names);
     }
 
     /// Hold the fields of a node that only the child `name` fills as
@@ -1347,6 +1465,9 @@ impl<'d, 's> Binder<'d, 's> {
         span: ByteSpan,
         how: CheckAs,
     ) -> Option<Value> {
+        if how.conceal {
+            self.stand_in(cx, what, &value, span);
+        }
         let Some(ty) = ty else {
             return Some(value);
         };
@@ -1358,6 +1479,24 @@ impl<'d, 's> Binder<'d, 's> {
                 None
             }
         }
+    }
+
+    /// Warn of the text a withheld value is shown as, written as one: it
+    /// reads as a secret that is there and is kept back.
+    fn stand_in(&mut self, cx: &mut Cx<'_>, what: What<'_>, value: &Value, span: ByteSpan) {
+        let written = matches!(value, Value::String(text) if text == WITHHELD);
+        if !written || self.resolving.is_some() {
+            return;
+        }
+        let what = self.spelled(what);
+        self.report(
+            cx,
+            STAND_IN,
+            Severity::Warning,
+            span,
+            &[&what, WITHHELD],
+            Vec::new(),
+        );
     }
 
     /// What `value` decodes to as `ty`, reporting nothing.
@@ -2237,6 +2376,8 @@ impl<'d, 's> Binder<'d, 's> {
             };
             let value = match value {
                 Some(value) => Some(value),
+                // A value was written, and refused where it stands.
+                None if frame.rejected.contains(&at) => None,
                 None => match self.resolve_value(cx, frame, at, info) {
                     Resolution::Resolved(value, origin) => {
                         resolved = Some(origin);
@@ -2354,7 +2495,10 @@ impl<'d, 's> Binder<'d, 's> {
                     conceal,
                     qualify: info.qualify,
                 };
+                // Such a value stands nowhere in the document.
+                self.resolving = Some(dependencies.join(", "));
                 let checked = self.check_as(cx, info.ty.as_ref(), label, value, frame.span, how);
+                self.resolving = None;
                 match checked {
                     Some(value) => {
                         if info.sensitivity == Some(Sensitivity::Secret) {
@@ -2744,7 +2888,7 @@ impl<'d, 's> Binder<'d, 's> {
             gates.sort_unstable();
             gates.dedup();
             let gates: Vec<_> = gates.iter().filter_map(|at| cases.get(*at)).collect();
-            let notes = self.selecting(span, "the case that binds it takes", frame.owner, gates);
+            let notes = self.selecting(span, CASE_TAKES, frame.owner, gates);
             self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&held.what, node], notes);
         }
     }
@@ -2845,14 +2989,9 @@ impl<'d, 's> Binder<'d, 's> {
             if at.is_none_or(|at| self.unquotable(owner, at)) {
                 continue;
             }
-            let mut value = String::new();
-            match &case.equals {
-                Value::Null => value.push_str("#null"),
-                Value::Bool(held) => value = format!("#{held}"),
-                Value::Number(number) => value.push_str(number),
-                Value::String(text) => write_name(&mut value, text),
-                _ => continue,
-            }
+            let Some(value) = case.written() else {
+                continue;
+            };
             match taken.iter_mut().find(|(held, _)| *held == case.property) {
                 Some((_, values)) => values.push(value),
                 None => taken.push((case.property, vec![value])),
@@ -4774,7 +4913,13 @@ impl<'d, 's> Binder<'d, 's> {
         };
         let owner = self.name(frame.name);
         for violation in scope.rules.complete_conditional(state, held) {
-            self.violation(cx, frame.span, owner, &violation, None, frame.scope);
+            let around = Around {
+                owner,
+                previous: None,
+                scope: frame.scope,
+                within: None,
+            };
+            self.violation(cx, frame.span, &violation, around);
         }
     }
 
@@ -5240,8 +5385,17 @@ impl<'d, 's> Binder<'d, 's> {
                         } = &violation
                         {
                             self.reported_absent(&mut frame, *child);
+                            if frame.misspelt.contains(child) {
+                                continue;
+                            }
                         }
-                        self.violation(cx, frame.span, owner, &violation, None, frame.scope);
+                        let around = Around {
+                            owner,
+                            previous: None,
+                            scope: frame.scope,
+                            within: None,
+                        };
+                        self.violation(cx, frame.span, &violation, around);
                     }
                 }
                 ScopeRules::subtree(state).clone()
@@ -5470,6 +5624,22 @@ impl<'s> Processor for Binder<'_, 's> {
             Some(frame) => frame.scope,
             None => Some(self.window.unwrap_or(def.bindings.root_scope())),
         };
+        let around = Around {
+            owner: owner_label,
+            previous,
+            scope,
+            within: (parent.as_deref())
+                .filter(|frame| frame.declared())
+                .map(|frame| frame.owner),
+        };
+        let end = span.end as usize;
+        let bare = |text: &str| {
+            text.get(..end)
+                .is_some_and(|text| !text.ends_with(['"', '#']))
+        };
+        if bare(self.text) {
+            self.comment_in_word(cx, end);
+        }
         if parent.is_none() && self.root_name.is_none() {
             self.root_name = Some(node.name.to_string());
             self.title_pending = true;
@@ -5557,7 +5727,10 @@ impl<'s> Processor for Binder<'_, 's> {
             }));
         }
         let (Some(sym), Some(scope_id)) = (def.names.get(&node.name), scope) else {
-            self.unknown(cx, span, &node.name, owner_label, previous, scope);
+            let near = self.unknown(cx, span, &node.name, around);
+            if let Some(parent) = parent {
+                self.misspelt(parent, &near);
+            }
             return Disposition::Skip;
         };
         let Some(scope) = def.bindings.scope(scope_id) else {
@@ -5581,7 +5754,10 @@ impl<'s> Processor for Binder<'_, 's> {
                     Violation::FirstNotAllowed { .. } | Violation::NotFollowing { .. }
                 );
             }
-            self.violation(cx, span, owner_label, &violation, previous, Some(scope_id));
+            let near = self.violation(cx, span, &violation, around);
+            if let Some(parent) = parent {
+                self.misspelt(parent, &near);
+            }
             return Disposition::Skip;
         }
         let parent_owner = parent.as_ref().map(|p| p.owner);
@@ -5603,7 +5779,10 @@ impl<'s> Processor for Binder<'_, 's> {
             (Some(ChildPlan::Nested(inner)), Some(owner)) => (Kind::Nested, owner, Some(inner)),
             (Some(ChildPlan::Scalar), Some(owner)) => (Kind::Scalar, owner, None),
             _ => {
-                self.unknown(cx, span, &node.name, owner_label, previous, Some(scope_id));
+                let near = self.unknown(cx, span, &node.name, around);
+                if let Some(parent) = parent {
+                    self.misspelt(parent, &near);
+                }
                 return Disposition::Skip;
             }
         };
@@ -5621,7 +5800,10 @@ impl<'s> Processor for Binder<'_, 's> {
                             .is_none_or(|ty| !roots.contains(&ty))
                     }))
             {
-                self.unknown(cx, span, &node.name, owner_label, previous, Some(scope_id));
+                let near = self.unknown(cx, span, &node.name, around);
+                if let Some(parent) = parent {
+                    self.misspelt(parent, &near);
+                }
                 return Disposition::Skip;
             }
         }
@@ -5708,6 +5890,24 @@ impl<'s> Processor for Binder<'_, 's> {
                 self.root_title = Some(title.clone());
             }
         }
+        if let Value::String(text) = &entry.value
+            && !entry.annotated
+        {
+            // The span of a property ends with its value; that of an
+            // argument goes on over what may stand between two entries.
+            let end = match &entry.name {
+                Some(_) => span.end as usize,
+                None => span.start as usize + text.len(),
+            };
+            let bare = |held: &str| held.get(..end).is_some_and(|held| held.ends_with(&**text));
+            if self.text.as_bytes().get(end) == Some(&b'/') && bare(self.text) {
+                self.comment_in_word(cx, end);
+            }
+        }
+        // Whether the entry may be a part of a withheld value written
+        // without quotes: the rest of the one before it, or the whole of one
+        // the node still lacks.
+        let mut part = false;
         if self.tables.sensitive {
             let table = frame.table(self.tables);
             let binds: Vec<Bind> = match (&entry.name, table) {
@@ -5722,6 +5922,11 @@ impl<'s> Processor for Binder<'_, 's> {
                 let mut fields = binds.iter().map(|bind| bind.field);
                 binds.is_empty() || fields.any(|field| self.unquotable(frame.owner, field))
             };
+            part = binds.is_empty()
+                && (frame.loose || self.awaits_withheld(frame) && !self.quotes_follow(span.end));
+            let written = self.text.get(span.start as usize..span.end as usize);
+            let bare = written.is_some_and(|text| !text.contains('"'));
+            frame.loose = bare && if binds.is_empty() { part } else { withheld };
             frame.tail = Some((span.end, withheld));
             if withheld {
                 self.withhold_line(span.end);
@@ -5730,7 +5935,7 @@ impl<'s> Processor for Binder<'_, 's> {
         let node = self.name(frame.name);
         if entry.annotated {
             let what = match &entry.name {
-                Some(_) if self.veiled => {
+                Some(_) if self.veiled || part => {
                     format!("the type annotation of property {UNNAMED}")
                 }
                 Some(name) => format!("the type annotation of property {name}"),
@@ -5867,7 +6072,6 @@ impl<'s> Processor for Binder<'_, 's> {
                 self.diagnose(cx, UNBOUND_ENTRY, span, &[&what, node]);
             }
             _ => {
-                let what = format!("property {name}");
                 let compact = frame
                     .scope
                     .and_then(|scope| self.def.bindings.scope(scope))
@@ -5882,9 +6086,24 @@ impl<'s> Processor for Binder<'_, 's> {
                     .map(|sym| self.name(sym))
                     .collect();
                 let child_form = self.child_form_label(frame.scope, span, &name);
-                let near_miss = self.near_miss_label(span, &name, bound);
-                let notes = child_form.into_iter().chain(near_miss).collect();
+                let meant = meant_names(&name, &bound);
+                let near = near_miss_note(&meant).map(|message| self.labelled(span, message));
+                let told = !meant.is_empty() && name.chars().count() > SHORT_NAME;
+                let mut notes: Vec<Label> = child_form.into_iter().collect();
+                let named = !part || told || !notes.is_empty();
+                notes.extend(near);
+                let what = format!("property {}", if named { &*name } else { UNNAMED });
+                if !named {
+                    notes.push(self.labelled(span, PART_OF_VALUE.to_owned()));
+                    if meant.is_empty() {
+                        let taken = properties_note(&bound);
+                        notes.extend(taken.map(|message| self.labelled(span, message)));
+                    }
+                }
                 self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
+                let meant = meant.iter().filter_map(|name| self.def.names.get(name));
+                let meant: Vec<Sym> = meant.collect();
+                self.misspelt(frame, &meant);
             }
         }
     }
@@ -5953,7 +6172,13 @@ impl<'s> Processor for Binder<'_, 's> {
                 if self.order_broken && violation == Violation::FirstMissing {
                     continue;
                 }
-                self.violation(cx, span, DOCUMENT_ROOT, &violation, None, None);
+                let around = Around {
+                    owner: DOCUMENT_ROOT,
+                    previous: None,
+                    scope: None,
+                    within: None,
+                };
+                self.violation(cx, span, &violation, around);
             }
         }
     }
@@ -6693,6 +6918,53 @@ impl<'v> Held<'v> {
 
 /// The most node names a note lists.
 const LISTED: usize = 12;
+
+/// The names of `admitted` that `given` was likely meant to be: those near
+/// it, else the one it writes out or cuts short, as `argument` does `arg`.
+fn meant_names(given: &str, admitted: &[&str]) -> Vec<String> {
+    let near = nearest_names(given, admitted.iter().copied());
+    if !near.is_empty() {
+        return near;
+    }
+    let longer = |long: &str, short: &str| {
+        short.chars().count() >= SHORT_NAME && long.len() > short.len() && long.starts_with(short)
+    };
+    let mut meant: Vec<&str> = (admitted.iter().copied())
+        .filter(|name| longer(given, name) || longer(name, given))
+        .collect();
+    meant.sort_unstable();
+    meant.dedup();
+    match meant.as_slice() {
+        [one] => vec![(*one).to_owned()],
+        _ => Vec::new(),
+    }
+}
+
+/// What to say of a property whose name is not shown.
+const PART_OF_VALUE: &str = "its name is not shown, as it may be a part of a withheld value \
+                             written without quotes: write such a value in quotes";
+
+/// A note naming the properties a node takes, where they are few.
+fn properties_note(names: &[&str]) -> Option<String> {
+    let mut names = names.to_vec();
+    names.sort_unstable();
+    names.dedup();
+    match names.as_slice() {
+        [] => None,
+        [one] => Some(format!("the one property here is {one}")),
+        some if some.len() <= LISTED => {
+            Some(format!("the properties here are {}", some.join(", ")))
+        }
+        _ => None,
+    }
+}
+
+/// What opens the comment `text` starts with, if it starts with one.
+fn comment_opener(text: &str) -> Option<&'static str> {
+    ["//", "/*"]
+        .into_iter()
+        .find(|opener| text.starts_with(opener))
+}
 
 /// A note naming the nodes a scope admits, the first of them where they
 /// are many.

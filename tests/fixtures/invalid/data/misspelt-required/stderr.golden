@@ -1,0 +1,25 @@
+error[KDLITH-BND005]: property knid of host is not bound
+  --> data.kdl:1:8
+  note: did you mean kind? (data.kdl:1:8)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node adrr under host
+  --> data.kdl:2:5
+  note: did you mean addr? (data.kdl:2:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property colour of host is not bound
+  --> data.kdl:4:8
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: host is missing required property kind
+  --> data.kdl:4:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node address under host
+  --> data.kdl:8:5
+  note: the one node admitted here is addr (data.kdl:8:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: host is missing required child addr
+  --> data.kdl:7:1
+  help: Add the required field
+error[KDLITH-BND005]: property knid of host is not bound
+  --> data.kdl:10:8
+  note: did you mean kind? (data.kdl:10:8)
+  help: Remove it, or bind it in the schema

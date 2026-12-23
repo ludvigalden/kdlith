@@ -273,6 +273,16 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Keep one occurrence of the property",
         retired: false,
     },
+    CodeDefinition {
+        code: "KDLITH-SYN004",
+        label: "comment-in-word",
+        severity: Severity::Warning,
+        exit_class: 0,
+        trigger: "a comment begins right after a word written without quotes",
+        message_template: "<opener> right after a word begins a comment, which cuts the value there",
+        correction: "Write a value that holds // or /* in quotes; put a space before a comment",
+        retired: false,
+    },
     // IMP
     CodeDefinition {
         code: "KDLITH-IMP001",
@@ -807,16 +817,6 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Give the schema another name; only a meta-schema takes the name schema",
         retired: false,
     },
-    // USE
-    CodeDefinition {
-        code: "KDLITH-USE001",
-        label: "use-unresolved",
-        severity: Severity::Error,
-        exit_class: 1,
-        trigger: "a module-path use that resolution requires names a schema no layer yields: no host-registered source holds it, no checkout under a KDLITH_WORKSPACE_DIRS directory holds it, and no kdlith.lock entry's origin is its repository with a path prefixing it (or two entries match equally)",
-        message_template: "use <path> as <namespace> does not resolve; tried <layers>",
-        correction: "Register the source (--source NAME=DIR, or one the host provides), add a checkout under a KDLITH_WORKSPACE_DIRS directory, or declare the origin in kdlith.lock and place its tree in the store; kdlith sources plan names the store path",
-        retired: false,
     CodeDefinition {
         code: "KDLITH-SCH025",
         label: "field-absent-under-cases",
@@ -827,6 +827,16 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Type the field as optional, bind it for every case of the type, or give those cases a type without it",
         retired: false,
     },
+    // USE
+    CodeDefinition {
+        code: "KDLITH-USE001",
+        label: "use-unresolved",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "a module-path use that resolution requires names a schema no layer yields: no host-registered source holds it, no checkout under a KDLITH_WORKSPACE_DIRS directory holds it, and no kdlith.lock entry's origin is its repository with a path prefixing it (or two entries match equally)",
+        message_template: "use <path> as <namespace> does not resolve; tried <layers>",
+        correction: "Register the source (--source NAME=DIR, or one the host provides), add a checkout under a KDLITH_WORKSPACE_DIRS directory, or declare the origin in kdlith.lock and place its tree in the store; kdlith sources plan names the store path",
+        retired: false,
     },
     CodeDefinition {
         code: "KDLITH-USE002",
@@ -1068,6 +1078,16 @@ pub const CODES: &[CodeDefinition] = &[
         trigger: "a value-from-path binding finds no subject type, because the node's case dispatch selects none, or its path names no field of the subject type's object; a payload that resolves its field but fails its type is KDLITH-BND003",
         message_template: "<node> declares value-from-path, but <what>",
         correction: "Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares",
+        retired: false,
+    },
+    CodeDefinition {
+        code: "KDLITH-BND016",
+        label: "stand-in-for-secret",
+        severity: Severity::Warning,
+        exit_class: 0,
+        trigger: "a field whose value is withheld is written as [redacted], the text every output shows in place of a withheld value, so the two cannot be told apart; the value binds",
+        message_template: "<field> is written as <text>, the text a withheld value is shown as",
+        correction: "Write the value itself: a text copied from an output that withholds secrets is not it",
         retired: false,
     },
     // CTX

@@ -13,7 +13,9 @@ an empty children block on a node that admits no child;
 `BND006` a repeated key; `BND008` an unknown enum value; `BND009` a
 declined value resolution; `BND010` a map key of unusable type;
 `BND011`–`BND014` broken object constraints, numeric bounds, field
-exclusivity, and case-selected shapes.
+exclusivity, and case-selected shapes; `BND015` a path-typed payload with
+no field to type it; `BND016` (warning) a secret written as `[redacted]`,
+the text a withheld value is shown as.
 
 ## SCH and DLC — schema and meta-schema compile
 
@@ -101,7 +103,9 @@ naming a crate the used schema's crate does not depend on);
 argument faults (`CLI001`–`CLI004`, exit 2, before any document is
 read); the core fault (`CLI005`, exit 1: the core library `core path`
 finds beside the binary is missing, does not load, or speaks another
-ABI version); syntax faults (`SYN…` from the KDL parser); export faults
+ABI version); syntax faults (`SYN…` from the KDL parser), and `SYN004` (warning) a
+comment that begins right after a word written without quotes and so cuts
+it: `url=https://example.org` is `https:`; export faults
 (`EXP002` provisional delivery, `EXP004` a generic type named for a JSON Schema); changelog faults (`CHG001` a binary
 built without changelog data); formatting faults (`FMT001` a document
 `fmt --check` finds unformatted, `FMT002` a layout that would not read

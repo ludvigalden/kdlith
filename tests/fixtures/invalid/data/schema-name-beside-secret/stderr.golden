@@ -1,0 +1,8 @@
+error[KDLITH-BND001]: unknown node (name withheld) under login
+  --> data.kdl:1:18
+  note: the one node admitted here is tokens (data.kdl:1:18)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node group under login
+  --> data.kdl:2:18
+  note: the one node admitted here is tokens (data.kdl:2:18)
+  help: Remove the node or use one the schema binds here
