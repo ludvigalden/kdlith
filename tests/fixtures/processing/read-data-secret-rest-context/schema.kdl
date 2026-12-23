@@ -1,0 +1,35 @@
+schema notes version="1" {
+    types {
+        object Door {
+            field code String sensitivity=secret
+        }
+        object Note {
+            field id String
+            field size "optional<U64>"
+            constraints {
+                bound size max=5 severity=warning
+            }
+        }
+    }
+    context {
+        slot size U64
+    }
+    node door role=record type=Door root=#true {
+        field code arg=0
+    }
+    node sized role=context-control root=#true {
+        field value U64 arg=0
+        effects target=following {
+            set size field=value
+        }
+    }
+    node note role=record type=Note root=#true {
+        field id arg=0
+        field size {
+            from {
+                property size
+                context size policy=fallback
+            }
+        }
+    }
+}

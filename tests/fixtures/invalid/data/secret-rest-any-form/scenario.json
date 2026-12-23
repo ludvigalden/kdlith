@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "After a secret written without quotes nothing on its line or in its node is told, by the binder or the link stage: a quoted piece that begins the secret, an unbound argument of a node whose secret is a child, a public field, a child only another case takes, a misspelt node, a reference, a declaration, a context slot and an import. A name near one that stands there is, and so is what follows a secret in quotes",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

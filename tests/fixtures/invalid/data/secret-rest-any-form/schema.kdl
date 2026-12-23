@@ -1,0 +1,124 @@
+schema rest version="1" {
+    types {
+        string Token {
+            pattern "[a-z]{2,}"
+        }
+        object Door {
+            field code Token sensitivity=secret
+            field label "optional<String>"
+        }
+        object Login {
+            field user String
+            field token Token sensitivity=secret
+            field ports "list<Port>"
+        }
+        object Port {
+            field number U64
+        }
+        object Mark {
+            field name "optional<String>"
+            field code "optional<String>" sensitivity=secret
+        }
+        object Job {
+            field name String
+            field kind "optional<String>"
+            field code "optional<Token>" sensitivity=secret
+            field note "optional<String>"
+        }
+        object Service {
+            field name String
+            field password "optional<Token>" sensitivity=secret
+            field to "optional<ServiceRef>"
+            field zone "optional<String>"
+        }
+        object Import {
+            field path String
+            field pin "optional<Token>" sensitivity=secret
+        }
+        codec ServiceName output=String {
+            match "(?<name>[a-z0-9-]+)"
+            capture name String
+        }
+    }
+    reference ServiceRef target=Service codec=ServiceName lookup=services \
+        qualification=explicit
+    context {
+        slot zone String
+    }
+    node door role=record type=Door root=#true {
+        field code arg=0
+        field label property=label
+    }
+    node login role=record type=Login root=#true {
+        field user arg=0
+        field token {
+            from {
+                child token {
+                    argument 0
+                }
+            }
+        }
+        field ports {
+            from {
+                children port
+            }
+        }
+        children port
+    }
+    node port type=Port parent=login {
+        field number arg=0
+    }
+    node mark role=record type=Mark root=#true {
+        field name arg=0
+        field code property=code
+    }
+    node job role=record type=Job root=#true {
+        field name arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=x type=Job {
+                field code {
+                    from {
+                        child code {
+                            argument 0
+                        }
+                    }
+                }
+            }
+            case property=kind equals=y type=Job {
+                field note {
+                    from {
+                        child note {
+                            argument 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+    node service role=declaration type=Service root=#true {
+        identity {
+            domain services
+            compose qualified-name name
+        }
+        field name arg=0
+        field password property=password
+        field to property=to
+        field zone {
+            from {
+                property zone
+                context zone policy=fixed
+            }
+        }
+    }
+    node zone role=context-control {
+        field value String arg=0
+        effects target=following {
+            set zone field=value
+        }
+    }
+    node import role=source-import type=Import root=#true {
+        field path arg=0
+        field pin property=pin
+    }
+}

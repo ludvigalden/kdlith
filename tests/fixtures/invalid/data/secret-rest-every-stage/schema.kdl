@@ -1,0 +1,95 @@
+schema stages version="1" {
+    use "$probe/probe.kdl" as=probe version="0"
+    types {
+        string Code {
+            pattern "[a-z]{1,3}"
+        }
+        string Prose {
+            references ServiceRef match=#"\[\^([^\]]*)\]"#
+        }
+        asset Sheet {
+            kind file
+            extensions yaml
+        }
+        object Door {
+            field code String sensitivity=secret
+        }
+        object Service {
+            field name String
+            field text "optional<Prose>"
+            field sheet "optional<Sheet>"
+            field to "optional<ServiceRef>"
+        }
+        object Host {
+            field name String
+        }
+        object Part {
+            field of Code
+        }
+        object Check {
+            field name String
+            field code "optional<String>" sensitivity=secret
+            field flow "optional<raw-kdl>"
+        }
+        object Sealed {
+            field name String
+            field flow raw-kdl sensitivity=secret
+        }
+        codec ServiceName output=String {
+            match "(?<name>[a-z0-9-]+)"
+            capture name String
+        }
+    }
+    reference ServiceRef target=Service codec=ServiceName lookup=services \
+        qualification=explicit
+    context {
+        slot zone String
+    }
+    node door role=record type=Door root=#true {
+        field code arg=0
+    }
+    node service role=declaration type=Service root=#true {
+        identity {
+            domain services
+            compose qualified-name name
+        }
+        field name arg=0
+        field text property=text
+        field sheet property=sheet
+        field to property=to
+    }
+    node host role=record type=Host root=#true {
+        field name arg=0
+        children part
+    }
+    node part role=record type=Part parent=host {
+        field of {
+            from {
+                parent name
+            }
+        }
+    }
+    node check role=record type=Check root=#true {
+        field name arg=0
+        field code property=code
+        raw flow {
+            schema probe
+        }
+    }
+    node sealed role=record type=Sealed root=#true {
+        field name arg=0
+        raw flow {
+            schema probe
+        }
+    }
+    node clear role=context-control root=#true {
+        field slots "optional<list<String>>" {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            remove-from-args field=slots
+        }
+    }
+}

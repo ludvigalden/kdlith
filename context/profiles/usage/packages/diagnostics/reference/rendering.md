@@ -41,13 +41,23 @@ does not settle it, the error stands at the brace and the note at the line
 that differs. The nodes after that get no errors of their own, as they were
 read in the wrong place.
 
-A secret written without quotes may go on in what follows it on the line, so
-an unbound property there is reported as `(name withheld)`, with the names
-the node takes where they are few. One that is near a name the node takes is
-shown, unless it is of three letters or fewer: then only the name it is near
-is. Before the secret argument the names are shown where that argument is
-in quotes and the node has no room for another. A secret that is refused is
-never shown, nor which of its rules it breaks.
+A secret written without quotes may go on in what follows it, so no message
+tells a name or a value from there to the end of the line, nor in the rest
+of the node: a name is `(name withheld)`, with the names taken there where
+they are few, and a value is `a withheld sensitive value`, in quotes or not,
+in a public field, a reference and an import too. An error about another
+place that would repeat such a word, such as a missing file of that name,
+withholds it as well. The same holds after an
+unbound value that may be the secret the node lacks, and after a secret
+commented out with `/-`. Two things are still
+told: a name the schema has, and one near a name that is taken there, unless
+it is of three letters or fewer; then only the name it is near is. A secret
+written whole in quotes ends itself: the properties after it are named, and
+a node after `;` is not. Before the secret argument the names are shown where
+that argument is in quotes and the node has no room for another. A secret
+that is refused is never shown, nor which of its rules it breaks. An item
+holds its public fields as they are bound, wherever they stand: only
+messages withhold them.
 
 Argument faults (`KDLITH-CLI001` through
 `CLI004`) print before any record exists and carry no help line.

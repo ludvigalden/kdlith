@@ -1,7 +1,7 @@
 {
   "binary": "kdlith",
   "kind": "codegen-oracle",
-  "description": "negative control for the stdout-not-contains needle at both levels: no generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs the harness itself, through its fx-env link under a harness name, over the materialized copy of this scenario's committed inner suite. Each inner scenario forbids a substring its run prints — one in a positive expect over the help output, one in a codegen-oracle exercise step — so the inner run must exit 1, fail both scenarios with the forbidden-needle report, and report no other failure",
+  "description": "negative control for the stdout-not-contains and stderr-not-contains needles at both levels: no generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs the harness itself, through its fx-env link under a harness name, over the materialized copy of this scenario's committed inner suite. Each inner scenario forbids a substring its run prints — one of each stream in a positive expect, one of each in a codegen-oracle exercise step — so the inner run must exit 1, fail all four scenarios with the forbidden-needle report, and report no other failure",
   "entrypoint": "unused.kdl",
   "crate": "unused",
   "steps": [
@@ -11,11 +11,14 @@
         "stdout-contains": [
           "---- forbidden-needle ----\n  - stdout contains forbidden \"Usage: kdlith\"\n",
           "---- forbidden-needle-step ----\noracle step 1 (exercise): stdout contains forbidden \"forbidden-marker\"\n",
-          "test result: FAILED. 0 passed; 2 failed",
+          "---- forbidden-stderr ----\n  - stderr contains forbidden \"KDLITH-SRC001\"\n",
+          "---- forbidden-stderr-step ----\noracle step 1 (exercise): stderr contains forbidden \"forbidden-marker\"\n",
+          "test result: FAILED. 0 passed; 4 failed",
           "inner exit=1\n"
         ],
         "stdout-not-contains": [
           "stdout does not contain",
+          "stderr does not contain",
           "exit: expected",
           "exited",
           "scenario load error",

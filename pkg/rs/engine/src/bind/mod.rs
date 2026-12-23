@@ -9,6 +9,7 @@ mod spelling;
 pub(crate) mod tables;
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kdlith_diagnostic::registry::{lookup, render};
@@ -17,10 +18,11 @@ use kdlith_model::{
     BoundContribution, BoundDeclaration, BoundItem, BoundRecord, Derivation, Entry,
     ExpansionRequest, Field, Identity, ImportRequest, Location, NodeId, Origin, OriginId,
     PendingBinding, QualifiedName, RawSubtree, Reference, Repeated, ScopeCompletion, SourceId,
-    Trace, ValidationState, Value, WITHHELD,
+    Trace, Untold, ValidationState, Value, WITHHELD,
 };
 use kdlith_parse::{
-    BRACE_IN_WORD, Event, Locator, Parser, arguments_ahead, is_newline, runs_into_brace, unbalanced,
+    BRACE_IN_WORD, Commented, Event, Locator, Parser, arguments_ahead, commented_entries,
+    comments_out, is_newline, past_annotation, quoted_end, runs_into_brace, unbalanced,
 };
 use kdlith_runtime::{
     Completion, Context, ContextEffect, ContextTarget, Cx, Disposition, FollowingEffects,
@@ -125,7 +127,7 @@ pub(crate) const CONCEALED: &str = "a withheld sensitive value";
 /// What a diagnostic shows in place of a name written within a withheld
 /// node: a value put there without its quotes, or on a line of its own,
 /// reads as one.
-const UNNAMED: &str = "(name withheld)";
+pub(crate) const UNNAMED: &str = "(name withheld)";
 
 /// `pending` with its sensitive payload as `policy` shows it. An item has
 /// a payload, so one that is left out is null; no message quotes one that
@@ -426,14 +428,33 @@ pub struct Binder<'d, 's> {
     /// Whether a name no binding knows, within the node now read, may be
     /// a withheld value.
     veiled: bool,
+    /// Whether what is now read may be the rest of a withheld value written
+    /// without quotes: no message tells a name or a value of it.
+    masked: bool,
     errors: u64,
     /// The names of the declarations written here that an error refused.
     refused: Vec<Identity>,
     /// Where the braces of the document stop matching its indentation,
     /// where they do not balance; asked for at the first error.
     unbalanced: Option<Option<u32>>,
-    /// Where the line of the last withheld entry of the document ends.
+    /// Up to where what the document has may be the rest of a withheld
+    /// value: the end of the line of the last one written without quotes.
     withheld_to: Option<u32>,
+    /// Whether the node before was passed over, its values unread, or may
+    /// hold the rest of a withheld value: what follows its end may too.
+    unended: bool,
+    /// Up to where a node is not named, as the entry before it on its line
+    /// is a withheld value or one no binding knows, in quotes or not.
+    unnamed_to: Option<u32>,
+    /// The last line looked at, from where it was read to its end.
+    line: Cell<(usize, usize)>,
+    /// Up to where the document was read: the end of the last node or entry.
+    read_to: u32,
+    /// The names and values that may be the rest of a withheld one, for
+    /// every message of the reading.
+    untold: Untold,
+    /// The names of the withheld fields and of what fills them, once asked.
+    withheld_names: Option<Vec<Sym>>,
     /// Where the last comment that cuts a word begins, once reported.
     cut_at: Option<u32>,
 }
@@ -550,10 +571,17 @@ impl<'d, 's> Binder<'d, 's> {
             resolving: None,
             hidden: false,
             veiled: false,
+            masked: false,
             errors: 0,
             refused: Vec::new(),
             unbalanced: None,
             withheld_to: None,
+            unended: false,
+            unnamed_to: None,
+            line: Cell::new((1, 0)),
+            read_to: 0,
+            untold: Untold::default(),
+            withheld_names: None,
             cut_at: None,
         }
     }
@@ -591,10 +619,10 @@ impl<'d, 's> Binder<'d, 's> {
             scope,
             within,
         } = around;
-        // After a `;` on the line of a withheld value, a node may be the
-        // rest of it, unless the schema has the name itself.
-        let rest = self.withheld_to.is_some_and(|end| span.start < end);
-        if (self.veiled || rest) && !self.names_node(node) {
+        // What may be the rest of a withheld value is not named, unless the
+        // schema has the name itself, or one near it that stands here.
+        let rest = self.masked || self.unnamed_to.is_some_and(|end| span.start < end);
+        if (self.veiled || rest && !self.near_child(scope, node)) && !self.names_node(node) {
             let note = admitted_note(&self.admitted_children(scope)).map(|message| {
                 let at = self.locator.locate(span).start;
                 Label::new(Some(self.path.clone()), span, message).with_position(at.line, at.column)
@@ -602,7 +630,10 @@ impl<'d, 's> Binder<'d, 's> {
             let quoted = self.brace_label(span);
             let notes = quoted.or(note).into_iter().collect();
             self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[UNNAMED, owner], notes);
-            return Vec::new();
+            // What it was likely meant to be is not missing too.
+            let meant = nearest_names(node, self.admitted_children(scope));
+            let meant = meant.iter().filter_map(|name| self.def.names.get(name));
+            return meant.filter(|_| !self.veiled).collect();
         }
         let cased = within.map_or_else(Vec::new, |decl| self.cased_child(span, decl, scope, node));
         if !cased.is_empty() {
@@ -651,20 +682,6 @@ impl<'d, 's> Binder<'d, 's> {
             }));
         }
         self.diagnose_labeled(cx, UNKNOWN_NODE, span, &[node, owner], notes);
-        // A withheld child under a misspelt name may go on after it, and so
-        // may a withheld property written as a child.
-        let property = |decl: NodeDeclId| {
-            let table = self.tables.scopes.get(scope?.index())?.as_ref()?;
-            let binds = table.props_named(self.def.names.get(node)?);
-            let mut fields = binds.map(|bind| bind.field);
-            Some(fields.any(|field| self.spells_withheld(decl, field)))
-        };
-        if within.is_some_and(|decl| {
-            near.iter().any(|name| self.feeds_withheld(decl, *name))
-                || property(decl).unwrap_or(false)
-        }) {
-            self.withhold_line(span.end);
-        }
         near
     }
 
@@ -723,27 +740,18 @@ impl<'d, 's> Binder<'d, 's> {
         self.breach(cx, COMMENT_IN_WORD, Severity::Warning, span, &[opener]);
     }
 
-    /// Whether the node at `span`, the first in the block of `frame`, may
-    /// be the rest of a withheld value: of its last entry, or of one it may
-    /// yet have.
+    /// Whether the node at `span`, in the block of `frame`, may be the rest
+    /// of the node's last entry, or of a withheld value it awaits: a secret that holds a brace,
+    /// written without quotes, reads as nodes.
     fn withheld_before(&self, frame: &BindFrame, span: ByteSpan) -> bool {
-        match frame.tail {
-            Some((end, withheld)) => {
-                // What is in quotes ends with them, but for a `{` right after.
-                let word = self.text[..end as usize].trim_end();
-                let adjoins = self.text[word.len()..].starts_with('{');
-                let rest = withheld && (adjoins || !word.ends_with(['"', '#']));
-                (rest || self.awaits_withheld(frame)) && self.in_a_value(end, span)
-            }
-            None => {
-                let fields = 0..self.tables.decls[frame.owner.index()].fields.len();
-                let mut fields = fields.into_iter();
-                (self.awaits_withheld(frame)
-                    || frame.declared()
-                        && fields.any(|field| self.spells_withheld(frame.owner, field)))
-                    && self.in_a_value(frame.span.end, span)
-            }
-        }
+        let (end, begins) = match frame.tail {
+            Some(tail) => tail,
+            None => (frame.span.end, self.lacks_withheld(frame)),
+        };
+        // A child a property spells stands in no block.
+        (self.awaits_withheld(frame) || begins)
+            && span.start >= end
+            && span.start as usize <= self.line_end(end)
     }
 
     /// Whether the next argument of `frame`'s node would be withheld: a
@@ -769,6 +777,26 @@ impl<'d, 's> Binder<'d, 's> {
             }) || info.path_value.is_some() && self.subjects_withhold(frame.owner))
     }
 
+    /// Whether `frame`'s node may have a withheld value it does not have
+    /// yet: one read from a child counts, as it is not known to come.
+    fn lacks_withheld(&self, frame: &BindFrame) -> bool {
+        let fields = frame.fields.iter().enumerate();
+        let mut lacking = fields.filter(|(_, held)| held.is_none()).map(|(at, _)| at);
+        self.tables.sensitive
+            && frame.declared()
+            && lacking.any(|field| self.spells_withheld(frame.owner, field))
+    }
+
+    /// Whether `node` is near the name of a child `scope` takes, and long
+    /// enough that this says something.
+    fn near_child(&self, scope: Option<ScopeId>, node: &str) -> bool {
+        let held = scope.and_then(|scope| self.def.bindings.scope(scope));
+        let cased = held.into_iter().flat_map(|scope| scope.case_plans.keys());
+        let children = self.admitted_children(scope).into_iter();
+        let known = children.chain(cased.map(|name| self.def.names.resolve(*name)));
+        is_near(node, known)
+    }
+
     /// Whether the withheld argument `frame`'s node awaits after `end` is
     /// the next one, written in quotes: the arguments still to come leave
     /// room for no other. They are read ahead once for a node.
@@ -792,25 +820,271 @@ impl<'d, 's> Binder<'d, 's> {
         quoted && !room
     }
 
-    /// Withhold the names of the nodes after `end` on its line: after a `;`
-    /// they may be the rest of a withheld value.
-    fn withhold_line(&mut self, end: u32) {
-        if self.withheld_to.is_none_or(|held| held < end) {
-            self.withheld_to = u32::try_from(kdlith_parse::line_end(self.text, end as usize)).ok();
-        }
+    /// The rule on a secret written without quotes: it may go on in what
+    /// stands after it, whatever that reads as and however it is quoted, up
+    /// to the end of its line, and of its node where that goes on. No
+    /// message tells a name or a value from there. Only one written whole
+    /// in quotes ends itself.
+    ///
+    /// Here the line; [`BindFrame::tainted`] is the node.
+    fn taint_line(&mut self, end: u32) {
+        let to = self.line_end(end);
+        self.withheld_to = u32::try_from(to).ok().max(self.withheld_to);
     }
 
-    /// Whether the node at `span`, in a block of the node whose last entry
-    /// ends at `end`, may be the rest of that entry's value: the `{` stands
-    /// right after it, or all of it on one line.
-    fn in_a_value(&self, end: u32, span: ByteSpan) -> bool {
-        let between = self.text.get(end as usize..span.start as usize);
-        between.is_some_and(|text| {
-            let word = self.text[..end as usize].trim_end();
-            text.starts_with('{') && word.len() == end as usize
-                || !text.contains(is_newline)
-                || span.start as usize <= kdlith_parse::line_end(self.text, end as usize)
+    /// The end of the line `at` stands on. A line is read once however many
+    /// nodes and entries it holds.
+    fn line_end(&self, at: u32) -> usize {
+        let at = at as usize;
+        let (from, to) = self.line.get();
+        if (from..=to).contains(&at) {
+            return to;
+        }
+        let to = kdlith_parse::line_end(self.text, at);
+        self.line.set((at, to));
+        to
+    }
+
+    /// Whether `entry` of `frame`'s node is or may be part of a withheld
+    /// value written without quotes: what follows may then be the rest of
+    /// it, and is it itself where no binding knows it.
+    fn taint(&mut self, frame: &mut BindFrame, entry: &EntryValue<'s>, span: ByteSpan) {
+        let start = past_annotation(self.text, span.start as usize);
+        let written = self.text.get(start..span.end as usize);
+        // What follows an argument is within its span, a comment too; a
+        // property's ends with its value. One a property spells as a child
+        // was judged as that property.
+        let bare = written.is_some_and(|text| match (&entry.name, &entry.value) {
+            (Some(_), _) => !text.ends_with(['"', '#']),
+            (None, Value::String(held)) => !held.is_empty() && text.starts_with(&**held),
+            (None, _) => true,
+        });
+        // A block right after a quote is no end of the value.
+        let word = self.text.get(..span.end as usize).unwrap_or_default();
+        let after = &self.text[word.trim_end().len()..];
+        let whole = !bare && !after.starts_with('{');
+        let table = frame.table(self.tables);
+        let binds: Vec<Bind> = match (&entry.name, table) {
+            (_, None) => Vec::new(),
+            (None, Some(table)) => table.args_at(frame.args).collect(),
+            (Some(name), Some(table)) => (self.def.names.get(name))
+                .map_or_else(Vec::new, |sym| table.props_named(sym).collect()),
+        };
+        // A property may name a child, though the node may not take it so.
+        let child = entry.name.as_ref().and_then(|name| {
+            let (sym, scope) = self.def.names.get(name).zip(frame.scope)?;
+            let scope = self.def.bindings.scope(scope)?;
+            let takes = scope.child(sym).is_some() || scope.case_plans.contains_key(&sym);
+            (takes && binds.is_empty()).then_some(sym)
+        });
+        let mut fields = binds.iter().map(|bind| bind.field);
+        let withheld = if self.veiled {
+            true
+        } else if frame.kind == Kind::Scalar {
+            frame.args == 0 && entry.name.is_none() && self.feeds_withheld(frame.owner, frame.name)
+        } else if let Some(child) = child {
+            self.feeds_withheld(frame.owner, child)
+        } else {
+            fields.any(|field| self.spells_withheld(frame.owner, field))
+        };
+        let known = child.is_some() || !binds.is_empty();
+        // One no binding knows may begin the value the node awaits, and be
+        // cut by a quote within it.
+        let awaits = self.awaits_withheld(frame);
+        // A property near one the node takes is that one misspelt, not the
+        // value; whether that one is withheld is judged by its name.
+        let slip = entry.name.as_deref().is_some_and(|name| {
+            let taken = table.map_or(&[][..], |table| table.props.as_slice());
+            is_near(name, taken.iter().map(|(sym, _)| self.name(*sym)))
+        });
+        let alone = !known && !withheld && !slip;
+        let begins = alone && awaits && !self.settled(frame, span.end);
+        // Nor is what becomes of the value of one none knows told: it may be
+        // the one the node lacks.
+        let stray = alone && self.lacks_withheld(frame);
+        let named = match (&entry.name, &entry.value) {
+            (Some(name), _) => !known && self.names_withheld(name, true),
+            (None, Value::String(word)) => {
+                let name = word.split([':', '=']).next().unwrap_or(word);
+                bare && self.names_withheld(name, !known)
+            }
+            (None, _) => false,
+        };
+        self.masked |= begins && entry.name.is_some();
+        let sure = (withheld || named || stray) && !whole;
+        if sure || begins && (entry.name.is_some() || !whole) {
+            let payload = begins && !sure && frame.declared();
+            let payload = payload && table.is_none_or(|table| table.arg(frame.args).is_none());
+            frame.by_payload = payload && (!frame.tainted || frame.by_payload);
+            frame.tainted = true;
+            self.taint_line(span.end);
+        }
+        let unsure = withheld || !known;
+        if unsure {
+            let to = self.line_end(span.end);
+            self.unnamed_to = u32::try_from(to).ok().max(self.unnamed_to);
+        }
+        frame.tail = Some((span.end, unsure));
+    }
+
+    /// Whether one of `entries`, commented out within `frame`'s node, may be
+    /// a withheld value written without quotes: any but one written whole in
+    /// quotes, or a property the node takes for a public field.
+    fn passes_over_withheld(&self, frame: &BindFrame, entries: &[Commented<'_>]) -> bool {
+        entries.iter().any(|entry| {
+            let public = entry.name.is_some_and(|name| {
+                let name = name.trim_matches(['"', '#']);
+                let taken = frame.table(self.tables).zip(self.def.names.get(name));
+                taken.is_some_and(|(table, sym)| {
+                    let mut binds = table.props_named(sym).peekable();
+                    binds.peek().is_some()
+                        && !binds.any(|bind| self.spells_withheld(frame.owner, bind.field))
+                })
+            });
+            !public && !entry.quoted
         })
+    }
+
+    /// Whether the raw text of `frame`'s node is or may hold a secret.
+    fn holds_raw_secret(&self, frame: &BindFrame) -> bool {
+        let raw = self.tables.decls[frame.owner.index()].raw.as_ref();
+        raw.is_some_and(|raw| {
+            // One its schema cannot be read for may hold a secret.
+            let used = raw.schema.as_deref().map(|name| self.def.used(name));
+            let used = used.map(|used| used.and_then(|used| used.resolved.as_ref()));
+            self.withholds(frame.owner, raw.bind.field)
+                || used.is_some_and(|used| {
+                    used.is_none_or(|used| crate::withhold::declares_sensitive(&used.definition))
+                })
+        })
+    }
+
+    /// Set what may be told of the document from `span` on, within `frame`.
+    fn read_in(&mut self, frame: Option<&BindFrame>, span: ByteSpan) {
+        self.hidden = frame.is_some_and(|frame| frame.hidden);
+        self.masked = frame.is_some_and(|frame| frame.tainted)
+            || self.withheld_to.is_some_and(|end| span.start < end);
+        self.veiled = self.hidden || frame.is_some_and(|frame| frame.veiled);
+    }
+
+    /// Set what may be told of what `frame`'s node holds, once it is read.
+    fn read_whole(&mut self, frame: &BindFrame) {
+        self.hidden = frame.hidden;
+        self.masked = frame.mixed && !(frame.by_payload && self.public_payload(frame));
+        self.veiled = self.hidden || frame.veiled;
+    }
+
+    /// Keep `entry` for every later message as what none may tell. That of a
+    /// payload waits for what the payload is for.
+    fn keep_untold(
+        &mut self,
+        source: SourceId,
+        frame: &mut BindFrame,
+        entry: &EntryValue<'s>,
+        span: ByteSpan,
+    ) {
+        let name = entry.name.as_deref().filter(|name| {
+            let table = frame.table(self.tables);
+            let taken = table.map_or(&[][..], |table| table.props.as_slice());
+            let taken = taken.iter().map(|(sym, _)| self.name(*sym));
+            self.def.names.get(name).is_none() && !is_near(name, taken)
+        });
+        let value = match &entry.value {
+            Value::String(text) => text.clone(),
+            _ => {
+                let text = self.text.get(span.start as usize..span.end as usize);
+                let text = text.unwrap_or_default();
+                let after = entry
+                    .name
+                    .as_deref()
+                    .and_then(|name| text.strip_prefix(name));
+                after.unwrap_or(text).to_owned()
+            }
+        };
+        let text = format!("{} {value}", name.unwrap_or_default());
+        if frame.by_payload {
+            frame.waiting.push((span, text));
+            return;
+        }
+        self.untold.place(source, span.start, span.end);
+        self.untold.words(&text);
+    }
+
+    /// Whether the payload of `frame`'s node is for a field, of the type its
+    /// case selects, that nothing withholds.
+    fn public_payload(&self, frame: &BindFrame) -> bool {
+        let owner = &self.tables.decls[frame.owner.index()];
+        let subject = match self.frame_case(frame) {
+            Some(at) => owner.cases.get(at).map(|case| &case.ty),
+            None => owner.otherwise.as_ref(),
+        };
+        let field = owner.path_value.as_ref().map(|bound| bound.field);
+        let at = owner
+            .fields
+            .iter()
+            .position(|info| Some(info.name) == field);
+        let path = at.and_then(|at| frame.fields.get(at)?.as_ref());
+        let (Some(subject), Some(Value::String(path))) = (subject, path.map(|held| &held.value))
+        else {
+            return false;
+        };
+        self.resolve_path_value(subject, path).is_ok_and(|held| {
+            !held.conceal && !crate::withhold::holds(held.def, &held.ty, &self.concealing())
+        })
+    }
+
+    /// Whether no message may tell a value that is now read.
+    fn is_untold(&self) -> bool {
+        self.hidden || self.masked
+    }
+
+    /// Whether something stands before `at` on its line: the end of a node
+    /// that began on a line before, whose values were not read.
+    fn goes_on(&self, at: u32) -> bool {
+        let before = self.text.get(..at as usize).unwrap_or_default();
+        let before = before.trim_end_matches(|ch: char| ch.is_whitespace() && !is_newline(ch));
+        let Some(line) = before.strip_suffix(is_newline) else {
+            return !before.is_empty();
+        };
+        line.trim_end().ends_with('\\')
+    }
+
+    /// Whether `name` is, or where `near` says so is near, a name the schema
+    /// reads a withheld value by, in this node or another: what follows is
+    /// then likely that value.
+    fn names_withheld(&mut self, name: &str, near: bool) -> bool {
+        let names = match self.withheld_names.take() {
+            Some(names) => names,
+            None => self.all_withheld_names(),
+        };
+        let sym = self.def.names.get(name);
+        let spelt = names.iter().map(|sym| self.name(*sym));
+        let named = sym.is_some_and(|sym| names.binary_search(&sym).is_ok())
+            || near && !nearest_names(name, spelt).is_empty();
+        self.withheld_names = Some(names);
+        named
+    }
+
+    /// The names the schema's nodes read a withheld value by, in order: of
+    /// the field, and of the properties and children that fill it.
+    fn all_withheld_names(&self) -> Vec<Sym> {
+        let mut names = Vec::new();
+        for (id, decl) in self.def.bindings.iter() {
+            let info = &self.tables.decls[id.index()];
+            let cased = decl.cases.iter().flat_map(|case| &case.fields);
+            for bound in decl.fields.iter().chain(cased) {
+                let mut declared = info.fields.iter().enumerate();
+                if declared
+                    .any(|(at, held)| held.name == bound.name && self.spells_withheld(id, at))
+                {
+                    names.push(bound.name);
+                    source_names(&bound.sources, &mut names);
+                }
+            }
+        }
+        names.sort_unstable();
+        names.dedup();
+        names
     }
 
     /// A note on a node that is the first in a block whose `{` stands on
@@ -1085,12 +1359,15 @@ impl<'d, 's> Binder<'d, 's> {
         span: ByteSpan,
         conceal: bool,
     ) {
+        // One a public field takes is not shown for where it stands alone.
+        let public = matches!(what, What::Field(owner, at) if !self.withholds(owner, at));
+        let part = (self.masked && public).then(|| VALUE_OF_VALUE.to_owned());
         let what = self.spelled(what);
         let what: &str = &what;
         // A text a type decodes to an object may spell a secret of it, and
         // one written without quotes reads as a number.
         let conceal = conceal
-            || self.hidden
+            || self.is_untold()
             || self.tables.sensitive
                 && matches!(value, Value::String(_) | Value::Number(_))
                 && crate::withhold::holds(def, ty, &self.concealing());
@@ -1108,12 +1385,14 @@ impl<'d, 's> Binder<'d, 's> {
                 told
             }
         };
+        let part = self.rule_label(span, part);
         match decode::mismatch(def, ty, value) {
             Mismatch::Value => {
                 let expected = summary::expr(&def.names, ty);
                 let respelt = decode::respelt(def, ty, value).filter(|_| !conceal);
                 let mut notes = self.rule_label(span, respelt);
                 notes.extend(self.rule_label(span, rules(self.told_of(what))));
+                notes.extend(part);
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::Member { ty: member_of } => {
@@ -1125,7 +1404,7 @@ impl<'d, 's> Binder<'d, 's> {
                     _ => None,
                 };
                 let note = near.or_else(|| self.members_label(span, &members));
-                let notes = note.into_iter().collect();
+                let notes = note.into_iter().chain(part).collect();
                 self.diagnose_labeled(cx, UNKNOWN_MEMBER, span, &[what, &member_of, &found], notes);
             }
             Mismatch::Format { reason } => {
@@ -1142,6 +1421,7 @@ impl<'d, 's> Binder<'d, 's> {
                 if !conceal {
                     notes.extend(self.rule_label(span, self.told_of(what)));
                 }
+                notes.extend(part);
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
             Mismatch::TypeExpression { reason } => {
@@ -1156,7 +1436,7 @@ impl<'d, 's> Binder<'d, 's> {
                 } else {
                     reason.as_str()
                 };
-                self.diagnose(cx, TYPE_EXPRESSION, span, &[text, reason]);
+                self.diagnose_labeled(cx, TYPE_EXPRESSION, span, &[text, reason], part);
             }
         }
     }
@@ -1194,7 +1474,7 @@ impl<'d, 's> Binder<'d, 's> {
     /// What a diagnostic says it found: `value`, unless the node now read
     /// is part of a withheld one.
     fn quoted(&self, value: &Value) -> String {
-        if self.hidden {
+        if self.is_untold() {
             CONCEALED.to_owned()
         } else {
             decode::found(value)
@@ -1599,7 +1879,12 @@ impl<'d, 's> Binder<'d, 's> {
         span: ByteSpan,
         how: CheckAs,
     ) -> Option<Value> {
-        if how.conceal {
+        // One that may only not be told is no secret for that.
+        let secret = match what {
+            What::Field(owner, at) => self.withholds(owner, at),
+            _ => how.conceal,
+        };
+        if secret {
             self.stand_in(cx, what, &value, span);
         }
         let Some(ty) = ty else {
@@ -1726,7 +2011,14 @@ impl<'d, 's> Binder<'d, 's> {
     /// Whether no diagnostic may quote a field's value: the policy
     /// withholds it under the node's type or under one a case selects, or
     /// withholds the value the node now read is a part of.
+    /// So is one that may be the rest of a withheld value.
     fn unquotable(&self, owner: NodeDeclId, field: usize) -> bool {
+        self.masked || self.withholds(owner, field)
+    }
+
+    /// Whether the policy withholds a field's value, as
+    /// [`Self::unquotable`] has it.
+    fn withholds(&self, owner: NodeDeclId, field: usize) -> bool {
         let info = &self.tables.decls[owner.index()].fields[field];
         self.hidden
             || self.conceals(owner, field)
@@ -1736,7 +2028,7 @@ impl<'d, 's> Binder<'d, 's> {
     /// Whether a text read into a field may not be quoted: the field's own
     /// value, or one its type reads from the text.
     fn spells_withheld(&self, owner: NodeDeclId, field: usize) -> bool {
-        self.unquotable(owner, field)
+        self.withholds(owner, field)
             || self.tables.spells_sensitive(self.def, owner.index(), field)
                 && (self.tables.decls[owner.index()].fields[field].ty.as_ref())
                     .is_some_and(|ty| crate::withhold::holds(self.def, ty, &self.concealing()))
@@ -1754,7 +2046,7 @@ impl<'d, 's> Binder<'d, 's> {
             return None;
         };
         let written = self.text.get(span.start as usize..span.end as usize)?;
-        if self.veiled || written.trim() != word {
+        if self.veiled || self.masked || written.trim() != word {
             return None;
         }
         // `name:value` and `name: value` are other languages' spelling.
@@ -1804,9 +2096,9 @@ impl<'d, 's> Binder<'d, 's> {
         let cased = decl.cases.iter().flat_map(|case| &case.fields);
         let mut feeding = decl.fields.iter().chain(cased).filter(|held| {
             held.sources.iter().any(|source| match source {
-                Source::Child { name: held, .. } | Source::Children { name: held, .. } => {
-                    *held == name
-                }
+                Source::Child { name: held, .. }
+                | Source::Children { name: held, .. }
+                | Source::Entries { node: held, .. } => *held == name,
                 _ => false,
             })
         });
@@ -2412,6 +2704,12 @@ impl<'d, 's> Binder<'d, 's> {
             let explicit = frame.fields[at].take();
             // The slot's value is copied only where the field takes it.
             let slot = info.context.map(|context| context.slot);
+            // A value the context got from the rest of a withheld one is told
+            // no more here than there.
+            if (slot.and_then(|slot| cx.context().get(slot))).is_some_and(SlotValue::is_untold) {
+                self.masked = true;
+                self.untold.place(cx.source(), frame.span.start, 0);
+            }
             let explicit_trace = explicit
                 .as_ref()
                 .map(|supplied| self.supplied_trace(supplied));
@@ -3093,7 +3391,7 @@ impl<'d, 's> Binder<'d, 's> {
         let fields = &self.tables.decls[owner.index()].fields;
         for case in cases {
             let at = fields.iter().position(|field| field.name == case.property);
-            let Some(at) = at.filter(|at| !self.hidden && !self.unquotable(owner, *at)) else {
+            let Some(at) = at.filter(|at| !self.is_untold() && !self.unquotable(owner, *at)) else {
                 continue;
             };
             let Some(Some(Value::String(given))) = values.get(at) else {
@@ -3501,7 +3799,7 @@ impl<'d, 's> Binder<'d, 's> {
             // the schema, and is said unless the type calls it secret.
             None => {
                 let declared = ty.field(field_name);
-                self.hidden || declared.is_some_and(|held| held.sensitivity.is_some())
+                self.is_untold() || declared.is_some_and(|held| held.sensitivity.is_some())
             }
         };
         for (text, span) in outside {
@@ -3682,7 +3980,7 @@ impl<'d, 's> Binder<'d, 's> {
     /// value it holds, or a list of every value, with the node and its
     /// origin as the source locator.
     fn pending(
-        &self,
+        &mut self,
         cx: &Cx<'_>,
         frame: &mut BindFrame,
         dep: &DependentBinding,
@@ -3700,6 +3998,10 @@ impl<'d, 's> Binder<'d, 's> {
         };
         let node = cx.node();
         let field = self.name(dep.target);
+        let against_at = against.site.span.start.offset;
+        if self.masked {
+            self.untold.place(node.source, against_at, 0);
+        }
         let pending = PendingBinding::new(node, field, against.clone(), raw, OriginId(node.index))
             .with_dependent(
                 self.name(frame.name),
@@ -3827,6 +4129,7 @@ impl<'d, 's> Binder<'d, 's> {
             return None;
         }
         let raw = Self::raw_path_payload(&structured, &payload);
+        let first = payload.first().map(|(_, span)| span.start);
         let Some(path) = held else {
             // No path to resolve: the payload is preserved raw.
             return Some(self.untyped_path_item(cx, frame, binding.field, raw, ""));
@@ -3845,7 +4148,14 @@ impl<'d, 's> Binder<'d, 's> {
         } = match named {
             Ok(expected) => expected,
             Err(what) => {
-                let what = if self.hidden || self.unquotable(frame.owner, at) {
+                // What stands before the payload is no part of it.
+                let told = match first {
+                    Some(first) if frame.by_payload && frame.written_at(at).start < first => {
+                        !self.withholds(frame.owner, at)
+                    }
+                    _ => !self.unquotable(frame.owner, at),
+                };
+                let what = if !told {
                     format!("its path is {CONCEALED} that names no field of the type")
                 } else {
                     what
@@ -4089,7 +4399,7 @@ impl<'d, 's> Binder<'d, 's> {
                 .get(&name)
                 .and_then(|sym| object.fields.iter().find(|field| field.name == sym));
             let Some(field) = field else {
-                let reason = if self.hidden || conceal {
+                let reason = if self.is_untold() || conceal {
                     format!("its payload names field {UNNAMED}, which its path does not declare")
                 } else {
                     format!("its payload names field {name}, which path {path:?} does not declare")
@@ -4120,7 +4430,7 @@ impl<'d, 's> Binder<'d, 's> {
                 .any(|name| name == used.names.resolve(field.name))
             {
                 let name = used.names.resolve(field.name);
-                let missing = if self.hidden {
+                let missing = if self.is_untold() {
                     name.to_owned()
                 } else {
                     format!("{name}.{path}")
@@ -4166,6 +4476,7 @@ impl<'d, 's> Binder<'d, 's> {
                         out.push(ContextEffect::Set {
                             slot: *slot,
                             value: SlotValue::new(value, OriginId(cx.node().index))
+                                .with_untold(self.masked)
                                 .with_trace(trace)
                                 .with_layer(layer.map(|layer| self.name(layer).to_owned())),
                         });
@@ -4198,7 +4509,8 @@ impl<'d, 's> Binder<'d, 's> {
                         {
                             Some(slot) => out.push(ContextEffect::Remove { slot }),
                             None => {
-                                let values = [REMOVE_ARGS, "removes context slot", &name];
+                                let told = if self.is_untold() { CONCEALED } else { &name };
+                                let values = [REMOVE_ARGS, "removes context slot", told];
                                 self.diagnose(cx, HANDLER_UNDECLARED, frame.span, &values);
                             }
                         }
@@ -4299,7 +4611,9 @@ impl<'d, 's> Binder<'d, 's> {
                     .and_then(|sym| self.def.plan.context.slot(sym))
                     .map(|slot| ContextEffect::Set {
                         slot,
-                        value: SlotValue::new(value, origin).with_trace(provider.clone()),
+                        value: SlotValue::new(value, origin)
+                            .with_untold(self.masked)
+                            .with_trace(provider.clone()),
                     })
                     .ok_or(("sets context slot", slot)),
                 HandlerEffect::Remove { slot } => self
@@ -4320,7 +4634,8 @@ impl<'d, 's> Binder<'d, 's> {
             match resolved {
                 Ok(effect) => out.push(effect),
                 Err((effect, target)) => {
-                    let values = [name, effect, target.as_str()];
+                    let told = if self.is_untold() { CONCEALED } else { &target };
+                    let values = [name, effect, told];
                     self.diagnose(cx, HANDLER_UNDECLARED, frame.span, &values);
                 }
             }
@@ -4387,6 +4702,7 @@ impl<'d, 's> Binder<'d, 's> {
                 None => cx.context().get(slot).cloned(),
             };
             let incoming = SlotValue::new(decoded, value.origin)
+                .with_untold(value.is_untold())
                 .with_trace(value.trace)
                 .with_layer(value.layer);
             let Some(placed) = self.combine(cx, &info, held.as_ref(), incoming, replace, span)
@@ -4420,6 +4736,7 @@ impl<'d, 's> Binder<'d, 's> {
         };
         match info.accumulate {
             Some(op) => {
+                let untold = held.is_untold() || incoming.is_untold();
                 let combined = self.accumulate(cx, info, op, &held.value, incoming.value, span)?;
                 let site = self.location(span);
                 let trace = Trace::derived(
@@ -4427,7 +4744,8 @@ impl<'d, 's> Binder<'d, 's> {
                     site,
                     vec![held.trace.clone(), incoming.trace],
                 );
-                Some(SlotValue::new(combined, incoming.origin).with_trace(trace))
+                let combined = SlotValue::new(combined, incoming.origin);
+                Some(combined.with_untold(untold).with_trace(trace))
             }
             None => match info.duplicates {
                 SlotDuplicates::Reject => {
@@ -4555,8 +4873,8 @@ impl<'d, 's> Binder<'d, 's> {
                         Some(existing) => match info.merge_duplicates {
                             MergeDuplicates::LastWins => existing.value = entry.value,
                             _ => {
-                                let secret =
-                                    info.sensitivities.iter().copied().any(self.concealing());
+                                let secret = self.is_untold()
+                                    || info.sensitivities.iter().copied().any(self.concealing());
                                 let key = if secret { CONCEALED } else { &entry.key };
                                 self.diagnose(cx, DUPLICATE_KEY, span, &[key, &label]);
                                 return None;
@@ -4807,6 +5125,7 @@ impl<'d, 's> Binder<'d, 's> {
                 },
                 None => (value, false),
             };
+            let untold = self.masked || frame.tainted;
             // The node's own type withholds too, as it does for the same
             // node within an item.
             let chosen = selected.zip(chosen).map(|(of, held)| (of.def, &held.ty));
@@ -4820,7 +5139,9 @@ impl<'d, 's> Binder<'d, 's> {
             let value = types.fold(value, |value, (def, ty)| {
                 withhold(def, ty, value, &|held| self.policy_for(held))
             });
-            if blocks.as_ref().is_some_and(|(_, held)| !held.is_empty()) {
+            if untold {
+                keep(&[]);
+            } else if blocks.as_ref().is_some_and(|(_, held)| !held.is_empty()) {
                 keep(&raw_blocks(public.as_ref().unwrap_or(&value)));
             }
             fields.push(
@@ -4917,7 +5238,7 @@ impl<'d, 's> Binder<'d, 's> {
                     None => Repeated::default(),
                     Some(Some(policy)) => policy,
                     Some(None) => {
-                        let found = format!("string {:?}", repeated.unwrap_or_default());
+                        let found = self.quoted(&Value::String(repeated.unwrap_or_default()));
                         let values = ["import.repeated", "RepeatedImport", &found];
                         self.diagnose(cx, UNKNOWN_MEMBER, frame.span, &values);
                         return;
@@ -4928,7 +5249,8 @@ impl<'d, 's> Binder<'d, 's> {
                 {
                     // The request preserves `as=`; a namespace is unique
                     // in its document, on every reading path.
-                    let values = [namespace.as_str(), "the namespace of import"];
+                    let told = if self.is_untold() { UNNAMED } else { namespace };
+                    let values = [told, "the namespace of import"];
                     self.diagnose(cx, DUPLICATE_KEY, frame.span, &values);
                     return;
                 }
@@ -4952,6 +5274,28 @@ impl<'d, 's> Binder<'d, 's> {
     /// one may hold a reference), or a composed field left unbound, is
     /// reported and yields no identity: a shorter name could collide.
     fn compose_identity(
+        &mut self,
+        cx: &mut Cx<'_>,
+        frame: &BindFrame,
+        values: &[Option<Value>],
+        type_name: &str,
+    ) -> Option<Identity> {
+        // The link stage names a declaration by where its node stands.
+        let of = match &self.tables.decls[frame.owner.index()].identity {
+            IdentityBind::Fallback(at) => at.iter().copied().collect(),
+            IdentityBind::Composed { fields, .. } => {
+                fields.iter().filter_map(|(_, at)| *at).collect::<Vec<_>>()
+            }
+        };
+        let mut starts = of.iter().map(|at| frame.written_at(*at).start);
+        if self.masked && starts.any(|at| self.untold.stands_at(cx.source(), at)) {
+            self.untold.place(cx.source(), frame.span.start, 0);
+        }
+        self.identity_of(cx, frame, values, type_name)
+    }
+
+    /// The identity [`Self::compose_identity`] gives.
+    fn identity_of(
         &mut self,
         cx: &mut Cx<'_>,
         frame: &BindFrame,
@@ -5035,7 +5379,10 @@ impl<'d, 's> Binder<'d, 's> {
         if crate::locations::is_literal(path) {
             return true;
         }
-        let construct = format!("import {path:?}");
+        let construct = match self.is_untold() {
+            true => format!("import {CONCEALED}"),
+            false => format!("import {path:?}"),
+        };
         self.diagnose(
             cx,
             MALFORMED,
@@ -5510,14 +5857,23 @@ impl<'d, 's> Binder<'d, 's> {
         mut frame: BindFrame,
         following: Option<&mut FollowingEffects<'_>>,
     ) -> Completion {
-        self.hidden = frame.hidden;
-        self.veiled = frame.hidden || frame.veiled;
+        if let Some(parent) = parent.as_deref_mut() {
+            parent.mixed |= frame.mixed;
+        }
+        self.unended |= frame.tainted;
+        self.read_whole(&frame);
+        for (span, text) in std::mem::take(&mut frame.waiting) {
+            if self.masked {
+                self.untold.place(cx.source(), span.start, span.end);
+                self.untold.words(&text);
+            }
+        }
         let end = frame.tail.map_or(frame.span.end, |(end, _)| end);
         let after = self.text.get(end as usize..).unwrap_or_default();
         let after = after.trim_start_matches([' ', '\t']);
         // Most nodes end with their line.
         if !after.is_empty() && !after.starts_with(is_newline) && self.awaits_withheld(&frame) {
-            self.withhold_line(end);
+            self.taint_line(end);
         }
         let def = self.def;
         let state = frame.state.take();
@@ -5638,7 +5994,9 @@ impl<'d, 's> Binder<'d, 's> {
     /// no property and so nothing of the payload.
     fn empty_payload(&mut self, cx: &mut Cx<'_>, parent: &BindFrame, span: ByteSpan) {
         let written = self.text.get(span.start as usize..span.end as usize);
-        let node = written.filter(|_| !self.veiled).unwrap_or(UNNAMED);
+        let node = written
+            .filter(|_| !self.veiled && !self.masked)
+            .unwrap_or(UNNAMED);
         let owner = self.name(parent.name);
         let message = "a child here gives the payload by its properties: NAME=VALUE";
         let notes = vec![self.labelled(span, message.to_owned())];
@@ -5703,8 +6061,7 @@ impl<'d, 's> Binder<'d, 's> {
         };
         Processor::entry(self, cx, &mut child, EntryValue::new(None, false, value));
         self.close_frame(cx, Some(&mut *frame), child, None);
-        self.hidden = frame.hidden;
-        self.veiled = frame.hidden || frame.veiled;
+        self.read_in(Some(frame), cx.span());
     }
 
     fn close_scalar(
@@ -5734,36 +6091,71 @@ impl<'d, 's> Binder<'d, 's> {
             }
         }
     }
-}
 
-impl<'s> Processor for Binder<'_, 's> {
-    type Node = NodeStart<'s>;
-    type Entry = EntryValue<'s>;
-    type Frame = BindFrame;
-
-    fn open(
+    /// What becomes of a node as it opens. One skipped is refused, or stands
+    /// where the reading can not say what it is.
+    fn open_node(
         &mut self,
         cx: &mut Cx<'_>,
         mut parent: Option<&mut BindFrame>,
         node: NodeStart<'s>,
     ) -> Disposition<BindFrame> {
-        // The rest of a secret that holds a brace, written without quotes,
-        // reads as nodes.
-        if self.tables.sensitive
-            && let Some(frame) = parent.as_deref_mut()
-            && !frame.veiled
-            && self.withheld_before(frame, cx.span())
-        {
-            frame.veiled = true;
+        if self.tables.sensitive {
+            if let Some(frame) = parent.as_deref_mut()
+                && !frame.tainted
+                && self.withheld_before(frame, cx.span())
+            {
+                frame.tainted = true;
+                self.taint_line(frame.span.end);
+            }
+            // What is commented out is not read either: entries before the
+            // block, or a node.
+            let start = cx.span().start;
+            let text = self.text;
+            let between = text.get(self.read_to as usize..start as usize);
+            let mut between = between.unwrap_or_default();
+            if let Some(frame) = parent.as_deref_mut()
+                && !std::mem::replace(&mut frame.begun, true)
+            {
+                let (header, block) = commented_entries(between);
+                // Without a block it is what follows the node before.
+                if let Some(block) = block {
+                    between = block;
+                }
+                if (block.is_some() || header.last().is_some_and(|last| last.block))
+                    && self.passes_over_withheld(frame, &header)
+                {
+                    frame.tainted = true;
+                    self.taint_line(start);
+                }
+            }
+            let commented = comments_out(between);
+            if (std::mem::take(&mut self.unended) || commented) && self.goes_on(start) {
+                self.taint_line(start);
+            }
+            self.read_to = self.read_to.max(cx.span().end);
         }
-        self.hidden = parent.as_ref().is_some_and(|frame| frame.hidden);
-        self.veiled = (parent.as_ref()).is_some_and(|frame| frame.hidden || frame.veiled);
+        self.read_in(parent.as_deref(), cx.span());
+        if self.masked {
+            self.untold.place(cx.source(), cx.span().start, 0);
+            let scope = parent.as_deref().and_then(|frame| frame.scope);
+            if self.def.names.get(&node.name).is_none() && !self.near_child(scope, &node.name) {
+                self.untold.words(&node.name);
+            }
+            if let Some(frame) = parent.as_deref_mut() {
+                frame.mixed = true;
+            }
+        }
         // A raw-bound node's children are its text, never bound: each is
         // passed over, numbered as binding it would number it.
         if parent
             .as_ref()
             .is_some_and(|frame| frame.raw_open.is_some())
         {
+            if parent.is_some_and(|frame| self.holds_raw_secret(frame)) {
+                self.taint_line(cx.span().end);
+                self.unended = true;
+            }
             return Disposition::Pass;
         }
         // A node inside a leaf's block answers for itself.
@@ -5976,6 +6368,10 @@ impl<'s> Processor for Binder<'_, 's> {
                 .as_ref()
                 .is_some_and(|skips| skips.get(decl.index()).copied().unwrap_or(false))
         {
+            if self.tables.sensitive {
+                self.taint_line(span.end);
+                self.unended = true;
+            }
             return Disposition::Pass;
         }
         if node.annotated {
@@ -6007,7 +6403,7 @@ impl<'s> Processor for Binder<'_, 's> {
                 frame.hidden
                     || frame.table(self.tables).is_some_and(|table| {
                         let mut fed = table.children.iter().filter(|(name, _)| *name == sym);
-                        fed.any(|(_, bind)| self.unquotable(frame.owner, bind.field))
+                        fed.any(|(_, bind)| self.withholds(frame.owner, bind.field))
                     })
             });
         let veiled = !yields
@@ -6039,93 +6435,88 @@ impl<'s> Processor for Binder<'_, 's> {
             mark,
         }))
     }
+}
+
+impl<'s> Processor for Binder<'_, 's> {
+    type Node = NodeStart<'s>;
+    type Entry = EntryValue<'s>;
+    type Frame = BindFrame;
+
+    fn open(
+        &mut self,
+        cx: &mut Cx<'_>,
+        parent: Option<&mut BindFrame>,
+        node: NodeStart<'s>,
+    ) -> Disposition<BindFrame> {
+        let span = cx.span();
+        let mut opened = self.open_node(cx, parent, node);
+        if let Disposition::Bind(frame) = &mut opened {
+            frame.tainted = self.masked;
+            frame.mixed = self.masked;
+        }
+        // What a node passed over holds is not read, and may be a secret.
+        if matches!(opened, Disposition::Skip) && self.tables.sensitive {
+            self.taint_line(span.end);
+            self.unended = true;
+        }
+        opened
+    }
 
     fn entry(&mut self, cx: &mut Cx<'_>, frame: &mut BindFrame, entry: EntryValue<'s>) {
-        self.hidden = frame.hidden;
-        self.veiled = frame.hidden || frame.veiled;
         let span = cx.span();
+        if self.tables.sensitive {
+            let text = self.text;
+            let between = text.get(self.read_to as usize..span.start as usize);
+            let entries = commented_entries(between.unwrap_or_default()).0;
+            if self.passes_over_withheld(frame, &entries) {
+                frame.tainted = true;
+                self.taint_line(span.start);
+            }
+        }
+        self.read_in(Some(frame), span);
         if self.title_pending && entry.name.is_none() {
             self.title_pending = false;
             if let Value::String(title) = &entry.value {
                 self.root_title = Some(title.clone());
             }
         }
-        if !entry.annotated {
-            // The span of a property ends with its value; that of an
-            // argument goes on over what may stand between two entries.
-            let start = span.start as usize;
-            let end = match (&entry.name, &entry.value) {
-                (Some(_), _) => span.end as usize,
-                (None, Value::String(text)) => start + text.len(),
-                // A number or a keyword ends where no word goes on.
-                (None, _) => {
-                    let rest = self.text.get(start..).unwrap_or_default();
-                    let word = |ch: char| {
-                        !matches!(ch, '/' | ';' | '{' | '}' | '\\') && !ch.is_whitespace()
-                    };
-                    start + rest.find(|ch| !word(ch)).unwrap_or(rest.len())
-                }
-            };
-            let bare = |held: &str| match &entry.value {
-                Value::String(text) => held
-                    .get(..end)
-                    .is_some_and(|held| held.ends_with(&**text) && !held.ends_with(['"', '#'])),
-                _ => true,
-            };
-            if self.text.as_bytes().get(end) == Some(&b'/') && bare(self.text) {
-                self.comment_in_word(cx, end);
+        // The span of a property ends with its value; that of an argument
+        // goes on over what may stand between two entries.
+        let start = past_annotation(self.text, span.start as usize);
+        let end = match (&entry.name, &entry.value) {
+            (Some(_), _) => span.end as usize,
+            (None, Value::String(text)) => {
+                quoted_end(self.text, start).unwrap_or(start + text.len())
             }
+            // A number or a keyword ends where no word goes on.
+            (None, _) => {
+                let rest = self.text.get(start..).unwrap_or_default();
+                let word =
+                    |ch: char| !matches!(ch, '/' | ';' | '{' | '}' | '\\') && !ch.is_whitespace();
+                start + rest.find(|ch| !word(ch)).unwrap_or(rest.len())
+            }
+        };
+        self.read_to = self.read_to.max(u32::try_from(end).unwrap_or(span.end));
+        let bare = |held: &str| match &entry.value {
+            Value::String(text) => held
+                .get(..end)
+                .is_some_and(|held| held.ends_with(&**text) && !held.ends_with(['"', '#'])),
+            _ => true,
+        };
+        if self.text.as_bytes().get(end) == Some(&b'/') && bare(self.text) {
+            self.comment_in_word(cx, end);
         }
-        // Whether the entry may be a part of a withheld value written
-        // without quotes: the rest of the one before it, or the whole of one
-        // the node still lacks.
-        let mut part = false;
-        let mut bare = false;
         if self.tables.sensitive {
-            let table = frame.table(self.tables);
-            let binds: Vec<Bind> = match (&entry.name, table) {
-                (_, None) => Vec::new(),
-                (None, Some(table)) => table.args_at(frame.args).collect(),
-                (Some(name), Some(table)) => (self.def.names.get(name))
-                    .map_or_else(Vec::new, |sym| table.props_named(sym).collect()),
-            };
-            // A property may name a child, though the node may not take it so.
-            let child = entry.name.as_ref().and_then(|name| {
-                let (sym, scope) = self.def.names.get(name).zip(frame.scope)?;
-                let scope = self.def.bindings.scope(scope)?;
-                let takes = scope.child(sym).is_some() || scope.case_plans.contains_key(&sym);
-                (takes && binds.is_empty()).then_some(sym)
-            });
-            let known = child.is_some() || !binds.is_empty();
-            let withheld = if frame.kind == Kind::Scalar {
-                frame.veiled || self.feeds_withheld(frame.owner, frame.name)
-            } else if let Some(child) = child {
-                frame.veiled || self.feeds_withheld(frame.owner, child)
-            } else {
-                let mut fields = binds.iter().map(|bind| bind.field);
-                binds.is_empty() || fields.any(|field| self.spells_withheld(frame.owner, field))
-            };
-            part = !known
-                && (frame.loose || self.awaits_withheld(frame) && !self.settled(frame, span.end));
-            let written = self.text.get(span.start as usize..span.end as usize);
-            // What follows an argument is within its span, a comment too;
-            // a property's ends with its value.
-            bare = written.is_some_and(|text| match entry.name {
-                None if !entry.annotated => !text.trim_start_matches('#').starts_with('"'),
-                _ => !text.ends_with(['"', '#']),
-            });
-            // A further argument may be a part of that value too.
-            let goes_on = frame.loose && entry.name.is_none();
-            frame.loose = bare && if known { withheld || goes_on } else { part };
-            frame.tail = Some((span.end, withheld));
-            if withheld && bare {
-                self.withhold_line(span.end);
-            }
+            self.taint(frame, &entry, span);
+        }
+        if self.masked {
+            frame.mixed = true;
+            self.keep_untold(cx.source(), frame, &entry, span);
         }
         let node = self.name(frame.name);
         if entry.annotated {
             let what = match &entry.name {
-                Some(_) if self.veiled || part => {
+                Some(_) if self.veiled || self.masked => {
                     format!("the type annotation of property {UNNAMED}")
                 }
                 Some(name) => format!("the type annotation of property {name}"),
@@ -6205,7 +6596,8 @@ impl<'s> Processor for Binder<'_, 's> {
             // properties compose the structured payload.
             let owned = name.to_string();
             if frame.structured.iter().any(|(held, _, _)| *held == owned) {
-                let key = if self.veiled { UNNAMED } else { owned.as_str() };
+                let hidden = self.veiled || self.masked;
+                let key = if hidden { UNNAMED } else { owned.as_str() };
                 self.diagnose(cx, DUPLICATE_KEY, span, &[key, "path-value payload"]);
                 return;
             }
@@ -6281,10 +6673,9 @@ impl<'s> Processor for Binder<'_, 's> {
                 let near = self.meant_note(frame, &meant);
                 let near = near.map(|message| self.labelled(span, message));
                 // One that only starts as a name does may be a value that does.
-                let told = name.chars().count() > SHORT_NAME
-                    && !nearest_names(&name, bound.iter().copied()).is_empty();
+                let told = is_near(&name, bound.iter().copied());
                 let mut notes: Vec<Label> = child_form.into_iter().collect();
-                let named = !part || told || !notes.is_empty();
+                let named = !self.masked || told || !notes.is_empty();
                 notes.extend(near);
                 let what = format!("property {}", if named { &*name } else { UNNAMED });
                 if !named {
@@ -6297,18 +6688,6 @@ impl<'s> Processor for Binder<'_, 's> {
                 self.diagnose_labeled(cx, UNBOUND_ENTRY, span, &[&what, node], notes);
                 let meant = meant.iter().filter_map(|name| self.def.names.get(name));
                 let meant: Vec<Sym> = meant.collect();
-                // A secret under a misspelt name may go on after it too.
-                if bare && !frame.loose && self.tables.sensitive {
-                    let mut fed = frame
-                        .table(self.tables)
-                        .into_iter()
-                        .flat_map(|table| meant.iter().flat_map(|name| table.props_named(*name)));
-                    let children = self.admitted_children(frame.scope);
-                    let near = nearest_names(&name, children);
-                    let mut near = near.iter().filter_map(|name| self.def.names.get(name));
-                    frame.loose = fed.any(|bind| self.spells_withheld(frame.owner, bind.field))
-                        || near.any(|child| self.feeds_withheld(frame.owner, child));
-                }
                 Self::misspelt(
                     frame,
                     match spelt {
@@ -6360,8 +6739,7 @@ impl<'s> Processor for Binder<'_, 's> {
         mut frame: BindFrame,
         following: &mut FollowingEffects<'_>,
     ) -> Completion {
-        self.hidden = frame.hidden;
-        self.veiled = frame.hidden || frame.veiled;
+        self.read_whole(&frame);
         if let Some(open) = frame.raw_open.take() {
             self.raw(cx, &mut frame, open);
         }
@@ -6405,6 +6783,27 @@ fn text_in<'c>(cx: &'c Cx<'_>, slot: SlotId) -> Option<&'c str> {
     match &cx.context().get(slot)?.value {
         Value::String(text) => Some(text.as_str()),
         _ => None,
+    }
+}
+
+/// Whether `name` is near one of `known`, and long enough that this says
+/// something: such a name is told where nothing else is.
+fn is_near<'a>(name: &str, known: impl IntoIterator<Item = &'a str>) -> bool {
+    name.chars().count() > SHORT_NAME && !nearest_names(name, known).is_empty()
+}
+
+/// The names of the properties and children `sources` read, added to `names`.
+fn source_names(sources: &[Source], names: &mut Vec<Sym>) {
+    for source in sources {
+        match source {
+            Source::Property(name) => names.push(*name),
+            Source::Child { name, sources, .. } | Source::Children { name, sources, .. } => {
+                names.push(*name);
+                source_names(sources, names);
+            }
+            Source::Entries { node, .. } => names.push(*node),
+            _ => {}
+        }
     }
 }
 
@@ -6894,6 +7293,14 @@ impl<'d, 's> BindingSession<'d, 's> {
         self
     }
 
+    /// The session adding to `untold` what no message may tell. Set before
+    /// the first item is taken.
+    #[must_use]
+    pub(crate) fn telling_not(mut self, untold: Untold) -> Self {
+        self.session.processor_mut().untold = untold;
+        self
+    }
+
     /// The session leaving the raw text of every withheld field in `kept`.
     /// Set before the first item is taken.
     #[must_use]
@@ -7155,6 +7562,10 @@ fn meant_names(given: &str, admitted: &[&str]) -> Vec<String> {
 /// What to say of a property whose name is not shown.
 const PART_OF_VALUE: &str = "its name is not shown, as it may be a part of a withheld value \
                              written without quotes: write such a value in quotes";
+
+/// What to say of a value that is not shown for where it stands alone.
+const VALUE_OF_VALUE: &str = "it is not shown, as it may be a part of a withheld value written \
+                              without quotes: write such a value in quotes";
 
 /// A note naming the properties a node takes, where they are few.
 fn properties_note(names: &[&str]) -> Option<String> {

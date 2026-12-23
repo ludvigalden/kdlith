@@ -1,0 +1,9 @@
+{
+  "binary": "kdlith",
+  "description": "inner scenario the enclosing negative control runs: its only assertion forbids the code its run prints on stderr, so the harness must fail it",
+  "args": ["vet", "schema", "missing.kdl"],
+  "expect": {
+    "exit": 1,
+    "stderr-not-contains": ["KDLITH-SRC001"]
+  }
+}

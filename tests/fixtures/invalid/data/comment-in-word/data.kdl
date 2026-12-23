@@ -11,3 +11,7 @@ link h url="\""// fine
 link i url=#"#"#// fine
 link j url=""/* fine */ {
 }
+link k url=(t)https://example.org
+link l {
+    paths (t)src/**/*.rs ("t") /* fine */ lib (t)"x"// fine
+}

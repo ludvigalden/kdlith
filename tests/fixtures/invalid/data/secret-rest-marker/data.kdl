@@ -1,0 +1,375 @@
+// Each is a secret written without quotes and something that may be the rest of
+// it, which holds the marker: no output does. Drawn at random.
+login a #true;mark w1 hushq=-2
+login a 1.5;svc a2 to hushq=(t)x x=1
+login a 1.5 \
+ zed="q" /-1.5 hushq.b=1.5{w1}
+login a token=ab;kid a q \
+ hushq=-2
+login a token=zz;hushq
+login a token=-{hushq x;}
+login a tokne=12 code=(zed)x;fill hushq=on
+login a tokne=#null;login hushq=9; hushq on; w1 https
+login a tokne=1.5;hushq
+login a port=1 1.5 b="zed" /- y/**/hushq=https
+login a port=1 12 (zed)#"z"#;host a hushq=#"z"#/*w1*/
+login a port=1 12 hushq
+login a c="d" 1.5 up="q";kid hushq=zed;phrase w1
+login a c="d" 1.5;hushq
+login a c="d" 12;one hushq
+login a label=x 1.5;fill hushq=""
+login a label=x zz;hushq;w1/*q*/;svc to=nil hushq=1.5
+login a label=x ab;host hushq=#"z"# (hushq)"";cs zed="q"{w1 #"z"#;}
+kid a token=#true (q)on c="d";kid hushq=1.5 url=w1
+kid a token=#null zone=q;mark 1 hushq=on{hushq "q";}
+kid a token=#true hushq
+kid a tokne=ab code="hushq" \
+ hushq=a:b "hushq"
+kid a tokne=zz hushq
+kid a tokne=1.5 hushq
+kid a tokens=12 "q" \
+ hushq=https
+kid a tokens=12 hushq=""/**/hushq=#true
+kid a tokens=12 (hushq)#null /-a:b q=a:b;login hushq=#true w1
+kid a ab-cd \
+ hushq=on;a
+kid a ab:cd \
+ hushq-x=-2
+kid a ab-cd /-"q" hushq="q"
+kid a { token 12{hushq 1;} }
+kid a { token #true;hushq "q" }
+kid a { token 1.5 "q" hushq=1 }
+kid a { token ab "hushq"; }
+kid a { token ab=hushq.b; }
+kid a { token zz "q" hushq; }
+kid a { tokne 12 hushq }
+kid a { tokne 12{ahushq} }
+kid a { tokne zz; hushq a:b }
+kid a { tokens - hushq.b }
+kid a { tokens -/*hushq*/ }
+kid a { tokens ab hushq=9 }
+kid a { tokens zz ab=q ahushq }
+kid a { tokens zz ab-cd=hushq1 }
+kid a { tokens zz ab;one hushq }
+kid a {
+ token #true hushq
+}
+kid a {
+ token 1.5/*hushq*/
+}
+kid a {
+ token 1.5{hushq-x}
+}
+kid a {
+ tokne zz=hushq
+}
+kid a {
+ tokne 12 hushq=9
+}
+kid a {
+ tokne zz hushq="q"
+}
+comp a token=ab-cd;svc a hushq1=#true
+comp a token=-;note hushq
+comp a token=12//hushq;w1
+comp a tokne=ab "hushq"
+comp a tokne=-{hushq 1;}
+comp a tokne=12 hushq=a:b
+comp a { token zz hushq }
+comp a { token #null{hushq} }
+comp a { token 12{hushq 9;} }
+prop a token=12 \
+ hushq="q";host hushq=1
+prop a token=#true;host hushq=#null x=1/**/hushq=#null \
+ q=""
+prop a token=1.5 hushq
+prop a tokne=- b=hushq
+prop a tokne=ab//hushq1
+prop a tokne=#null hushq
+store a at=1.5 version=w1;kid hushq=1
+store a at=zz;hushq
+store a att=#null/*hushq*/;cs hushq=(t)x
+store a att=ab;host mode=hushq/*zed*//**/hushq=1.5
+store a att=#null hushq=9
+store a { at ab-cd user=hushq }
+store a { at zz/*hushq1*/; q 9 }
+store a { at zz;store at=hushq }
+store a { one -;hushq }
+store a { one zz "hushq" }
+store a { one zz n=hushq }
+store a one=#true//hushq
+store a one=12 hushq=a:b
+store a one=ab:cd (hushq)on
+store a { others 12 hushq }
+store a { others ab hushq="q" 3 }
+store a { others ab-cd hushq="" }
+store a { others q:r 1.5 "hushq" }
+store a { others q:r ab:cd=hushq }
+store a { others q:r ab-cd;hushq.b }
+nest a { conn phrase=12 hushq }
+nest a { conn phrase=zz "hushq-x" }
+nest a { conn phrase=zz user=hushq }
+nest a { conn pasword=zz hushq1=1.5 }
+nest a { conn pasword=ab:cd; hushq on }
+nest a { conn pasword=1.5 "hushq"/*q*/ }
+nest a { conn { phrase zz hushq 3 } }
+nest a { conn { phrase #null ahushq } }
+nest a { conn { phrase zz{hushq 1.5;} } }
+nest a { conn { opt ab:cd hushq } }
+nest a { conn { opt - (hushq)#true;a } }
+nest a { conn { opt ab-cd \
+ hushq="" } }
+nest a { conn { opt zz ab hushq=x } }
+nest a { conn { opt zz zz "hushq" } }
+nest a { conn { opt zz zz hushq.b } }
+nest a { cnn phrase=zz hushq }
+nest a { cnn phrase=#null "hushq" }
+nest a { cnn phrase=ab/**/hushq=x }
+nest a phrase=zz /-(t)x hushq:c=(t)x
+nest a phrase=ab:cd/**/hushq=-2{ port 1; }
+nest a phrase=12 hushq
+cs k key=zz/**/hushq-x="" /--2 hushq=-2
+cs k key=ab;svc a2 to w1=-2 tokne="hushq" hushq=-2
+cs k key=- /-a:b hushq=a:b \
+ zed=#"z"# /-"q" hushq="q"/*hushq*/
+cs key=1.5;host to=q \
+ hushq=1
+cs key=12//hushq
+cs key=- (hushq)1
+cs k kye=#true n="hushq" hushq
+cs k kye=ab-cd hushq
+cs k kye=#null//hushq
+lim ab-cd n="hushq" host=hushq-x
+lim ab-cd;mark 1 hushq=a:b /-9 hushq=9
+lim #true label="q"/*w1*/ hushq.b=#true c="d"
+lim ab:cd//hushq mode=on
+lim #null;hushq;a mode=on
+lim -//hushq; q 9 mode=on
+imp nil pin=-;mark n=zed;svc to=nil hushq:c=#null;tags label=hushq:c
+imp nil pin=12{hushq}
+imp nil pin=-{hushq-x}
+imp pin=ab:cd "w1" c="d" \
+ hushq=#true
+imp pin=ab-cd (zed)"" \
+ hushq.b=a:b/*zed*/{zed}
+imp pin=12 hushq
+svc a phrase=zz key=(zed)#"z"# \
+ hushq=9
+svc a phrase=ab/*q*/ hushq-x;mark hushq//zed
+svc a phrase=#null;store hushq="q" path="q"//w1;zed
+svc phrase=12{hushq}
+svc phrase=-/*hushq1*/
+svc phrase=ab{hushq-x}
+svc a phrase=zz;kid a q=#null/**/hushq=1.5
+svc a phrase=ab-cd;fill hushq-x=https (zed)https "q"//hushq
+svc a phrase=1.5 hushq=#"z"# user=(hushq)"" /-#"z"# hushq=#"z"#
+svc a { uses zed } ; login a 1.5;host a ahushq=1 (hushq:c)1.5
+svc a { uses zed } ; login a zz "q" 3;dor zed;host hushq=#"z"#
+svc a { uses zed } ; login a 1.5 hushq
+svc a phrase=ab{hushq}
+svc a phrase=- (hushq)9
+svc a phrase=-{hushq "q";}
+svc a pasword=-;mark hushq="q"{ahushq -2;}
+svc a pasword=ab:cd tokne="w1" "q";imp a=w1 /-9 hushq=9{w1}
+svc a pasword=#null "hushq"/**/w1="" c="d" /-(t)x hushq=(t)x
+svc a zone=z phrase=12;hushq;w1;imp hushq="";store label=w1{ port 1; }
+svc a zone=z phrase=ab-cd \
+ hushq=-2
+svc a zone=z phrase=#null mode="hushq"
+fill phrase=#true q /-on hushq=on
+fill phrase=12 phrase=q /-9 hushq=9
+fill phrase=12 hushq=(t)x;zone q=#null
+fill a pin=ab-cd "zed";cs q \
+ hushq-x=""
+fill a pin=ab mode=(hushq)9;svc a hushq=-2//zed
+fill a pin=zz hushq
+fill pin=12 to=zed/**/w1="q" /-"" hushq=""
+fill pin=#null x="hushq"/**/hushq=(t)x{hushq}
+fill pin=#null \
+ w1=9 phrase="w1" \
+ hushq="q"
+job a kind=x { code 12 hushq=q }
+job a kind=x { code 12 code=hushq }
+job a kind=x { code ab; hushq 1.5 }
+job a kind=y { code 1.5; ahushq 1;lim code=hushq.b/*zed*/ }
+job a kind=y { code #null zed=1.5/**/zed=#"z"# q="q";hushq }
+job a kind=y { code ab:cd /-on w1=on;hushq \
+ zed=#null x=1 w1=9 }
+job a { code - (q)"q";hushq:c }
+job a { code ab;hushq "zed";w1 }
+job a { code #true;tags on version=zed; hushq "" }
+job a kind=zz { code #true;hushq{ port 1; } }
+job a kind=zz { code 1.5;hushq /-#null zed=#null }
+job a kind=zz { code zz;tokne host=w1;hushq;w1;hushq:c }
+job a kind=y code=1.5 /-9 w1=9;svc a hushq1=https; ahushq 9;phrase q
+job a kind=y code=-;hushq
+job a kind=y code=ab "hushq"
+job a kind=x {
+ code zz=hushq
+}
+job a kind=x {
+ code 1.5 "hushq"
+}
+job a kind=x {
+ code ab-cd=hushq
+}
+job a kind=y {
+ code 1.5 host=w1;hushq
+}
+job a kind=y {
+ code ab-cd{hushq};hushq
+}
+job a kind=y {
+ code ab-cd { mark 1 zed=1.5 };ahushq
+}
+job a kind=x { cod -{hushq} }
+job a kind=x { cod 1.5 hushq }
+job a kind=x { cod -=hushq x=1 }
+job a kind=y { note n; code 1.5; hushq x 3 }
+job a kind=y { note n; code 12; hushq #"z"# }
+job a kind=y { note n; code 1.5 version=w1;hushq }
+job a kind=x code=#null/**/q=#"z"# /-1 q=1/*w1*//**/hushq=x
+job a kind=x code=zz//ahushq
+job a kind=x code=ab hushq:c=-2
+job a code=zz tokne=zed c="d"/**/hushq="q" kind=y
+job a code=ab-cd "hushq:c" \
+ hushq=https/**/w1=x kind=y
+job a code=12 hushq kind=y
+put pin -=hushq kind=own
+put pin 1.5 "hushq" kind=own
+put pin 12/*hushq*/ kind=own
+put pin kind=own ab-cd;kid hushq:c=9
+put pin kind=own ab:cd;mark hushq {}
+put pin kind=own zz;svc hushq=https 3/*zed*/
+put kind=own pin #null;opt zed=9 x=1;cs w1=9 (zed)1.5 hushq=(t)x
+put kind=own pin ab; hushq -2
+put kind=own pin zz (hushq)#true
+put pin zz \
+ w1=x;mark 1 hushq=x phrase="hushq:c"; w1 ""
+put pin #null;hushq
+put pin ab:cd;hushq
+put pni kind=own 12 "w1" "hushq:c";zone hushq=https
+put pni kind=own #true;mark 1 ahushq/**/ahushq=9 path=w1
+put pni kind=own #true w1=#null x=1 (zed)"q";host a hushq=https;q
+put pin kind=own { x pin=-/*hushq-x*/ }
+put pin kind=own { x pin=ab pin=hushq }
+put pin kind=own { x pin=ab:cd "hushq" }
+mark code=12 "hushq"
+mark code=ab-cd "hushq"
+mark code=-;login hushq1=#"z"#/*w1*///hushq
+mark 1 code=zz zone=hushq "zed"/*q*/ hushq=#null
+mark 1 code=ab:cd phrase="zed" /-on hushq-x=on "hushq"; hushq #null
+mark 1 code=#true hushq
+mark cod=ab "hushq"
+mark cod=#null "hushq"
+mark cod=ab/*q*/ hushq-x {}
+host a { port 1; token 12{hushq} }
+host a { port 1; token -/*hushq*/; w1 9 }
+host a { port 1; token 1.5 (hushq)#null }
+host a { token 12{hushq-x}; port 1 }
+host a { token ab hushq=on; port 1 }
+host a { token -/**/hushq=x; port 1 }
+host a {
+ token 12 hushq
+ port 1
+}
+host a {
+ token 12; ahushq 1
+ port 1
+}
+host a {
+ token ab:cd//hushq
+ port 1
+}
+host a - hushq=a:b { port 1 }
+host a zz \
+ hushq=#null { port 1 }
+host a #true /-on hushq=on { port 1 }
+host a token=#null;mark hushq=#null { port 1 }
+host a token=#null (w1)9 "hushq"/**/hushq="q";env zed { port 1 }
+host a token=-/*hushq*/ { port 1 }
+host a { port 1 token=ab:cd/**/hushq=1 }
+host a { port 1 token=ab-cd hushq=#"z"# }
+host a { port 1 token=1.5/**/hushq=(t)x{w1 9;} }
+host a { port 1 { token 1.5; hushq x;zed a=(q)9 } }
+host a { port 1 { token 1.5 hushq.b="q" "zed";hushq } }
+host a { port 1 { token #true \
+ w1=(t)x;hushq{ port 1 } } }
+dor ab-cd; hushq -2
+dor ab n=q; hushq "q" (q)x (w1)x c="d"
+dor 12;mark 1 hushq=-2 pin=(q)#true;imp label=hushq
+logn a ab:cd;svc a2 to hushq-x=""//hushq//w1;a
+logn a ab hushq
+logn a ab=hushq
+kidd a { token ab hushq }
+kidd a { token 1.5 "hushq" }
+kidd a { token ab-cd hushq }
+hst a { token zz/**/hushq=1 }
+hst a { token #null/*hushq*/ }
+hst a { token 1.5 mode=hushq }
+jb a {
+ code 12{hushq}
+}
+jb a {
+ code zz//hushq
+}
+jb a {
+ code - (hushq)9
+}
+xyzzy 1.5;mark hushq=9
+xyzzy 12/*w1*/;host hushq=""
+xyzzy #null;hushq;kid version=q 3
+token ab:cd;hushq/*w1*/;a
+token zz; w1 #"z"#; hushq 1.5
+token ab-cd;hushq { svc hushq=(t)x }
+lgin a token=#true; hushq #null (w1)https;store x=hushq
+lgin a token=1.5{hushq https;};mark zed/**/hushq:c=#"z"#
+lgin a token=-/*hushq*/
+zone z
+svc a phrase=#true;mark 1 hushq1=(t)x
+zone z
+svc a phrase=zz hushq
+zone z
+svc a phrase=1.5 n="hushq"
+login a (t)1.5;kid a phrase=zed/**/hushq:c=""
+login a (t)12 port=hushq host=(hushq)9 x=1 \
+ hushq=a:b
+login a (t)zz{hushq 1;}
+login a token=(t)#null;svc to=nil kind=hushq/**/q=9 hushq=https pin="q"
+login a token=(t)zz hushq
+login a token=(t)1.5 ahushq
+kid a { token (t)-{hushq} }
+kid a { token (t)zz hushq1 }
+kid a { token (t)zz{hushq} }
+login a \
+ #null zone="hushq-x"/**/hushq:c=#null
+login a \
+ - (q)#"z"# \
+ w1=#true/**/hushq=a:b (zed)#"z"#
+login a \
+ 1.5 "hushq"
+login a /* c */ ab hushq
+login a /* c */ ab{ahushq}
+login a /* c */ 1.5 \
+ hushq=1
+login a token= ab:cd;zone hushq=1.5
+login a token= 12 hushq=#null c="d"{w1};svc hushq=(t)x{ port 1 ;token hushq.b}
+login a token= zz;hushq
+login a token = ab hushq=(t)x "q"
+login a token = #true "w1"/**/zed=1.5;job hushq=9
+login a token = - "hushq"
+login a token: zz;svc ahushq="q";kid zed=1.5
+login a token: -;mark 1 pin=zed pin="zed" \
+ hushq:c=on "zed"
+login a token: -=hushq
+login a { token ab; hushq x }
+login a { token ab-cd "hushq" }
+login a { token 12 token=hushq }
+login a token ab:cd;zone hushq=1 c="d" "zed"
+login a token -;login a hushq=#null port="hushq-x"
+login a token 1.5 "q" w1=(t)x mode=(w1)1 /- y/**/hushq=1
+kid a token zz pin=(zed)a:b \
+ hushq=x
+kid a token ab-cd;svc hushq=-2;w1//zed (q)on
+kid a token - \
+ hushq=#"z"# x=1;one zed up="q"

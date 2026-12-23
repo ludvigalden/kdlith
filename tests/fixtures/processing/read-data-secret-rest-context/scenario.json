@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A record restored from --state whose field comes from a context slot, set where an unquoted secret stands before it on its line: the warning quotes nothing",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--state",
+    "state",
+    "data.kdl",
+    "two"
+  ],
+  "expect": {
+    "exit": 0,
+    "stderr-golden": "stderr.golden"
+  }
+}

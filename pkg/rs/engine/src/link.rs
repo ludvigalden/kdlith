@@ -9,14 +9,14 @@ use std::sync::Arc;
 use kdlith_diagnostic::{DiagnosticRecord, Label, Severity};
 use kdlith_model::{
     BoundDeclaration, Field, Identity, Item, Location, NodeId, PendingBinding, QualifiedName,
-    Reference, SourceId, Value, Within,
+    Reference, SourceId, Untold, Value, Within,
 };
 
 use crate::bind::CONCEALED;
 use crate::bindings::{BindingCodec, DomainScope, NodeDecl};
 use crate::decode::{Decoder, found};
 use crate::definition::{Definition, OpenWorldDecl, Qualification, ReferenceDecl};
-use crate::diag::{COMPARED, near_miss_note, nearest_names, record};
+use crate::diag::{COMPARED, near_miss_note, nearest_names, record, screened};
 use crate::names::Sym;
 use crate::summary;
 use crate::types::{Builtin, ObjectType, TypeExpr, TypeKind};
@@ -60,6 +60,8 @@ pub struct LinkInputs<'d> {
     /// Whether the reading reported an error: a node it refused may have
     /// held references nobody sees.
     refused: bool,
+    /// What no message may tell of each reading the items came from.
+    untold: Vec<Untold>,
     /// The names of the declarations an error kept out of the reading,
     /// each with its document where a name reaches no further than that.
     wrote: HashSet<(Option<SourceId>, Identity)>,
@@ -196,6 +198,7 @@ impl<'d> LinkInputs<'d> {
             holders: Vec::new(),
             pending: Vec::new(),
             refused: false,
+            untold: Vec::new(),
             wrote: HashSet::new(),
             documents: BTreeMap::new(),
             namespaces: BTreeMap::new(),
@@ -230,6 +233,9 @@ impl<'d> LinkInputs<'d> {
                 }
                 self.documents
                     .insert(document.source, document.path.clone());
+                if !self.untold.iter().any(|untold| untold.is(&document.untold)) {
+                    self.untold.push(document.untold.clone());
+                }
             }
             Item::Declaration(declaration) => {
                 self.declare(declaration);
@@ -287,6 +293,19 @@ impl<'d> LinkInputs<'d> {
                 ty: self.definition.names.get(&declaration.type_name),
             },
         );
+    }
+
+    /// Whether no message may tell the name written at `site`.
+    fn untold(&self, site: Location) -> bool {
+        self.untold.iter().any(|untold| untold.holds(site))
+    }
+
+    /// The name of a declaration as a message has it.
+    fn told(&self, declaration: &IndexedDeclaration) -> String {
+        match declaration.site.is_some_and(|site| self.untold(site)) {
+            true => CONCEALED.to_owned(),
+            false => spelled(declaration.namespace.as_deref(), &declaration.identity.name),
+        }
     }
 
     /// Whether the reference names a declaration that is written, and that
@@ -1003,6 +1022,9 @@ pub struct SiblingFill {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct SiblingWindow {
+    /// Whether no message may tell the segments, as the sibling may be the
+    /// rest of a secret written without quotes.
+    pub untold: bool,
     /// The identity position the contribution fills from.
     pub start: usize,
     /// The record field the contribution came from.
@@ -1359,7 +1381,7 @@ fn seen(pending: &PendingBinding, value: &Value) -> String {
 /// one composition, so the command line and a typed reading decide each
 /// outcome alike. The report holds every link.
 pub fn link_reading(inputs: &LinkInputs<'_>) -> LinkReport {
-    Linking::new(inputs, true).run()
+    screened_report(inputs, Linking::new(inputs, true).run())
 }
 
 /// Link one reading as [`link_reading`] does and report its verdict
@@ -1367,7 +1389,19 @@ pub fn link_reading(inputs: &LinkInputs<'_>) -> LinkReport {
 /// links kept. What a reading of any size needs to decide whether it
 /// links.
 pub fn check_reading(inputs: &LinkInputs<'_>) -> LinkReport {
-    Linking::new(inputs, false).run()
+    screened_report(inputs, Linking::new(inputs, false).run())
+}
+
+/// `report`, its messages telling nothing of what may be the rest of a
+/// secret, wherever they have it from.
+fn screened_report(inputs: &LinkInputs<'_>, mut report: LinkReport) -> LinkReport {
+    for untold in &inputs.untold {
+        let records = std::mem::take(&mut report.diagnostics).into_iter();
+        report.diagnostics = records
+            .map(|record| screened(record, untold, &inputs.definition.names, None))
+            .collect();
+    }
+    report
 }
 
 /// One link pass over a reading's inputs.
@@ -1412,7 +1446,6 @@ impl<'a, 'd> Linking<'a, 'd> {
         let inputs = self.inputs;
         let definition = self.definition;
         let index = &inputs.index;
-        let documents = &inputs.documents;
         let names = &definition.names;
         let mut types: Vec<ReferenceLinks> = definition
             .symbols
@@ -1427,7 +1460,7 @@ impl<'a, 'd> Linking<'a, 'd> {
             .collect();
         let mut diagnostics: Vec<DiagnosticRecord> = as_written(index.duplicates())
             .into_iter()
-            .map(|(declaration, first)| duplicate_record(declaration, first, documents))
+            .map(|(declaration, first)| duplicate_record(inputs, declaration, first))
             .collect();
         // Each pending payload's reference, by its site: the first link
         // made for it decides what the payload is validated against.
@@ -1498,7 +1531,9 @@ impl<'a, 'd> Linking<'a, 'd> {
                         .collect(),
                     gated: found.gated.clone(),
                     mistyped: found.mistyped.clone(),
-                    attempt: sibling.and_then(|fill| fill.attempt.clone()),
+                    attempt: sibling
+                        .filter(|fill| fill.windows.iter().all(|window| !window.untold))
+                        .and_then(|fill| fill.attempt.clone()),
                     outcome,
                 };
                 let refused = link.outcome == LinkOutcome::Unresolved
@@ -1507,7 +1542,7 @@ impl<'a, 'd> Linking<'a, 'd> {
                     && inputs.wrote(&link.reference);
                 if !refused {
                     let near = self.near(at, &link, &mut compared);
-                    diagnostics.extend(link_records(&link, &near, documents, inputs.refused));
+                    diagnostics.extend(link_records(inputs, &link, &near));
                 }
                 types[bound.declared].links.push(link);
             }
@@ -1547,6 +1582,7 @@ impl<'a, 'd> Linking<'a, 'd> {
         let names: Vec<String> = (domain.members.iter())
             .map(|at| &index.declarations[*at as usize])
             .filter(|held| held.namespace.is_none() && held.ty.is_none_or(named))
+            .filter(|held| !held.site.is_some_and(|site| self.inputs.untold(site)))
             .map(|held| spelled(None, &held.identity.name))
             .collect();
         let given = spelled(None, &reference.name);
@@ -1571,10 +1607,7 @@ impl<'a, 'd> Linking<'a, 'd> {
             let Some(severity) = severity.filter(|_| !reached) else {
                 continue;
             };
-            let name = format!(
-                "{domain} {}",
-                spelled(declaration.namespace.as_deref(), &declaration.identity.name)
-            );
+            let name = format!("{domain} {}", self.inputs.told(declaration));
             let mut record = located(
                 record(UNREFERENCED, &[&name], ORIGIN),
                 declaration.site,
@@ -1660,6 +1693,10 @@ impl<'a, 'd> Linking<'a, 'd> {
         for field in &qualifiers {
             let field = names.resolve(*field);
             let sibling = self.held_in(holder, field);
+            let untold = sibling.is_some_and(|at| {
+                self.inputs
+                    .untold(self.inputs.references[at].reference.site)
+            });
             let resolved = sibling
                 .filter(|sibling| *sibling != at)
                 .inspect(|sibling| self.resolve(*sibling))
@@ -1668,6 +1705,7 @@ impl<'a, 'd> Linking<'a, 'd> {
                 Some(segments) => {
                     start += segments.len();
                     windows.push(SiblingWindow {
+                        untold,
                         start: start - segments.len(),
                         field: field.to_owned(),
                         segments,
@@ -1762,13 +1800,17 @@ impl<'a, 'd> Linking<'a, 'd> {
                 continue;
             };
             let sibling = window.segments.join(".");
-            let values = [
+            // What the sibling holds is told where the reference is not.
+            let mut values = [
                 reference.written.as_str(),
                 reference.domain.as_str(),
                 found,
                 window.field.as_str(),
                 sibling.as_str(),
             ];
+            if self.inputs.untold(reference.site) || window.untold {
+                [values[0], values[2], values[4]] = [CONCEALED; 3];
+            }
             let at = Some(reference.site);
             self.disagreements.push(located(
                 record(SIBLING_DISAGREEMENT, &values, ORIGIN),
@@ -1814,7 +1856,11 @@ impl<'a, 'd> Linking<'a, 'd> {
                 payload_fits(decoder, definition, expected, pending)
                     .map_err(|found| (summary::expr(&definition.names, expected), found))
             };
-            if let Err((expected, found)) = outcome {
+            if let Err((expected, mut found)) = outcome {
+                // Of a withheld one it says no value already.
+                if !pending.is_withheld() && self.inputs.untold(pending.against.site) {
+                    found = CONCEALED.to_owned();
+                }
                 let values = [
                     pending.node_name.as_str(),
                     pending.codec.as_str(),
@@ -2237,15 +2283,17 @@ fn as_written(
 }
 
 fn duplicate_record(
+    inputs: &LinkInputs<'_>,
     declaration: &IndexedDeclaration,
     first: &IndexedDeclaration,
-    documents: &BTreeMap<SourceId, String>,
 ) -> DiagnosticRecord {
-    let name = format!(
-        "{} {}",
-        declaration.identity.domain,
-        spelled(declaration.namespace.as_deref(), &declaration.identity.name)
-    );
+    let documents = &inputs.documents;
+    // The one name stands in two places: neither may be withheld.
+    let name = match first.site.is_some_and(|site| inputs.untold(site)) {
+        true => CONCEALED.to_owned(),
+        false => inputs.told(declaration),
+    };
+    let name = format!("{} {name}", declaration.identity.domain);
     let record = located(
         record(DUPLICATE, &[&name], ORIGIN),
         declaration.site,
@@ -2266,13 +2314,15 @@ fn duplicate_record(
     }
 }
 
-fn link_records(
-    link: &Link,
-    near: &[String],
-    documents: &BTreeMap<SourceId, String>,
-    refused: bool,
-) -> Vec<DiagnosticRecord> {
+fn link_records(inputs: &LinkInputs<'_>, link: &Link, near: &[String]) -> Vec<DiagnosticRecord> {
+    let (documents, refused) = (&inputs.documents, inputs.refused);
     let reference = &link.reference;
+    let untold = inputs.untold(reference.site);
+    let told = |name: &str| match untold {
+        true => CONCEALED.to_owned(),
+        false => name.to_owned(),
+    };
+    let written = told(&reference.written);
     let at = Some(reference.site);
     // The site every failed outcome names the reference by: a map-key
     // reference names the map's field; REF001 below additionally names
@@ -2281,14 +2331,14 @@ fn link_records(
         (Some(field), true) => format!(" as a key of {field}"),
         _ => String::new(),
     };
-    let name = format!("{} in {}{}", reference.written, reference.domain, site);
+    let name = format!("{written} in {}{}", reference.domain, site);
     match &link.outcome {
         LinkOutcome::Resolved | LinkOutcome::External => Vec::new(),
         LinkOutcome::Unresolved => {
             // A sibling-qualified reference that derived contributions
             // names the qualified spelling it attempted, never the
             // bare one it wrote.
-            let written = link.attempt.as_deref().unwrap_or(&reference.written);
+            let written = link.attempt.as_deref().map_or(written, told);
             let held = match (&link.node, &link.field, link.key) {
                 (Some(node), Some(field), true) => format!(" as a key of {node}.{field}"),
                 (Some(node), Some(field), false) => format!(" held by {node}.{field}"),
@@ -2313,7 +2363,8 @@ fn link_records(
             // A reference that found its name says so itself.
             let unknown = link.gated.is_empty() && link.mistyped.is_empty();
             let refused = (refused && unknown).then(|| REFUSED_NOTE.to_owned());
-            for note in near_miss_note(near).into_iter().chain(refused) {
+            let near = near_miss_note(near).filter(|_| !untold);
+            for note in near.into_iter().chain(refused) {
                 let start = reference.site.span.start;
                 let path = documents.get(&reference.site.source).cloned();
                 let label = Label::new(path, reference.site.span.byte_span(), note)
@@ -2326,7 +2377,10 @@ fn link_records(
             let candidates = link
                 .candidates
                 .iter()
-                .map(|candidate| spelled(candidate.namespace.as_deref(), &candidate.identity.name))
+                .map(|candidate| match untold {
+                    true => CONCEALED.to_owned(),
+                    false => inputs.told(candidate),
+                })
                 .collect::<Vec<_>>()
                 .join(", ");
             let values = [name.as_str(), candidates.as_str()];
@@ -2339,6 +2393,14 @@ fn link_records(
                     (None, _) => "the reference does not supply it".to_owned(),
                     (Some(_), None) => "the target declares no value for it".to_owned(),
                     (Some(spelled), Some(declared)) => {
+                        let hidden = |held: &IndexedDeclaration| {
+                            held.site.is_some_and(|site| inputs.untold(site))
+                        };
+                        let declared = match untold || link.candidates.iter().any(|at| hidden(at)) {
+                            true => CONCEALED,
+                            false => declared,
+                        };
+                        let spelled = told(spelled);
                         format!("the reference spells {spelled}, the target declares {declared}")
                     }
                 };

@@ -42,6 +42,9 @@ and the output equals replay's.
   document, a store indexing no such record, or a snapshot recording
   a named source whose tree now has another identity (its content
   changed, or an override now replaces it): the reading replays.
+  So it does where a restored record has an error or a warning and the
+  schema has secret fields: only the whole document tells whether the
+  record stands in what may be the rest of a secret.
 - **Mismatch** — a snapshot captured under another schema or another
   entry chain is rejected before anything binds
   (`KDLITH-CTX004`, exit 1), never restored best-effort.

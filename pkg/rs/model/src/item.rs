@@ -5,6 +5,7 @@ use crate::identity::{Identity, NodeId, Reference};
 use crate::origin::{OriginId, Trace};
 use crate::source::{Location, SourceId};
 use crate::sources::SourceSet;
+use crate::untold::Untold;
 use crate::value::{Field, Value, WITHHELD};
 
 /// How far an item has been checked. Provisional items passed local
@@ -492,6 +493,11 @@ pub struct SourceDocument {
         serialize_with = "serialize_text"
     )]
     pub text: Option<std::sync::Arc<str>>,
+    /// What no message may tell of the reading the document is part of,
+    /// complete once the reading ended; not part of the item's serialized
+    /// form.
+    #[serde(skip)]
+    pub untold: Untold,
 }
 
 fn serialize_text<S: serde::Serializer>(
@@ -528,7 +534,14 @@ impl SourceDocument {
             digest: None,
             place: None,
             text: None,
+            untold: Untold::default(),
         }
+    }
+
+    /// The document with what no message may tell of its reading.
+    pub fn with_untold(mut self, untold: Untold) -> Self {
+        self.untold = untold;
+        self
     }
 
     /// The document with its text.

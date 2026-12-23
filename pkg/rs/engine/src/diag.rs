@@ -2,14 +2,17 @@
 //! rendered messages, located spans, and duplicate labels.
 
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
-use kdlith_diagnostic::registry::{lookup, render};
+use kdlith_diagnostic::registry::{CODES, lookup, render};
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Label};
-use kdlith_model::Value;
+use kdlith_model::{SourceId, Untold, Value, words};
 use kdlith_parse::Locator;
 
+use crate::bind::{CONCEALED, UNNAMED};
 use crate::definition::DefinitionKind;
+use crate::names::Names;
 use crate::syntax::{ParsedDocument, Scalar, SyntaxNode};
 
 pub(crate) const DUPLICATE_CONSTRUCT: &str = "KDLITH-DLC002";
@@ -380,6 +383,97 @@ pub(crate) fn record(code: &'static str, values: &[&str], origin: &str) -> Diagn
     };
     record.with_origin(origin)
 }
+
+/// `record`, telling nothing of what may be the rest of a secret written
+/// without quotes: each word of its message that does is withheld, and each
+/// note and fact that has one is left out. Every record of a reading that
+/// the binder does not make passes here.
+///
+/// One about a place of `source` that may not be told itself, such as the
+/// path of an import, says only what its code says of any.
+pub(crate) fn screened(
+    mut record: DiagnosticRecord,
+    untold: &Untold,
+    names: &Names,
+    source: Option<SourceId>,
+) -> DiagnosticRecord {
+    if untold.is_empty() {
+        return record;
+    }
+    let place = source.zip(record.span);
+    let strict = place.is_some_and(|(source, span)| untold.touches(source, span.start, span.end));
+    let tells = |text: &str| {
+        words(text).any(|word| match strict {
+            true => untold.tells(word),
+            false => tells(word, untold, names),
+        })
+    };
+    record.labels.retain(|label| !tells(&label.message));
+    record.facts.retain(|_, fact| !tells(&fact.to_string()));
+    let definition = lookup(&record.code).filter(|_| strict);
+    if let Some(definition) = definition.filter(|_| record.message.as_deref().is_some_and(tells)) {
+        // What a word left out of it would be, the message's own words tell.
+        let template = definition.message_template;
+        let template = template.strip_suffix(": <reason>").unwrap_or(template);
+        let mut message = String::new();
+        for (at, part) in template.split('<').enumerate() {
+            let said = part.split_once('>').filter(|_| at > 0);
+            if said.is_some() {
+                message.push_str(CONCEALED);
+            }
+            message.push_str(said.map_or(part, |(_, after)| after));
+        }
+        record.message = Some(message);
+    } else if let Some(message) = record.message.as_deref().filter(|message| tells(message)) {
+        let mut shown: Vec<&str> = Vec::new();
+        for part in message.split_inclusive(char::is_whitespace) {
+            let whole = part.trim_end();
+            let word = whole.trim_matches(['(', ')', ',', ';', ':']);
+            if !tells(word) {
+                shown.push(part);
+                continue;
+            }
+            // Its place in the text: what opens before it, and follows it.
+            let at = whole.find(word).unwrap_or_default();
+            let gap = shown.last().is_some_and(|last| *last == " ");
+            let before = shown.len().checked_sub(2).and_then(|at| shown.get(at));
+            if at == 0 && gap && before.is_some_and(|before| *before == CONCEALED) {
+                shown.pop();
+                shown.push(&part[word.len()..]);
+                continue;
+            }
+            shown.push(&part[..at]);
+            shown.push(CONCEALED);
+            shown.push(&part[at + word.len()..]);
+        }
+        record.message = Some(shown.concat());
+    }
+    record
+}
+
+/// Whether `word` of a message tells of what may not be told. A name the
+/// schema has does not, and neither does a word the messages are written
+/// with.
+fn tells(word: &str, untold: &Untold, names: &Names) -> bool {
+    static PROSE: LazyLock<HashSet<&str>> = LazyLock::new(|| {
+        let templates = CODES.iter().map(|code| code.message_template);
+        let texts = templates.chain([CONCEALED, UNNAMED, PHRASES]);
+        texts.flat_map(words).collect()
+    });
+    untold.tells(word) && names.get(word).is_none() && !PROSE.contains(word)
+}
+
+/// The words of what the values and notes of such a record say beside what
+/// they quote. One left out here is withheld where a secret has it too.
+const PHRASES: &str = "in held by as a key of declared only under the namespace not the \
+    reference's target type one mean did you another error may have kept declaration out reading \
+    mend that first here does not supply it declares no value for spells values kind is codec \
+    binds member such choices source project root directory holds no such file neither nor local \
+    located leaves document belongs to in memory name with has named sources are registered \
+    pattern matches and locations rule allows empty match expands item list an asset admits its \
+    end or names without path write uses backslash separate environment variable interpolation \
+    malformed syntax kdl defines star doublestar braces which brace alternatives walks back up after \
+    segment contribution resolution failed layer policy declare handler context slot";
 
 /// The note on an unknown node whose sibling written above it admits it
 /// as a child: without braces, an indented line is still a sibling.

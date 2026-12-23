@@ -1,0 +1,7 @@
+note[KDLITH-RAW004]: the raw subtree in field flow of node check is not validated: used schema probe is unavailable: location $probe/probe.kdl names unknown source probe: the reading has no named sources
+  --> data.kdl:1:10
+  help: Make the used schema resolvable to validate the raw subtree
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:2:16
+  note: the nodes admitted here are check, door (data.kdl:2:16)
+  help: Remove the node or use one the schema binds here

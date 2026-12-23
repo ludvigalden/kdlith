@@ -22,7 +22,7 @@ pub use coords::{Locator, locate};
 pub use error::{Construct, ErrorKind, Limit, ParseError};
 pub use event::{Entry, Event, Number, NumberKind, Radix, Spanned, Value};
 pub use limits::Limits;
-pub use line::line_end;
+pub use line::{Commented, commented_entries, comments_out, line_end, past_annotation, quoted_end};
 pub use number::is_number;
 pub use parse::{Parser, arguments_ahead};
 pub use write::{

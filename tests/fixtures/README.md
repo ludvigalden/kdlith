@@ -888,9 +888,10 @@ Each entry of `steps` is an object carrying exactly one step kind:
   into `<ws>/kdl/`, then run the declared command; a nonzero exit fails
   the scenario with the command's streams in the report.
 - `{ "exercise": { "command": [...], "stdout-contains": [...],
-  "stdout-not-contains": [...], "stderr-contains": [...] } }` — run the
-  declared command and judge its exit and stream substrings, as a
-  positive control does.
+  "stdout-not-contains": [...], "stderr-contains": [...],
+  "stderr-not-contains": [...] } }` — run the declared
+  command and judge its exit and stream substrings, as a positive
+  control does.
 
 The `{fx-repo}` placeholder expands to the resolved repository root —
 an explicit `KDLITH_FX_REPO` override when it names a repository root,
@@ -922,6 +923,7 @@ and any consumer crate the exercise step runs.
 | `stdout-contains` | `[]`    | Substrings that must all appear in stdout |
 | `stdout-not-contains` | `[]` | Substrings none of which may appear in stdout |
 | `stderr-contains` | `[]`    | Substrings that must all appear in stderr |
+| `stderr-not-contains` | `[]` | Substrings none of which may appear in stderr |
 | `stdout-golden`   | absent  | A committed file the whole of stdout must equal byte for byte |
 | `stderr-golden`   | absent  | A committed file the whole of stderr must equal byte for byte |
 | `files`           | absent  | Object mapping a path the run leaves in the scenario copy to a committed golden it must equal byte for byte (a regular file, never a link) |

@@ -114,11 +114,11 @@ fn run_step(
             stdout_contains,
             stdout_not_contains,
             stderr_contains,
+            stderr_not_contains,
         } => exercise(
             command,
-            stdout_contains,
-            stdout_not_contains,
-            stderr_contains,
+            (stdout_contains, stdout_not_contains),
+            (stderr_contains, stderr_not_contains),
             cwd,
             env,
             expansion,
@@ -334,9 +334,8 @@ fn compile(
 /// as a positive control does.
 fn exercise(
     command: &[String],
-    stdout_contains: &[String],
-    stdout_not_contains: &[String],
-    stderr_contains: &[String],
+    (stdout_contains, stdout_not_contains): (&[String], &[String]),
+    (stderr_contains, stderr_not_contains): (&[String], &[String]),
     cwd: &Path,
     env: &RunEnv<'_>,
     expansion: &Expansion<'_>,
@@ -367,6 +366,14 @@ fn exercise(
         if !stderr.contains(needle.as_str()) {
             return Err(format!(
                 "stderr does not contain {needle:?}\n--- stderr ---\n{}",
+                cap(&stderr)
+            ));
+        }
+    }
+    for needle in stderr_not_contains {
+        if stderr.contains(needle.as_str()) {
+            return Err(format!(
+                "stderr contains forbidden {needle:?}\n--- stderr ---\n{}",
                 cap(&stderr)
             ));
         }

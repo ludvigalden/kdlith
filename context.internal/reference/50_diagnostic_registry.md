@@ -70,10 +70,33 @@ property for a property, a child for a child, counted toward its
 `min-occurs`, that of a `when` branch and a group it is a member of. What it stands for is not reported missing beside it. What a
 compile compares is bounded, 100,000 names in one definition
 (`Diagnostics::nearest`), as thousands of undeclared names would each be
-compared with thousands of declared ones. A property that follows a secret
-written without quotes keeps its name from the message, since the secret
-may be cut at a space, `=` or the like: `BindFrame::loose` says that one
-did, or a misspelt secret property. Before a secret argument is read, the
+compared with thousands of declared ones. What follows a secret written
+without quotes may be the rest of it, however it reads, and one rule decides
+that, not the form it has. `Binder::taint` asks of each entry whether it is
+or may be part of a withheld value without quotes: one a withheld field is
+read from, one named like such a field here or elsewhere in the schema, or an
+unbound one in a node that still lacks a withheld value. What nothing reads
+counts as one: a node passed over, under a demand too, a node or an entry
+commented out (`passes_over_withheld`), and a raw text that is or may hold a
+secret. From there on the rest of the line
+(`withheld_to`) and of the node (`BindFrame::tainted`) are masked
+(`Binder::masked`), what the node reports when it ends included
+(`BindFrame::mixed`), and every message quotes through `is_untold`,
+`unquotable` or `quoted`, which ask it. The binder also keeps the place and
+the words of every masked name and value in one set, `Untold`, which the
+reading's documents carry (`SourceDocument::untold`), so it is whole where a
+document ends in an error too. Every record no binder makes (of an import, an
+asset, a reference, a contribution, a raw text under a used schema) passes
+through `diag::screened`, which withholds each word of its message that is
+one of those, or shares four letters or more with one, and leaves out a note
+that has one; a name of the schema and the words the messages are written
+with (`diag::PHRASES`) are told, and a record whose own place may not be
+told, such as the path of an import, says what its template says and no value. A new kind of record must pass there. A
+record restored from a snapshot knows nothing of what stands before it, so
+one that reports anything under a schema with secrets is a miss, and its
+documents are read whole. A context slot holds
+the mark with its value (`SlotValue::is_untold`). Two names are told all the same: one the schema
+has, and one near a name taken there. Before a secret argument is read, the
 rest of the node is parsed ahead once (`arguments_ahead`), and the names
 before it are shown only where the next argument, which is the secret, is in
 quotes and the node has no place for one more (`Binder::settled`). A text a

@@ -1,0 +1,35 @@
+service a
+door ab;service b text="see [^hunter2]"
+door ab;service c sheet=hunter2.yaml
+door ab;host hunter2 {
+    part
+}
+check d code=ab {
+    hunter2 1
+}
+door ab;clear hunter2
+door ab;service e to=hunter2
+sealed f { step ab };hunter2 1
+check g /-code=ab hunter2=1
+check h /-code="ab" named=1
+check i /-code=ab {
+    hunter2 1
+}
+check "j /-code=ab" named=1
+check k /* was /-code=ab */ named=1
+check l /-"x=y" named=1
+check m /-code=(t)"ab" named=1
+check n /-code="ab" {
+    named 1
+}
+check o /-{ code ab } {
+    hunter2 1
+}
+check p /-"name"=ab hunter2=1
+door ab;service p sheet=location
+door ab;service q sheet="hunter2 named text"
+host in
+service prod-eu
+door ab;host "in held by service"
+service k to=prod-eux
+}

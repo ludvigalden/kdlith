@@ -137,9 +137,17 @@ pub struct BindFrame {
     /// Where the last entry ends, and whether its value is withheld or
     /// may be, as no binding takes it.
     pub(crate) tail: Option<(u32, bool)>,
-    /// Whether the last entry is a withheld value written without quotes,
-    /// or may be a part of one, so that the next may be the rest of it.
-    pub(crate) loose: bool,
+    /// Whether a value that is or may be part of a withheld one was read in
+    /// the node without quotes: all that follows in it may be the rest.
+    pub(crate) tainted: bool,
+    /// Whether anything that may be the rest of such a value was read in
+    /// the node, or within it: what the node holds may be that.
+    pub(crate) mixed: bool,
+    /// Whether the node is tainted only as its payload may be withheld,
+    /// which the case it turns out to be decides.
+    pub(crate) by_payload: bool,
+    /// What was read since then, not to be told where the payload is not.
+    pub(crate) waiting: Vec<(ByteSpan, String)>,
     /// For each unknown name within the node, those it was likely meant to
     /// be: what one of them would have filled is not also missing.
     pub(crate) misspelt: Vec<Meant>,
@@ -199,6 +207,8 @@ pub struct BindFrame {
     /// A raw-bound node's open children block: the offset just after
     /// its `{`, where the raw text starts.
     pub(crate) raw_open: Option<u32>,
+    /// Whether a node of its block was read.
+    pub(crate) begun: bool,
     /// The children block of a node that admits no child, while no node
     /// has opened inside it: reported when the node closes.
     pub(crate) leaf_block: Option<ByteSpan>,
@@ -273,7 +283,10 @@ impl BindFrame {
             state: opened.state,
             span: opened.span,
             tail: None,
-            loose: false,
+            tainted: false,
+            mixed: false,
+            by_payload: false,
+            waiting: Vec::new(),
             misspelt: Vec::new(),
             ahead: None,
             args: 0,
@@ -297,6 +310,7 @@ impl BindFrame {
             traces: Vec::new(),
             last_child: None,
             raw_open: None,
+            begun: false,
             leaf_block: None,
             within: None,
             handed: Vec::new(),

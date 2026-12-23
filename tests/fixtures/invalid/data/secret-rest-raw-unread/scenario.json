@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "A raw text whose schema cannot be read may hold a secret: what follows it on its line is withheld, though --allow-unvalidated-raw admits the text",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--allow-unvalidated-raw",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden",
+    "stderr-not-contains": [
+      "hunter2"
+    ]
+  }
+}

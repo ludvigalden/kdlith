@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A record restored from --state is judged as the whole document judges it: a warning about it, where an unquoted secret stands before it on its line, quotes nothing",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--state",
+    "state",
+    "data.kdl",
+    "one"
+  ],
+  "expect": {
+    "exit": 0,
+    "stderr-golden": "stderr.golden"
+  }
+}

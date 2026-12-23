@@ -10,3 +10,21 @@ warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the v
 error[KDLITH-BND004]: link is missing required name
   --> data.kdl:7:1
   help: Add the required field
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> data.kdl:14:21
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+error[KDLITH-BND005]: the type annotation of property url of link is not bound
+  --> data.kdl:14:8
+  help: Remove it, or bind it in the schema
+warning[KDLITH-SYN004]: /* right after a word begins a comment, which cuts the value there
+  --> data.kdl:16:17
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+error[KDLITH-BND005]: the type annotation of argument 0 of paths is not bound
+  --> data.kdl:16:11
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: the type annotation of argument 2 of paths is not bound
+  --> data.kdl:16:26
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: the type annotation of argument 3 of paths is not bound
+  --> data.kdl:16:47
+  help: Remove it, or bind it in the schema

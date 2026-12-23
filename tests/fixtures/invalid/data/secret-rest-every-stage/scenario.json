@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "What may be the rest of a secret is told by no stage after the binder either, though the document ends in a syntax error: a reference in a text, an asset, a field read from the parent, a raw text under a used schema, a context slot a handler removes and a reference; nor after a secret raw text or an entry commented out, where one written in quotes ends itself. A word the messages are made of, and a reference on another line, are shown though a withheld text has them",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--source",
+    "probe=foreign",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden",
+    "stderr-not-contains": [
+      "hunter2"
+    ]
+  }
+}
