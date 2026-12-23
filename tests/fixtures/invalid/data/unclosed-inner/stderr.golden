@@ -1,4 +1,5 @@
 error[KDLITH-SYN002]: unterminated children block
-  --> data.kdl:2:9
-  note: what stands here is not indented as a part of the block, which no } closes before it (data.kdl:4:1)
-  help: Close the construct opened at the reported span
+  --> data.kdl:4:1
+  note: a } is missing before this: what stands here is not indented as a part of the block (data.kdl:4:1)
+  note: no } closes the block this { opens (data.kdl:2:9)
+  help: Close the block before the reported span

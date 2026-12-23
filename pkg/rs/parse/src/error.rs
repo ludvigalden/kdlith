@@ -149,46 +149,65 @@ impl ParseError {
             );
         }
         let mut span = self.span;
+        // The `{` of the block that is not closed.
+        let mut open = self.span;
         if matches!(
             self.kind,
             ErrorKind::Unterminated(Construct::Children) | ErrorKind::UnmatchedClose
         ) && let Some(found) = unbalanced(source)
         {
-            // The indentation says which block it is; names stay out, as
-            // one may be a part of a secret written without quotes.
-            let (at, message) = match found.fault {
+            // The indentation says where the brace is missing or too many,
+            // which is where the error belongs once that is sure; the brace
+            // the parser stopped at is then the note. Names stay out, as one
+            // may be a part of a secret written without quotes.
+            let stopped = self.span;
+            let (at, likely, other, stop) = match found.fault {
                 Fault::Unclosed(brace) => {
-                    span = brace;
-                    let message = "what stands here is not indented as a part of the block, which no } \
-                                   closes before it";
-                    (found.node, message)
+                    open = brace;
+                    (
+                        found.node,
+                        "a } is missing before this: what stands here is not indented as a part of \
+                         the block",
+                        brace,
+                        "no } closes the block this { opens",
+                    )
                 }
-                Fault::Extra(brace) => {
-                    let message = "this } ends its block, though the node after it is indented \
-                                   as a part of it";
-                    (brace, message)
-                }
-                Fault::Unopened => {
-                    let message = "this node opens no block with {, though the node after it is \
-                                   indented as a part of it";
-                    (found.node, message)
-                }
+                Fault::Extra(brace) => (
+                    brace,
+                    "this } ends its block, though the node after it is indented as a part of it",
+                    stopped,
+                    "so no block is open for this }",
+                ),
+                Fault::Unopened => (
+                    found.node,
+                    "this node opens no block with {, though the node after it is indented as a \
+                     part of it",
+                    stopped,
+                    "so no block is open for this }",
+                ),
             };
-            let start = locate(source, at).start;
-            let label = Label::new(None, at, message).with_position(start.line, start.column);
-            record = record.with_label(label);
+            span = if found.sure { at } else { other };
+            if found.sure && matches!(found.fault, Fault::Unclosed(_)) {
+                record = record.with_correction("Close the block before the reported span");
+            }
+            let told = [(at, likely), (other, stop)];
+            for (at, message) in told.into_iter().take(1 + usize::from(found.sure)) {
+                let start = locate(source, at).start;
+                let label = Label::new(None, at, message).with_position(start.line, start.column);
+                record = record.with_label(label);
+            }
         }
         if self.kind == ErrorKind::Unterminated(Construct::Children)
-            && let Some(before) = source.get(..span.start as usize)
+            && let Some(before) = source.get(..open.start as usize)
             && runs_into_brace(before)
-            && let Some(after) = source.get(span.start as usize + 1..)
+            && let Some(after) = source.get(open.start as usize + 1..)
             && after
                 .lines()
                 .next()
                 .is_some_and(|rest| !rest.trim().is_empty())
         {
-            let start = locate(source, span).start;
-            let label = Label::new(None, span, BRACE_IN_WORD);
+            let start = locate(source, open).start;
+            let label = Label::new(None, open, BRACE_IN_WORD);
             record = record.with_label(label.with_position(start.line, start.column));
         }
         if self.kind == ErrorKind::InvalidNumber
