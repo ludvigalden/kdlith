@@ -1,0 +1,5 @@
+kdlith-snapshot format=2 canonicalization=2
+{"key":"1c76e90f8ba192ab","entry":"data.kdl","revision":"fnv1a64:ba71fe28acc6f256","schema":"fnv1a64:66f22c911a9f57a9","profiles":"fnv1a64:e1b51df36e161fca","lineage":["data.kdl"],"records":3,"slots":0,"layout":"fnv1a64:adcd05b1a3b78f21","digest":"fnv1a64:ad8bdaff411e3475"}
+{"identity":"first","type":"Page","digest":"fnv1a64:ba71fe28acc6f256","source":0,"node":1,"span":{"start":13,"end":17},"snapshot":"1c76e90f8ba192ab/0","validation":"validated","slots":[]}
+{"identity":"second","type":"Page","digest":"fnv1a64:ba71fe28acc6f256","source":0,"node":2,"span":{"start":28,"end":32},"snapshot":"1c76e90f8ba192ab/1","validation":"validated","slots":[]}
+{"identity":"b","type":"Book","digest":"fnv1a64:ba71fe28acc6f256","source":0,"node":0,"span":{"start":0,"end":4},"snapshot":"1c76e90f8ba192ab/2","validation":"validated","slots":[]}

@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "read data --state gives the record of an --entry document that has the identity asked for, as the read without it does, not the one of the document",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--entry",
+    "entry.kdl",
+    "--state",
+    "state",
+    "data.kdl",
+    "p"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

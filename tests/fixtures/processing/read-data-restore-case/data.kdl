@@ -1,0 +1,4 @@
+book b {
+    page first kind=counted
+    page second kind=counted
+}

@@ -44,7 +44,12 @@ and the output equals replay's.
   changed, or an override now replaces it): the reading replays.
   So it does where a restored record has an error or a warning and the
   schema has secret fields: only the whole document tells whether the
-  record stands in what may be the rest of a secret.
+  record stands in what may be the rest of a secret. And it does where
+  the record's own text does not tell all: a field is read from the node
+  it is written in (`from { parent … }`) or from its place among its
+  siblings (`from { ordinal }`), or a case of the node around it admits
+  it. An `--entry` document that has a record of the same identity is
+  replayed too, as the first one is the one read.
 - **Mismatch** — a snapshot captured under another schema or another
   entry chain is rejected before anything binds
   (`KDLITH-CTX004`, exit 1), never restored best-effort.

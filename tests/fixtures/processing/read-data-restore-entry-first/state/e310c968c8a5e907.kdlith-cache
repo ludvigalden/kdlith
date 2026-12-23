@@ -1,0 +1,4 @@
+kdlith-cache format=3 canonicalization=1
+{"key":"e310c968c8a5e907","identity":{"revision":"fnv1a64:e857b89cec4419cd","schema":"fnv1a64:1aba80e74877761c","context":"fnv1a64:9997e70adc235eeb","profiles":"fnv1a64:e1b51df36e161fca","resolved":"fnv1a64:7c4cd565807bb610","policy":"reject"},"derivations":[{"entry":"entry.kdl","source":"entry.kdl","caller":null}],"items":2,"digest":"fnv1a64:66907071a62bae5d"}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Page","fields":[{"name":"id","value":{"kind":"string","value":"p"},"origin":0},{"name":"kind","value":{"kind":"string","value":"entry"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}

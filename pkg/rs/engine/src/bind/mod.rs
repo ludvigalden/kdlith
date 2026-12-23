@@ -7126,11 +7126,26 @@ fn yields_item(def: &Definition, decl: NodeDeclId) -> bool {
         .is_some_and(|role| role != Role::ContextControl)
 }
 
+/// Whether a field of a node declared so may be read from the nodes around
+/// it.
+fn reads_around(def: &Definition, decl: NodeDeclId) -> bool {
+    let decl = def.bindings.get(decl);
+    let own = decl.into_iter().flat_map(|decl| &decl.fields);
+    let cases = decl.into_iter().flat_map(|decl| &decl.cases);
+    let mut fields = own.chain(cases.flat_map(|case| &case.fields));
+    fields.any(|field| {
+        let mut sources = field.sources.iter();
+        sources.any(|source| matches!(source, Source::Ordinal { .. } | Source::Parent { .. }))
+    })
+}
+
 /// Where the `node`th node of `text`, in document order, is dispatched:
 /// its parent's children scope, or the document's root scope, with the
 /// index of the nearest enclosing node whose role yields an item.
-/// `None` when the text holds fewer nodes, or the node sits where
-/// nothing binds.
+/// `None` when the text holds fewer nodes, the node sits where nothing
+/// binds or where a case of the node around it admits it, or a field of
+/// it is read from what stands around it: a field of the node it is
+/// written in, or its place among its siblings.
 pub(crate) fn dispatch_scope(
     def: &Definition,
     text: &str,
@@ -7148,12 +7163,17 @@ pub(crate) fn dispatch_scope(
                     Some(open) => *open,
                     None => (Some(def.bindings.root_scope()), None),
                 };
-                if seen == node {
-                    return parent.map(|scope| (scope, enclosing));
-                }
                 let plan = parent
                     .zip(def.names.get(&name))
                     .and_then(|(scope, sym)| def.bindings.child(scope, sym));
+                if seen == node {
+                    return match plan {
+                        // What a case of the node around it admits.
+                        None => None,
+                        Some(ChildPlan::Declared { decl, .. }) if reads_around(def, decl) => None,
+                        Some(_) => parent.map(|scope| (scope, enclosing)),
+                    };
+                }
                 let inner = plan.and_then(|plan| match plan {
                     ChildPlan::Declared { decl, .. } => def.bindings.decl_scope(decl),
                     ChildPlan::Nested(inner) => Some(inner),

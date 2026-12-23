@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "read data --state reads the whole document for a record that takes a field from the node it is written in: the snapshot in the state holds the record's own span alone, from which the field was missing or wrong",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--state",
+    "state",
+    "data.kdl",
+    "p"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

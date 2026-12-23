@@ -1,0 +1,26 @@
+schema notes version="1" {
+    types {
+        object Book {
+            field id String
+            field kind "optional<String>"
+        }
+        object Page {
+            field id String
+            field kind "optional<String>"
+            field number "optional<String>"
+        }
+    }
+    node book role=record type=Book root=#true {
+        field id arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=open type=Book {
+                children page
+            }
+            otherwise type=Book
+        }
+    }
+    node page role=record type=Page parent=book {
+        field id arg=0
+    }
+}
