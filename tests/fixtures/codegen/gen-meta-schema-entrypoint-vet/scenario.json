@@ -9,7 +9,7 @@
   "expect": {
     "exit": 0,
     "stdout-contains": [
-      "digest=76fbc8f0f463a083"
+      "digest=987cf23d5e79a95f"
     ]
   }
 }

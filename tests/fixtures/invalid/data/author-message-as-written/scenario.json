@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A message shows a value as it stands: one that is empty, or has spaces or characters no reader sees, is quoted; a group's message says the fallback of a field the node leaves out, a list without elements as none, and a field with a refused value as refused; marks that combine or join are part of a text and stay",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

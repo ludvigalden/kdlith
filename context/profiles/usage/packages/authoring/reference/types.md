@@ -28,7 +28,8 @@ field's type).
 
 ## Patterned strings and codecs
 
-A `string` type may carry `pattern` (whole-string match),
+A `string` type may carry `pattern` (whole-string match, with its own
+`message`: `pattern "g|ml" message="{value} is no unit: write g or ml"`),
 `min-length`, a built-in `format` (`kebab-case`, `camel-case`,
 `lower-snake`, `upper-snake`, `uuid`, `zero-padded` with `width`, or a
 semantic format below), `references` to declarations written inside
@@ -293,12 +294,64 @@ inclusively, whether the list came from arguments, children or a property
 neither end, is `KDLITH-DLC005`). Each of the seven may carry
 `severity=warning`: a breach is then reported under the same code as a
 warning, the node binds, and the run passes unless `--warnings-as-errors`
-is given. `severity=error` is what a constraint says without it. A field
+is given. `severity=error` is what a constraint says without it. Each may
+also carry a `message` of its own (Messages of your own, below). A field
 holds a value once anything binds it — written, from context, a
 literal fallback, or `#null`; only a field holding none is absent. A
 list or map that no `optional` wraps is never absent, so one of the
 five that names it is `KDLITH-DLC005`: type it `optional<list<…>>`.
 One that only a case binds is absent under the others, and may be named.
+
+### Messages of your own
+
+Each of the seven constraints, the groups `exactly-one` and `at-least-one`
+of a node, and a string type's `pattern` take `message="…"`. It replaces the
+text of the error and nothing else: the code, the severity and the place
+stay, and the correction kdlith would print is left out, since yours says
+what to do. Where a codec reads the object, or a prefix picks the variant of
+a union, the error stays kdlith's and yours is its note. Say what is wrong and how to put it right:
+
+```kdl
+constraints {
+    at-least-one-field publisher author severity=warning message="source {id} names neither publisher= nor author="
+}
+```
+
+prints `warning[KDLITH-BND013]: source s names neither publisher= nor
+author=` for the source `s`.
+
+| In a message | Stands for |
+| --- | --- |
+| `{FIELD}` | what the node holds in that field, as text; `(no FIELD)` where it holds none |
+| `{FIELD.count}` | how many elements a list field holds |
+| `{value}` | in a pattern's message, the refused text |
+| `{{`, `}}` | a brace |
+
+- A constraint's message names any field of its object, so a message names
+  its node by the field that holds its name. In a `bound`, the field it
+  bounds stands for the number refused, not for the whole list.
+- A group's message names only fields read from arguments and properties
+  alone, and in every case, since a group is judged before the node is
+  complete. A literal fallback counts; one that is computed, or that only
+  a case's type declares, is refused. A field with a value its own error
+  refuses reads `(FIELD refused)`.
+- A text stands as it is, without quotes; write them in a raw string where
+  you want them: `message=#"source "{id}" names …"#`. kdlith quotes a text
+  where that is needed to see it: an empty one, one with leading, trailing
+  or repeated spaces, and one with a line break or an invisible character
+  read `""`, `"kg "` and `"k\ng"`.
+- A value longer than 120 characters is cut, and a list is its elements
+  with commas between; one without elements reads `(no FIELD)`. A secret
+  field, or one that takes its value from a secret, reads `a withheld
+  sensitive value`.
+- `all-or-none` with a message is one error, not one for each field the
+  node lacks.
+- Line breaks and runs of spaces in a message read as one space.
+- `vet schema` refuses a message that is empty, has a brace that opens or
+  closes nothing, or names a field it can't have or whose value has no text
+  to show: an object, a map or a union with one of them (`KDLITH-DLC005`).
+
+`format`, `min-length` and a codec's `match` take no message.
 
 A logical field may carry `sensitivity=secret` or
 `sensitivity=reference`: `secret` marks a resolved sensitive value,

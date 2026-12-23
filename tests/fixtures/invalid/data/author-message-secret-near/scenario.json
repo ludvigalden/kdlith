@@ -1,0 +1,10 @@
+{
+  "binary": "kdlith",
+  "description": "An author's message tells what stands before a secret written without quotes, a short word beside it, what a child takes from there and a fallback of the schema, and withholds the rest",
+  "args": ["vet", "data", "--schema", "schema.kdl", "data.kdl"],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden",
+    "stderr-not-contains": ["hunter", "HUNTER"]
+  }
+}

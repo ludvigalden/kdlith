@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "What an author's message tells of a node with a secret written without quotes: a value that stands before the secret, and none that stands after it, repeats what does, or comes from a slot set after one",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden",
+    "stderr-not-contains": [
+      "hunter2"
+    ]
+  }
+}

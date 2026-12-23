@@ -1,0 +1,12 @@
+warning[KDLITH-BND011]: before runs as web in north, on no host
+  --> data.kdl:1:1
+error[KDLITH-BND002]: after, of a withheld sensitive value, starts in one way
+  --> data.kdl:4:1
+warning[KDLITH-BND011]: quoted runs as web in north, on no host
+  --> data.kdl:5:1
+error[KDLITH-BND002]: a withheld sensitive value, of web, starts in one way
+  --> data.kdl:8:1
+warning[KDLITH-BND011]: slot runs as web in a withheld sensitive value, on no host
+  --> data.kdl:10:1
+warning[KDLITH-BND011]: a withheld sensitive value runs as a withheld sensitive value in a withheld sensitive value, on no host
+  --> data.kdl:13:1

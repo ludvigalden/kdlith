@@ -516,7 +516,8 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
                 precision: precision.map(|least| least.member().to_owned()),
                 schemes,
             }),
-            pattern,
+            pattern: pattern.as_ref().map(|rule| rule.regex.clone()),
+            pattern_message: pattern.and_then(|rule| rule.message),
             validator: validator.map(|validator| ValidatorInput {
                 name: validator.as_str().to_owned(),
                 version: validator_version,

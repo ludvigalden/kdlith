@@ -1,0 +1,24 @@
+error[KDLITH-DLC005]: malformed object Service: the message of requires counts id, a field that is not a list
+  --> schema.kdl:30:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Service: the message of requires names auth, a field whose value has no text to show
+  --> schema.kdl:31:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Service: the message of requires names owner, a field whose value has no text to show
+  --> schema.kdl:32:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Service: the message of requires names held, a field whose value has no text to show
+  --> schema.kdl:34:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Box<Owner>: the message of requires counts held, a field that is not a list
+  --> schema.kdl:49:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node service: the message of exactly-one counts id, a field that is not a list
+  --> schema.kdl:62:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node service: the message of exactly-one names owner, a field whose value has no text to show
+  --> schema.kdl:62:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node service: the message of at-least-one names region, whose fallback is not known yet where the group is judged
+  --> schema.kdl:62:5
+  help: Change the construct as the message says

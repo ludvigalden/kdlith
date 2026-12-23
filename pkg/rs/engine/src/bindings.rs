@@ -259,6 +259,8 @@ pub struct ChildGroup {
     pub kind: GroupKind,
     pub members: Vec<Sym>,
     pub severity: Severity,
+    /// What its breach is reported with, in the author's words.
+    pub message: Option<String>,
 }
 
 /// How far the names of an identity domain reach.

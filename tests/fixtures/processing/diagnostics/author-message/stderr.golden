@@ -1,0 +1,10 @@
+warning[KDLITH-BND013]: source s names neither publisher= nor author=
+  --> data.kdl:1:1
+warning[KDLITH-BND013]: source "s" has no date= (or accessed=)
+  --> data.kdl:1:1
+warning[KDLITH-BND013]: source "interim report" has no date= (or accessed=)
+  --> data.kdl:3:1
+warning[KDLITH-BND002]: the table (no title) has no row
+  --> data.kdl:8:1
+warning[KDLITH-BND012]: a table of 5 columns (name, number, open, from, until): it stacks into cards on a phone; consider fewer columns or facts, as in {title (no title)}
+  --> data.kdl:9:35

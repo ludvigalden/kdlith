@@ -7,12 +7,14 @@ use std::collections::{BTreeMap, HashSet};
 use std::iter;
 use std::sync::Arc;
 
+use kdlith_diagnostic::Severity;
 use kdlith_model::{Asset, Entry, Location, QualifiedName, Reference, Value};
 use regex::Regex;
 
-use crate::bind::bound;
+use crate::bind::{CONCEALED, bound};
 use crate::definition::{Definition, Qualification, ReferenceDecl};
 use crate::extensions::TYPE_EXPRESSION_VALIDATOR;
+use crate::message;
 use crate::names::{Names, Sym};
 use crate::pattern::anchored;
 use crate::summary;
@@ -1342,7 +1344,9 @@ impl Decoder {
                             None => format!("is no member of {ty}"),
                         }
                     }
-                    Mismatch::Format { reason } | Mismatch::TypeExpression { reason } => {
+                    Mismatch::Format { reason }
+                    | Mismatch::TypeExpression { reason }
+                    | Mismatch::Told { message: reason } => {
                         format!("{}: {reason}", named())
                     }
                     _ => named(),
@@ -1397,6 +1401,8 @@ pub(crate) enum Mismatch {
     /// breaks. The value is still not of the type: the code is the one
     /// every format uses, and the rule is its note.
     Format { reason: String },
+    /// A string a pattern rejects, in the words of the pattern's author.
+    Told { message: String },
 }
 
 /// Classify a value that failed to decode as `ty`.
@@ -1446,6 +1452,16 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
             match type_expr::parse(text, &mut Names::default()) {
                 Ok(_) => Mismatch::Value,
                 Err(ExprError::Syntax(reason)) => Mismatch::TypeExpression { reason },
+            }
+        }
+        TypeKind::String(string)
+            if string.pattern_message.is_some()
+                && (string.format.as_ref()).is_none_or(|rule| rule.violation(text).is_none())
+                && misses(string.pattern.as_deref().unwrap_or_default(), text) =>
+        {
+            let message = string.pattern_message.as_deref().unwrap_or_default();
+            Mismatch::Told {
+                message: refusing(message, Some(text)),
             }
         }
         TypeKind::String(string) => string
@@ -1511,7 +1527,9 @@ fn unread(def: &Definition, union: &UnionType, value: &Value, text: &str) -> Opt
             return None;
         }
         let reason = match mismatch(def, &variant.ty, value) {
-            Mismatch::Format { reason } | Mismatch::TypeExpression { reason } => reason,
+            Mismatch::Format { reason }
+            | Mismatch::TypeExpression { reason }
+            | Mismatch::Told { message: reason } => reason,
             Mismatch::Member { ty } => format!("it is no member of {ty}"),
             Mismatch::Value => return None,
         };
@@ -1571,13 +1589,19 @@ fn breach(types: &TypeCatalog, names: &Names, codec: &CodecDecl, made: &Value) -
             .find(|entry| entry.key == name)
             .map(|entry| &entry.value)
     };
-    let broken = object
-        .constraints
-        .iter()
-        .find(|constraint| match constraint {
-            Constraint::Warning(_) => false,
-            constraint => !kept(constraint, &held),
-        })?;
+    let broken = object.constraints.iter().find(|constraint| {
+        constraint.severity().1 == Severity::Error && !kept(constraint, &held)
+    })?;
+    if let Some(message) = broken.message() {
+        return Some(message::filled(message, |slot| {
+            let value = names.get(slot.field).and_then(held);
+            match value {
+                None => message::absent(slot.field),
+                Some(Value::List(items)) if slot.count => items.len().to_string(),
+                Some(value) => message::shown(value).unwrap_or_default(),
+            }
+        }));
+    }
     Some(format!(
         "what the codec reads breaks {} of {}",
         summary::constraint(names, broken),
@@ -1618,7 +1642,10 @@ pub(crate) fn kept<'v>(constraint: &Constraint, held: &dyn Fn(Sym) -> Option<&'v
             }
             _ => true,
         },
-        Constraint::Warning(inner) => kept(inner, held),
+        Constraint::Warning(inner)
+        | Constraint::Told {
+            constraint: inner, ..
+        } => kept(inner, held),
     }
 }
 
@@ -1648,7 +1675,9 @@ pub(crate) fn asked(def: &Definition, ty: &TypeExpr) -> Option<String> {
         TypeKind::Builtin(Builtin::String) => Some(format!("a text is wanted, {quoted}")),
         TypeKind::String(string) => {
             let mut rules = vec![format!("a text is wanted, {quoted}")];
-            if let Some(pattern) = string.pattern.as_ref().filter(short) {
+            if let Some(message) = &string.pattern_message {
+                rules.push(refusing(message, None));
+            } else if let Some(pattern) = string.pattern.as_ref().filter(short) {
                 rules.push(format!(
                     "the pattern is {pattern}, which must match the whole value"
                 ));
@@ -1706,11 +1735,24 @@ pub(crate) fn respelt(def: &Definition, ty: &TypeExpr, value: &Value) -> Option<
 /// The longest pattern a note quotes.
 pub(crate) const QUOTED_PATTERN: usize = 120;
 
+/// A pattern's own message for the text it refuses, `None` for one that
+/// is withheld.
+fn refusing(message: &str, text: Option<&str>) -> String {
+    message::filled(message, |_| {
+        let shown = text.and_then(|text| message::shown(&Value::String(text.to_owned())));
+        shown.unwrap_or_else(|| CONCEALED.to_owned())
+    })
+}
+
+/// Whether `pattern`, which compiles, does not match the whole of `text`.
+fn misses(pattern: &str, text: &str) -> bool {
+    anchored(pattern).is_ok_and(|pattern| !pattern.is_match(text))
+}
+
 /// What to say of a text `pattern` does not match whole: the pattern,
 /// where it is short enough to read, else the type `ty` that has it.
 fn unmatched(what: &str, ty: &str, pattern: &str, text: &str) -> Option<String> {
-    let misses = !anchored(pattern).ok()?.is_match(text);
-    misses.then(|| {
+    misses(pattern, text).then(|| {
         if pattern.chars().count() <= QUOTED_PATTERN {
             format!("{what} is {pattern}, which must match the whole value")
         } else {

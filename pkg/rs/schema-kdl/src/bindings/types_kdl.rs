@@ -8,6 +8,9 @@ pub(crate) const NODES: &[NodeShape] = &[
         .under(&["types"])
         .declaration()
         .ty("StringType"),
+    NodeShape::new("pattern")
+        .under(&["string"])
+        .ty("StringPattern"),
     NodeShape::new("references")
         .under(&["string"])
         .ty("TextReference"),

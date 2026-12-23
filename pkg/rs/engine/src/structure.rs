@@ -37,6 +37,8 @@ pub struct ScopeGroup {
     /// The counters of its members, in written order.
     pub members: Vec<usize>,
     pub severity: Severity,
+    /// What its breach is reported with, in the author's words.
+    pub message: Option<String>,
 }
 
 impl ScopeGroup {
@@ -121,6 +123,7 @@ pub enum Violation {
     },
     /// No member of an at-least-one group appeared.
     GroupEmpty {
+        group: usize,
         members: Vec<Sym>,
         severity: Severity,
     },
@@ -242,6 +245,16 @@ impl Violation {
         Some([what, count.to_string(), expected])
     }
 
+    /// The child group it breaks, by position.
+    pub(crate) fn group(&self) -> Option<usize> {
+        match self {
+            Violation::GroupRepeated { group, .. }
+            | Violation::GroupMissing { group, .. }
+            | Violation::GroupEmpty { group, .. } => Some(*group),
+            _ => None,
+        }
+    }
+
     /// The severity it is reported with: a warning only where a group
     /// rule declares one.
     pub fn severity(&self) -> Severity {
@@ -285,6 +298,7 @@ impl ScopeRules {
                 kind: group.kind,
                 members: counters,
                 severity: group.severity,
+                message: group.message.clone(),
             });
         }
         missing
@@ -496,6 +510,7 @@ impl ScopeRules {
                     });
                 }
                 (GroupKind::AtLeastOne, None) => violations.push(Violation::GroupEmpty {
+                    group,
                     members: members().collect(),
                     severity,
                 }),

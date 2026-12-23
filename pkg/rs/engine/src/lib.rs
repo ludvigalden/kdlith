@@ -26,6 +26,7 @@ mod link;
 mod list;
 mod locations;
 mod manifest;
+mod message;
 mod names;
 mod overlap;
 mod pattern;

@@ -1,0 +1,8 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND013","severity":"warning","source_path":"data.kdl","span":{"start":0,"end":6},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"source s names neither publisher= nor author="}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND013","severity":"warning","source_path":"data.kdl","span":{"start":0,"end":6},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"source \"s\" has no date= (or accessed=)"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND013","severity":"warning","source_path":"data.kdl","span":{"start":63,"end":69},"line":3,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"source \"interim report\" has no date= (or accessed=)"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":168,"end":173},"line":8,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"the table (no title) has no row"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND012","severity":"warning","source_path":"data.kdl","span":{"start":210,"end":215},"line":9,"col":35,"origin":"data-document","labels":[],"related":[],"correction":"","message":"a table of 5 columns (name, number, open, from, until): it stacks into cards on a phone; consider fewer columns or facts, as in {title (no title)}"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:61df6e8d3beaab0a3dd3549c736ca4cdd902389b462caec10f02be17777f3817","overridden":false}]}}

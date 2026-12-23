@@ -38,6 +38,7 @@ use crate::diag::{
     CASE_SHADOWS_COMMON, EMPTY_WHEN_COMPOSITION, FALLBACK_LESS_WHEN_RULE, INVALID_BINDING,
     INVALID_OPEN_WORLD_ARM, INVALID_QUALIFY_FROM, LOCATION_NOT_ADMITTED, NOT_INSTALLED,
     OVERLAPPING_WHEN_BRANCHES, RAW_WITH_CHILDREN, SECOND_DEFAULT, Site, duplicate, duplicate_key,
+    near_miss_note, nearest_names,
 };
 use crate::names::Sym;
 use crate::symbols::SymbolCatalog;
@@ -186,6 +187,7 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
             parameters,
             format,
             pattern,
+            pattern_message,
             validator,
             min_length,
             layout,
@@ -197,6 +199,10 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
                 string.format = format_rule(cx, site, &label, rule);
             }
             string.pattern = pattern.clone();
+            string.pattern_message = pattern_message.as_deref().map(crate::message::folded);
+            if let Some(message) = &string.pattern_message {
+                pattern_message_written(cx, site, &label, message);
+            }
             if let Some(use_) = validator {
                 string.validator =
                     validator_use(cx, site, &label, use_.name.clone(), use_.version.clone());
@@ -497,6 +503,83 @@ fn default(cx: &mut Cx<'_>, site: Site, input: &DefaultInput) -> Option<DefaultS
     }
 }
 
+/// A pattern judges one text and knows no field, so its message names the
+/// text alone.
+fn pattern_message_written(cx: &mut Cx<'_>, site: Site, label: &str, message: &str) {
+    let refused = crate::message::REFUSED;
+    let reason = match crate::message::slots(message) {
+        Err(reason) => reason,
+        Ok(slots) => {
+            let other = slots
+                .iter()
+                .find(|slot| slot.field != refused || slot.count);
+            let Some(slot) = other else {
+                return;
+            };
+            let count = if slot.count { ".count" } else { "" };
+            format!(
+                "names {{{}{count}}}, where a pattern's message knows {{{refused}}} alone, \
+                 the text it refuses",
+                slot.field
+            )
+        }
+    };
+    cx.malformed(site, label, &format!("the message of the pattern {reason}"));
+}
+
+/// Check the message of a node's child group: each placeholder names a
+/// field the node takes from an argument or a property. Those are read
+/// before the first child, and a breach may be found at one.
+fn group_message_written(
+    cx: &mut Cx<'_>,
+    site: Site,
+    label: &str,
+    (kind, message): (&str, &str),
+    fields: &[FieldBinding],
+    input: &NodeInput,
+) {
+    let reason = match crate::message::slots(message) {
+        Err(reason) => Some(reason),
+        Ok(slots) => slots.iter().find_map(|slot| {
+            let name = slot.field;
+            let sym = cx.names.get(name);
+            let Some(field) = fields.iter().find(|field| Some(field.name) == sym) else {
+                // Its binding was refused, and says so itself.
+                if input.fields.iter().any(|held| held.name == *name) {
+                    return None;
+                }
+                let mut cased = input.cases.iter().flat_map(|case| &case.fields);
+                if cased.any(|held| held.name == *name) {
+                    return Some(format!(
+                        "names {name}, which only a case binds: the group is judged in every case"
+                    ));
+                }
+                let known = fields.iter().map(|held| cx.names.resolve(held.name));
+                let near = near_miss_note(&nearest_names(name, known));
+                let near = near.map(|note| format!(": {note}")).unwrap_or_default();
+                return Some(format!(
+                    "names {name}, a field the node does not bind{near}"
+                ));
+            };
+            let elsewhere = field.sources.iter().any(|source| {
+                !matches!(
+                    source,
+                    Source::Argument(_) | Source::Args | Source::Property(_)
+                )
+            });
+            (elsewhere || field.sources.is_empty()).then(|| {
+                format!(
+                    "names {name}, which does not come from the node's arguments and \
+                     properties alone: nothing else is read yet where the group is judged"
+                )
+            })
+        }),
+    };
+    if let Some(reason) = reason {
+        cx.malformed(site, label, &format!("the message of {kind} {reason}"));
+    }
+}
+
 fn constraint(cx: &mut Cx<'_>, input: &ConstraintInput) -> Constraint {
     match input {
         ConstraintInput::AllOrNone { fields } => {
@@ -525,6 +608,13 @@ fn constraint(cx: &mut Cx<'_>, input: &ConstraintInput) -> Constraint {
         ConstraintInput::Warning { constraint: inner } => {
             Constraint::Warning(Box::new(constraint(cx, inner)))
         }
+        ConstraintInput::Told {
+            constraint: inner,
+            message,
+        } => Constraint::Told {
+            constraint: Box::new(constraint(cx, inner)),
+            message: crate::message::folded(message),
+        },
         ConstraintInput::AtLeastOneField { fields } => {
             Constraint::AtLeastOneField(fields.iter().map(|f| cx.names.intern(f)).collect())
         }
@@ -619,10 +709,15 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
             Some("warning") => Severity::Warning,
             _ => Severity::Error,
         };
+        let message = group.message.as_deref().map(crate::message::folded);
+        if let Some(message) = &message {
+            group_message_written(cx, site, &label, (kind, message), &fields, input);
+        }
         groups.push(ChildGroup {
             kind: group.kind,
             members,
             severity,
+            message,
         });
     }
     let descendants: Vec<DescendantRule> = input

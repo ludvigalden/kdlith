@@ -1,0 +1,12 @@
+schema used version="1" {
+    types {
+        object Credential {
+            field user String
+        }
+        codec CredentialText output=Credential {
+            match "(?<user>[a-z]+)"
+            capture user String
+        }
+        string Name
+    }
+}

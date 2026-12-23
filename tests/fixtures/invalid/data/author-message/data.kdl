@@ -1,0 +1,19 @@
+service both {
+    start
+    exec
+}
+service neither host=a
+service web user=www group=www {
+    ports 0 80 70000
+    start
+}
+service Web host=a {
+    start
+}
+service api host=a token="secret-part" user=api {
+    tags ok "Not ok"
+    start
+}
+service cron socket="/run/cron" token="sk-abc" pin=12345 {
+    start
+}

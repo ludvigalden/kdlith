@@ -14,6 +14,7 @@ mod groups;
 pub mod input;
 mod link;
 mod literals;
+mod messages;
 mod mono;
 mod nodes;
 mod presence;
@@ -562,6 +563,7 @@ fn finish<'d>(
     };
     if cx.scope == CheckScope::Complete {
         presence::run(&mut cx.diags, &definition);
+        messages::run(&mut cx.diags, &definition);
         supplied::run(&mut cx.diags, &definition);
         secrets::run(&mut cx.diags, &definition);
         let describing = governing.unwrap_or(&definition);

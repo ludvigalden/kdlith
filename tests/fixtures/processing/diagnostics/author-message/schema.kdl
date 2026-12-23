@@ -1,0 +1,51 @@
+schema brief version="1" {
+    types {
+        object Source {
+            field id String
+            field publisher "optional<String>"
+            field author "optional<String>"
+            field date "optional<String>"
+            field accessed "optional<String>"
+            constraints {
+                at-least-one-field publisher author severity=warning \
+                        message="source {id} names neither publisher= nor author="
+                at-least-one-field date accessed severity=warning \
+                        message=#"source "{id}" has no date= (or accessed=)"#
+            }
+        }
+        object Table {
+            field title "optional<String>"
+            field columns "list<String>"
+            constraints {
+                length columns max=4 severity=warning message="""
+                    a table of {columns.count} columns ({columns}): it stacks into
+                    cards on a phone; consider fewer columns or facts, as in
+                    {{title {title}}}
+                    """
+            }
+        }
+    }
+    node source type=Source root=#true {
+        field id arg=0
+        field publisher property=publisher
+        field author property=author
+        field date property=date
+        field accessed property=accessed
+    }
+    node table type=Table root=#true {
+        field title property=title
+        field columns {
+            from {
+                child columns {
+                    args
+                }
+            }
+        }
+        children columns max-occurs=1
+        children row
+        children note
+        at-least-one row severity=warning message="the table {title} has no row"
+    }
+    node row parent=table
+    node note parent=table
+}

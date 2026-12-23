@@ -1,0 +1,3 @@
+item flour kind=food amount="200kg"
+item book kind=print from="https://Example" pages="1/2"
+item car kind=loan

@@ -245,6 +245,9 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
                 "string format={format} pattern={:?} validator={:?} min-length={:?}",
                 string.pattern, string.validator, string.min_length
             );
+            if let Some(message) = &string.pattern_message {
+                let _ = write!(line, " pattern-message={message:?}");
+            }
             if let Some(rule) = &string.format {
                 if let Some(precision) = rule.precision {
                     let _ = write!(line, " precision={}", precision.name());
@@ -371,6 +374,10 @@ pub(crate) fn constraint(n: &Names, held: &Constraint) -> String {
             format!("at-least-one-field{}", list(n, fields))
         }
         Constraint::Warning(inner) => format!("{} warning", constraint(n, inner)),
+        Constraint::Told {
+            constraint: inner,
+            message,
+        } => format!("{} message={message:?}", constraint(n, inner)),
     }
 }
 
@@ -426,6 +433,9 @@ fn node_line(n: &Names, node: &NodeDecl) -> String {
             };
             if group.severity == Severity::Warning {
                 line.push_str(" warning");
+            }
+            if let Some(message) = &group.message {
+                let _ = write!(line, " message={message:?}");
             }
             line
         })

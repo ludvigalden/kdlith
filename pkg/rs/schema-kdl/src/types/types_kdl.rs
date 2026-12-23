@@ -140,6 +140,13 @@ object_type! {
 }
 
 object_type! {
+    pub struct StringPattern {
+        "regex" => regex: String,
+        "message" => message: Option<String>,
+    }
+}
+
+object_type! {
     pub struct StringType {
         "name" => name: TypeName,
         "parameters" => parameters: Option<Vec<TypeName>>,
@@ -148,7 +155,7 @@ object_type! {
         "precision" => precision: Option<DatePrecision>,
         "schemes" => schemes: Option<String>,
         "references" => references: Option<Vec<TextReference>>,
-        "pattern" => pattern: Option<String>,
+        "pattern" => pattern: Option<StringPattern>,
         "validator" => validator: Option<ValidatorName>,
         "validator-version" => validator_version: Option<String>,
         "min-length" => min_length: Option<u64>,
@@ -319,6 +326,7 @@ object_type! {
     pub struct AllOrNone {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -327,6 +335,7 @@ object_type! {
         "field" => field: FieldName,
         "other-field" => other_field: FieldName,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -338,6 +347,7 @@ object_type! {
         "min" => min: Option<u64>,
         "max" => max: Option<u64>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -345,6 +355,7 @@ object_type! {
     pub struct AtMostOne {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -352,6 +363,7 @@ object_type! {
     pub struct ExactlyOneField {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -359,6 +371,7 @@ object_type! {
     pub struct AtLeastOneField {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -370,6 +383,7 @@ object_type! {
         "min" => min: Option<u64>,
         "max" => max: Option<u64>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -391,6 +405,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     MergePolicy::SHAPE,
     TypeDef::SHAPE,
     TextReference::SHAPE,
+    StringPattern::SHAPE,
     StringType::SHAPE,
     EnumType::SHAPE,
     EnumMember::SHAPE,

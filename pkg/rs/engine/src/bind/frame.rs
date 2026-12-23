@@ -143,6 +143,9 @@ pub struct BindFrame {
     /// Whether anything that may be the rest of such a value was read in
     /// the node, or within it: what the node holds may be that.
     pub(crate) mixed: bool,
+    /// The fields of such a node that stood before that value, which a
+    /// message the schema's author wrote may tell.
+    pub(crate) clear: Vec<usize>,
     /// Whether the node is tainted only as its payload may be withheld,
     /// which the case it turns out to be decides.
     pub(crate) by_payload: bool,
@@ -285,6 +288,7 @@ impl BindFrame {
             tail: None,
             tainted: false,
             mixed: false,
+            clear: Vec::new(),
             by_payload: false,
             waiting: Vec::new(),
             misspelt: Vec::new(),

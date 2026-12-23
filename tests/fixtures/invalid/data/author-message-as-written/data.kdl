@@ -1,0 +1,28 @@
+weight spaced unit="kg " {
+    scale
+}
+weight hard unit="kg\u{a0}" {
+    scale
+}
+weight unseen unit="kg\u{200b}" {
+    scale
+}
+weight empty unit="" {
+    scale
+}
+weight broken unit="k\ng" {
+    scale
+}
+weight titled title="  " {
+    scale
+}
+weight plain
+weight labelled one " two" three mode=fast title="a \"b\" c"
+weight Refused mode=quick
+weight counted one 2
+weight accented title="Alde\u{301}n हिन्दी ❤\u{fe0f}" {
+    scale
+}
+weight turned title="a\u{202e}b" {
+    scale
+}

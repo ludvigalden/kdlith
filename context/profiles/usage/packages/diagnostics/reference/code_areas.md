@@ -79,7 +79,9 @@ identity block says `referenced`.
 
 A schema may set `severity=warning` on an object constraint
 (`BND011`-`BND013`), on `exactly-one` and `at-least-one` (`BND002`) and
-on `referenced` (`REF007`): the code stays, the run passes.
+on `referenced` (`REF007`): the code stays, the run passes. A constraint,
+such a group and a string type's `pattern` may also carry the author's own
+`message`, which stands in place of the code's usual text and correction.
 
 ## CTX, SRC, CAC, GEN, CLI, SYN, EXP, CHG, FMT, WIR — the rest
 

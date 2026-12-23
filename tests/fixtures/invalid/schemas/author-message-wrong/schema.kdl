@@ -1,0 +1,67 @@
+schema example version="1" {
+    types {
+        string Id {
+            pattern "[a-z]+" message="{id} is no id"
+        }
+        string Name {
+            pattern "[a-z]+" message=""
+        }
+        object Owner {
+            field name String
+        }
+        object Service {
+            field id Id
+            field host "optional<String>"
+            field socket "optional<String>"
+            field owner "optional<Owner>"
+            field region "optional<String>"
+            field due "optional<String>"
+            field zone "optional<String>"
+            constraints {
+                exactly-one-field host socket message="{ide} listens on one"
+                at-most-one host socket message="{owner} chooses one"
+                requires host socket message="{id.count} of them"
+                all-or-none host socket message="{id is open"
+                at-least-one-field host socket message="id} is closed"
+            }
+        }
+    }
+    context {
+        slot region String namespace=defaults
+    }
+    node service type=Service root=#true {
+        field id arg=0
+        field host property=host
+        field socket child=socket
+        field owner child=owner
+        field zone
+        field region {
+            from {
+                property region
+                context region policy=fallback
+            }
+        }
+        children socket max-occurs=1
+        children owner max-occurs=1
+        children start
+        children exec
+        children stop
+        exactly-one start exec message="{socket} starts in one way"
+        at-least-one start exec message="{name} starts"
+        at-least-one exec stop message="{region} is served"
+        at-least-one stop start message="due {due}"
+        at-least-one start stop message="{zone} is served"
+        cases {
+            case property=host equals=lent type=Service {
+                field due property=due
+            }
+            otherwise type=Service
+        }
+    }
+    node owner type=Owner {
+        field name arg=0
+    }
+    node start parent=service
+    node exec parent=service
+    node stop parent=service
+}

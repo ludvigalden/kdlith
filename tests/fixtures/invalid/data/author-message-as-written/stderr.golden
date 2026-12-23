@@ -1,0 +1,32 @@
+error[KDLITH-BND003]: "kg " is no unit: write g or kg
+  --> data.kdl:1:15
+error[KDLITH-BND003]: "kg\u{a0}" is no unit: write g or kg
+  --> data.kdl:4:13
+error[KDLITH-BND003]: "kg\u{200b}" is no unit: write g or kg
+  --> data.kdl:7:15
+error[KDLITH-BND003]: "" is no unit: write g or kg
+  --> data.kdl:10:14
+error[KDLITH-BND003]: "k\ng" is no unit: write g or kg
+  --> data.kdl:13:15
+error[KDLITH-BND011]: "  " of titled has no unit
+  --> data.kdl:16:1
+error[KDLITH-BND002]: plain ((no title)) is weighed slow on one thing, labelled (no labels)
+  --> data.kdl:19:1
+error[KDLITH-BND002]: labelled (a "b" c) is weighed fast on one thing, labelled one, " two", three
+  --> data.kdl:20:1
+error[KDLITH-BND003]: weight.id expects Id, found string "Refused"
+  --> data.kdl:21:8
+  note: the pattern is [a-z]+, which must match the whole value (data.kdl:21:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND002]: (id refused) ((no title)) is weighed quick on one thing, labelled (no labels)
+  --> data.kdl:21:1
+error[KDLITH-BND003]: weight.labels expects String, found number 2
+  --> data.kdl:22:20
+  note: a text is written in quotes: "2" (data.kdl:22:20)
+  help: Supply a value of the declared type
+error[KDLITH-BND002]: counted ((no title)) is weighed slow on one thing, labelled (labels refused)
+  --> data.kdl:22:1
+error[KDLITH-BND011]: Aldén हिन्दी ❤️ of accented has no unit
+  --> data.kdl:23:1
+error[KDLITH-BND011]: "a\u{202e}b" of turned has no unit
+  --> data.kdl:26:1

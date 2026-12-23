@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Every constraint, a child group and a pattern each report a breach in the author's own words, under the code the rule has: a bound says the number it refuses, one message stands for every field an all-or-none misses, what a secret field holds is not said, nor which rule a withheld text breaks",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

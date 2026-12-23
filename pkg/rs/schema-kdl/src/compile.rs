@@ -535,7 +535,8 @@ fn declaration(value: Item) -> Option<Construct> {
                 precision: precision.map(|least| least.member().to_owned()),
                 schemes,
             }),
-            pattern,
+            pattern: pattern.as_ref().map(|rule| rule.regex.clone()),
+            pattern_message: pattern.and_then(|rule| rule.message),
             validator: validator.map(|validator| ValidatorInput {
                 name: validator.as_str().to_owned(),
                 version: validator_version,
@@ -829,7 +830,7 @@ fn default(spec: &DefaultSpec) -> DefaultInput {
 }
 
 fn constraint(constraint: &Constraint) -> ConstraintInput {
-    let (input, severity) = match constraint {
+    let (input, severity, message) = match constraint {
         Constraint::AllOrNone(all_or_none) => (
             ConstraintInput::AllOrNone {
                 fields: all_or_none
@@ -839,6 +840,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
                     .collect(),
             },
             all_or_none.severity,
+            &all_or_none.message,
         ),
         Constraint::Requires(requires) => (
             ConstraintInput::Requires {
@@ -846,6 +848,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
                 required: requires.other_field.as_str().to_owned(),
             },
             requires.severity,
+            &requires.message,
         ),
         Constraint::Bound(bound) => (
             ConstraintInput::Bound {
@@ -854,6 +857,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
                 max: bound.max,
             },
             bound.severity,
+            &bound.message,
         ),
         Constraint::Length(length) => (
             ConstraintInput::Length {
@@ -862,6 +866,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
                 max: length.max,
             },
             length.severity,
+            &length.message,
         ),
         Constraint::AtMostOne(at_most_one) => (
             ConstraintInput::AtMostOne {
@@ -872,6 +877,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
                     .collect(),
             },
             at_most_one.severity,
+            &at_most_one.message,
         ),
         Constraint::ExactlyOneField(exactly_one_field) => (
             ConstraintInput::ExactlyOneField {
@@ -882,6 +888,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
                     .collect(),
             },
             exactly_one_field.severity,
+            &exactly_one_field.message,
         ),
         Constraint::AtLeastOneField(at_least_one_field) => (
             ConstraintInput::AtLeastOneField {
@@ -892,13 +899,21 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
                     .collect(),
             },
             at_least_one_field.severity,
+            &at_least_one_field.message,
         ),
     };
-    match severity {
+    let input = match severity {
         Some(RuleSeverity::Warning) => ConstraintInput::Warning {
             constraint: Box::new(input),
         },
         _ => input,
+    };
+    match message {
+        Some(message) => ConstraintInput::Told {
+            constraint: Box::new(input),
+            message: message.clone(),
+        },
+        None => input,
     }
 }
 
@@ -1003,18 +1018,23 @@ fn node_input(node: NodeDef) -> NodeInput {
         groups: node
             .groups
             .iter()
-            .map(|group| (GroupKind::ExactlyOne, &group.nodes, group.severity))
+            .map(|group| ChildGroupInput {
+                kind: GroupKind::ExactlyOne,
+                nodes: group.nodes.iter().map(|n| n.as_str().to_owned()).collect(),
+                severity: group.severity.map(|severity| severity.member().to_owned()),
+                message: group.message.clone(),
+            })
             .chain(
                 node.at_least_one
                     .iter()
                     .flatten()
-                    .map(|group| (GroupKind::AtLeastOne, &group.nodes, group.severity)),
+                    .map(|group| ChildGroupInput {
+                        kind: GroupKind::AtLeastOne,
+                        nodes: group.nodes.iter().map(|n| n.as_str().to_owned()).collect(),
+                        severity: group.severity.map(|severity| severity.member().to_owned()),
+                        message: group.message.clone(),
+                    }),
             )
-            .map(|(kind, nodes, severity)| ChildGroupInput {
-                kind,
-                nodes: nodes.iter().map(|n| n.as_str().to_owned()).collect(),
-                severity: severity.map(|severity| severity.member().to_owned()),
-            })
             .collect(),
         descendants: node
             .descendants
