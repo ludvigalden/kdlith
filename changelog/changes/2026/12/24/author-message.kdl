@@ -1,0 +1,17 @@
+change author-message {
+    summary "A constraint, a child group and a pattern take a message of your own"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/codegen" "pkg/rs/engine" "pkg/rs/schema-kdl"
+    commit "548f86b577af3ee6e85dda16323de9e37499cd43"
+    detail """
+        message="source {id} names neither publisher= nor author=" on a constraint, on \
+        a node's exactly-one or at-least-one, or on a string type's pattern is the \
+        whole text of the error or warning; its code, severity and place stay. {FIELD} \
+        stands for what the node holds in a field, {FIELD.count} for how many elements \
+        a list holds, and in a pattern's message {value} for the refused text. A \
+        secret is never shown. vet schema refuses a placeholder that names no field of \
+        the node, or one with no text to show.
+        """
+}
