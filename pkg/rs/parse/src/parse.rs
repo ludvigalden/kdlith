@@ -334,6 +334,39 @@ impl<'src> Parser<'src> {
     }
 }
 
+/// Where the last argument written in quotes begins, of the entries that
+/// follow `from` within a node of `text`: up to its block, its end or the
+/// first thing that does not parse.
+pub fn last_quoted_argument(text: &str, from: usize) -> Option<usize> {
+    let rest = text.get(from..)?;
+    let mut parser = Parser::new(rest);
+    parser.state = State::Node {
+        node: Node {
+            hidden: false,
+            entries: true,
+            ended: false,
+        },
+        // An argument ends after the space that follows it.
+        spaced: true,
+    };
+    let mut last = None;
+    while let Ok(Some(step)) = parser.step() {
+        let Event::Entry(entry) = &step.event else {
+            break;
+        };
+        let written = &rest[step.start..step.end];
+        let quoted = match entry.ty {
+            // An annotated one ends with its value.
+            Some(_) => written.trim_end_matches('#').ends_with('"'),
+            None => written.trim_start_matches('#').starts_with('"'),
+        };
+        if quoted && entry.name.is_none() && !step.hidden {
+            last = Some(from + step.start);
+        }
+    }
+    last
+}
+
 /// The pull stream as an iterator: each error is yielded once, then the
 /// iterator ends.
 impl<'src> Iterator for Parser<'src> {

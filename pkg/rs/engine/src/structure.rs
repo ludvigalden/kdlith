@@ -342,6 +342,12 @@ impl ScopeRules {
             .unwrap_or(0)
     }
 
+    /// How many of the child `name` the scope asks for at least.
+    pub(crate) fn least(&self, name: Sym) -> u64 {
+        let at = self.by_name.get(&name);
+        at.map_or(0, |at| self.counters[*at].min)
+    }
+
     /// A fresh state for a newly opened scope.
     pub fn start(&self) -> ScopeState {
         ScopeState {

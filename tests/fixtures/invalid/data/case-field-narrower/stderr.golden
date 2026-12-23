@@ -1,6 +1,6 @@
 error[KDLITH-BND008]: rule.tags expects a member of Level, found string "middling"
-  --> data.kdl:3:6
-  note: the members are low, high (data.kdl:3:6)
+  --> data.kdl:3:10
+  note: the members are low, high (data.kdl:3:10)
   help: Use one of the enum's members
 error[KDLITH-BND008]: rule.level expects a member of Level, found string "middling"
   --> data.kdl:4:18

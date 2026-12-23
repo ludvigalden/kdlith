@@ -29,9 +29,10 @@ broken order's the whole sequence. A value of another kind is told how
 the kind asked for is written (`443` without quotes, `#true`), a text a
 codec matches which of its parts is of another type, and a property that
 spells out or shortens the name of one the node takes that name
-(`argument` for `arg`). A name that is near a required one stands for it:
-what it left out is no second error, and the note says that the node
-requires it.
+(`argument` for `arg`). A name that is near a required one stands for it,
+a property for a property and a child for a child, one for each that is
+missing: what it left out is no second error. Where a property is near
+that one name alone, the note says that the node requires it.
 
 A block nobody closes, a node whose block was never opened and a brace too
 many are reported where the indentation stops matching, with a note at the
@@ -44,7 +45,8 @@ A secret written without quotes may go on in what follows it on the line, so
 an unbound property there is reported as `(name withheld)`, with the names
 the node takes where they are few. One that is near a name the node takes is
 shown, unless it is of three letters or fewer: then only the name it is near
-is. A secret that is refused is
+is. An argument in quotes later in the node, not one behind `/-`, is taken
+as the secret, and the names before it are shown. A secret that is refused is
 never shown, nor which of its rules it breaks.
 
 Argument faults (`KDLITH-CLI001` through

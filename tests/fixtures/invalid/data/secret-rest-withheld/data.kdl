@@ -10,3 +10,14 @@ login ada hunter2=4 /* " */
 login ada hunter2=4 label="a \" b"
 login ada hunter2=4 #"abcd"#
 login ada abcd portXhunter2=4
+login ada abcd /* " */ hunter2=4
+login ada abcd/*"*/ hunter2=4
+login ada hunter2=4 /- "abcd"
+login ada hunter2=4 /- label=x "abcd"
+login ada hunter2=4 label="""
+  x" "y
+  """
+login ada hunter2=4 (t)"abcd"
+login ada "abcd" ath=ab hunter2=3
+login ada "abcd" ath="ab" hunter2=3
+login ada hunter2=4 "ab

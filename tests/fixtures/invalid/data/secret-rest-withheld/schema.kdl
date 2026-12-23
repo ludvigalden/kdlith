@@ -8,6 +8,7 @@ schema logins version="1" {
             field token Token sensitivity=secret
             field port "optional<U64>"
             field label "optional<String>"
+            field auth "optional<Token>" sensitivity=secret
             field tokens "optional<list<Token>>" sensitivity=secret
         }
     }
@@ -16,6 +17,7 @@ schema logins version="1" {
         field token arg=1
         field port property=port
         field label property=label
+        field auth property=auth
         field tokens {
             from {
                 child tokens {

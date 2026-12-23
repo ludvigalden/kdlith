@@ -64,14 +64,18 @@ column; KDL indentation is not structure. Unknown nodes
 distance of 2 that is shorter than the name (Unicode scalars; distance, then name — deterministic),
 as does an unbound property (`BND005`) that begins with the name of the
 one property the node takes that does, or begins it, in at least three
-letters. A required field whose own name is among the near ones is not
-reported missing beside them: the rejected name is its one error. What a
+letters. When the node ends, each unknown name stands for the nearest of
+those near ones that is still missing (`Binder::settle_misspelt`): a
+property for a property, a child for a child, counted toward its
+`min-occurs`. What it stands for is not reported missing beside it. What a
 compile compares is bounded, 100,000 names in one definition
 (`Diagnostics::nearest`), as thousands of undeclared names would each be
 compared with thousands of declared ones. A property that follows a secret
 written without quotes keeps its name from the message, since the secret
 may be cut at a space, `=` or the like: `BindFrame::loose` says that one
-did. And an unbound property whose name the node admits as a child first
+did, or a misspelt secret property. Before a secret argument is read, the
+rest of the node is parsed ahead once (`last_quoted_argument`), and only a
+quoted argument still to come keeps the names before it shown. And an unbound property whose name the node admits as a child first
 carries a note saying to write it as that child. Every record-rendered
 diagnostic ends with a `help:` line carrying its code's registered
 correction; argument faults (`CLI001`–`CLI004`) precede any record

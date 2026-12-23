@@ -23,6 +23,23 @@ pub(crate) struct Sibling {
     pub(crate) scope: Option<ScopeId>,
 }
 
+/// What a name nothing knows was likely meant to be, the nearest first, in
+/// the form it was written in: a node may take a property and a child of
+/// one name.
+#[derive(Debug)]
+pub(crate) enum Meant {
+    Property(Vec<Sym>),
+    Child(Vec<Sym>),
+}
+
+impl Meant {
+    pub(crate) fn names(&self) -> &[Sym] {
+        match self {
+            Self::Property(names) | Self::Child(names) => names,
+        }
+    }
+}
+
 /// How an open node binds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -125,7 +142,10 @@ pub struct BindFrame {
     pub(crate) loose: bool,
     /// For each unknown name within the node, those it was likely meant to
     /// be: what one of them would have filled is not also missing.
-    pub(crate) misspelt: Vec<Vec<Sym>>,
+    pub(crate) misspelt: Vec<Meant>,
+    /// Where the last argument in quotes begins, once that was asked: from
+    /// the entry it was asked at on, `None` where there is none.
+    pub(crate) last_quoted: Option<Option<usize>>,
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,
@@ -229,6 +249,14 @@ impl BindFrame {
         written.unwrap_or(self.span)
     }
 
+    /// Where element `of` of the `count` a list field holds was written,
+    /// else the node.
+    pub(crate) fn element_at(&self, at: usize, (of, count): (usize, usize)) -> ByteSpan {
+        let trace = self.traces.get(at).filter(|trace| !trace.is_empty());
+        let written = trace.and_then(|trace| written_at(trace, count).get(of).copied().flatten());
+        written.unwrap_or(self.span)
+    }
+
     pub(crate) fn new(opened: Opened) -> Self {
         let mut fields = Vec::new();
         fields.resize_with(opened.width, || None);
@@ -247,6 +275,7 @@ impl BindFrame {
             tail: None,
             loose: false,
             misspelt: Vec::new(),
+            last_quoted: None,
             args: 0,
             props: Vec::new(),
             overfull: false,

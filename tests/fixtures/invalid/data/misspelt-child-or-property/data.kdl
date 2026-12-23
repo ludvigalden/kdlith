@@ -1,0 +1,20 @@
+host a {
+    kid x
+    zone a
+    zone b
+}
+host b kind=web {
+    zoen a
+    zone b
+}
+host c kind=web {
+    zoen a
+    zoen b
+}
+host d kind=web {
+    zoen a
+}
+host e knid=web {
+    zone a
+    zone b
+}

@@ -1,7 +1,7 @@
 error[KDLITH-BND005]: property (name withheld) of login is not bound
   --> data.kdl:1:16
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:1:16)
-  note: the properties here are label, port (data.kdl:1:16)
+  note: the properties here are auth, label, port (data.kdl:1:16)
   help: Remove it, or bind it in the schema
 error[KDLITH-BND005]: property prot of login is not bound
   --> data.kdl:2:16
@@ -24,7 +24,7 @@ error[KDLITH-BND005]: property colour of login is not bound
 error[KDLITH-BND005]: property (name withheld) of login is not bound
   --> data.kdl:7:11
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:7:11)
-  note: the properties here are label, port (data.kdl:7:11)
+  note: the properties here are auth, label, port (data.kdl:7:11)
   help: Remove it, or bind it in the schema
 error[KDLITH-BND004]: login is missing required token (argument 1)
   --> data.kdl:7:1
@@ -32,7 +32,7 @@ error[KDLITH-BND004]: login is missing required token (argument 1)
 error[KDLITH-BND005]: property (name withheld) of login is not bound
   --> data.kdl:8:11
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:8:11)
-  note: the properties here are label, port (data.kdl:8:11)
+  note: the properties here are auth, label, port (data.kdl:8:11)
   help: Remove it, or bind it in the schema
 error[KDLITH-BND004]: login is missing required token (argument 1)
   --> data.kdl:8:1
@@ -40,7 +40,7 @@ error[KDLITH-BND004]: login is missing required token (argument 1)
 error[KDLITH-BND005]: property (name withheld) of login is not bound
   --> data.kdl:9:11
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:9:11)
-  note: the properties here are label, port (data.kdl:9:11)
+  note: the properties here are auth, label, port (data.kdl:9:11)
   help: Remove it, or bind it in the schema
 error[KDLITH-BND004]: login is missing required token (argument 1)
   --> data.kdl:9:1
@@ -48,7 +48,7 @@ error[KDLITH-BND004]: login is missing required token (argument 1)
 error[KDLITH-BND005]: property (name withheld) of login is not bound
   --> data.kdl:10:11
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:10:11)
-  note: the properties here are label, port (data.kdl:10:11)
+  note: the properties here are auth, label, port (data.kdl:10:11)
   help: Remove it, or bind it in the schema
 error[KDLITH-BND004]: login is missing required token (argument 1)
   --> data.kdl:10:1
@@ -61,3 +61,65 @@ error[KDLITH-BND005]: property (name withheld) of login is not bound
   note: did you mean port? (data.kdl:12:16)
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:12:16)
   help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:13:24
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:13:24)
+  note: the properties here are auth, label, port (data.kdl:13:24)
+  help: Remove it, or bind it in the schema
+warning[KDLITH-SYN004]: /* right after a word begins a comment, which cuts the value there
+  --> data.kdl:14:15
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:14:21
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:14:21)
+  note: the properties here are auth, label, port (data.kdl:14:21)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:15:11
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:15:11)
+  note: the properties here are auth, label, port (data.kdl:15:11)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: login is missing required token (argument 1)
+  --> data.kdl:15:1
+  help: Add the required field
+error[KDLITH-BND005]: property hunter2 of login is not bound
+  --> data.kdl:16:11
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:17:11
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:17:11)
+  note: the properties here are auth, label, port (data.kdl:17:11)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: login is missing required token (argument 1)
+  --> data.kdl:17:1
+  help: Add the required field
+error[KDLITH-BND005]: property hunter2 of login is not bound
+  --> data.kdl:20:11
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: the type annotation of argument 1 of login is not bound
+  --> data.kdl:20:21
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property ath of login is not bound
+  --> data.kdl:21:18
+  note: did you mean auth? (data.kdl:21:18)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:21:25
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:21:25)
+  note: the properties here are auth, label, port (data.kdl:21:25)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property ath of login is not bound
+  --> data.kdl:22:18
+  note: did you mean auth? (data.kdl:22:18)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property hunter2 of login is not bound
+  --> data.kdl:22:27
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:23:11
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:23:11)
+  note: the properties here are auth, label, port (data.kdl:23:11)
+  help: Remove it, or bind it in the schema
+error[KDLITH-SYN001]: invalid KDL: newline in single-line string
+  --> data.kdl:23:24
+  help: Fix the syntax at the reported span

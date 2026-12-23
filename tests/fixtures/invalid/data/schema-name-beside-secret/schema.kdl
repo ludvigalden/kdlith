@@ -5,6 +5,7 @@ schema logins version="1" {
         }
         object Group {
             field user String
+            field owner "optional<String>"
         }
         object Login {
             field user String
@@ -16,6 +17,13 @@ schema logins version="1" {
     }
     node group role=record type=Group root=#true {
         field user arg=0
+        field owner {
+            from {
+                child owner {
+                    argument 0
+                }
+            }
+        }
     }
     node login role=record type=Login root=#true {
         field user arg=0
