@@ -10,4 +10,5 @@ release kdlith version="0.13.0" channel=stable {
             max-diagnostics number-bounds one-error-with-the-fix pattern-read-whole \
             quantity-spelling read-declaration referenced-unless restore-reads-around \
             secret-rest-withheld text-constraints typed-reader-render
+    sealed at="0fa992787dcda805b3d90a2878881c5dca9ddaee"
 }
