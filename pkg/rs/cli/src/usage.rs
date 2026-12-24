@@ -2,6 +2,7 @@
 //! under its registered code, with clap's statement of the fault kept
 //! as the message in the `error[<CODE>]:` line shape.
 
+use crate::report::tell;
 use std::error::Error as StdError;
 use std::fmt;
 
@@ -82,14 +83,14 @@ pub(crate) fn report_parse_error(error: &ClapError) -> ExitStatus {
             rendered.trim_end()
         ),
     };
-    eprint!("{text}");
+    crate::report::tell_text(&text);
     ExitStatus::Usage
 }
 
 /// Report an argument-form fault the parser cannot see, such as a
 /// `help` path naming no command.
 pub(crate) fn report_invalid_argument(statement: &str) -> ExitStatus {
-    eprintln!(
+    tell!(
         "error[{INVALID_ARGUMENT}]: {statement}{}",
         help_line(INVALID_ARGUMENT)
     );
@@ -103,7 +104,7 @@ pub(crate) fn report_inapplicable_view(view: &str, target: &str) -> ExitStatus {
         "the <view> view does not apply to a <target> target",
         |definition| definition.message_template,
     );
-    eprintln!(
+    tell!(
         "error[{INAPPLICABLE_VIEW}]: {}{}",
         render(template, &[view, target]),
         help_line(INAPPLICABLE_VIEW)

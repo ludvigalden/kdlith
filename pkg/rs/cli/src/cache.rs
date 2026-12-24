@@ -2,6 +2,7 @@
 //! derivation. Entry lines on stdout; diagnostics and summaries on
 //! stderr. Every form names its state directory explicitly.
 
+use crate::report::tell;
 use std::fmt::Display;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -30,7 +31,7 @@ fn inspect(state: &Path) -> ExitStatus {
         Err(record) => return report(&record),
     };
     if !scan.present {
-        eprintln!(
+        tell!(
             "kdlith: state directory {} does not exist; nothing is cached",
             state.display()
         );
@@ -52,7 +53,7 @@ fn refresh(args: CacheRefreshArgs) -> ExitStatus {
     if !scan.foreign.is_empty() {
         let records: Vec<DiagnosticRecord> = scan.records(&args.state);
         let status = report_all(&records);
-        eprintln!(
+        tell!(
             "kdlith: refusing to write {}: it holds entries the cache does not own",
             args.state.display()
         );
@@ -76,13 +77,13 @@ fn refresh(args: CacheRefreshArgs) -> ExitStatus {
     let derived = match derive_state(&reader, &entries, &read_options) {
         Ok(derived) => derived,
         Err(error) => {
-            eprintln!("kdlith: {error}");
+            tell!("kdlith: {error}");
             return ExitStatus::Failure;
         }
     };
     let status = report_all(&derived.records);
     if derived.failed {
-        eprintln!(
+        tell!(
             "kdlith: the reading failed; {} was left unchanged",
             args.state.display()
         );
@@ -94,7 +95,7 @@ fn refresh(args: CacheRefreshArgs) -> ExitStatus {
     };
     let lines: Vec<_> = derived.entries.iter().map(|e| e.entry.clone()).collect();
     let printed = print_lines(&lines);
-    eprintln!(
+    tell!(
         "kdlith: refreshed {} entries in {}; removed {} stale",
         outcome.written.len(),
         args.state.display(),
@@ -113,7 +114,7 @@ fn clean(state: &Path) -> ExitStatus {
         Err(record) => return report(&record),
     };
     if !scan.present {
-        eprintln!(
+        tell!(
             "kdlith: state directory {} does not exist; nothing to clean",
             state.display()
         );
@@ -134,7 +135,7 @@ fn clean(state: &Path) -> ExitStatus {
     } else {
         format!("; could not remove {}", outcome.failures.len())
     };
-    eprintln!(
+    tell!(
         "kdlith: removed {} owned entries from {}; left {} foreign{unremoved}",
         outcome.removed.len(),
         state.display(),

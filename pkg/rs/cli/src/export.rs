@@ -3,6 +3,7 @@
 //! summary go to stderr only. Inputs come from the shared
 //! [`DataOptions`].
 
+use crate::report::tell;
 use std::path::{Path, PathBuf};
 
 use kdlith_diagnostic::ExitStatus;
@@ -136,22 +137,22 @@ fn export_with(
         return ExitStatus::Failure;
     }
     if let Some(broken) = &outcome.broken {
-        eprintln!("kdlith: {broken}");
+        tell!("kdlith: {broken}");
         return ExitStatus::Failure;
     }
     if status == ExitStatus::Success {
         let dest = output
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "stdout".to_owned());
-        eprintln!("kdlith: exported {} items to {dest}", outcome.emitted);
+        tell!("kdlith: exported {} items to {dest}", outcome.emitted);
         if let (Emit::Type(name), [_, ..]) = (emit, &*outcome.cased) {
-            eprintln!(
+            tell!(
                 "  note: nodes of type {name} that a case binds as another type are not among \
                  them; name that type with --emit: {}",
                 outcome.cased.join(", ")
             );
         } else if outcome.emitted == 0 {
-            eprintln!("  note: {}", nothing(emit));
+            tell!("  note: {}", nothing(emit));
         }
     }
     status

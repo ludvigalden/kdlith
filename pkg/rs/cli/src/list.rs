@@ -1,6 +1,7 @@
 //! `kdlith list`: thin orchestration over the engine's enumeration.
 //! One stdout line per entry in sorted order; diagnostics on stderr.
 
+use crate::report::tell;
 use std::fmt::Display;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -87,7 +88,7 @@ fn items(args: ListItemsArgs) -> ExitStatus {
             }
         }
         Err(error) => {
-            eprintln!("kdlith: {error}");
+            tell!("kdlith: {error}");
             ExitStatus::Failure
         }
     }

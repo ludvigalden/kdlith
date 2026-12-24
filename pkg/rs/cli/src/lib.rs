@@ -1,6 +1,10 @@
 //! Commands, arguments, output conventions, and orchestration: a
 //! verb-first clap command tree (gen, vet, fmt, export, inspect, list,
 //! read, cache, changelog, plus help).
+
+// A failed write to standard error must end no command: `report::tell!`.
+#![deny(clippy::print_stderr)]
+
 mod cache;
 mod changelog;
 mod core;

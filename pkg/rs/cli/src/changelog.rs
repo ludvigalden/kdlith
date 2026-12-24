@@ -3,6 +3,7 @@
 //! build script). A build without relmap embeds none, and the verb
 //! reports them unavailable.
 
+use crate::report::tell;
 use std::io::Write as _;
 
 use clap::ValueEnum;
@@ -66,7 +67,7 @@ pub(crate) fn run(target: Target) -> ExitStatus {
     let mut out = std::io::stdout().lock();
     if let Err(error) = out.write_all(notes).and_then(|()| out.flush()) {
         if error.kind() != std::io::ErrorKind::BrokenPipe {
-            eprintln!("kdlith: cannot write the changelog to stdout");
+            tell!("kdlith: cannot write the changelog to stdout");
         }
         return ExitStatus::Failure;
     }

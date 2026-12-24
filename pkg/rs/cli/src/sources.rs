@@ -3,6 +3,7 @@
 //! diagnostics on stderr. `lock` pins the lock's origins in place.
 //! Nothing is fetched.
 
+use crate::report::tell;
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus};
 use std::path::PathBuf;
 
@@ -83,7 +84,7 @@ fn lock(options: &ReadOptions) -> ExitStatus {
     if let Some(text) = rewritten
         && let Err(error) = crate::fmt::replace(&path, &text)
     {
-        eprintln!("kdlith: cannot write {}: {error}", path.display());
+        tell!("kdlith: cannot write {}: {error}", path.display());
         return ExitStatus::Failure;
     }
     print(&report.lines, &report.records)
