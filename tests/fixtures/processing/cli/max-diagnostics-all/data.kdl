@@ -1,0 +1,9 @@
+note "One" {
+    source a "A"
+    source b "B"
+    source c "C" url="ftp://c" page=1
+    source d 4 publisher="D"
+}
+note 2 {
+    source e "E" publisher="E" page=5
+}

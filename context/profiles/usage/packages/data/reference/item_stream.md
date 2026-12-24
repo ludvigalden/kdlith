@@ -9,7 +9,8 @@ shown paths of the targets it loaded — a `pending-binding` awaiting
 its declaration, an `expansion` for each `include` short form, a
 `resolution` per settled contribution target and scope, or a
 container's scope completion. A reading ends with one `sources` item. Context controls yield their effects
-only. Every diagnostic is an item in the same stream, and every
+only. Every diagnostic of binding is an item in the same stream (those of
+linking are not: `--diagnostics json` writes them), and every
 view and export reads these items.
 
 ## Stream order

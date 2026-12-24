@@ -557,6 +557,17 @@ struct LocationArgs {
     /// notes, such as an unpinned source, never fail it
     #[arg(long)]
     warnings_as_errors: bool,
+    /// How many errors, and how many warnings and notes, standard error
+    /// shows: a number, or `all`; a last line counts the rest by code. A
+    /// file `--check` finds is always named, and what goes to standard
+    /// output is whole
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = report::Shown::default(),
+        value_parser = report::Shown::parse
+    )]
+    max_diagnostics: report::Shown,
     /// The sources the host binary registers, after the command line's.
     #[arg(skip)]
     hosted: Vec<(String, SourceTree)>,
@@ -1282,19 +1293,32 @@ where
     enter_launcher_dir();
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
     if is_export_schema(&args) {
-        return export_schema::run(&args[3..], sources);
+        let status = export_schema::run(&args[3..], sources);
+        report::tell_rest();
+        return status;
     }
     let mut cli = match Cli::try_parse_from(args) {
         Ok(cli) => cli,
         Err(error) => return usage::report_parse_error(&error),
     };
     let mut strict = false;
+    // A verb that takes no --max-diagnostics shows every one.
+    let mut shown = report::Shown::All;
     if let Some(locations) = cli.command.locations() {
         locations.hosted = sources;
         strict = locations.warnings_as_errors;
+        shown = locations.max_diagnostics;
     }
     report::fail_on_warnings(strict);
-    match cli.command {
+    report::show_at_most(shown);
+    let status = dispatch(cli.command);
+    report::tell_rest();
+    status
+}
+
+/// Run a parsed command.
+fn dispatch(command: Command) -> ExitStatus {
+    match command {
         #[cfg(feature = "codegen")]
         Command::Gen(args) => generate::run(args.command),
         #[cfg(not(feature = "codegen"))]

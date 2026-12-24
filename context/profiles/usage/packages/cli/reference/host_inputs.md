@@ -41,6 +41,19 @@ declared source on the command line; each override is a
 warning; a note, such as an unpinned source's `KDLITH-LOC010`, never
 fails it.
 
+`--max-diagnostics N|all`, on the same verbs, says how many diagnostics
+standard error shows: the first N errors and the first N warnings and
+notes, counted apart so that warnings never hide an error. Without it N
+is 100. A last line counts the rest by code. `0` leaves that line alone,
+and `all` shows every one. Never counted and always shown are a file that
+`fmt --check` or `gen --check` finds to differ (`KDLITH-FMT001`,
+`KDLITH-GEN002`) and that a provisional export is to be discarded
+(`KDLITH-EXP002`). A verb without the option (`fmt file`, `cache inspect`,
+`cache clean`) shows everything. What goes to standard output is whole: the
+item stream of `vet data`, which holds no diagnostic of linking, and what
+`--diagnostics json` writes, which holds those too. The exit is decided by
+every diagnostic, shown or not.
+
 `--lock FILE` names a `kdlith.lock` (below); schema verbs otherwise read
 the one beside the schema's root document. `KDLITH_WORKSPACE_DIRS` is a
 colon-separated list of directories (empty entries skipped, relative

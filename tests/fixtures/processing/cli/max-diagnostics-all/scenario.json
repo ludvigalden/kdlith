@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "--max-diagnostics all shows every one and counts none",
+  "args": [
+    "vet",
+    "data",
+    "--max-diagnostics",
+    "all",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

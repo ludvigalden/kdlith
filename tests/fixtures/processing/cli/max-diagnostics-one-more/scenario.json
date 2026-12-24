@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "The last line speaks of one",
+  "args": [
+    "vet",
+    "data",
+    "--max-diagnostics",
+    "1",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

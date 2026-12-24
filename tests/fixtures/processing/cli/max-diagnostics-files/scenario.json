@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "fmt --check names every file whose layout differs whatever --max-diagnostics says: the list is what was asked for, and a tool reads it",
+  "args": [
+    "fmt",
+    "auto",
+    "--check",
+    "--max-diagnostics",
+    "0",
+    "one.kdl",
+    "two.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}
