@@ -1,0 +1,17 @@
+change number-bounds {
+    summary "bound takes any number, and above and below leave out the end"
+    category changed
+    impact breaking
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl"
+    commit "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+    detail """
+        The ends of bound may be below zero or have a fraction, and above= and below= \
+        are exclusive. They are compared exactly. In the JSON of inspect schema the \
+        ends of a bound are now strings, as they are in kdlith-schema-kdl.
+        """
+    migration """
+        Read the min and max of a bound from inspect schema as decimal strings.
+        """
+}
