@@ -1,0 +1,6 @@
+kdlith-cache format=3 canonicalization=1
+{"key":"37fd223df8671a85","identity":{"revision":"fnv1a64:3b5c808bf9957ee2","schema":"fnv1a64:a84e28f16ce457eb","context":"fnv1a64:9997e70adc235eeb","profiles":"fnv1a64:e1b51df36e161fca","resolved":"fnv1a64:7c4cd565807bb610","policy":"reject"},"derivations":[{"entry":"data.kdl","source":"data.kdl","caller":null}],"items":4,"digest":"fnv1a64:79c97abe4001cca7"}
+{"item":"record","data":{"node":{"source":0,"index":1},"type_name":"Page","fields":[{"name":"id","value":{"kind":"string","value":"first"},"origin":1},{"name":"kind","value":{"kind":"string","value":"counted"},"origin":1},{"name":"number","value":{"kind":"string","value":"1"},"origin":1}],"origin":1,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":2},"type_name":"Page","fields":[{"name":"id","value":{"kind":"string","value":"second"},"origin":2},{"name":"kind","value":{"kind":"string","value":"counted"},"origin":2},{"name":"number","value":{"kind":"string","value":"2"},"origin":2}],"origin":2,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Book","fields":[{"name":"id","value":{"kind":"string","value":"b"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}

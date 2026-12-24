@@ -1,0 +1,3 @@
+kdlith-snapshot format=2 canonicalization=2
+{"key":"1c6ec3a4ddd1f82c","entry":"data.kdl","revision":"fnv1a64:bd365c751e49498c","schema":"fnv1a64:1aba80e74877761c","profiles":"fnv1a64:e1b51df36e161fca","lineage":["entry.kdl","data.kdl"],"records":1,"slots":0,"layout":"fnv1a64:adcd05b1a3b78f21","digest":"fnv1a64:ef1190736a8fa2e2"}
+{"identity":"p","type":"Page","digest":"fnv1a64:bd365c751e49498c","source":1,"node":0,"span":{"start":0,"end":4},"snapshot":"1c6ec3a4ddd1f82c/0","validation":"validated","slots":[]}

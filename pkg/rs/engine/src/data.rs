@@ -1094,7 +1094,9 @@ impl<'d> DataReader<'d> {
         // The earlier entries bind as in replay: their import trees, which
         // may have grown since the scan, number the record's invocation.
         let mut earlier_told = Vec::new();
+        let mut found = false;
         let mut tap = |item: Item| {
+            found |= record_identity(&item) == Some(identity);
             if let Item::Diagnostic(_) = &item {
                 earlier_told.push(item);
             }
@@ -1104,6 +1106,10 @@ impl<'d> DataReader<'d> {
             ..Mode::plain(true)
         };
         let before = self.read_inner(earlier, options, &mut tap, Sides::none(), mode)?;
+        // The first record of the name is the one a replay finds.
+        if found {
+            return Ok(Restored::Miss);
+        }
         let source = SourceId(u32::try_from(before.entered).unwrap_or(u32::MAX));
         let Some((scope, enclosing)) = dispatch_scope(def, &text, record.node) else {
             return Ok(Restored::Miss);

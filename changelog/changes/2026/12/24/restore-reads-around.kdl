@@ -1,0 +1,14 @@
+change restore-reads-around {
+    summary "read data --state gives the record that the whole document gives"
+    category fixed
+    impact public
+    touches "context" "input:fixtures" "pkg/rs/engine"
+    commit "8c00d9894a3680a97ebd6b4c02673e8e2d064905"
+    detail """
+        A record restored from a state lacked the field it takes from the node it is \
+        written in, had 1 for its place among its siblings, was refused where a case \
+        of that node admits it, and hid the record of an --entry document with the \
+        same identity. The document is now read whole for each of these, as it is \
+        without --state.
+        """
+}

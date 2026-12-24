@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "read data --state reads the whole document for a record that a case of the node around it admits, which the snapshot does not tell: it was refused as a node of the document root",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--state",
+    "state",
+    "data.kdl",
+    "p"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
