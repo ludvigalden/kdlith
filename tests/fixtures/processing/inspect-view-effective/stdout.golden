@@ -134,6 +134,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"SourceContextMode","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SourceFieldDef","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"StringFormat","parameters":[],"kind":"enum"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"StringPattern","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"StringType","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TextLayout","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TextReference","parameters":[],"kind":"object"}}}
@@ -211,6 +212,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"path-prefix","parents":["match"],"role":null,"type":"PathPrefixMatch","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"path-stem","parents":["from"],"role":null,"type":"PathStemSource","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"path-suffix","parents":["match"],"role":null,"type":"PathSuffixMatch","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"pattern","parents":["string"],"role":null,"type":"StringPattern","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"patterns","parents":["locations"],"role":null,"type":"PatternsRule","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"profile","parents":["schema"],"role":"declaration","type":"ProfileDef","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"property","parents":["child","children","from"],"role":null,"type":"PropertySource","profile":null}}}

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An author's message is told of a value within a value: the variant a union's prefix selects, a codec's captured part, and the constraint of the object a codec reads; and of the type a case selects",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

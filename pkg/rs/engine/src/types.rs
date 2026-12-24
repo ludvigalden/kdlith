@@ -260,6 +260,8 @@ pub struct CaptureDef {
 pub struct StringType {
     pub format: Option<FormatRule>,
     pub pattern: Option<String>,
+    /// What a text the pattern does not match is reported with.
+    pub pattern_message: Option<String>,
     pub validator: Option<ValidatorUse>,
     pub min_length: Option<u64>,
     /// How the type's values are read and formatted; absent keeps every
@@ -859,6 +861,11 @@ pub enum Constraint {
     },
     /// A constraint whose breach warns and lets the node bind.
     Warning(Box<Constraint>),
+    /// A constraint whose breach reports the author's own message.
+    Told {
+        constraint: Box<Constraint>,
+        message: String,
+    },
 }
 
 impl Constraint {
@@ -871,15 +878,45 @@ impl Constraint {
             | Constraint::AtLeastOneField(list) => list.clone(),
             Constraint::Requires { field, required } => vec![*field, *required],
             Constraint::Bound { field, .. } | Constraint::Length { field, .. } => vec![*field],
-            Constraint::Warning(inner) => inner.fields(),
+            Constraint::Warning(inner)
+            | Constraint::Told {
+                constraint: inner, ..
+            } => inner.fields(),
         }
     }
 
     /// The constraint itself, and the severity its breach reports.
     pub fn severity(&self) -> (&Constraint, Severity) {
         match self {
-            Constraint::Warning(inner) => (inner, Severity::Warning),
+            Constraint::Warning(inner) => (inner.severity().0, Severity::Warning),
+            Constraint::Told { constraint, .. } => constraint.severity(),
             own => (own, Severity::Error),
+        }
+    }
+
+    /// The constraint's name as a schema writes it.
+    pub(crate) fn kind(&self) -> &'static str {
+        match self {
+            Constraint::AllOrNone(_) => "all-or-none",
+            Constraint::Requires { .. } => "requires",
+            Constraint::Bound { .. } => "bound",
+            Constraint::AtMostOne(_) => "at-most-one",
+            Constraint::ExactlyOneField(_) => "exactly-one-field",
+            Constraint::AtLeastOneField(_) => "at-least-one-field",
+            Constraint::Length { .. } => "length",
+            Constraint::Warning(inner)
+            | Constraint::Told {
+                constraint: inner, ..
+            } => inner.kind(),
+        }
+    }
+
+    /// The author's own message for its breach.
+    pub fn message(&self) -> Option<&str> {
+        match self {
+            Constraint::Warning(inner) => inner.message(),
+            Constraint::Told { message, .. } => Some(message),
+            _ => None,
         }
     }
 }

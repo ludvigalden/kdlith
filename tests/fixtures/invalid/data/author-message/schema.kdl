@@ -1,0 +1,60 @@
+schema example version="1" {
+    types {
+        string Id {
+            pattern "[a-z][a-z0-9-]*" message=#""{value}" is no id: small letters, digits and hyphens"#
+        }
+        string Token {
+            pattern "sk-[a-z]+" message="{value} is no token: a token starts with sk-"
+        }
+        object Service {
+            field id Id
+            field host "optional<String>"
+            field socket "optional<String>"
+            field user "optional<String>"
+            field group "optional<String>"
+            field ports "optional<list<U64>>"
+            field token "optional<Token>" sensitivity=secret
+            field pin "optional<U64>" sensitivity=secret
+            field tags "optional<list<Id>>"
+            constraints {
+                exactly-one-field host socket message="{id} listens on a host or on a socket, on one of them"
+                at-most-one user group message="{id} runs as {user} or as {group}, not as both"
+                requires group socket message="{id}: a group is for a socket"
+                all-or-none user token pin message="{id}: give user, token and pin together, not {token} alone"
+                bound ports min=1 max=65535 message="{id}: no port is numbered {ports}"
+                bound pin max=9999 message="{id}: the pin {pin} is over four digits"
+                length ports max=2 message="{id} opens {ports.count} ports, {ports}"
+            }
+        }
+    }
+    node service type=Service root=#true {
+        field id arg=0
+        field host property=host
+        field socket property=socket
+        field user property=user
+        field group property=group
+        field token property=token
+        field pin property=pin
+        field tags {
+            from {
+                child tags {
+                    args
+                }
+            }
+        }
+        field ports {
+            from {
+                child ports {
+                    args
+                }
+            }
+        }
+        children tags max-occurs=1
+        children ports max-occurs=1
+        children start
+        children exec
+        exactly-one start exec message="{id} starts in one way: start or exec"
+    }
+    node start parent=service
+    node exec parent=service
+}

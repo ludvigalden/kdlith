@@ -13,8 +13,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kdlith_diagnostic::DiagnosticRecord;
 use kdlith_diagnostic::registry::{lookup, render};
+use kdlith_diagnostic::{DiagnosticRecord, Severity};
 use serde_json::{Map, Value as Json, json};
 
 use crate::definition::Definition;
@@ -780,6 +780,10 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
     };
     let never = || json!({"not": {}});
     for constraint in &object.constraints {
+        // One that warns refuses nothing.
+        let (constraint, Severity::Error) = constraint.severity() else {
+            continue;
+        };
         // The fields the rule counts: those a fallback fills are always
         // there, and the others are what a document may leave out.
         let counted = match constraint {
@@ -803,7 +807,7 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
                 .collect()
         };
         match constraint {
-            Constraint::Warning(_) => {}
+            Constraint::Warning(_) | Constraint::Told { .. } => {}
             Constraint::AtLeastOneField(_) if !always.is_empty() => {}
             Constraint::AllOrNone(_) if !always.is_empty() => {
                 if !open.is_empty() {

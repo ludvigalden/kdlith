@@ -1,0 +1,18 @@
+schema example version="1" {
+    types {
+        string Unit {
+            pattern message="{value} is no unit: write g or kg"
+        }
+        string Bare {
+            pattern
+        }
+        object Weight {
+            field unit Unit
+            field bare Bare
+        }
+    }
+    node weight type=Weight root=#true {
+        field unit property=unit
+        field bare property=bare
+    }
+}

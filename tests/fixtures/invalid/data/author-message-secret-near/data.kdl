@@ -1,0 +1,14 @@
+service web-1 token=ab replicas=1
+service web-2 token=ab {
+    volume hunter2
+    volume hunter3
+}
+service web-3 token=ab slug=HUNTER2
+service hunter2 token=ab hunter2=1
+door ab;zone hunter2
+service web-4 port=81 {
+    start
+}
+service web-5 zone=north port=81 {
+    start
+}

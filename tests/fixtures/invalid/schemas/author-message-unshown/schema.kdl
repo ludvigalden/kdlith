@@ -1,0 +1,93 @@
+schema example version="1" {
+    use "$x/used.kdl" as=used version="1"
+    types {
+        object Owner {
+            field name String
+        }
+        codec OwnerText output=Owner {
+            match "(?<name>[a-z]+)"
+            capture name String
+        }
+        union Source {
+            variant link String prefix="https:"
+            variant count U64
+        }
+        union Part {
+            variant name String
+            variant owner Owner
+        }
+        object Service {
+            field id String
+            field kind "optional<String>"
+            field owner "optional<OwnerText>"
+            field auth "optional<used.CredentialText>"
+            field by "optional<used.Name>"
+            field from "optional<Source>"
+            field held "optional<Part>"
+            field tags "optional<list<String>>"
+            field region "optional<String>"
+            constraints {
+                requires owner by message="{id.count} of {owner}"
+                requires auth by message="{by} signs in with {auth}"
+                requires by tags message="{owner} has {tags.count} tags"
+                requires by from message="{from} is a text whichever it is"
+                requires by held message="{held} may be an owner"
+            }
+        }
+        object Box {
+            parameter T
+            field held "optional<T>"
+            field lid "optional<String>"
+            constraints {
+                requires held lid message="{held.count} in {held}"
+            }
+        }
+        codec Lines output="Box<list<String>>" {
+            match "(?<lid>[a-z]+)"
+            capture lid String
+        }
+        codec Single output="Box<Owner>" {
+            match "(?<lid>[a-z]+)"
+            capture lid String
+        }
+        object Remote {
+            field id String
+            field kind "optional<String>"
+            field owner "optional<OwnerText>"
+            field region "optional<String>" {
+                fallback "eu"
+            }
+        }
+    }
+    node service type=Service root=#true {
+        field id arg=0
+        field kind property=kind
+        field owner property=owner
+        field auth property=auth
+        field by property=by
+        field region property=region
+        field tags {
+            from {
+                args
+            }
+        }
+        cases {
+            case property=kind equals=remote type=Remote
+        }
+        children start
+        children exec
+        children stop
+        children kill
+        children log
+        children trace
+        exactly-one start exec message="{id.count} starts"
+        exactly-one stop kill message="{owner} stops"
+        at-least-one log trace message="{region} is watched"
+    }
+    node start parent=service
+    node exec parent=service
+    node stop parent=service
+    node kill parent=service
+    node log parent=service
+    node trace parent=service
+}

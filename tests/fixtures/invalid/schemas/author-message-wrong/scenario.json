@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A message that names no field, one whose value has no text, the count of a field that is no list, a brace nothing closes, and nothing at all; a group's names a field that comes from more than an argument or a property, a child or the context, or one that only a case binds or nothing does, and a pattern's anything but the value",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

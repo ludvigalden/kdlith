@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A pattern without its regex is refused, bare or with a message: it would check nothing",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

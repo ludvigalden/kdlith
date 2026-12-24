@@ -1,0 +1,38 @@
+schema example version="1" {
+    types {
+        string Id {
+            pattern "[a-z]+"
+        }
+        string Unit {
+            pattern "g|kg" message="{value} is no unit: write g or kg"
+        }
+        object Weight {
+            field id Id
+            field unit "optional<Unit>"
+            field mode String {
+                fallback slow
+            }
+            field labels "list<String>"
+            field title "optional<String>"
+            constraints {
+                requires title unit message="{title} of {id} has no unit"
+            }
+        }
+    }
+    node weight type=Weight root=#true {
+        field id arg=0
+        field unit property=unit
+        field mode property=mode
+        field title property=title
+        field labels {
+            from {
+                args
+            }
+        }
+        children scale
+        children balance
+        exactly-one scale balance message="{id} ({title}) is weighed {mode} on one thing, labelled {labels}"
+    }
+    node scale parent=weight
+    node balance parent=weight
+}

@@ -1,0 +1,14 @@
+change pattern-read-whole {
+    summary "inspect schema gives a string type's pattern as an object"
+    category changed
+    impact breaking
+    touches "input:meta-schema" "pkg/rs/codegen" "pkg/rs/schema-kdl"
+    commit "548f86b577af3ee6e85dda16323de9e37499cd43"
+    detail """
+        A StringType item of inspect schema holds "pattern": {"regex": "[a-z]+"}, with \
+        a "message" beside the regex where one is written, instead of the regex alone. \
+        A pattern without its regex is still refused, now as pattern is missing \
+        required regex.
+        """
+    migration "Read pattern.regex where a script read pattern from inspect schema."
+}

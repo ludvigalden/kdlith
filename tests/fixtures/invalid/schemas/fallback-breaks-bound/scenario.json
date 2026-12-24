@@ -1,6 +1,6 @@
 {
   "binary": "kdlith",
-  "description": "A fallback outside a bound of its own field is refused: every node that leaves the field out would fail",
+  "description": "A fallback outside a bound of its own field is refused: every node that leaves the field out would fail, also where the bound has a message of its own, and not where it only warns",
   "args": [
     "vet",
     "schema",

@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 
+use kdlith_diagnostic::Severity;
 use kdlith_model::{Location, Position, SourceId, Span, Value};
 
 use crate::bindings::{BindingCatalog, Effect, SetFrom, Source};
@@ -59,7 +60,10 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                 let filled = filling.contains(&(decl.name, field.name));
                 let held = |asked: Sym| (asked == field.name).then_some(literal);
                 let rule = object.constraints.iter().find(|constraint| {
-                    let own = matches!(constraint, Constraint::Bound { field: of, .. }
+                    // One that only warns lets the fallback stand.
+                    let (constraint, severity) = constraint.severity();
+                    let own = severity == Severity::Error
+                        && matches!(constraint, Constraint::Bound { field: of, .. }
                         | Constraint::Length { field: of, .. } if *of == field.name);
                     filled && own && !decode::kept(constraint, &held)
                 });

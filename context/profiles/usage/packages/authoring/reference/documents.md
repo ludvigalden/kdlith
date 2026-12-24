@@ -10,7 +10,8 @@ nodes permitted after the first. Inside a node declaration,
 completion, and `at-least-one A B` one or more of them (`at-least-one A`
 asks for that one child, as `min-occurs=1` does). Both take
 `severity=warning`, which reports a breach as a warning and lets the node
-bind. Descendant rules bound a named node anywhere in the
+bind, and a `message` to say it in your words (`types.md`, Messages of
+your own). Descendant rules bound a named node anywhere in the
 declaring node's subtree, never crossing an import boundary. An
 ordered `sequence` of steps and alternatives compiles into the same
 per-scope checks; repetition stays with occurrence bounds. A step's

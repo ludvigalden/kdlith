@@ -162,6 +162,7 @@ pub(crate) fn declaration(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) {
                     kind: GroupKind::ExactlyOne,
                     members,
                     severity: Severity::Error,
+                    message: None,
                 });
             }
             "annotation" => {

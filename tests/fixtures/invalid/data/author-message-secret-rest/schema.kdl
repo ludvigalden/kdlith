@@ -1,0 +1,46 @@
+schema notes version="1" {
+    types {
+        object Service {
+            field id String
+            field token "optional<String>" sensitivity=secret
+            field user "optional<String>"
+            field zone "optional<String>"
+            field host "optional<String>"
+            constraints {
+                requires user host severity=warning message="{id} runs as {user} in {zone}, on no host"
+            }
+        }
+        object Zone {
+            field code String sensitivity=secret
+        }
+    }
+    context {
+        slot zone String
+    }
+    node door role=record type=Zone root=#true {
+        field code arg=0
+    }
+    node zone role=context-control root=#true {
+        field value String arg=0
+        effects target=following {
+            set zone field=value
+        }
+    }
+    node service type=Service root=#true {
+        field id arg=0
+        field token property=token
+        field user property=user
+        field host property=host
+        field zone {
+            from {
+                property zone
+                context zone policy=fallback
+            }
+        }
+        children start
+        children exec
+        exactly-one start exec message="{id}, of {user}, starts in one way"
+    }
+    node start parent=service
+    node exec parent=service
+}

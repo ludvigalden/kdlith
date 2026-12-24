@@ -18,7 +18,7 @@ use kdlith_model::{
     BoundContribution, BoundDeclaration, BoundItem, BoundRecord, Derivation, Entry,
     ExpansionRequest, Field, Identity, ImportRequest, Location, NodeId, Origin, OriginId,
     PendingBinding, QualifiedName, RawSubtree, Reference, Repeated, ScopeCompletion, SourceId,
-    Trace, Untold, ValidationState, Value, WITHHELD,
+    TELLING, Trace, Untold, ValidationState, Value, WITHHELD, words,
 };
 use kdlith_parse::{
     BRACE_IN_WORD, Commented, Event, Locator, Parser, arguments_ahead, commented_entries,
@@ -45,6 +45,7 @@ use crate::diag::{
     nearest_names, sibling_note,
 };
 use crate::link::CHOICES;
+use crate::message;
 use crate::names::{Names, Sym};
 use crate::overlap;
 use crate::plan::{EffectStep, EffectSteps};
@@ -737,7 +738,12 @@ impl<'d, 's> Binder<'d, 's> {
         };
         self.cut_at = Some(at);
         let span = ByteSpan::new(at, at + 2);
-        self.breach(cx, COMMENT_IN_WORD, Severity::Warning, span, &[opener]);
+        self.breach(
+            cx,
+            (COMMENT_IN_WORD, Severity::Warning, None),
+            span,
+            &[opener],
+        );
     }
 
     /// Whether the node at `span`, in the block of `frame`, may be the rest
@@ -1424,6 +1430,19 @@ impl<'d, 's> Binder<'d, 's> {
                 notes.extend(part);
                 self.diagnose_labeled(cx, VALUE_TYPE, span, &[what, &expected, &found], notes);
             }
+            Mismatch::Told { message } => {
+                let expected = summary::expr(&def.names, ty);
+                let values = [what, expected.as_str(), found.as_str()];
+                if conceal {
+                    let mut notes = self.rule_label(span, decode::asked(def, ty));
+                    notes.extend(part);
+                    self.diagnose_labeled(cx, VALUE_TYPE, span, &values, notes);
+                } else {
+                    let notes = self.rule_label(span, self.told_of(what));
+                    let rule = (VALUE_TYPE, Severity::Error, Some(message));
+                    self.report(cx, rule, span, &values, notes);
+                }
+            }
             Mismatch::TypeExpression { reason } => {
                 let text = match value {
                     _ if conceal => CONCEALED,
@@ -1490,20 +1509,127 @@ impl<'d, 's> Binder<'d, 's> {
     }
 
     fn diagnose(&mut self, cx: &mut Cx<'_>, code: &'static str, span: ByteSpan, values: &[&str]) {
-        self.report(cx, code, Severity::Error, span, values, Vec::new());
+        self.report(cx, (code, Severity::Error, None), span, values, Vec::new());
     }
 
-    /// Report a rule's breach with the severity the schema gives it. A
-    /// warning does not count as an error, so the node binds.
+    /// Report a rule's breach with the severity the schema gives it, and in
+    /// the words its author gave it. A warning does not count as an error,
+    /// so the node binds.
     fn breach(
         &mut self,
         cx: &mut Cx<'_>,
-        code: &'static str,
-        severity: Severity,
+        (code, severity, told): (&'static str, Severity, Option<String>),
         span: ByteSpan,
         values: &[&str],
     ) {
-        self.report(cx, code, severity, span, values, Vec::new());
+        self.report(cx, (code, severity, told), span, values, Vec::new());
+    }
+
+    /// The author's own message for a breach of a constraint of `ty`, its
+    /// placeholders filled with what the node holds; `refused` is the
+    /// number a bound refuses, which stands for its field.
+    fn told(
+        &self,
+        frame: &BindFrame,
+        values: Held<'_>,
+        RuleOf { ty, message, .. }: RuleOf<'_, 'd>,
+        refused: Option<(&str, &str)>,
+    ) -> Option<String> {
+        Some(message::filled(message?, |slot| {
+            let field = slot.field;
+            let Some(value) = self.valued(frame, values, field) else {
+                return message::absent(field);
+            };
+            let told = match (value, refused) {
+                (Value::List(items), _) if slot.count => items.len().to_string(),
+                (_, Some((of, number))) if of == field => number.to_owned(),
+                _ => message::told(field, value),
+            };
+            let fields = &self.tables.decls[frame.owner.index()].fields;
+            let mut names = fields.iter().map(|info| self.name(info.name));
+            let own = names.position(|name| name == field);
+            let clear = own.filter(|at| frame.clear.contains(at));
+            let clear = clear.is_some_and(|at| self.tells(frame, at, &told));
+            match self.unshown(frame, ty, field) && !clear {
+                true => CONCEALED.to_owned(),
+                false => told,
+            }
+        }))
+    }
+
+    /// The author's own message for a breach of a child group: only what
+    /// the node's arguments and properties hold is read by then.
+    fn group_told(&self, frame: &BindFrame, violation: &Violation) -> Option<String> {
+        let scope = self.def.bindings.scope(frame.scope?)?;
+        let message = scope.rules.groups().get(violation.group()?)?;
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        Some(message::filled(message.message.as_deref()?, |slot| {
+            let named = |at: &usize| self.name(fields[*at].name) == slot.field;
+            let at = (0..fields.len()).find(named);
+            let Some(at) = at else {
+                return message::absent(slot.field);
+            };
+            // A value that is refused is written all the same, and what a
+            // list keeps beside a refused element is not what it was given.
+            if frame.rejected.contains(&at) {
+                return message::refused(slot.field);
+            }
+            let supplied = frame.fields.get(at).and_then(Option::as_ref);
+            let value = supplied.map(|supplied| &supplied.value);
+            let Some(value) = value.or(fields[at].fallback.as_ref()) else {
+                return message::absent(slot.field);
+            };
+            let told = match value {
+                Value::List(items) if slot.count => items.len().to_string(),
+                value => message::told(slot.field, value),
+            };
+            // What nothing gives is the schema's own.
+            let clear = supplied.map_or(self.is_fixed(frame), |held| self.is_clear(frame, held));
+            match self.unquotable(frame.owner, at) && !(clear && self.tells(frame, at, &told)) {
+                true => CONCEALED.to_owned(),
+                false => told,
+            }
+        }))
+    }
+
+    /// Whether what `held` gives a field of `frame`'s node stood before all
+    /// that may be the rest of a withheld value.
+    fn is_clear(&self, frame: &BindFrame, held: &Supplied) -> bool {
+        let mut spans = std::iter::once(&held.span).chain(&held.more);
+        !frame.by_payload
+            && !spans.any(|span| self.untold.touches(self.source, span.start, span.end))
+    }
+
+    /// Whether a fallback of `frame`'s node is the same whatever it holds:
+    /// one a case selects tells of the value the case is read from.
+    fn is_fixed(&self, frame: &BindFrame) -> bool {
+        !frame.by_payload && self.tables.decls[frame.owner.index()].cases.is_empty()
+    }
+
+    /// Whether a message may tell `text`, what a field that stood there
+    /// holds, though the node goes on in what it may not tell. A word too
+    /// short to tell of another is no reason to withhold it.
+    fn tells(&self, frame: &BindFrame, field: usize, text: &str) -> bool {
+        let mut long = words(text).filter(|word| word.chars().count() >= TELLING);
+        !self.withholds(frame.owner, field) && !long.any(|word| self.untold.tells(word))
+    }
+
+    /// Whether what the node holds in a field of `ty` is withheld from a
+    /// message.
+    fn unshown(&self, frame: &BindFrame, ty: &Chosen<'d>, field: &str) -> bool {
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        let mut own = fields.iter();
+        match own.position(|info| self.name(info.name) == field) {
+            Some(at) => self.unquotable(frame.owner, at),
+            // Only the selected type declares it: its fallback stands in
+            // the schema, and is said unless the type calls it secret.
+            None => {
+                let declared = ty.field(field);
+                self.hidden
+                    || self.masked && !self.is_fixed(frame)
+                    || declared.is_some_and(|held| held.sensitivity.is_some())
+            }
+        }
     }
 
     fn diagnose_labeled(
@@ -1514,14 +1640,13 @@ impl<'d, 's> Binder<'d, 's> {
         values: &[&str],
         notes: Vec<Label>,
     ) {
-        self.report(cx, code, Severity::Error, span, values, notes);
+        self.report(cx, (code, Severity::Error, None), span, values, notes);
     }
 
     fn report(
         &mut self,
         cx: &mut Cx<'_>,
-        code: &'static str,
-        severity: Severity,
+        (code, severity, told): (&'static str, Severity, Option<String>),
         span: ByteSpan,
         values: &[&str],
         notes: Vec<Label>,
@@ -1533,7 +1658,10 @@ impl<'d, 's> Binder<'d, 's> {
         }
         let mut record = DiagnosticRecord::from_code(code)
             .expect("binder diagnostic codes are registered and never retired");
-        if let Some(definition) = lookup(code) {
+        if let Some(told) = told {
+            // The author says what to do, or that it is plain.
+            record = record.with_message(told).with_correction("");
+        } else if let Some(definition) = lookup(code) {
             record = record.with_message(render(definition.message_template, values));
         }
         if values.last() == Some(&NO_CASE) {
@@ -1578,6 +1706,7 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         span: ByteSpan,
         violation: &Violation,
+        told: Option<String>,
         around: Around<'_>,
     ) -> Vec<Sym> {
         let Around { owner, scope, .. } = around;
@@ -1595,7 +1724,7 @@ impl<'d, 's> Binder<'d, 's> {
                 self.diagnose_labeled(cx, code, span, &values, vec![note]);
                 return Vec::new();
             }
-            self.breach(cx, code, violation.severity(), span, &values);
+            self.breach(cx, (code, violation.severity(), told), span, &values);
             return Vec::new();
         }
         match violation {
@@ -1910,8 +2039,7 @@ impl<'d, 's> Binder<'d, 's> {
         let what = self.spelled(what);
         self.report(
             cx,
-            STAND_IN,
-            Severity::Warning,
+            (STAND_IN, Severity::Warning, None),
             span,
             &[&what, WITHHELD],
             Vec::new(),
@@ -2686,6 +2814,14 @@ impl<'d, 's> Binder<'d, 's> {
         let selects = |at: &usize| cases.iter().any(|case| case.property == infos[*at].name);
         let (first, rest): (Vec<usize>, Vec<usize>) = (0..count).partition(selects);
         let dispatch = first.len();
+        // What a tainted slot fills makes the node one to withhold, but not
+        // what stands in the node itself.
+        let from_slot = |cx: &Cx<'_>, info: &FieldInfo| {
+            let slot = info.context.map(|context| context.slot);
+            let held = slot.and_then(|slot| cx.context().get(slot));
+            held.is_some_and(SlotValue::is_untold)
+        };
+        let withheld = self.masked || infos.iter().any(|info| from_slot(cx, info));
         for (turn, at) in first.into_iter().chain(rest).enumerate() {
             if turn == dispatch && !cases.is_empty() {
                 frame.selected = Some(cases.iter().position(|case| {
@@ -2702,11 +2838,15 @@ impl<'d, 's> Binder<'d, 's> {
             }
             let info = info.under(case);
             let explicit = frame.fields[at].take();
+            let held = explicit.as_ref().filter(|_| withheld);
+            if held.is_some_and(|held| self.is_clear(frame, held)) {
+                frame.clear.push(at);
+            }
             // The slot's value is copied only where the field takes it.
             let slot = info.context.map(|context| context.slot);
             // A value the context got from the rest of a withheld one is told
             // no more here than there.
-            if (slot.and_then(|slot| cx.context().get(slot))).is_some_and(SlotValue::is_untold) {
+            if from_slot(cx, info) {
                 self.masked = true;
                 self.untold.place(cx.source(), frame.span.start, 0);
             }
@@ -2792,7 +2932,12 @@ impl<'d, 's> Binder<'d, 's> {
                             frame.span,
                             how_to_check,
                         ) {
-                            Some(value) => derived = Some((value, how)),
+                            Some(value) => {
+                                derived = Some((value, how));
+                                if withheld && self.is_clear_above(parent, spec) {
+                                    frame.clear.push(at);
+                                }
+                            }
                             None => frame.rejected.push(at),
                         }
                     }
@@ -2809,6 +2954,8 @@ impl<'d, 's> Binder<'d, 's> {
                         let fed = self.fed(cx, owner, at, info, fallback, frame.span);
                         if fed.is_none() {
                             frame.rejected.push(at);
+                        } else if withheld && self.is_fixed(frame) && info.expand.is_empty() {
+                            frame.clear.push(at);
                         }
                         fed
                     }
@@ -3017,6 +3164,20 @@ impl<'d, 's> Binder<'d, 's> {
                 Some((self.parent_value(parent?, field)?, Derivation::Parent))
             }
         }
+    }
+
+    /// Whether a message may tell what the enclosing node `parent` gave a
+    /// field derived by `spec`.
+    fn is_clear_above(&self, parent: Option<&BindFrame>, spec: &Derived) -> bool {
+        let (Some(parent), Derived::Parent { field }) = (parent, spec) else {
+            return false;
+        };
+        let fields = &self.tables.decls[parent.owner.index()].fields;
+        let at = fields.iter().position(|info| info.name == *field);
+        let held = at.and_then(|at| Some((at, parent.fields.get(at)?.as_ref()?)));
+        held.is_some_and(|(at, held)| {
+            self.is_clear(parent, held) && !self.withholds(parent.owner, at)
+        })
     }
 
     /// What the header of the enclosing node `parent` gave its `field`.
@@ -3675,8 +3836,13 @@ impl<'d, 's> Binder<'d, 's> {
         let selected = self.chosen(frame.owner, typed_as);
         for ty in own.iter().chain(&selected) {
             for constraint in &ty.object.constraints {
+                let message = constraint.message();
                 let (constraint, severity) = constraint.severity();
-                let of = RuleOf { ty, severity };
+                let of = RuleOf {
+                    ty,
+                    severity,
+                    message,
+                };
                 if let Constraint::Bound { field, min, max } = constraint {
                     self.bound(cx, frame, values, of, *field, (*min, *max));
                     continue;
@@ -3726,10 +3892,15 @@ impl<'d, 's> Binder<'d, 's> {
                 let node = self.name(frame.name);
                 let constraint = format!("{spelled} of {}", ty.shown);
                 let trigger = ty.name(trigger);
-                for missing in absent {
+                let told = self.told(frame, values, of, None);
+                // The author's message is of the rule, not of each field
+                // that is missing.
+                let each = if told.is_some() { 1 } else { absent.len() };
+                for missing in absent.into_iter().take(each) {
                     let missing = ty.name(missing);
                     let values = [node, constraint.as_str(), trigger, missing];
-                    self.breach(cx, CONSTRAINT_VIOLATED, severity, frame.span, &values);
+                    let rule = (CONSTRAINT_VIOLATED, severity, told.clone());
+                    self.breach(cx, rule, frame.span, &values);
                 }
             }
         }
@@ -3757,10 +3928,11 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        RuleOf { ty, severity }: RuleOf<'_, 'd>,
+        of: RuleOf<'_, 'd>,
         field: Sym,
         (min, max): (Option<u64>, Option<u64>),
     ) {
+        let RuleOf { ty, severity, .. } = of;
         let held: &[Value] = match self.valued(frame, values, ty.name(field)) {
             Some(Value::List(items)) => items,
             Some(value) => std::slice::from_ref(value),
@@ -3789,23 +3961,12 @@ impl<'d, 's> Binder<'d, 's> {
         let field_name = ty.name(field);
         let constraint = format!("bound {field_name} {range} of {}", ty.shown);
         let node = self.name(frame.name);
-        let fields = &self.tables.decls[frame.owner.index()].fields;
-        let conceal = match fields
-            .iter()
-            .position(|info| self.name(info.name) == field_name)
-        {
-            Some(at) => self.unquotable(frame.owner, at),
-            // Only the selected type declares it: its fallback stands in
-            // the schema, and is said unless the type calls it secret.
-            None => {
-                let declared = ty.field(field_name);
-                self.is_untold() || declared.is_some_and(|held| held.sensitivity.is_some())
-            }
-        };
+        let conceal = self.unshown(frame, ty, field_name);
         for (text, span) in outside {
             let found = if conceal { CONCEALED } else { text.as_str() };
+            let told = self.told(frame, values, of, Some((field_name, &text)));
             let values = [node, constraint.as_str(), field_name, found];
-            self.breach(cx, OUT_OF_BOUND, severity, span, &values);
+            self.breach(cx, (OUT_OF_BOUND, severity, told), span, &values);
         }
     }
 
@@ -3817,10 +3978,11 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        RuleOf { ty, severity }: RuleOf<'_, 'd>,
+        of: RuleOf<'_, 'd>,
         field: Sym,
         (min, max): (Option<u64>, Option<u64>),
     ) {
+        let RuleOf { ty, severity, .. } = of;
         let Some(Value::List(items)) = self.valued(frame, values, ty.name(field)) else {
             return;
         };
@@ -3847,8 +4009,9 @@ impl<'d, 's> Binder<'d, 's> {
         let constraint = format!("length {field_name} {range} of {}", ty.shown);
         let node = self.name(frame.name);
         let found = format!("{count} elements");
+        let told = self.told(frame, values, of, None);
         let values = [node, constraint.as_str(), field_name, found.as_str()];
-        self.breach(cx, OUT_OF_BOUND, severity, span, &values);
+        self.breach(cx, (OUT_OF_BOUND, severity, told), span, &values);
     }
 
     /// Report an exclusivity list whose held fields number more than one
@@ -3860,10 +4023,11 @@ impl<'d, 's> Binder<'d, 's> {
         cx: &mut Cx<'_>,
         frame: &BindFrame,
         values: Held<'_>,
-        RuleOf { ty, severity }: RuleOf<'_, 'd>,
+        of: RuleOf<'_, 'd>,
         fields: &[Sym],
         kind: &str,
     ) {
+        let RuleOf { ty, severity, .. } = of;
         let held: Vec<&str> = fields
             .iter()
             .filter(|field| self.held(frame, values, ty.name(**field)))
@@ -3884,8 +4048,10 @@ impl<'d, 's> Binder<'d, 's> {
         } else {
             held.join(" ")
         };
+        let told = self.told(frame, values, of, None);
         let values = [self.name(frame.name), constraint.as_str(), found.as_str()];
-        self.breach(cx, EXCLUSIVITY_VIOLATED, severity, frame.span, &values);
+        let rule = (EXCLUSIVITY_VIOLATED, severity, told);
+        self.breach(cx, rule, frame.span, &values);
     }
 
     /// Validate a node's dependent payload against its `against` target's
@@ -5417,7 +5583,7 @@ impl<'d, 's> Binder<'d, 's> {
                 scope: frame.scope,
                 within: None,
             };
-            self.violation(cx, frame.span, &violation, around);
+            self.violation(cx, frame.span, &violation, None, around);
         }
     }
 
@@ -5905,7 +6071,8 @@ impl<'d, 's> Binder<'d, 's> {
                             scope: frame.scope,
                             within: None,
                         };
-                        self.violation(cx, frame.span, &violation, around);
+                        let told = self.group_told(&frame, &violation);
+                        self.violation(cx, frame.span, &violation, told, around);
                     }
                 }
                 ScopeRules::subtree(state).clone()
@@ -6306,7 +6473,10 @@ impl<'d, 's> Binder<'d, 's> {
                     Violation::FirstNotAllowed { .. } | Violation::NotFollowing { .. }
                 );
             }
-            let near = self.violation(cx, span, &violation, around);
+            let told = parent
+                .as_deref()
+                .and_then(|frame| self.group_told(frame, &violation));
+            let near = self.violation(cx, span, &violation, told, around);
             if let Some(parent) = parent {
                 Self::misspelt(parent, Meant::Child(near));
             }
@@ -6768,7 +6938,7 @@ impl<'s> Processor for Binder<'_, 's> {
                     scope: None,
                     within: None,
                 };
-                self.violation(cx, span, &violation, around);
+                self.violation(cx, span, &violation, None, around);
             }
         }
     }
@@ -6865,12 +7035,13 @@ pub(super) fn written_at(trace: &Trace, count: usize) -> Vec<Option<ByteSpan>> {
     written
 }
 
-/// The type an object constraint belongs to and the severity its breach
-/// reports.
+/// The type an object constraint belongs to, and the severity and the
+/// author's own message its breach reports.
 #[derive(Clone, Copy)]
 struct RuleOf<'a, 'd> {
     ty: &'a Chosen<'d>,
     severity: Severity,
+    message: Option<&'a str>,
 }
 
 /// An ordinal key's text: a string as written, a reference as the

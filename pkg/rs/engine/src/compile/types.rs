@@ -1010,6 +1010,12 @@ fn check_constraints(
                 }
             }
         }
+        if let Some(message) = constraint.message()
+            && let Some(reason) = message_fault(cx, message, fields, unspliced)
+        {
+            let kind = constraint.severity().0.kind();
+            cx.malformed(site, label, &format!("the message of {kind} {reason}"));
+        }
         let (kind, list) = match constraint.severity().0 {
             Constraint::AllOrNone(list) => ("all-or-none", list),
             Constraint::AtMostOne(list) => ("at-most-one", list),
@@ -1037,6 +1043,32 @@ fn check_constraints(
             }
         }
     }
+}
+
+/// What is wrong with a constraint's message: how it is written, or a
+/// placeholder that names no field of the object. What a field's type can
+/// show is judged once every type is known.
+fn message_fault(
+    cx: &Cx<'_>,
+    message: &str,
+    fields: &[FieldDef],
+    unspliced: bool,
+) -> Option<String> {
+    let slots = match crate::message::slots(message) {
+        Ok(slots) => slots,
+        Err(reason) => return Some(reason),
+    };
+    slots.iter().find_map(|slot| {
+        let name = slot.field;
+        let sym = cx.names.get(name);
+        if unspliced || fields.iter().any(|field| Some(field.name) == sym) {
+            return None;
+        }
+        let known = fields.iter().map(|held| cx.names.resolve(held.name));
+        let near = near_miss_note(&nearest_names(name, known));
+        let near = near.map(|note| format!(": {note}")).unwrap_or_default();
+        Some(format!("names undeclared field {name}{near}"))
+    })
 }
 
 fn check_bound(

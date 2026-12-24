@@ -17,14 +17,13 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
         let total = object.constraints.len();
         for (at, constraint) in object.constraints.iter().enumerate() {
             let constraint = constraint.severity().0;
-            let kind = match constraint {
-                Constraint::AllOrNone(_) => "all-or-none",
-                Constraint::AtMostOne(_) => "at-most-one",
-                Constraint::ExactlyOneField(_) => "exactly-one-field",
-                Constraint::AtLeastOneField(_) => "at-least-one-field",
-                Constraint::Requires { .. } => "requires",
-                _ => continue,
-            };
+            let kind = constraint.kind();
+            if matches!(
+                constraint,
+                Constraint::Bound { .. } | Constraint::Length { .. }
+            ) {
+                continue;
+            }
             let named = constraint.fields();
             let fields = named
                 .iter()

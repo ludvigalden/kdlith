@@ -79,6 +79,8 @@ pub enum TypeInput {
         parameters: Vec<String>,
         format: Option<FormatInput>,
         pattern: Option<String>,
+        /// The author's own message for a text the pattern refuses.
+        pattern_message: Option<String>,
         validator: Option<ValidatorInput>,
         min_length: Option<u64>,
         /// The `TextLayout` member the type's `layout` names.
@@ -274,6 +276,11 @@ pub enum ConstraintInput {
     Warning {
         constraint: Box<ConstraintInput>,
     },
+    /// A constraint declared with a `message` of its own.
+    Told {
+        constraint: Box<ConstraintInput>,
+        message: String,
+    },
 }
 
 /// A group rule over a node's children, `exactly-one` or
@@ -283,6 +290,7 @@ pub struct ChildGroupInput {
     pub kind: GroupKind,
     pub nodes: Vec<String>,
     pub severity: Option<String>,
+    pub message: Option<String>,
 }
 
 /// A node declaration: its first name and the alias spellings after it

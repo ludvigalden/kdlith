@@ -1,0 +1,73 @@
+schema notes version="1" {
+    types {
+        string Slug {
+            pattern "[a-z]+" message="{value} is no slug"
+        }
+        object Service {
+            field id String
+            field token "optional<String>" sensitivity=secret
+            field port U64 {
+                fallback 80
+            }
+            field zone "optional<String>"
+            field slug "optional<Slug>"
+            field replicas "optional<U64>"
+            constraints {
+                bound port max=79 severity=warning message="{id} in {zone} listens on {port}"
+            }
+        }
+        object Volume {
+            field name String
+            field of String
+            field at String {
+                fallback "/srv"
+            }
+            constraints {
+                at-most-one name of severity=warning message="volume {name} of {of} is at {at}"
+            }
+        }
+        object Zone {
+            field code String sensitivity=secret
+        }
+    }
+    context {
+        slot zone String
+    }
+    node door role=record type=Zone root=#true {
+        field code arg=0
+    }
+    node zone role=context-control root=#true {
+        field value String arg=0
+        effects target=following {
+            set zone field=value
+        }
+    }
+    node service role=record type=Service root=#true {
+        field id arg=0
+        field token property=token
+        field port property=port
+        field slug property=slug
+        field replicas property=replicas
+        field zone {
+            from {
+                property zone
+                context zone policy=fallback
+            }
+        }
+        children volume
+        children start
+        children exec
+        exactly-one start exec message="{id} on {port} starts in one way"
+    }
+    node start parent=service
+    node exec parent=service
+    node volume role=record type=Volume parent=service {
+        field name arg=0
+        field of {
+            from {
+                parent id
+            }
+        }
+        field at property=at
+    }
+}

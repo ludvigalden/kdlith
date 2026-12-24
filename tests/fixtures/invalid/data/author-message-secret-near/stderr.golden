@@ -1,0 +1,26 @@
+error[KDLITH-BND002]: web-1 on 80 starts in one way
+  --> data.kdl:1:1
+warning[KDLITH-BND013]: volume a withheld sensitive value of web-2 is at /srv
+  --> data.kdl:3:5
+warning[KDLITH-BND013]: volume a withheld sensitive value of web-2 is at /srv
+  --> data.kdl:4:5
+error[KDLITH-BND002]: web-2 on 80 starts in one way
+  --> data.kdl:2:1
+error[KDLITH-BND003]: service.slug expects Slug, found a withheld sensitive value
+  --> data.kdl:6:24
+  note: a text is wanted, written in quotes unless it is a plain word; a withheld sensitive value is no slug (data.kdl:6:24)
+  note: it is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:6:24)
+  help: Supply a value of the declared type
+error[KDLITH-BND002]: web-3 on 80 starts in one way
+  --> data.kdl:6:1
+error[KDLITH-BND005]: property (name withheld) of service is not bound
+  --> data.kdl:7:26
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:7:26)
+  note: the properties here are port, replicas, slug, token, zone (data.kdl:7:26)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND002]: a withheld sensitive value on 80 starts in one way
+  --> data.kdl:7:1
+warning[KDLITH-BND012]: web-4 in a withheld sensitive value listens on 81
+  --> data.kdl:9:15
+warning[KDLITH-BND012]: web-5 in north listens on 81
+  --> data.kdl:12:26

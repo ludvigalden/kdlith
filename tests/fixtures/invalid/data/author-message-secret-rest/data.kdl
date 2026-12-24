@@ -1,0 +1,15 @@
+service before user=web zone=north token=ab {
+    start
+}
+service after token=ab user=hunter2 zone=hunter2
+service quoted token="ab" user=web zone=north {
+    start
+}
+service hunter2 user=web token=ab host=hunter2
+door ab;zone hunter2
+service slot user=web {
+    start
+}
+service token=ab hunter2 user=hunter2 {
+    start
+}

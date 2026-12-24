@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A constraint and a child group say their breach in the author's own words: the message names the node by a field of it, a list by its elements or their count, a field holding nothing by its name; a doubled brace is a brace; the node binds, as these only warn",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

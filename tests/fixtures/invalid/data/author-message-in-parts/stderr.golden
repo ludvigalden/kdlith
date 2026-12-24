@@ -1,0 +1,14 @@
+error[KDLITH-BND003]: item.amount expects AmountText, found string "200kg"
+  --> data.kdl:1:22
+  note: its part unit is "kg", which is no Unit: "kg" is no unit: write g or ml (data.kdl:1:22)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.from expects Source, found string "https://Example"
+  --> data.kdl:2:22
+  note: its prefix makes it the variant link: https://Example is no link to a host (data.kdl:2:22)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.pages expects RangeText, found string "1/2"
+  --> data.kdl:2:45
+  note: a step of 2 from 1 needs an end (data.kdl:2:45)
+  help: Supply a value of the declared type
+error[KDLITH-BND013]: the loan car is due on a day or is open
+  --> data.kdl:3:1

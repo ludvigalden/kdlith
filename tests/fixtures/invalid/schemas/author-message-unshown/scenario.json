@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "What a message can show of a field is judged by the field's type, a used schema's too: a value read into an object has no text, nor a union that may hold one, a String has no count, what a type parameter stands for is judged where it is given, and a group is told before a fallback that a case's type declares is known",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "x=x",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

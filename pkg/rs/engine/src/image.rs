@@ -761,7 +761,7 @@ structs! {
     AssetDecl { kind, extensions, base, patterns, digest }
     CodecDecl { output, pattern, captures, namespace }
     CaptureDef { name, ty }
-    StringType { format, pattern, validator, min_length, layout, references }
+    StringType { format, pattern, pattern_message, validator, min_length, layout, references }
     TextReference { ty, pattern }
     FormatRule { format, width, precision, schemes }
     ValidatorUse { name, version }
@@ -778,7 +778,7 @@ structs! {
     LayoutDecl { width, content_width, order }
     NodeAnnotation { name, value }
     DescendantRule { name, min, max, site }
-    ChildGroup { kind, members, severity }
+    ChildGroup { kind, members, severity, message }
     SequenceDecl { steps, site }
     SequenceStep { alternatives, min, max, site }
     IdentityDecl { domain, scope, fields, referenced, site }
@@ -802,7 +802,7 @@ structs! {
     ContributionDescriptor { node, target }
     SymbolCatalog { declarations, nested, contributions, references }
     ScopeRules { counters, by_name, groups, order, sequence, descendants, conditional }
-    ScopeGroup { kind, members, severity }
+    ScopeGroup { kind, members, severity, message }
     Occurs { name, min, max }
     OrderRule { first, following }
 }
@@ -862,6 +862,7 @@ enums! {
         5 AtLeastOneField(a),
         6 Length { field, min, max },
         7 Warning(a),
+        8 Told { constraint, message },
     }
     GroupKind { 0 ExactlyOne, 1 AtLeastOne }
     Role { 0 Record, 1 Declaration, 2 Contribution, 3 ContextControl, 4 SourceImport, 5 Container }

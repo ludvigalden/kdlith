@@ -4,12 +4,22 @@ schema m version="1" {
             field replicas U64 {
                 fallback 500
             }
+            field shards U64 {
+                fallback 9
+            }
+            field spares U64 {
+                fallback 9
+            }
             constraints {
                 bound replicas max=20
+                bound shards max=3 message="{shards} shards are too many"
+                bound spares max=3 severity=warning message="{spares} spares are many"
             }
         }
     }
     node svc role=record type=Svc root=#true {
         field replicas property=replicas
+        field shards property=shards
+        field spares property=spares
     }
 }

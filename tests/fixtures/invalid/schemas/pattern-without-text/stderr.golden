@@ -1,0 +1,6 @@
+error[KDLITH-BND004]: pattern is missing required regex
+  --> schema.kdl:4:13
+  help: Add the required field
+error[KDLITH-BND004]: pattern is missing required regex
+  --> schema.kdl:7:13
+  help: Add the required field

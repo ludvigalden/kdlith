@@ -69,6 +69,7 @@ schema schema version="0" {
         object ExactlyOneGroup {
             field nodes "list<NodeName>"
             field severity "optional<RuleSeverity>"
+            field message "optional<String>"
         }
 
         // At least one node out of a group of child names must appear
@@ -77,6 +78,7 @@ schema schema version="0" {
         object AtLeastOneGroup {
             field nodes "list<NodeName>"
             field severity "optional<RuleSeverity>"
+            field message "optional<String>"
         }
 
         // How a source repeated in one processing session is handled.
@@ -492,6 +494,7 @@ schema schema version="0" {
             }
         }
         field severity property=severity
+        field message property=message
     }
 
     node at-least-one type=AtLeastOneGroup parent=node {
@@ -501,6 +504,7 @@ schema schema version="0" {
             }
         }
         field severity property=severity
+        field message property=message
     }
 
     // Imports.

@@ -1,0 +1,30 @@
+error[KDLITH-BND002]: both starts in one way: start or exec
+  --> data.kdl:3:5
+error[KDLITH-BND002]: neither starts in one way: start or exec
+  --> data.kdl:5:1
+error[KDLITH-BND013]: web listens on a host or on a socket, on one of them
+  --> data.kdl:6:1
+error[KDLITH-BND013]: web runs as www or as www, not as both
+  --> data.kdl:6:1
+error[KDLITH-BND011]: web: a group is for a socket
+  --> data.kdl:6:1
+error[KDLITH-BND011]: web: give user, token and pin together, not (no token) alone
+  --> data.kdl:6:1
+error[KDLITH-BND012]: web: no port is numbered 0
+  --> data.kdl:7:11
+error[KDLITH-BND012]: web: no port is numbered 70000
+  --> data.kdl:7:16
+error[KDLITH-BND012]: web opens 3 ports, 0, 80, 70000
+  --> data.kdl:7:16
+error[KDLITH-BND003]: "Web" is no id: small letters, digits and hyphens
+  --> data.kdl:10:9
+error[KDLITH-BND003]: service.token expects Token, found a withheld sensitive value
+  --> data.kdl:13:20
+  note: a text is wanted, written in quotes unless it is a plain word; a withheld sensitive value is no token: a token starts with sk- (data.kdl:13:20)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: "Not ok" is no id: small letters, digits and hyphens
+  --> data.kdl:14:13
+error[KDLITH-BND011]: cron: give user, token and pin together, not a withheld sensitive value alone
+  --> data.kdl:17:1
+error[KDLITH-BND012]: cron: the pin a withheld sensitive value is over four digits
+  --> data.kdl:17:48

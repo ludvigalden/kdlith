@@ -72,6 +72,24 @@ after binding and are outside the lists' reach. A node that breaks a
 constraint, misses a selected type's required field, or holds a field
 the selected type does not declare is not emitted.
 
+## The author's messages
+
+`message="…"` on a constraint, a child group or a string type's `pattern`
+(`Constraint::Told`, `ChildGroup::message`, `StringType::pattern_message`)
+replaces the text of the breach and its registered correction, never its
+code, severity or span. `message.rs` reads it: whitespace folded, `{FIELD}`,
+`{FIELD.count}` and doubled braces; `vet schema` refuses the rest
+(`KDLITH-DLC005`), so filling one in cannot fail. A constraint is judged on
+the node's bound values, so its message may name any field of the object. A
+child group is judged when the block ends, before the fields its children
+fill are bound, so its message may name only what arguments and properties
+alone feed, with a literal fallback of the node's own type standing in.
+Names are checked as the rule is collected; what a value's type can show is
+checked in `compile/messages.rs`, once used schemas are resolved. A placeholder of a withheld field is `a withheld sensitive value`.
+In a `bound` the bounded field's own placeholder is the number refused, and
+`all-or-none` is told once. A pattern of a union's variant, a codec's
+capture and the constraints of what a codec reads carry theirs in the note.
+
 ## Context, items, stream order
 
 A context-bound field takes the slot's value only under `fallback`;

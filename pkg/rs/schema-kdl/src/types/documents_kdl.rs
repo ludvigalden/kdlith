@@ -60,6 +60,7 @@ object_type! {
     pub struct ExactlyOneGroup {
         "nodes" => nodes: Vec<NodeName>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 
@@ -67,6 +68,7 @@ object_type! {
     pub struct AtLeastOneGroup {
         "nodes" => nodes: Vec<NodeName>,
         "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 

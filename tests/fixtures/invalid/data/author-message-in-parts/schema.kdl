@@ -1,0 +1,69 @@
+schema example version="1" {
+    types {
+        string Unit {
+            pattern "g|ml" message="\"{value}\" is no unit: write g or ml"
+        }
+        string Link {
+            pattern "https://[a-z.]+" message="{value} is no link to a host"
+        }
+        union Source {
+            variant link Link prefix="https:"
+            variant name String
+        }
+        object Range {
+            field low U64
+            field high "optional<U64>"
+            field step "optional<U64>"
+            constraints {
+                requires step high message="a step of {step} from {low} needs an end"
+            }
+        }
+        codec RangeText output=Range {
+            match #"(?<low>\d+)(-(?<high>\d+))?(/(?<step>\d+))?"#
+            capture low U64
+            capture high "optional<U64>"
+            capture step "optional<U64>"
+        }
+        object Amount {
+            field count U64
+            field unit Unit
+        }
+        codec AmountText output=Amount {
+            match #"(?<count>\d+)(?<unit>[a-z]+)"#
+            capture count U64
+            capture unit Unit
+        }
+        object Item {
+            field kind String
+            field name String
+            field from "optional<Source>"
+            field amount "optional<AmountText>"
+            field pages "optional<RangeText>"
+            field due "optional<String>"
+            field open "optional<Bool>"
+        }
+        object Loan {
+            field kind String
+            field name String
+            field due "optional<String>"
+            field open "optional<Bool>"
+            constraints {
+                exactly-one-field due open message="the loan {name} is due on a day or is open"
+            }
+        }
+    }
+    node item type=Item root=#true {
+        field kind property=kind
+        field name arg=0
+        field from property=from
+        field amount property=amount
+        field pages property=pages
+        cases {
+            case property=kind equals=loan type=Loan {
+                field due property=due
+                field open property=open
+            }
+            otherwise type=Item
+        }
+    }
+}

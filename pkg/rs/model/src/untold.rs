@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use crate::source::{Location, SourceId};
 
 /// How long a part of a word is that tells of it.
-const TELLING: usize = 4;
+pub const TELLING: usize = 4;
 /// How many words with one part are compared; with more, the part tells.
 const COMPARED: usize = 64;
 

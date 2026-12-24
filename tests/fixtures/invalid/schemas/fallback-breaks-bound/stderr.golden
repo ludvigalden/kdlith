@@ -1,3 +1,6 @@
 error[KDLITH-DLC005]: malformed field Svc.replicas: its fallback, number 500, breaks bound replicas max 20
   --> input.kdl:4:13
   help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed field Svc.shards: its fallback, number 9, breaks bound shards max 3 message="{shards} shards are too many"
+  --> input.kdl:7:13
+  help: Change the construct as the message says
