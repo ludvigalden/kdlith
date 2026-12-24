@@ -1,0 +1,20 @@
+change referenced-unless {
+    summary "referenced takes unless=, and self-references no longer count"
+    category changed
+    impact breaking
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/model" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl" "tests/tools/kdlith-go" \
+            "tests/tools/kdlith-ts"
+    commit "c4aa4533e99b5ae743fa872e32f529d08da22254"
+    detail """
+        referenced unless=FIELD excuses a declaration that holds something in FIELD, \
+        so one warning can say that nothing depends on a service and it has no port. \
+        What a declaration says of itself, in its own line or in its children, no \
+        longer counts as a reference to it.
+        """
+    migration """
+        Under referenced, a declaration that only itself refers to is now reported: \
+        refer to it from outside, or take referenced off its identity.
+        """
+}

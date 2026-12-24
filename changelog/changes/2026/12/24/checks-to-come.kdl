@@ -1,0 +1,14 @@
+change checks-to-come {
+    summary "A run says which checks an error left for the next one"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/model" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl" "tests/tools/kdlith-go" \
+            "tests/tools/kdlith-ts"
+    commit "c4aa4533e99b5ae743fa872e32f529d08da22254"
+    detail """
+        Some checks wait until an error is gone. vet data and vet schema now end with \
+        a line that counts what was not checked yet.
+        """
+}
