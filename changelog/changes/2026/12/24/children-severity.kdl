@@ -1,0 +1,14 @@
+change children-severity {
+    summary "A children rule can warn and carry its own message"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl"
+    commit "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+    detail """
+        children takes severity=warning and message=, whose {CHILD.count} is how many \
+        there are. A constraint also takes when, which applies it only where a field \
+        holds one of the named values.
+        """
+}

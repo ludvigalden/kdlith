@@ -110,6 +110,14 @@ schema schema version="0" {
             member day
         }
 
+        // How a `duration` or a `byte-size` may be written: `strict` is the
+        // one form its grammar gives, `free` the forms people write as
+        // well (`1.5 GiB`, `64 kB`, `PT2M`). Absent means `strict`.
+        enum QuantitySpelling {
+            member strict
+            member free
+        }
+
         // What a broken rule reports: an `error` rejects the node, as
         // every rule does when it says nothing; a `warning` reports the
         // same code and lets the node bind.
@@ -193,12 +201,17 @@ schema schema version="0" {
             // The schemes a `url` format admits, separated by spaces;
             // absent means http and https.
             field schemes "optional<String>"
+            // How a `duration` or a `byte-size` may be written, and the
+            // least one admitted, in that spelling.
+            field spelling "optional<QuantitySpelling>"
+            field least "optional<String>"
             // The references a value holds inside its text.
             field references "optional<list<TextReference>>"
             field pattern "optional<StringPattern>"
             field validator "optional<ValidatorName>"
             field validator-version "optional<String>"
             field min-length "optional<U64>"
+            field max-length "optional<U64>"
             field layout "optional<TextLayout>"
         }
 
@@ -330,12 +343,24 @@ schema schema version="0" {
             variant exactly-one-field ExactlyOneField
             variant at-least-one-field AtLeastOneField
             variant length Length
+            variant text-length TextLength
+            variant matches TextPattern
+            variant excludes TextPattern
+        }
+
+        // When a constraint applies: while the object holds `equals` in
+        // `field`. A constraint with several applies where any of them
+        // holds, one with none always.
+        object FieldCondition {
+            field field FieldName
+            field equals ValueExpr
         }
 
         object AllOrNone {
             field fields "list<FieldName>"
             field severity "optional<RuleSeverity>"
             field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
         }
 
         object Requires {
@@ -343,16 +368,21 @@ schema schema version="0" {
             field other-field FieldName
             field severity "optional<RuleSeverity>"
             field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
         }
 
-        // An inclusive range over a numeric field's value; either end
-        // may be absent. A list field is bounded per element.
+        // A range over a numeric field's value, each end `min` or `max`,
+        // which it includes, or `above` or `below`, which it does not. A
+        // list field is bounded per element.
         object Bound {
             field field FieldName
-            field min "optional<U64>"
-            field max "optional<U64>"
+            field min "optional<Decimal>"
+            field above "optional<Decimal>"
+            field max "optional<Decimal>"
+            field below "optional<Decimal>"
             field severity "optional<RuleSeverity>"
             field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
         }
 
         // Exclusivity over an object's fields, however each binds: at
@@ -361,6 +391,7 @@ schema schema version="0" {
             field fields "list<FieldName>"
             field severity "optional<RuleSeverity>"
             field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
         }
 
         // Exactly one of the listed fields holds a value.
@@ -368,6 +399,7 @@ schema schema version="0" {
             field fields "list<FieldName>"
             field severity "optional<RuleSeverity>"
             field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
         }
 
         // At least one of the listed fields holds a value.
@@ -375,6 +407,7 @@ schema schema version="0" {
             field fields "list<FieldName>"
             field severity "optional<RuleSeverity>"
             field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
         }
 
         // An inclusive bound on how many elements a list field holds,
@@ -386,6 +419,37 @@ schema schema version="0" {
             field max "optional<U64>"
             field severity "optional<RuleSeverity>"
             field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
+        }
+
+        // What a text is measured in: `characters` counts Unicode scalar
+        // values, `words` the runs of anything but whitespace.
+        enum TextUnit {
+            member characters
+            member words
+        }
+
+        // An inclusive bound on how long the text of a field is; either
+        // end may be absent. A list field is bounded per element.
+        object TextLength {
+            field field FieldName
+            field min "optional<U64>"
+            field max "optional<U64>"
+            field unit "optional<TextUnit>"
+            field severity "optional<RuleSeverity>"
+            field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
+        }
+
+        // A pattern the text of a field is judged by, per element of a
+        // list: `matches` asks that it match the whole text, `excludes`
+        // that it be found nowhere in it.
+        object TextPattern {
+            field field FieldName
+            field pattern String
+            field severity "optional<RuleSeverity>"
+            field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
         }
     }
 
@@ -429,6 +493,20 @@ schema schema version="0" {
                 }
             }
         }
+        field spelling {
+            from {
+                child format {
+                    property spelling
+                }
+            }
+        }
+        field least {
+            from {
+                child format {
+                    property least
+                }
+            }
+        }
         field references {
             from {
                 children references
@@ -450,6 +528,7 @@ schema schema version="0" {
             }
         }
         field min-length child=min-length
+        field max-length child=max-length
         field layout {
             from {
                 child layout {
@@ -461,6 +540,7 @@ schema schema version="0" {
         children pattern max-occurs=1
         children validator max-occurs=1
         children min-length max-occurs=1
+        children max-length max-occurs=1
         children layout max-occurs=1
         children parameter
         children references
@@ -521,6 +601,9 @@ schema schema version="0" {
                     children exactly-one-field
                     children at-least-one-field
                     children length
+                    children text-length
+                    children matches
+                    children excludes
                 }
             }
         }
@@ -571,6 +654,9 @@ schema schema version="0" {
         children exactly-one-field
         children at-least-one-field
         children length
+        children text-length
+        children matches
+        children excludes
     }
 
     node all-or-none type=AllOrNone parent=constraints {
@@ -581,6 +667,12 @@ schema schema version="0" {
         }
         field severity property=severity
         field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
     }
 
     node requires type=Requires parent=constraints {
@@ -588,14 +680,28 @@ schema schema version="0" {
         field other-field arg=1
         field severity property=severity
         field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
     }
 
     node bound type=Bound parent=constraints {
         field field arg=0
         field min property=min
+        field above property=above
         field max property=max
+        field below property=below
         field severity property=severity
         field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
     }
 
     node at-most-one type=AtMostOne parent=constraints {
@@ -606,6 +712,12 @@ schema schema version="0" {
         }
         field severity property=severity
         field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
     }
 
     node exactly-one-field type=ExactlyOneField parent=constraints {
@@ -616,6 +728,12 @@ schema schema version="0" {
         }
         field severity property=severity
         field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
     }
 
     node length type=Length parent=constraints {
@@ -624,6 +742,12 @@ schema schema version="0" {
         field max property=max
         field severity property=severity
         field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
     }
 
     node at-least-one-field type=AtLeastOneField parent=constraints {
@@ -634,6 +758,60 @@ schema schema version="0" {
         }
         field severity property=severity
         field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
+    }
+
+    node text-length type=TextLength parent=constraints {
+        field field arg=0
+        field min property=min
+        field max property=max
+        field unit property=unit
+        field severity property=severity
+        field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
+    }
+
+    node matches type=TextPattern parent=constraints {
+        field field arg=0
+        field pattern arg=1
+        field severity property=severity
+        field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
+    }
+
+    node excludes type=TextPattern parent=constraints {
+        field field arg=0
+        field pattern arg=1
+        field severity property=severity
+        field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
+    }
+
+    node when type=FieldCondition {
+        parents all-or-none requires bound at-most-one exactly-one-field \
+                at-least-one-field length text-length matches excludes
+        field field property=field
+        field equals property=equals
     }
 
     node union role=declaration type=UnionType parent=types {

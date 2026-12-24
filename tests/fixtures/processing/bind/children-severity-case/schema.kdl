@@ -1,0 +1,35 @@
+schema notes version="1" {
+    types {
+        enum Kind {
+            member long
+            member short
+        }
+        object Long {
+            field name String
+            field kind Kind
+        }
+        object Short {
+            field name String
+            field kind Kind
+        }
+    }
+    node note role=record root=#true {
+        field name String arg=0
+        field kind Kind property=kind
+        cases {
+            case property=kind equals=long type=Long {
+                children part min-occurs=2 severity=warning \
+                        message="{name} is long and has {part.count} parts"
+                children-group extras min-occurs=1 severity=warning \
+                        message="{name} lacks an extra"
+            }
+            case property=kind equals=short type=Short {
+                children part max-occurs=1 severity=warning
+            }
+        }
+    }
+    group extras tip aside
+    node part parent=note
+    node tip parent=note
+    node aside parent=note
+}

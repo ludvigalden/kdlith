@@ -1,0 +1,43 @@
+warning[KDLITH-BND017]: the title of a is 26 characters long: 20 is the most a phone shows
+  --> data.kdl:1:21
+error[KDLITH-BND012]: card violates bound ratio above 0 max 1 of Card: ratio holds 0, outside the bound
+  --> data.kdl:1:56
+  help: Write a value within the bound, or widen the bound
+warning[KDLITH-BND013]: meeting a says no time
+  --> data.kdl:1:1
+error[KDLITH-BND017]: card violates text-length title min 3 characters of Card when kind is "note": title holds 2 characters
+  --> data.kdl:2:18
+  help: Write a text the constraint allows, or change the constraint
+error[KDLITH-BND017]: card violates matches title "[A-Z].*" of Card: title holds string "lower"
+  --> data.kdl:3:21
+  help: Write a text the constraint allows, or change the constraint
+error[KDLITH-BND012]: card violates bound ratio above 0 max 1 of Card: ratio holds 1.0000001, outside the bound
+  --> data.kdl:3:51
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND017]: card violates text-length body max 5 words of Card: body holds 6 words
+  --> data.kdl:6:7
+  help: Write a text the constraint allows, or change the constraint
+warning[KDLITH-BND017]: d: https://example.org/x is a bare link, give it as a footnote
+  --> data.kdl:5:7
+error[KDLITH-BND017]: card violates excludes code "x" of Card: code holds a withheld sensitive value
+  --> data.kdl:4:27
+  help: Write a text the constraint allows, or change the constraint
+error[KDLITH-BND012]: card violates bound sizes min -0x10 max 1e1 of Card: sizes holds 11, outside the bound
+  --> data.kdl:7:18
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND012]: card violates bound sizes min -0x10 max 1e1 of Card: sizes holds -17, outside the bound
+  --> data.kdl:7:21
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND012]: card violates bound level min -2 below 2.5 of Card: level holds -3, outside the bound
+  --> data.kdl:9:18
+  help: Write a value within the bound, or widen the bound
+warning[KDLITH-BND013]: meeting f says no time
+  --> data.kdl:10:1
+error[KDLITH-BND003]: card.name expects Name, found string "nine long"
+  --> data.kdl:11:6
+  note: it holds 9 characters; 8 is the most (data.kdl:11:6)
+  help: Supply a value of the declared type
+error[KDLITH-BND012]: card violates bound serial max 0x1_0000_0000_0000_0000_0000_0000_0000_0000 of Card: serial holds 0x1_0000_0000_0000_0000_0000_0000_0000_0001, outside the bound
+  --> data.kdl:13:18
+  help: Write a value within the bound, or widen the bound
+kdlith: not checked yet: the constraints of 1 refused node

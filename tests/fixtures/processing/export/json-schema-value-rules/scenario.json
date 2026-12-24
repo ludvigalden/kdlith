@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "The JSON Schema of value rules: a bound's ends, inclusive and exclusive, one of more digits than a double holds rounded outward, per element of a list; a text's length in characters; a pattern and one found nowhere, beside the type's own; a rule with a condition, one that warns and a length in words left out",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "schema.kdl",
+    "--type",
+    "Card"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

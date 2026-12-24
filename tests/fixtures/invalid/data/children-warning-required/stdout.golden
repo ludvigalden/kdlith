@@ -1,0 +1,20 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":0,"end":1},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"none has 0 heads"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND004","severity":"error","source_path":"data.kdl","span":{"start":0,"end":1},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Add the required field","message":"t is missing required child head"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"error","source_path":"data.kdl","span":{"start":30,"end":34},"line":4,"col":5,"origin":"data-document","labels":[],"related":[],"correction":"","message":"two has 2 heads"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"error","source_path":"data.kdl","span":{"start":75,"end":79},"line":9,"col":5,"origin":"data-document","labels":[],"related":[],"correction":"Adjust the occurrences to the declared cardinality","message":"tail under t occurs 2 times; expected at most 1"}}
+{"item":"record","data":{"node":{"source":0,"index":9},"type_name":"E","fields":[],"origin":9,"validation":"valid","parent":{"source":0,"index":8}}}
+{"item":"record","data":{"node":{"source":0,"index":10},"type_name":"E","fields":[],"origin":10,"validation":"valid","parent":{"source":0,"index":8}}}
+{"item":"record","data":{"node":{"source":0,"index":11},"type_name":"E","fields":[],"origin":11,"validation":"valid","parent":{"source":0,"index":8}}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":84,"end":85},"line":11,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"ends has 0 of tip: one or two do"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":84,"end":85},"line":11,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"ends has 3 of aside: one or two do"}}
+{"item":"record","data":{"node":{"source":0,"index":8},"type_name":"T","fields":[{"name":"name","value":{"kind":"string","value":"ends"},"origin":8},{"name":"head","value":{"kind":"string","value":"x"},"origin":8}],"origin":8,"validation":"valid"}}
+{"item":"record","data":{"node":{"source":0,"index":13},"type_name":"E","fields":[],"origin":13,"validation":"valid","parent":{"source":0,"index":12}}}
+{"item":"record","data":{"node":{"source":0,"index":14},"type_name":"E","fields":[],"origin":14,"validation":"valid","parent":{"source":0,"index":12}}}
+{"item":"record","data":{"node":{"source":0,"index":15},"type_name":"E","fields":[],"origin":15,"validation":"valid","parent":{"source":0,"index":12}}}
+{"item":"record","data":{"node":{"source":0,"index":16},"type_name":"E","fields":[],"origin":16,"validation":"valid","parent":{"source":0,"index":12}}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"error","source_path":"data.kdl","span":{"start":188,"end":192},"line":21,"col":5,"origin":"data-document","labels":[],"related":[],"correction":"Adjust the occurrences to the declared cardinality","message":"step under s occurs 5 times; expected at most 4"}}
+{"item":"record","data":{"node":{"source":0,"index":18},"type_name":"E","fields":[],"origin":18,"validation":"valid","parent":{"source":0,"index":12}}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":132,"end":133},"line":16,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"6 steps"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:54d8afc63a657de176d3ae1ebc2ff83ccbdade56e2dd03a79900095767fdd90c","overridden":false}]}}

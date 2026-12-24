@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A children rule that warns leaves the error a missing required child is, and the one a second child of a field that takes one is, told once; a rule over a node group tells the member at hand and how many there are, and a count is of every child, one the sequence refuses too",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

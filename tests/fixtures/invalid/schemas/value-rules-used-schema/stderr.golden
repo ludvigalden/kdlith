@@ -1,0 +1,10 @@
+error[KDLITH-DLC005]: malformed object Entry: text-length kind names a field that holds no text
+  --> schema.kdl:15:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Entry: bound text names a field that is not numeric
+  --> schema.kdl:16:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Entry: a when of at-least-one-field asks that kind equal string "c", no value of base.K
+  --> schema.kdl:17:17
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

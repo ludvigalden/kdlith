@@ -1,0 +1,156 @@
+error[KDLITH-BND003]: entry.wait expects Wait, found string "2w 3d"
+  --> data.kdl:1:7
+  note: expected digits for a duration group, found ' ' at byte 2 (data.kdl:1:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string " 64MiB"
+  --> data.kdl:2:7
+  note: expected digits first, found ' ' at byte 0 (data.kdl:2:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "15.99PiB"
+  --> data.kdl:3:7
+  note: it is not a whole number of bytes (data.kdl:3:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "0.5s"
+  --> data.kdl:4:7
+  note: it is less than 1s, the least admitted (data.kdl:4:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "PT"
+  --> data.kdl:5:7
+  note: T is followed by no hours, minutes or seconds (data.kdl:5:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "P"
+  --> data.kdl:6:7
+  note: P is followed by no amount (data.kdl:6:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "P1M"
+  --> data.kdl:7:7
+  note: years and months have no fixed length; write weeks or days (P30D) (data.kdl:7:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "P1Y"
+  --> data.kdl:8:7
+  note: years and months have no fixed length; write weeks or days (P30D) (data.kdl:8:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "PT1M1H"
+  --> data.kdl:9:7
+  note: 'H' is out of place; the form is P1W2DT3H4M5S, any part of it left out (data.kdl:9:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "PT1H1D"
+  --> data.kdl:10:7
+  note: 'D' is out of place; the form is P1W2DT3H4M5S, any part of it left out (data.kdl:10:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "PT1"
+  --> data.kdl:11:7
+  note: its last amount has no designator (data.kdl:11:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "P1D2W"
+  --> data.kdl:12:7
+  note: 'W' is out of place; the form is P1W2DT3H4M5S, any part of it left out (data.kdl:12:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "0.0000000001s"
+  --> data.kdl:13:7
+  note: it is finer than a nanosecond (data.kdl:13:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "1.0000000000000000000000000000000000000000001s"
+  --> data.kdl:14:7
+  note: it is finer than a nanosecond (data.kdl:14:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "1_0s"
+  --> data.kdl:15:7
+  note: expected a unit (w, d, h, m, s, ms, us, ns) after the digits, found '_' at byte 1 (data.kdl:15:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "_1"
+  --> data.kdl:16:7
+  note: expected digits first, found '_' at byte 0 (data.kdl:16:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "1m1h"
+  --> data.kdl:17:7
+  note: unit h follows a smaller unit; groups run in the order w, d, h, m, s, ms, us, ns (data.kdl:17:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "1h2h"
+  --> data.kdl:18:7
+  note: unit h appears twice (data.kdl:18:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "1us2µs"
+  --> data.kdl:19:7
+  note: unit µs appears twice (data.kdl:19:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "1"
+  --> data.kdl:20:7
+  note: expected a unit (w, d, h, m, s, ms, us, ns) after the digits, found the end of the text (data.kdl:20:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "-1s"
+  --> data.kdl:21:7
+  note: expected digits for a duration group, found '-' at byte 0 (data.kdl:21:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "1.s"
+  --> data.kdl:22:7
+  note: expected a unit (w, d, h, m, s, ms, us, ns) after the digits, found '.' at byte 1 (data.kdl:22:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.wait expects Wait, found string "99999999999999999999999999999999999999w"
+  --> data.kdl:23:7
+  note: it is longer than 2^128 nanoseconds (data.kdl:23:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "KiB"
+  --> data.kdl:24:7
+  note: expected digits first, found 'K' at byte 0 (data.kdl:24:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "1 KB"
+  --> data.kdl:25:7
+  note: "KB" may be 1000 or 1024 bytes; write kB or KiB (data.kdl:25:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "1 "
+  --> data.kdl:26:7
+  note: it ends in a space (data.kdl:26:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "1  B"
+  --> data.kdl:27:7
+  note: " B" is not a byte-size unit; the units are B, kB, MB, GB, TB, PB, KiB, MiB, GiB, TiB, PiB, exact case (data.kdl:27:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "1.3 KiB"
+  --> data.kdl:28:7
+  note: it is not a whole number of bytes (data.kdl:28:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "1023"
+  --> data.kdl:29:7
+  note: it is less than 1 KiB, the least admitted (data.kdl:29:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "17000 PiB"
+  --> data.kdl:30:7
+  note: it is more than 2^64 - 1 bytes (data.kdl:30:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "1 kb"
+  --> data.kdl:31:7
+  note: "kb" is not a byte-size unit; the units are B, kB, MB, GB, TB, PB, KiB, MiB, GiB, TiB, PiB, exact case (data.kdl:31:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.size expects Size, found string "1e3 B"
+  --> data.kdl:32:7
+  note: "e3 B" is not a byte-size unit; the units are B, kB, MB, GB, TB, PB, KiB, MiB, GiB, TiB, PiB, exact case (data.kdl:32:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.strict expects Strict, found string "59s"
+  --> data.kdl:33:7
+  note: it is less than 1m, the least admitted (data.kdl:33:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.strict expects Strict, found string "1.5h"
+  --> data.kdl:34:7
+  note: expected a unit (d, h, m, s, ms) after the digits, found '.' at byte 1 (data.kdl:34:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.strict expects Strict, found string "PT1M"
+  --> data.kdl:35:7
+  note: expected digits for a duration group, found 'P' at byte 0 (data.kdl:35:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.big expects StrictSize, found string "999B"
+  --> data.kdl:36:7
+  note: it is less than 1KB, the least admitted (data.kdl:36:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.big expects StrictSize, found string "2kB"
+  --> data.kdl:37:7
+  note: "kB" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:37:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.big expects StrictSize, found string "2"
+  --> data.kdl:38:7
+  note: expected a unit after the digits (B, KB, MB, GB, TB, KiB, MiB, GiB, TiB) (data.kdl:38:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.big expects StrictSize, found string "2 KB"
+  --> data.kdl:39:7
+  note: " KB" is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case (data.kdl:39:7)
+  help: Supply a value of the declared type

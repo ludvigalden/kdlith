@@ -16,6 +16,7 @@ use crate::data::EntrySource;
 use crate::diag::{near_miss_note, nearest_names};
 use crate::documents::read_host_text;
 use crate::link::{LinkInputs, check_reading};
+use crate::plain;
 use crate::{CheckScope, DataReader, Definition, OutputPolicy, ReadOptions, TypeKind};
 
 const ORIGIN: &str = "export";
@@ -135,6 +136,50 @@ pub fn export_read(
     options: &ReadOptions,
     scope: CheckScope,
 ) -> ExportOutcome {
+    export_lines(
+        reader,
+        entries,
+        (emit, false),
+        delivery,
+        output,
+        options,
+        scope,
+    )
+}
+
+/// Run one export as [`export_read`] does, each line the plain JSON of
+/// the item's fields: an object of the names and values the documents
+/// give, as [`Definition::json_schema`] describes it, with no kind, node,
+/// or provenance beside them.
+pub fn export_plain(
+    reader: &DataReader<'_>,
+    entries: &[&Path],
+    emit: &Emit,
+    delivery: Delivery,
+    output: Option<&Path>,
+    options: &ReadOptions,
+    scope: CheckScope,
+) -> ExportOutcome {
+    export_lines(
+        reader,
+        entries,
+        (emit, true),
+        delivery,
+        output,
+        options,
+        scope,
+    )
+}
+
+fn export_lines(
+    reader: &DataReader<'_>,
+    entries: &[&Path],
+    (emit, as_plain): (&Emit, bool),
+    delivery: Delivery,
+    output: Option<&Path>,
+    options: &ReadOptions,
+    scope: CheckScope,
+) -> ExportOutcome {
     let def = reader.definition();
     if let Emit::Type(name) = emit
         && let Some(rejection) = reject_type(def, name)
@@ -201,8 +246,13 @@ pub fn export_read(
             }
             cased.extend(cased_type(def, emit, &item));
             if !write_failed && selection.selected(&item) {
-                let line = export_line(&item, revisions.provenance(&item).as_ref());
-                match writer.write_item(&line) {
+                let written = match as_plain.then(|| plain::item(&item)).flatten() {
+                    Some(line) => writer.write_json(&line),
+                    None => {
+                        writer.write_item(&export_line(&item, revisions.provenance(&item).as_ref()))
+                    }
+                };
+                match written {
                     Ok(()) => {}
                     Err(record) => {
                         closed = kdlith_runtime::reader_closed(&record);

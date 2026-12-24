@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Card",
+  "type": "object",
+  "properties": {
+    "name": {
+      "$ref": "#/$defs/Slug"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "allOf": [
+        {
+          "pattern": "^(?:[A-Z].*)$"
+        },
+        {
+          "not": {
+            "type": "string",
+            "pattern": "https?://"
+          }
+        }
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Slug",
+        "maxLength": 10,
+        "allOf": [
+          {
+            "not": {
+              "type": "string",
+              "pattern": "(--)"
+            }
+          }
+        ]
+      }
+    },
+    "notes": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ratio": {
+      "type": "number",
+      "maximum": 0.25,
+      "exclusiveMinimum": 0,
+      "minimum": 0.1,
+      "exclusiveMaximum": 1.1
+    },
+    "level": {
+      "type": "integer",
+      "minimum": -16,
+      "exclusiveMaximum": 1000,
+      "maximum": 1.8446744073709556e+19
+    },
+    "weight": {
+      "type": "number",
+      "maximum": 0.3,
+      "minimum": 0.12345678901234566
+    },
+    "code": {
+      "type": "string",
+      "allOf": [
+        {
+          "not": {
+            "type": "string",
+            "pattern": "^[^?]*$"
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Slug": {
+      "type": "string",
+      "pattern": "^(?:[a-z-]+)$",
+      "maxLength": 40
+    }
+  }
+}

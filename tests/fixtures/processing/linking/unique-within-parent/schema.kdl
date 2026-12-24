@@ -1,0 +1,32 @@
+schema minutes version="1" {
+    types {
+        object Meeting {
+            field id String
+            field sections "list<Section>"
+        }
+        object Section {
+            field meeting String
+            field name String
+        }
+    }
+    node meeting role=record type=Meeting root=#true {
+        field id arg=0
+        field sections {
+            from {
+                children section
+            }
+        }
+    }
+    node section type=Section parent=meeting {
+        field name arg=0
+        field meeting {
+            from {
+                parent id
+            }
+        }
+        identity {
+            domain sections
+            compose qualified-name meeting name
+        }
+    }
+}

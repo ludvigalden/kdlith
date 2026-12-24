@@ -149,8 +149,25 @@ impl ExportWriter {
     /// write is `KDLITH-EXP001` naming the destination.
     pub fn write_item(&mut self, item: &impl Serialize) -> Result<(), Box<DiagnosticRecord>> {
         self.line.clear();
+        match write_ndjson(&mut self.line, item) {
+            Ok(()) => self.write_staged(),
+            Err(error) => Err(unwritable(&self.label, &said(&error))),
+        }
+    }
+
+    /// Write one line that is JSON already, as [`ExportWriter::write_item`]
+    /// writes an item.
+    pub fn write_json(&mut self, json: &str) -> Result<(), Box<DiagnosticRecord>> {
+        self.line.clear();
+        self.line.extend_from_slice(json.as_bytes());
+        self.line.push(b'\n');
+        self.write_staged()
+    }
+
+    /// Send the encoded line to the destination.
+    fn write_staged(&mut self) -> Result<(), Box<DiagnosticRecord>> {
         let line = &mut self.line;
-        let written = write_ndjson(line, item).and_then(|()| match &mut self.dest {
+        let written = match &mut self.dest {
             Dest::StagedMemory(buffer) => {
                 buffer.extend_from_slice(line);
                 Ok(())
@@ -161,7 +178,7 @@ impl ExportWriter {
                 out.write_all(line).and_then(|()| out.flush())
             }
             Dest::File(file) => file.write_all(line),
-        });
+        };
         match written {
             Ok(()) => {
                 self.emitted += 1;

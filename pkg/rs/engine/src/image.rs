@@ -26,8 +26,8 @@ use kdlith_runtime::{ContextLayout, NamespaceId, SlotId};
 use crate::bindings::{
     Arity, BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildPlan, ChildRule, Collision,
     Condition, ContextPolicy, DependentBinding, DescendantRule, DomainScope, DuplicateKeys, Effect,
-    EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl, LayoutDecl,
-    LayoutOrder, NodeAnnotation, NodeDecl, NodeDeclId, ParentKey, PathValueBinding,
+    EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl, Judged,
+    LayoutDecl, LayoutOrder, NodeAnnotation, NodeDecl, NodeDeclId, ParentKey, PathValueBinding,
     PendingGroupSource, Placement, ReferencedRule, Role, Scope, ScopeId, SequenceDecl,
     SequenceStep, SetFrom, Source as FieldSource, WhenBranch,
 };
@@ -49,8 +49,9 @@ use crate::symbols::{
 use crate::types::{
     AssetBase, AssetDecl, AssetKind, Builtin, CaptureDef, CodecDecl, Constraint, DatePrecision,
     DefaultSpec, EnumMember, EnumType, ExpandedGroup, FieldDef, FormatRule, MapType, ObjectType,
-    Sensitivity, StringFormat, StringType, TextLayout, TextReference, TypeCatalog, TypeDecl,
-    TypeExpr, TypeId, TypeKind, UnionType, UrlScheme, ValidatorUse, Variant,
+    QuantitySpelling, Range, Sensitivity, StringFormat, StringType, TextLayout, TextPattern,
+    TextReference, TextUnit, TypeCatalog, TypeDecl, TypeExpr, TypeId, TypeKind, UnionType,
+    UrlScheme, ValidatorUse, Variant,
 };
 
 /// The image format's own number, raised by hand when the encoding
@@ -431,6 +432,16 @@ impl Persist for Value {
     }
 }
 
+/// A pattern as written: it is compiled when first used.
+impl Persist for TextPattern {
+    fn put(&self, w: &mut Writer) {
+        w.bytes(self.as_str().as_bytes());
+    }
+    fn get(r: &mut Reader<'_>) -> Result<Self, Bad> {
+        Ok(TextPattern::new(r.str()?.to_owned()))
+    }
+}
+
 impl Persist for serde_json::Value {
     fn put(&self, w: &mut Writer) {
         match serde_json::to_string(self) {
@@ -761,9 +772,10 @@ structs! {
     AssetDecl { kind, extensions, base, patterns, digest }
     CodecDecl { output, pattern, captures, namespace }
     CaptureDef { name, ty }
-    StringType { format, pattern, pattern_message, validator, min_length, layout, references }
+    Range { min, max, above, below }
+    StringType { format, pattern, pattern_message, validator, min_length, max_length, layout, references }
     TextReference { ty, pattern }
-    FormatRule { format, width, precision, schemes }
+    FormatRule { format, width, precision, schemes, spelling, least }
     ValidatorUse { name, version }
     EnumType { members }
     EnumMember { name, description }
@@ -789,8 +801,9 @@ structs! {
     Arity { indexed, rest }
     FieldBinding { name, ty, sources, qualify_from, pending_groups, collision, duplicate_keys, site }
     PendingGroupSource { position, name, kind, site }
-    ChildRule { name, min, max, branches, site }
-    WhenBranch { condition, min, max }
+    ChildRule { name, min, max, branches, judged, site }
+    WhenBranch { condition, min, max, judged }
+    Judged { severity, message, single }
     EffectGroup { target, effects, replace, site }
     Scope { name, decl, rules, arity, properties, plans, case_plans, compact, case_compact }
     BindingCatalog { nodes, dispatch, scopes, decl_scopes, root }
@@ -802,7 +815,7 @@ structs! {
     DeclarationDescriptor { node, domain, identity, identity_fields, policy }
     ContributionDescriptor { node, target }
     SymbolCatalog { declarations, nested, contributions, references }
-    ScopeRules { counters, by_name, groups, order, sequence, descendants, conditional }
+    ScopeRules { counters, by_name, groups, order, sequence, descendants, conditional, judged }
     ScopeGroup { kind, members, severity, message }
     Occurs { name, min, max }
     OrderRule { first, following }
@@ -845,25 +858,31 @@ enums! {
     AssetKind { 0 File, 1 Dir }
     AssetBase { 0 Document, 1 Source }
     TextLayout { 0 Prose, 1 Verbatim }
+    TextUnit { 0 Characters, 1 Words }
     StringFormat {
         0 KebabCase, 1 CamelCase, 2 LowerSnake, 3 UpperSnake, 4 Uuid, 5 ZeroPadded, 6 Duration,
         7 ByteSize, 8 Url, 9 HttpMethod, 10 Glob, 11 Regex, 12 Timestamp, 13 Selector,
         14 Date,
     }
     DatePrecision { 0 Year, 1 Month, 2 Day }
+    QuantitySpelling { 0 Strict, 1 Free }
     UrlScheme { 0 Http, 1 Https, 2 Mailto, 3 Tel }
     DefaultSpec { 0 Literal(a), 1 Computed { dependencies } }
     Sensitivity { 0 Secret, 1 Reference }
     Constraint {
         0 AllOrNone(a),
         1 Requires { field, required },
-        2 Bound { field, min, max },
+        2 Bound { field, range },
         3 AtMostOne(a),
         4 ExactlyOneField(a),
         5 AtLeastOneField(a),
         6 Length { field, min, max },
         7 Warning(a),
         8 Told { constraint, message },
+        9 TextLength { field, min, max, unit },
+        10 Matches { field, pattern },
+        11 Excludes { field, pattern },
+        12 When { constraint, any },
     }
     GroupKind { 0 ExactlyOne, 1 AtLeastOne }
     Role { 0 Record, 1 Declaration, 2 Contribution, 3 ContextControl, 4 SourceImport, 5 Container }

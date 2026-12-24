@@ -57,6 +57,9 @@ kdlith cache refresh --state .kdlith --schema shop.kdl orders.kdl
 kdlith export --schema shop.kdl --emit Card --format ndjson orders.kdl
 ```
 
+`export --plain` writes each item as the plain JSON object of its fields,
+the one `export schema` describes, without kinds, node or provenance.
+
 `export --lazy` binds only the nodes the emitted type can come from
 and links nothing, so it requires `--emit TYPE` and `--scope local`;
 without either it is `KDLITH-CLI001`. Every data verb takes

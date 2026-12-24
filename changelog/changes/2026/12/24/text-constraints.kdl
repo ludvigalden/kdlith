@@ -1,0 +1,14 @@
+change text-constraints {
+    summary "Constraints and string types can judge a text"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl"
+    commit "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+    detail """
+        text-length bounds a text in characters or words, matches asks a pattern of \
+        the whole text and excludes refuses a pattern anywhere in it, all as \
+        KDLITH-BND017. A string type takes max-length.
+        """
+}

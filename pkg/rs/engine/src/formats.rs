@@ -7,7 +7,7 @@
 //! stated in `context/profiles/usage/packages/authoring/reference/types.md`;
 //! this file is their implementation, and the two move together.
 
-use crate::types::{DatePrecision, UrlScheme};
+use crate::types::{DatePrecision, QuantitySpelling, UrlScheme};
 
 /// The shape every checker returns: `Ok` when the whole text follows
 /// the grammar, else the rule that failed.
@@ -27,73 +27,281 @@ fn digits(text: &str, from: usize) -> usize {
         .count()
 }
 
-/// `1h30m`, `250ms`, `0s`: one or more `<digits><unit>` groups, units
-/// from `d h m s ms`, each at most once and in descending order.
-pub(crate) fn duration(text: &str) -> Check {
-    const UNITS: [&str; 5] = ["d", "h", "m", "s", "ms"];
+/// A number of units: its digits without the point, and how many of them
+/// follow it.
+struct Amount<'t> {
+    whole: &'t str,
+    fraction: &'t str,
+}
+
+/// Why an amount of units is no count of the smallest one.
+enum Uncounted {
+    /// It is finer than the smallest unit.
+    Finer,
+    /// It is past what is counted.
+    Past,
+}
+
+impl Amount<'_> {
+    /// The amount times `per`, exactly.
+    fn times(&self, per: u128) -> Result<u128, Uncounted> {
+        let written = |b: &u8| *b != b'_';
+        let fraction: Vec<u8> = (self.fraction.trim_end_matches(['0', '_']).bytes())
+            .filter(written)
+            .collect();
+        // No digits after the point end in a zero, so they are whole units
+        // only where a power of ten as long divides by twos or by fives.
+        let fives = (0..).take_while(|n| per % 5u128.pow(n + 1) == 0).count();
+        if fraction.len() > fives.max(per.trailing_zeros() as usize) {
+            return Err(Uncounted::Finer);
+        }
+        // The fraction times `per`, from its last digit: every digit left
+        // after the point must be a zero.
+        let mut carried: u128 = 0;
+        for digit in fraction.iter().rev() {
+            let held = u128::from(digit - b'0') * per + carried;
+            if held % 10 != 0 {
+                return Err(Uncounted::Finer);
+            }
+            carried = held / 10;
+        }
+        let mut whole: u128 = 0;
+        for digit in self.whole.bytes().filter(written) {
+            whole = (whole.checked_mul(10))
+                .and_then(|held| held.checked_add(u128::from(digit - b'0')))
+                .ok_or(Uncounted::Past)?;
+        }
+        (whole.checked_mul(per))
+            .and_then(|held| held.checked_add(carried))
+            .ok_or(Uncounted::Past)
+    }
+}
+
+/// The number `text` starts with, and what follows it. A fraction is read
+/// only where the spelling admits one, and `_` between the digits, as KDL
+/// writes them in a number, where they are `separated`.
+fn amount(text: &str, spelling: QuantitySpelling, separated: bool) -> Option<(Amount<'_>, &str)> {
+    let grouped = |text: &str| {
+        let end = text.find(|c: char| !c.is_ascii_digit() && c != '_');
+        end.unwrap_or(text.len())
+    };
+    let count = digits(text, 0);
+    if count == 0 {
+        return None;
+    }
+    let count = if separated { grouped(text) } else { count };
+    let (whole, rest) = text.split_at(count);
+    if spelling == QuantitySpelling::Free
+        && let Some(after) = rest.strip_prefix('.')
+        && digits(after, 0) > 0
+    {
+        let count = if separated {
+            grouped(after)
+        } else {
+            digits(after, 0)
+        };
+        let (fraction, rest) = after.split_at(count);
+        return Some((Amount { whole, fraction }, rest));
+    }
+    let fraction = "";
+    Some((Amount { whole, fraction }, rest))
+}
+
+const SECOND: u128 = 1_000_000_000;
+const DAY: u128 = 86_400 * SECOND;
+
+/// A duration's units, from the longest, each with its nanoseconds.
+const DURATION_UNITS: [(&str, u128); 9] = [
+    ("w", 7 * DAY),
+    ("d", DAY),
+    ("h", 3_600 * SECOND),
+    ("m", 60 * SECOND),
+    ("s", SECOND),
+    ("ms", 1_000_000),
+    ("us", 1_000),
+    ("µs", 1_000),
+    ("ns", 1),
+];
+
+/// The units `strict` admits, `d` to `ms`.
+const STRICT_UNITS: std::ops::Range<usize> = 1..6;
+
+/// The nanoseconds of a duration. `strict` is `1h30m`, `250ms`, `0s`: one
+/// or more `<digits><unit>` groups, units from `d h m s ms`, each at most
+/// once and in descending order. `free` also admits `w`, `us` (or `µs`)
+/// and `ns`, a fraction, and the ISO 8601 form (`PT2M`, `P1DT12H`). A
+/// strict one of any length is a duration, and counts as the longest.
+pub(crate) fn nanoseconds(text: &str, spelling: QuantitySpelling) -> Result<u128, String> {
+    let (units, said) = match spelling {
+        QuantitySpelling::Strict => (&DURATION_UNITS[STRICT_UNITS], "d, h, m, s, ms"),
+        QuantitySpelling::Free => (&DURATION_UNITS[..], "w, d, h, m, s, ms, us, ns"),
+    };
     if text.is_empty() {
         return Err("a duration is not empty".to_owned());
     }
-    let mut previous: Option<usize> = None;
-    let mut position = 0;
-    while position < text.len() {
-        let count = digits(text, position);
-        if count == 0 {
+    if spelling == QuantitySpelling::Free
+        && let Some(period) = text.strip_prefix('P')
+    {
+        return iso_period(period);
+    }
+    let mut total: u128 = 0;
+    let mut previous: Option<u128> = None;
+    let mut rest = text;
+    while !rest.is_empty() {
+        let position = text.len() - rest.len();
+        let Some((amount, after)) = amount(rest, spelling, false) else {
             return Err(format!(
                 "expected digits for a duration group, found {}",
                 at(text, position)
             ));
-        }
-        position += count;
-        let letters = text.as_bytes()[position..]
-            .iter()
-            .take_while(|b| b.is_ascii_alphabetic())
-            .count();
-        let unit = &text[position..position + letters];
-        let Some(found) = UNITS.iter().position(|known| *known == unit) else {
-            return Err(if letters == 0 {
+        };
+        let letters = after.find(|c: char| !c.is_alphabetic());
+        let (unit, next) = after.split_at(letters.unwrap_or(after.len()));
+        let Some((_, per)) = units.iter().find(|(known, _)| *known == unit) else {
+            return Err(if unit.is_empty() {
                 format!(
-                    "expected a unit (d, h, m, s, ms) after the digits, found {}",
-                    at(text, position)
+                    "expected a unit ({said}) after the digits, found {}",
+                    at(text, text.len() - after.len())
                 )
             } else {
-                format!("{unit:?} is not a duration unit; the units are d, h, m, s, ms")
+                format!("{unit:?} is not a duration unit; the units are {said}")
             });
         };
         match previous {
-            Some(earlier) if earlier == found => {
+            Some(earlier) if earlier == *per => {
                 return Err(format!("unit {unit} appears twice"));
             }
-            Some(earlier) if earlier > found => {
+            Some(earlier) if earlier < *per => {
                 return Err(format!(
-                    "unit {unit} follows a smaller unit; groups run in the order d, h, m, s, ms"
+                    "unit {unit} follows a smaller unit; groups run in the order {said}"
                 ));
             }
             _ => {}
         }
-        previous = Some(found);
-        position += letters;
+        previous = Some(*per);
+        total = lengthened(total, &amount, *per, spelling)?;
+        rest = next;
     }
-    Ok(())
+    Ok(total)
 }
 
-/// `512KiB`: digits, then exactly one of `B KB MB GB TB KiB MiB GiB
-/// TiB`, case as written.
-pub(crate) fn byte_size(text: &str) -> Check {
-    const UNITS: [&str; 9] = ["B", "KB", "MB", "GB", "TB", "KiB", "MiB", "GiB", "TiB"];
-    let count = digits(text, 0);
-    if count == 0 {
-        return Err(format!("expected digits first, found {}", at(text, 0)));
+/// `total` and one more group.
+fn lengthened(
+    total: u128,
+    amount: &Amount<'_>,
+    per: u128,
+    spelling: QuantitySpelling,
+) -> Result<u128, String> {
+    let sum = (amount.times(per)).and_then(|more| total.checked_add(more).ok_or(Uncounted::Past));
+    match (sum, spelling) {
+        (Ok(sum), _) => Ok(sum),
+        (Err(_), QuantitySpelling::Strict) => Ok(u128::MAX),
+        (Err(Uncounted::Finer), _) => Err("it is finer than a nanosecond".to_owned()),
+        (Err(Uncounted::Past), _) => Err("it is longer than 2^128 nanoseconds".to_owned()),
     }
-    let unit = &text[count..];
-    if UNITS.contains(&unit) {
-        Ok(())
-    } else if unit.is_empty() {
-        Err("expected a unit after the digits (B, KB, MB, GB, TB, KiB, MiB, GiB, TiB)".to_owned())
-    } else {
-        Err(format!(
-            "{unit:?} is not a byte-size unit; the units are B, KB, MB, GB, TB, KiB, MiB, GiB, TiB, exact case"
-        ))
+}
+
+/// What follows the `P` of an ISO 8601 duration of a fixed length: weeks
+/// and days, then after a `T` hours, minutes and seconds.
+fn iso_period(period: &str) -> Result<u128, String> {
+    const DATE: [(char, u128); 2] = [('W', 7 * DAY), ('D', DAY)];
+    const TIME: [(char, u128); 3] = [('H', 3_600 * SECOND), ('M', 60 * SECOND), ('S', SECOND)];
+    let (date, time) = match period.split_once('T') {
+        Some((_, "")) => {
+            return Err("T is followed by no hours, minutes or seconds".to_owned());
+        }
+        Some((date, time)) => (date, time),
+        None if period.is_empty() => return Err("P is followed by no amount".to_owned()),
+        None => (period, ""),
+    };
+    let mut total = 0;
+    for (part, designators) in [(date, &DATE[..]), (time, &TIME[..])] {
+        let (mut rest, mut allowed) = (part, designators);
+        while !rest.is_empty() {
+            let Some((amount, after)) = amount(rest, QuantitySpelling::Free, false) else {
+                return Err(format!("expected digits, found {rest:?}"));
+            };
+            let Some(designator) = after.chars().next() else {
+                return Err("its last amount has no designator".to_owned());
+            };
+            if designators.len() == DATE.len() && matches!(designator, 'Y' | 'M') {
+                return Err(
+                    "years and months have no fixed length; write weeks or days (P30D)".to_owned(),
+                );
+            }
+            let Some(at) = allowed.iter().position(|(known, _)| *known == designator) else {
+                return Err(format!(
+                    "{designator:?} is out of place; the form is P1W2DT3H4M5S, any part of it left out"
+                ));
+            };
+            total = lengthened(total, &amount, allowed[at].1, QuantitySpelling::Free)?;
+            allowed = &allowed[at + 1..];
+            rest = &after[designator.len_utf8()..];
+        }
+    }
+    Ok(total)
+}
+
+/// The bytes of a byte size. `strict` is `512KiB`: digits, then exactly one
+/// of `B KB MB GB TB KiB MiB GiB TiB`, case as written. `free` is an amount
+/// that may have a fraction and `_` among its digits, a space or none, and one of `B kB MB GB TB PB
+/// KiB MiB GiB TiB PiB` or no unit, up to 2^64 - 1 whole bytes. A strict
+/// one of any size is a byte size, and counts as the largest.
+pub(crate) fn bytes(text: &str, spelling: QuantitySpelling) -> Result<u128, String> {
+    const UNITS: [(&str, u128); 12] = [
+        ("B", 1),
+        ("KB", 1_000),
+        ("kB", 1_000),
+        ("MB", 1_000_000),
+        ("GB", 1_000_000_000),
+        ("TB", 1_000_000_000_000),
+        ("PB", 1_000_000_000_000_000),
+        ("KiB", 1 << 10),
+        ("MiB", 1 << 20),
+        ("GiB", 1 << 30),
+        ("TiB", 1 << 40),
+        ("PiB", 1 << 50),
+    ];
+    let free = spelling == QuantitySpelling::Free;
+    // The units of the other spelling alone.
+    let other: &[&str] = if free { &["KB"] } else { &["kB", "PB", "PiB"] };
+    let Some((amount, unit)) = amount(text, spelling, free) else {
+        return Err(format!("expected digits first, found {}", at(text, 0)));
+    };
+    let unit = match unit.strip_prefix(' ') {
+        Some("") => return Err("it ends in a space".to_owned()),
+        Some(unit) if free => unit,
+        _ => unit,
+    };
+    let known = UNITS.iter().filter(|(name, _)| !other.contains(name));
+    let per = match unit {
+        "" if free => 1,
+        "" => {
+            return Err(
+                "expected a unit after the digits (B, KB, MB, GB, TB, KiB, MiB, GiB, TiB)"
+                    .to_owned(),
+            );
+        }
+        "KB" if free => {
+            return Err("\"KB\" may be 1000 or 1024 bytes; write kB or KiB".to_owned());
+        }
+        unit => {
+            let names: Vec<&str> = known.clone().map(|(name, _)| *name).collect();
+            let found = known.clone().find(|(name, _)| *name == unit);
+            let unknown = || {
+                format!(
+                    "{unit:?} is not a byte-size unit; the units are {}, exact case",
+                    names.join(", ")
+                )
+            };
+            found.ok_or_else(unknown)?.1
+        }
+    };
+    match amount.times(per) {
+        Ok(bytes) if !free || bytes <= u128::from(u64::MAX) => Ok(bytes),
+        Err(Uncounted::Finer) => Err("it is not a whole number of bytes".to_owned()),
+        _ if free => Err("it is more than 2^64 - 1 bytes".to_owned()),
+        _ => Ok(u128::MAX),
     }
 }
 

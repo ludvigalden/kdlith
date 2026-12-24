@@ -33,7 +33,7 @@ field's type).
 
 A `string` type may carry `pattern` (whole-string match, with its own
 `message`: `pattern "g|ml" message="{value} is no unit: write g or ml"`),
-`min-length`, a built-in `format` (`kebab-case`, `camel-case`,
+`min-length`, `max-length`, a built-in `format` (`kebab-case`, `camel-case`,
 `lower-snake`, `upper-snake`, `uuid`, `zero-padded` with `width`, or a
 semantic format below), `references` to declarations written inside
 its text (see `documents.md`, Identity and references), or a registered `validator` with a version, and a `layout` of `prose`
@@ -55,8 +55,8 @@ string Url {
 
 | Format        | A value is                                                                                                                                                             |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `duration`    | one or more `<digits><unit>` groups, units `d h m s ms`, each at most once and in that descending order: `1h30m`, `250ms`, `0s`. No sign, decimal, or space; any number of digits |
-| `byte-size`   | `<digits><unit>`, the unit one of `B KB MB GB TB KiB MiB GiB TiB`, in exactly that case: `512KiB`. No space or decimal                                                 |
+| `duration`    | one or more `<digits><unit>` groups, units `d h m s ms`, each at most once and in that descending order: `1h30m`, `250ms`, `0s`. No sign, decimal, or space; any number of digits; see below for `spelling=free` and `least=` |
+| `byte-size`   | `<digits><unit>`, the unit one of `B KB MB GB TB KiB MiB GiB TiB`, in exactly that case: `512KiB`. No space or decimal; see below |
 | `url`         | `http://` or `https://` (lowercase only), a host, an optional `:port` of one to five digits up to 65535, then an optional path, `?query`, and `#fragment`; see below  |
 | `http-method` | one of `GET HEAD POST PUT DELETE CONNECT OPTIONS TRACE PATCH`, uppercase                                                                                                |
 | `glob`        | a non-empty glob; see below                                                                                                                                            |
@@ -64,6 +64,30 @@ string Url {
 | `timestamp`   | an RFC 3339 date-time: `YYYY-MM-DDTHH:MM:SS`, an optional `.` and one or more fraction digits, then the offset `Z` or `+hh:mm` / `-hh:mm`; see below                    |
 | `date`        | a calendar date, `YYYY-MM-DD`; `precision=` admits shorter ones; see below |
 | `selector`    | a CSS selector list, Selectors Level 4; see below                                                                                                                                    |
+
+**duration and byte-size.** `spelling=free` admits what people write
+besides the strict form, which stays the default (`spelling=strict`):
+
+- a duration may have a fraction (`1.5h`), the units `w d h m s ms us ns`
+  (`µs` too), still each once and from the longest, or the ISO 8601 form
+  (`PT2M`, `P1W2DT3H`). Years and months have no fixed length and are
+  refused, as is what is finer than a nanosecond.
+- a byte size is a whole number of bytes, at most 2^64 - 1: an amount that
+  may have a fraction and `_` among its digits (`1_024`), one space or none, and `B kB MB GB TB PB KiB MiB GiB
+  TiB PiB`, or no unit for bytes (`64 MiB`, `1.5 GiB`, `1024`). `KB` is
+  refused, since it is read as 1000 bytes and as 1024: write `kB` or `KiB`.
+  The strict form has `KB`, which is 1000 bytes there, and no `kB`.
+
+`least=` is the least one admitted, written as the type spells it, itself
+included, and compared by what it amounts to (`1 KiB` is `1024`):
+
+```kdl
+string Timeout {
+    format duration spelling=free least="1s"
+}
+```
+
+The value stays the text as written; a program reads the amount from it.
 
 **url.** The host is a name of dot-separated labels (ASCII letters,
 digits, `-`, `_`; no empty label, none starting or ending with `-`,
@@ -287,14 +311,29 @@ object Service {
 
 `all-or-none`, `requires`, `at-most-one`, `exactly-one-field` and
 `at-least-one-field` say which fields go together, enforced by the
-binder (`KDLITH-BND011`, `KDLITH-BND013`); `bound F min=N max=M`
-declares an inclusive numeric range (`KDLITH-BND012`, compared on the
-exact value: `0x1388`, `5000`, and `5e3` all equal 5000), whose ends are
-whole numbers from 0 up;
-`length F min=N max=M` bounds how many elements a list field holds,
-inclusively, whether the list came from arguments, children or a property
-(`KDLITH-BND012` too; a field that is not a list, or a `length` with
-neither end, is `KDLITH-DLC005`). Each of the seven may carry
+binder (`KDLITH-BND011`, `KDLITH-BND013`). The others judge what one field holds:
+
+| Constraint | Asks | Broken |
+| --- | --- | --- |
+| `bound F min=N max=N` | that a number is in the range; `above=N` and `below=N` leave out the end itself. An end is any number, below zero or with a fraction too, and they are compared on the exact value: `0x1388`, `5000` and `5e3` are one | `KDLITH-BND012` |
+| `length F min=N max=N` | that a list has as many elements, whether it came from arguments, children or a property | `KDLITH-BND012` |
+| `text-length F min=N max=N` | that a text is as long, in characters, or with `unit=words` in words between whitespace | `KDLITH-BND017` |
+| `matches F "RE"` | that the pattern matches the whole text | `KDLITH-BND017` |
+| `excludes F "RE"` | that the pattern is found nowhere in the text | `KDLITH-BND017` |
+
+Of a list, `bound` and the three on text judge each element alone, and the
+error stands at that element. A constraint with no end or whose ends
+cross, one whose field is of another kind, a pattern that does not compile
+and an `excludes` found in every text are `KDLITH-DLC005`. No more is
+checked: a `matches` that no text of the field's type meets is accepted.
+
+A string type can say `pattern`, `min-length` and `max-length` too. The
+type refuses the value wherever it is used, so it never binds; a constraint
+belongs to one object, and may only warn, have a message or apply at
+times. Use the type for what the text is, the constraint for what you
+think of it.
+
+Each constraint may carry
 `severity=warning`: a breach is then reported under the same code as a
 warning, the node binds, and the run passes unless `--warnings-as-errors`
 is given. `severity=error` is what a constraint says without it. Each may
@@ -305,9 +344,26 @@ list or map that no `optional` wraps is never absent, so one of the
 five that names it is `KDLITH-DLC005`: type it `optional<list<…>>`.
 One that only a case binds is absent under the others, and may be named.
 
+A constraint applies to every value of its object, or with `when` only
+while a field holds a value:
+
+```kdl
+constraints {
+    at-least-one-field time severity=warning message="meeting {name} says no time" {
+        when field=kind equals=meeting
+        when field=kind equals=call
+    }
+}
+```
+
+It applies where one of its `when` holds, on the values the node ends up
+with, fallbacks included. `field` is a field of the object holding one
+value, and `equals` a value its type accepts; a secret field is refused, since a
+breach would tell its value.
+
 ### Messages of your own
 
-Each of the seven constraints, the groups `exactly-one` and `at-least-one`
+Each constraint, a `children` rule, the groups `exactly-one` and `at-least-one`
 of a node, and a string type's `pattern` take `message="…"`. It replaces the
 text of the error and nothing else: the code, the severity and the place
 stay, and the correction kdlith would print is left out, since yours says
@@ -326,16 +382,20 @@ author=` for the source `s`.
 | In a message | Stands for |
 | --- | --- |
 | `{FIELD}` | what the node holds in that field, as text; `(no FIELD)` where it holds none |
-| `{FIELD.count}` | how many elements a list field holds |
+| `{FIELD.count}` | how many elements a list field holds; in a `text-length`, of the field it judges, how long the text is |
+| `{CHILD.count}` | in the message of `children CHILD`, how many there are: such a rule is judged once, at the node that holds them, not at each child past the limit, save where the child fills a field that takes one: a second is refused where it stands |
+| `{child}`, `{child.count}` | in the message of `children-group GROUP`, which rules each member in turn, the member at hand and how many of it there are |
 | `{value}` | in a pattern's message, the refused text |
 | `{{`, `}}` | a brace |
 
 - A constraint's message names any field of its object, so a message names
-  its node by the field that holds its name. In a `bound`, the field it
-  bounds stands for the number refused, not for the whole list.
-- A group's message names only fields read from arguments and properties
-  alone, and in every case, since a group is judged before the node is
-  complete. A literal fallback counts; one that is computed, or that only
+  its node by the field that holds its name. In a `bound`, a `text-length`
+  or a `matches`, the field it judges stands for the value refused, not for
+  the whole list, and in an `excludes` for the part the pattern found.
+- The message of a group or a `children` rule names only fields read from
+  arguments and properties alone, and in every case, since it is judged
+  before the node is complete; a case's own rule may name what its case
+  binds. A literal fallback counts; one that is computed, or that only
   a case's type declares, is refused. A field with a value its own error
   refuses reads `(FIELD refused)`.
 - A text stands as it is, without quotes; write them in a raw string where
@@ -354,7 +414,7 @@ author=` for the source `s`.
   closes nothing, or names a field it can't have or whose value has no text
   to show: an object, a map or a union with one of them (`KDLITH-DLC005`).
 
-`format`, `min-length` and a codec's `match` take no message.
+`format`, `min-length`, `max-length` and a codec's `match` take no message.
 
 A logical field may carry `sensitivity=secret` or
 `sensitivity=reference`: `secret` marks a resolved sensitive value,

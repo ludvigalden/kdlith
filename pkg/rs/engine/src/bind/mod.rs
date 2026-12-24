@@ -53,7 +53,7 @@ use crate::raw_check::{WithheldRaw, raw_blocks};
 use crate::structure::{ScopeRules, ScopeState, Violation};
 use crate::summary;
 use crate::types::{
-    Constraint, FieldDef, ObjectType, OutputPolicy, Sensitivity, TypeExpr, TypeKind, Variant,
+    Constraint, FieldDef, ObjectType, OutputPolicy, Range, Sensitivity, TypeExpr, TypeKind, Variant,
 };
 use crate::value_resolver::{ResolutionCall, SharedResolver};
 use crate::withhold::{self, withhold};
@@ -81,6 +81,7 @@ const CONSTRAINT_VIOLATED: &str = "KDLITH-BND011";
 const OUT_OF_BOUND: &str = "KDLITH-BND012";
 const STAND_IN: &str = "KDLITH-BND016";
 const EXCLUSIVITY_VIOLATED: &str = "KDLITH-BND013";
+const TEXT_REFUSED: &str = "KDLITH-BND017";
 const OFF_TYPE_FIELD: &str = "KDLITH-BND014";
 
 const DOCUMENT_ROOT: &str = "the document root";
@@ -183,7 +184,9 @@ struct Closing<'a> {
 /// `violation` says is missing.
 fn stands_in(stood: &[Sym], violation: &Violation) -> bool {
     match violation {
-        Violation::TooFew { child, count, min } => {
+        Violation::TooFew {
+            child, count, min, ..
+        } => {
             let stand = stood.iter().filter(|name| *name == child).count();
             stand > 0 && count + stand as u64 >= *min
         }
@@ -1536,7 +1539,7 @@ impl<'d, 's> Binder<'d, 's> {
         frame: &BindFrame,
         values: Held<'_>,
         RuleOf { ty, message, .. }: RuleOf<'_, 'd>,
-        refused: Option<(&str, &str)>,
+        refused: Option<Refused<'_>>,
     ) -> Option<String> {
         Some(message::filled(message?, |slot| {
             let field = slot.field;
@@ -1544,8 +1547,18 @@ impl<'d, 's> Binder<'d, 's> {
                 return message::absent(field);
             };
             let told = match (value, refused) {
+                (
+                    _,
+                    Some(Refused {
+                        of,
+                        count: Some(count),
+                        ..
+                    }),
+                ) if slot.count && of == field => count.to_string(),
                 (Value::List(items), _) if slot.count => items.len().to_string(),
-                (_, Some((of, number))) if of == field => number.to_owned(),
+                (_, Some(Refused { of, text, .. })) if of == field => {
+                    message::told(field, &Value::String(text.to_owned()))
+                }
                 _ => message::told(field, value),
             };
             let fields = &self.tables.decls[frame.owner.index()].fields;
@@ -1560,13 +1573,36 @@ impl<'d, 's> Binder<'d, 's> {
         }))
     }
 
-    /// The author's own message for a breach of a child group: only what
-    /// the node's arguments and properties hold is read by then.
+    /// The author's own message for a breach of a child group or of how
+    /// often a child occurs: only what the node's arguments and properties
+    /// hold is read by then.
     fn group_told(&self, frame: &BindFrame, violation: &Violation) -> Option<String> {
+        let held = |at: usize| Some(&frame.fields.get(at)?.as_ref()?.value);
+        self.occurrence_told(frame, violation, held)
+    }
+
+    /// The same, of a node whose fields hold what `held` answers.
+    fn occurrence_told<'v>(
+        &self,
+        frame: &BindFrame,
+        violation: &Violation,
+        held: impl Fn(usize) -> Option<&'v Value>,
+    ) -> Option<String> {
         let scope = self.def.bindings.scope(frame.scope?)?;
-        let message = scope.rules.groups().get(violation.group()?)?;
+        let group = violation.group();
+        let (message, counted) = match (group, violation.worded()) {
+            (_, Some((message, child, count))) => (message, Some((child, count))),
+            (Some(group), None) => (scope.rules.groups().get(group)?.message.as_deref()?, None),
+            (None, None) => return None,
+        };
         let fields = &self.tables.decls[frame.owner.index()].fields;
-        Some(message::filled(message.message.as_deref()?, |slot| {
+        Some(message::filled(message, |slot| {
+            if let Some((child, count)) = counted
+                && slot.count
+                && self.name(child) == slot.field
+            {
+                return count.to_string();
+            }
             let named = |at: &usize| self.name(fields[*at].name) == slot.field;
             let at = (0..fields.len()).find(named);
             let Some(at) = at else {
@@ -1577,17 +1613,18 @@ impl<'d, 's> Binder<'d, 's> {
             if frame.rejected.contains(&at) {
                 return message::refused(slot.field);
             }
-            let supplied = frame.fields.get(at).and_then(Option::as_ref);
-            let value = supplied.map(|supplied| &supplied.value);
-            let Some(value) = value.or(fields[at].fallback.as_ref()) else {
+            let Some(value) = held(at).or(fields[at].fallback.as_ref()) else {
                 return message::absent(slot.field);
             };
             let told = match value {
                 Value::List(items) if slot.count => items.len().to_string(),
                 value => message::told(slot.field, value),
             };
+            let supplied = frame.fields.get(at).and_then(Option::as_ref);
             // What nothing gives is the schema's own.
-            let clear = supplied.map_or(self.is_fixed(frame), |held| self.is_clear(frame, held));
+            let clear = supplied.is_some_and(|held| self.is_clear(frame, held))
+                || frame.clear.contains(&at)
+                || held(at).is_none() && self.is_fixed(frame);
             match self.unquotable(frame.owner, at) && !(clear && self.tells(frame, at, &told)) {
                 true => CONCEALED.to_owned(),
                 false => told,
@@ -3852,15 +3889,29 @@ impl<'d, 's> Binder<'d, 's> {
         let selected = self.chosen(frame.owner, typed_as);
         for ty in own.iter().chain(&selected) {
             for constraint in &ty.object.constraints {
+                if !constraint.applies(|field| self.valued(frame, values, ty.name(field))) {
+                    continue;
+                }
                 let message = constraint.message();
+                let when = summary::when(&ty.def.names, constraint, |field| {
+                    self.unshown(frame, ty, ty.name(field))
+                });
                 let (constraint, severity) = constraint.severity();
                 let of = RuleOf {
                     ty,
                     severity,
                     message,
+                    when: &when,
                 };
-                if let Constraint::Bound { field, min, max } = constraint {
-                    self.bound(cx, frame, values, of, *field, (*min, *max));
+                if let Constraint::Bound { field, range } = constraint {
+                    self.bound(cx, frame, values, of, *field, range);
+                    continue;
+                }
+                if let Constraint::TextLength { field, .. }
+                | Constraint::Matches { field, .. }
+                | Constraint::Excludes { field, .. } = constraint
+                {
+                    self.text_rule(cx, frame, values, of, *field, constraint);
                     continue;
                 }
                 if let Constraint::Length { field, min, max } = constraint {
@@ -3906,7 +3957,7 @@ impl<'d, 's> Binder<'d, 's> {
                     continue;
                 };
                 let node = self.name(frame.name);
-                let constraint = format!("{spelled} of {}", ty.shown);
+                let constraint = of.named(&spelled);
                 let trigger = ty.name(trigger);
                 let told = self.told(frame, values, of, None);
                 // The author's message is of the rule, not of each field
@@ -3936,8 +3987,76 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
-    /// Report each number a bounded field holds outside its inclusive
-    /// range, per element of a list. Every value here has passed its
+    /// Report each text a field holds, per element of a list, that a
+    /// `text-length`, a `matches` or an `excludes` refuses
+    /// (`KDLITH-BND017`).
+    fn text_rule(
+        &mut self,
+        cx: &mut Cx<'_>,
+        frame: &BindFrame,
+        values: Held<'_>,
+        of: RuleOf<'_, 'd>,
+        field: Sym,
+        constraint: &Constraint,
+    ) {
+        let RuleOf { ty, severity, .. } = of;
+        let held: &[Value] = match self.valued(frame, values, ty.name(field)) {
+            Some(Value::List(items)) => items,
+            Some(value) => std::slice::from_ref(value),
+            None => return,
+        };
+        // How long a text is, or the part of it that is refused.
+        let judged = |text: &str| match constraint {
+            Constraint::TextLength { min, max, unit, .. } => {
+                let count = unit.count(text);
+                let short = min.is_some_and(|min| count < min);
+                (short || max.is_some_and(|max| count > max)).then(|| {
+                    let found = format!("{count} {}", unit.name());
+                    (text.to_owned(), Some(count), found)
+                })
+            }
+            Constraint::Matches { pattern, .. } => (!pattern.covers(text)).then(|| {
+                let found = decode::found(&Value::String(text.to_owned()));
+                (text.to_owned(), None, found)
+            }),
+            Constraint::Excludes { pattern, .. } => pattern.found(text).map(|part| {
+                let found = decode::found(&Value::String(part.to_owned()));
+                (part.to_owned(), None, found)
+            }),
+            _ => None,
+        };
+        let refused: Vec<_> = held
+            .iter()
+            .enumerate()
+            .filter_map(|(at, item)| match item {
+                Value::String(text) => Some((at, judged(text)?)),
+                _ => None,
+            })
+            .collect();
+        if refused.is_empty() {
+            return;
+        }
+        let field_name = ty.name(field);
+        let written = self.written_of(frame, field_name, held.len());
+        let constraint = of.named(&summary::constraint(&ty.def.names, constraint));
+        let node = self.name(frame.name);
+        let conceal = self.unshown(frame, ty, field_name);
+        for (at, (text, count, found)) in refused {
+            let refused = Refused {
+                of: field_name,
+                text: &text,
+                count,
+            };
+            let told = self.told(frame, values, of, Some(refused));
+            let found = if conceal { CONCEALED } else { found.as_str() };
+            let span = written.get(at).copied().flatten().unwrap_or(frame.span);
+            let values = [node, constraint.as_str(), field_name, found];
+            self.breach(cx, (TEXT_REFUSED, severity, told), span, &values);
+        }
+    }
+
+    /// Report each number a bounded field holds outside its range, per
+    /// element of a list. Every value here has passed its
     /// field's type however it bound, so only numbers compare.
     fn bound(
         &mut self,
@@ -3946,7 +4065,7 @@ impl<'d, 's> Binder<'d, 's> {
         values: Held<'_>,
         of: RuleOf<'_, 'd>,
         field: Sym,
-        (min, max): (Option<u64>, Option<u64>),
+        range: &Range,
     ) {
         let RuleOf { ty, severity, .. } = of;
         let held: &[Value] = match self.valued(frame, values, ty.name(field)) {
@@ -3959,7 +4078,7 @@ impl<'d, 's> Binder<'d, 's> {
             .iter()
             .zip(written)
             .filter_map(|(item, span)| match item {
-                Value::Number(text) if !bound::within(text, min, max) => {
+                Value::Number(text) if !range.holds(text) => {
                     Some((text.clone(), span.unwrap_or(frame.span)))
                 }
                 _ => None,
@@ -3968,19 +4087,18 @@ impl<'d, 's> Binder<'d, 's> {
         if outside.is_empty() {
             return;
         }
-        let range = match (min, max) {
-            (Some(min), Some(max)) => format!("min {min} max {max}"),
-            (Some(min), None) => format!("min {min}"),
-            (None, Some(max)) => format!("max {max}"),
-            (None, None) => String::new(),
-        };
         let field_name = ty.name(field);
-        let constraint = format!("bound {field_name} {range} of {}", ty.shown);
+        let constraint = of.named(&format!("bound {field_name} {}", range.spelled(" ")));
         let node = self.name(frame.name);
         let conceal = self.unshown(frame, ty, field_name);
         for (text, span) in outside {
             let found = if conceal { CONCEALED } else { text.as_str() };
-            let told = self.told(frame, values, of, Some((field_name, &text)));
+            let refused = Refused {
+                of: field_name,
+                text: &text,
+                count: None,
+            };
+            let told = self.told(frame, values, of, Some(refused));
             let values = [node, constraint.as_str(), field_name, found];
             self.breach(cx, (OUT_OF_BOUND, severity, told), span, &values);
         }
@@ -4008,12 +4126,6 @@ impl<'d, 's> Binder<'d, 's> {
         if !below && !above {
             return;
         }
-        let range = match (min, max) {
-            (Some(min), Some(max)) => format!("min {min} max {max}"),
-            (Some(min), None) => format!("min {min}"),
-            (None, Some(max)) => format!("max {max}"),
-            (None, None) => String::new(),
-        };
         let field_name = ty.name(field);
         // The first value too many; one too few stands nowhere.
         let first = max.and_then(|max| usize::try_from(max).ok());
@@ -4022,7 +4134,7 @@ impl<'d, 's> Binder<'d, 's> {
             written.get(at).copied().flatten()
         });
         let span = first.unwrap_or(frame.span);
-        let constraint = format!("length {field_name} {range} of {}", ty.shown);
+        let constraint = of.named(&format!("length {field_name} {}", summary::ends(min, max)));
         let node = self.name(frame.name);
         let found = format!("{count} elements");
         let told = self.told(frame, values, of, None);
@@ -4058,7 +4170,7 @@ impl<'d, 's> Binder<'d, 's> {
             return;
         }
         let names: Vec<&str> = fields.iter().map(|f| ty.name(*f)).collect();
-        let constraint = format!("{kind} {} of {}", names.join(" "), ty.shown);
+        let constraint = of.named(&format!("{kind} {}", names.join(" ")));
         let found = if held.is_empty() {
             "none".to_owned()
         } else {
@@ -5590,7 +5702,8 @@ impl<'d, 's> Binder<'d, 's> {
             return;
         };
         let owner = self.name(frame.name);
-        for violation in scope.rules.complete_conditional(state, held) {
+        let fields = &self.tables.decls[frame.owner.index()].fields;
+        for violation in scope.rules.complete_conditional(state, &held) {
             if stands_in(closing.stood, &violation) {
                 continue;
             }
@@ -5600,7 +5713,8 @@ impl<'d, 's> Binder<'d, 's> {
                 scope: frame.scope,
                 within: None,
             };
-            self.violation(cx, frame.span, &violation, None, around);
+            let told = self.occurrence_told(frame, &violation, |at| held(fields[at].name));
+            self.violation(cx, frame.span, &violation, told, around);
         }
     }
 
@@ -6145,7 +6259,10 @@ impl<'d, 's> Binder<'d, 's> {
                     let mut lacking: BTreeSet<Sym> = BTreeSet::new();
                     lacking.extend(violations.iter().filter_map(|held| match held {
                         Violation::TooFew {
-                            child, count: 0, ..
+                            child,
+                            count: 0,
+                            severity: Severity::Error,
+                            ..
                         } => Some(*child),
                         _ => None,
                     }));
@@ -7165,6 +7282,25 @@ struct RuleOf<'a, 'd> {
     ty: &'a Chosen<'d>,
     severity: Severity,
     message: Option<&'a str>,
+    /// When it applies, after a space; nothing where it always does.
+    when: &'a str,
+}
+
+impl RuleOf<'_, '_> {
+    /// The constraint as a diagnostic names it.
+    fn named(&self, constraint: &str) -> String {
+        format!("{constraint} of {}{}", self.ty.shown, self.when)
+    }
+}
+
+/// What of a field a constraint refuses: the number, the text, or the
+/// part of it that is found.
+#[derive(Clone, Copy)]
+struct Refused<'a> {
+    of: &'a str,
+    text: &'a str,
+    /// How long the text is.
+    count: Option<u64>,
 }
 
 /// An ordinal key's text: a string as written, a reference as the

@@ -2,10 +2,12 @@
 //! it names is known: a used schema's too, and what a child group's message
 //! names, which is told before the node is complete.
 
+use crate::bindings::{CaseRule, NodeDecl};
 use crate::definition::Definition;
 use crate::diag::{Diagnostics, MALFORMED, Site};
 use crate::message;
-use crate::types::{DefaultSpec, TypeExpr, TypeKind};
+use crate::names::Sym;
+use crate::types::{Constraint, DefaultSpec, TypeExpr, TypeKind};
 
 pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
     let mut found: Vec<(Site, String, String)> = Vec::new();
@@ -24,6 +26,11 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
                 if open {
                     return None;
                 }
+                // A text-length counts what its own field holds.
+                let counts = matches!(constraint.severity().0, Constraint::TextLength { field, .. } if *field == sym);
+                if slot.count && counts {
+                    return None;
+                }
                 shows(def, &field.ty, slot)
             });
             if let Some(fault) = fault {
@@ -35,50 +42,83 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
         }
     }
     for (_, node) in def.bindings.iter() {
-        for group in &node.groups {
-            let slots = message::slots(group.message.as_deref().unwrap_or_default());
-            let fault = slots.iter().flatten().find_map(|slot| {
-                let sym = def.names.get(slot.field)?;
-                let bound = node.fields.iter().find(|field| field.name == sym)?;
-                let own = node.ty.map(TypeExpr::Named);
-                let cases = node.cases.iter().map(|case| &case.ty);
-                let types = own.iter().chain(cases).chain(&node.otherwise);
-                let mut held = types.filter_map(|ty| {
-                    let (used, object) = crate::withhold::object_of(def, ty)?;
-                    let name = used.names.get(slot.field)?;
-                    let field = object.fields.iter().find(|field| field.name == name)?;
-                    Some((used, field, own.as_ref() != Some(ty)))
-                });
-                let typed = bound.ty.as_ref().and_then(|ty| shows(def, ty, slot));
-                typed.or_else(|| {
-                    held.find_map(|(used, field, cased)| {
-                        // Only a literal of the node's own type is known
-                        // before the node is complete.
-                        let later = match &field.fallback {
-                            Some(DefaultSpec::Computed { .. }) => true,
-                            literal => cased && literal.is_some(),
-                        };
-                        if later {
-                            let name = slot.field;
-                            return Some(format!(
-                                "names {name}, whose fallback is not known yet where the group \
-                                 is judged"
-                            ));
-                        }
-                        shows(used, &field.ty, slot)
-                    })
-                })
-            });
-            if let Some(fault) = fault {
-                let label = format!("node {}", def.names.resolve(node.name));
-                let reason = format!("the message of {} {fault}", group.kind.name());
-                found.push((node.site, label, reason));
+        let groups = node.groups.iter();
+        let groups =
+            groups.filter_map(|group| Some((group.kind.name(), group.message.as_deref()?)));
+        let mut faults: Vec<(String, String)> = groups
+            .filter_map(|(kind, message)| {
+                Some((kind.to_owned(), early(def, node, None, (message, None))?))
+            })
+            .collect();
+        let own = node.children.iter().chain(&node.children_groups);
+        let own = own.map(|rule| (None, rule));
+        let cased = node.cases.iter().flat_map(|case| {
+            let rules = case.children.iter().chain(&case.children_groups);
+            rules.map(move |rule| (Some(case), rule))
+        });
+        for (case, rule) in own.chain(cased) {
+            let Some(message) = rule.judged.message.as_deref() else {
+                continue;
+            };
+            if let Some(fault) = early(def, node, case, (message, Some(rule.name))) {
+                faults.push((format!("children {}", def.names.resolve(rule.name)), fault));
             }
+        }
+        for (kind, fault) in faults {
+            let label = format!("node {}", def.names.resolve(node.name));
+            found.push((node.site, label, format!("the message of {kind} {fault}")));
         }
     }
     for (site, label, reason) in found {
         diags.error(MALFORMED, site, &[&label, &reason]);
     }
+}
+
+/// Why the message of a rule judged before the node is complete, one of its
+/// child groups or how often `child` occurs, cannot show what it names.
+fn early(
+    def: &Definition,
+    node: &NodeDecl,
+    case: Option<&CaseRule>,
+    (message, child): (&str, Option<Sym>),
+) -> Option<String> {
+    let slots = message::slots(message).ok()?;
+    slots.iter().find_map(|slot| {
+        let sym = def.names.get(slot.field)?;
+        if slot.count && child == Some(sym) {
+            return None;
+        }
+        let cased = case.into_iter().flat_map(|case| &case.fields);
+        let mut bound = node.fields.iter().chain(cased);
+        let bound = bound.find(|field| field.name == sym)?;
+        let own = node.ty.map(TypeExpr::Named);
+        let cases = node.cases.iter().map(|case| &case.ty);
+        let types = own.iter().chain(cases).chain(&node.otherwise);
+        let mut held = types.filter_map(|ty| {
+            let (used, object) = crate::withhold::object_of(def, ty)?;
+            let name = used.names.get(slot.field)?;
+            let field = object.fields.iter().find(|field| field.name == name)?;
+            Some((used, field, own.as_ref() != Some(ty)))
+        });
+        let typed = bound.ty.as_ref().and_then(|ty| shows(def, ty, slot));
+        typed.or_else(|| {
+            held.find_map(|(used, field, cased)| {
+                // Only a literal of the node's own type is known before the
+                // node is complete.
+                let later = match &field.fallback {
+                    Some(DefaultSpec::Computed { .. }) => true,
+                    literal => cased && literal.is_some(),
+                };
+                if later {
+                    let name = slot.field;
+                    return Some(format!(
+                        "names {name}, whose fallback is not known yet where the rule is judged"
+                    ));
+                }
+                shows(used, &field.ty, slot)
+            })
+        })
+    })
 }
 
 /// Why a placeholder can show nothing of a value of the type `ty`.

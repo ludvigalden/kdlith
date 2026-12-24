@@ -1,0 +1,8 @@
+note a kind=long {
+    part
+    tip
+}
+note b kind=short {
+    part
+    part
+}

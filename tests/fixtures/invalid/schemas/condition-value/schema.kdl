@@ -1,0 +1,42 @@
+schema demo version="1" {
+    types {
+        string Short {
+            pattern "[a-z]{1,3}"
+        }
+        object W {
+            field n "optional<Integer>"
+            field u "optional<U64>"
+            field d "optional<Decimal>"
+            field t "nullable<Short>"
+            field e "optional<ValueExpr>"
+            constraints {
+                bound n min=0 {
+                    when field=u equals=-1
+                    when field=u equals=0x10
+                }
+                bound n min=0 {
+                    when field=n equals=1.5
+                    when field=n equals=-3
+                }
+                bound n min=0 {
+                    when field=t equals="ABC"
+                    when field=t equals="abc"
+                    when field=t equals=#null
+                }
+                bound n min=0 {
+                    when field=d equals=1.5
+                    when field=d equals=2
+                    when field=e equals="any thing"
+                    when field=e equals=#false
+                }
+            }
+        }
+    }
+    node w role=record type=W root=#true {
+        field n property=n
+        field u property=u
+        field d property=d
+        field t property=t
+        field e property=e
+    }
+}

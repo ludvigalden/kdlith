@@ -1,0 +1,8 @@
+error[KDLITH-REF002]: sections staff.opening declared more than once
+  --> spring.kdl:7:5
+  note: first declared here (spring.kdl:6:5)
+  help: Rename or remove one declaration
+error[KDLITH-REF002]: sections board.votes declared more than once
+  --> spring-more.kdl:2:5
+  note: first declared here (spring.kdl:3:5)
+  help: Rename or remove one declaration

@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "spelling=free lets a duration and a byte-size be written as people write them, a fraction, a space, kB, more units and the ISO 8601 form included, and least= admits a value equal to it however it is spelled; a strict one of any length still stands",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"value\":\"P1W2DT3H4M5.5S\"",
+      "\"value\":\"64 MiB\""
+    ],
+    "stderr-golden": "stderr.golden"
+  }
+}

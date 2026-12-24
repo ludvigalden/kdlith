@@ -1,0 +1,12 @@
+entry at the root, read as Entry (record)
+  properties:
+    wait: Wait
+    size: Size
+    strict: Strict
+    big: StrictSize
+
+types:
+  Size: a text of the format byte-size, spelled freely, at least 1 KiB
+  Strict: a text of the format duration, at least 1m
+  StrictSize: a text of the format byte-size, at least 1KB
+  Wait: a text of the format duration, spelled freely, at least 1s

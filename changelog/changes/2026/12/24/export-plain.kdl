@@ -1,0 +1,13 @@
+change export-plain {
+    summary "export --plain writes plain JSON objects"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl"
+    commit "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+    detail """
+        Each line is the object of the item's fields, as export schema describes it, \
+        in place of the kind-tagged record.
+        """
+}

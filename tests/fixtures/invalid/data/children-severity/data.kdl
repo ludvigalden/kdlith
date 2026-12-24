@@ -1,0 +1,28 @@
+brief a kind=meeting {
+    point x
+}
+brief b kind=meeting {
+    head x
+    head y
+    point x
+    point y
+    point z
+    point w
+    point v
+    aside
+}
+brief c kind=note {
+    head x
+    point x
+    point y
+    aside
+    aside
+}
+brief d kind=note {
+    head x
+    point x
+    point y
+    aside
+    link
+    link
+}

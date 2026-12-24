@@ -72,9 +72,11 @@ schema example version="1" {
             }
         }
         cases {
-            case property=kind equals=remote type=Remote
+            case property=kind equals=remote type=Remote {
+                children step min-occurs=1 message="{step.count} steps for {owner}"
+            }
         }
-        children start
+        children start max-occurs=2 message="{start.count} starts in {region}"
         children exec
         children stop
         children kill
@@ -85,6 +87,7 @@ schema example version="1" {
         at-least-one log trace message="{region} is watched"
     }
     node start parent=service
+    node step parent=service
     node exec parent=service
     node stop parent=service
     node kill parent=service

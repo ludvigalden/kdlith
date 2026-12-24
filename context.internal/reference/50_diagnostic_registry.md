@@ -18,7 +18,8 @@ on every reading path: when a processor binds it (the item stream
 | A value-resolution decline at an absent computed-default field                                      | `KDLITH-BND009` |
 | A map key its key type decodes to a value no map key holds                                          | `KDLITH-BND010` |
 | A node breaking a `requires` or `all-or-none` constraint of a type it binds as                      | `KDLITH-BND011` |
-| A number outside the inclusive range of a `bound`, or a list outside its `length`                                                | `KDLITH-BND012` |
+| A number outside the range of a `bound`, or a list outside its `length`                                                | `KDLITH-BND012` |
+| A text a `text-length`, `matches` or `excludes` constraint does not take                            | `KDLITH-BND017` |
 | A node breaking an `at-most-one`, `exactly-one-field` or `at-least-one-field` list                                     | `KDLITH-BND013` |
 | A node holding a field the object type its case selects does not declare                            | `KDLITH-BND014` |
 | A type expression that breaks the type-expression grammar                                           | `KDLITH-DLC007` |
@@ -132,7 +133,8 @@ malformed constructs stay `DLC005` (a layer name the slot does not
 list is `SCH006`, or `DLC008` in the meta-schema). `BND009`
 joins with the value-resolution hook; `BND010` with reference-keyed
 maps (its link failure names the map field); `BND011`–`BND014` with
-constraints, bounds, exclusivity, and case shapes; `SCH016`–`SCH019`
+constraints, bounds, exclusivity, and case shapes, and `BND017` with
+constraints on text; `SCH016`–`SCH019`
 with conditional bounds (minted once per offending rule at compile).
 `REF006` joins with the sibling-field reference qualifier (one
 diagnostic per disagreeing qualifier window); its declaration-time

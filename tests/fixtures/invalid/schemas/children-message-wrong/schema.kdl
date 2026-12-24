@@ -1,0 +1,24 @@
+schema w version="1" {
+    types {
+        object B {
+            field name String
+        }
+    }
+    node b role=record type=B root=#true {
+        field name arg=0
+        children p severity=warning
+        children q max-occurs=1 message="{nme} {q}"
+        children r max-occurs=1 message="{q.count}"
+        children t message="{t.count"
+        children u max-occurs=2 message=""
+        children-group ends max-occurs=2 message="{v.count} of {child}"
+    }
+    group ends v w
+    node v parent=b
+    node w parent=b
+    node p parent=b
+    node q parent=b
+    node r parent=b
+    node t parent=b
+    node u parent=b
+}

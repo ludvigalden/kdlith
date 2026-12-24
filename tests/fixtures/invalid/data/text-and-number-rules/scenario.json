@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "What a constraint judges of a value: a text's length in characters and in words, a pattern the whole text matches, one found nowhere in it, a number's ends below zero, with a fraction and left out themselves; each element of a list alone, a secret withheld, and a rule that applies only while another field holds a value, a fallback too; a string type's own greatest length; those that warn let the node bind",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

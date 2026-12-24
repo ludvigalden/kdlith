@@ -1,0 +1,14 @@
+change quantity-spelling {
+    summary "duration and byte-size read what people write"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl"
+    commit "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+    detail """
+        format duration spelling=free admits fractions, weeks, small units and ISO \
+        8601, and format byte-size spelling=free a space, kB and a bare number of \
+        bytes. least= sets the smallest one admitted. The strict forms stay the default.
+        """
+}

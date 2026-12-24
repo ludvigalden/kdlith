@@ -31,6 +31,7 @@ mod names;
 mod node_form;
 mod overlap;
 mod pattern;
+mod plain;
 mod plan;
 mod raw_check;
 mod resolution;
@@ -89,7 +90,7 @@ pub use definition::{
 pub use diag::Site;
 pub use digest::{tree_digest, tree_digest_with};
 pub use documents::MAX_DOCUMENT_BYTES;
-pub use export::{Emit, ExportOutcome, export, export_read, export_under};
+pub use export::{Emit, ExportOutcome, export, export_plain, export_read, export_under};
 pub use extensions::{
     Extensions, PATH_STEM_SOURCE, TYPE_EXPRESSION_VALIDATOR, TYPE_EXPRESSION_VERSION,
 };
@@ -180,8 +181,8 @@ pub use typed::{
 pub use types::{
     AssetBase, AssetDecl, AssetKind, Builtin, CaptureDef, CodecDecl, Constraint, DatePrecision,
     DefaultSpec, EnumMember, EnumType, ExpandedGroup, FieldDef, FormatRule, MapType, ObjectType,
-    OutputPolicy, Sensitivity, StringFormat, StringType, TextLayout, TypeCatalog, TypeDecl,
-    TypeExpr, TypeId, TypeKind, UnionType, UrlScheme, ValidatorUse, Variant, fold_prose,
+    OutputPolicy, QuantitySpelling, Sensitivity, StringFormat, StringType, TextLayout, TypeCatalog,
+    TypeDecl, TypeExpr, TypeId, TypeKind, UnionType, UrlScheme, ValidatorUse, Variant, fold_prose,
 };
 
 pub use uses::{

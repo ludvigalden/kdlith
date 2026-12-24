@@ -1,0 +1,23 @@
+t none
+t two {
+    head a
+    head b
+}
+t tails {
+    head a
+    tail b
+    tail c
+}
+g ends head=x {
+    aside
+    aside
+    aside
+}
+s many head=x {
+    step
+    step
+    step
+    step
+    step
+    step
+}

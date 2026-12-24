@@ -1,0 +1,72 @@
+schema cards version="1" {
+    types {
+        enum Kind {
+            member meeting
+            member note
+        }
+        string Name {
+            min-length 1
+            max-length 8
+        }
+        object Card {
+            field name Name
+            field kind Kind {
+                fallback meeting
+            }
+            field title "optional<String>"
+            field when-at "optional<String>"
+            field body "optional<list<String>>"
+            field ratio "optional<Decimal>"
+            field level "optional<Integer>"
+            field serial "optional<Integer>"
+            field code "optional<String>" sensitivity=secret
+            field sizes "optional<list<Integer>>"
+            constraints {
+                text-length title max=20 severity=warning message="""
+                    the title of {name} is {title.count} characters long: 20 is the most a phone \
+                    shows
+                    """
+                text-length body max=5 unit=words
+                excludes body "https?://[^ ]+" severity=warning \
+                        message="{name}: {body} is a bare link, give it as a footnote"
+                matches title "[A-Z].*"
+                excludes code "x"
+                bound ratio above=0 max=1
+                bound level min=-2 below=2.5
+                bound sizes min=-0x10 max=1e1
+                bound serial max=0x1_0000_0000_0000_0000_0000_0000_0000_0000
+                at-least-one-field when-at severity=warning \
+                        message="meeting {name} says no time" {
+                    when field=kind equals=meeting
+                }
+                text-length title min=3 {
+                    when field=kind equals=note
+                }
+            }
+        }
+    }
+    node card role=record type=Card root=#true {
+        field name arg=0
+        field kind property=kind
+        field title property=title
+        field when-at property=when-at
+        field ratio property=ratio
+        field level property=level
+        field serial property=serial
+        field code property=code
+        field body {
+            from {
+                children p {
+                    argument 0
+                }
+            }
+        }
+        field sizes {
+            from {
+                child sizes {
+                    args
+                }
+            }
+        }
+    }
+}

@@ -2,11 +2,14 @@
 //! group reference expands to per-member rules, sources, and parents
 //! before scopes are built.
 
-use crate::bindings::{ChildRule, FieldBinding, GroupSourceKind, NodeDecl, Placement, Source};
+use crate::bindings::{
+    ChildRule, FieldBinding, GroupSourceKind, Judged, NodeDecl, Placement, Source,
+};
 use crate::compile::Cx;
 use crate::compile::link::unresolved;
 use crate::definition::CheckScope;
 use crate::diag::{EMPTY_NODE_GROUP, INVALID_BINDING, Site, duplicate};
+use crate::message::of_member;
 use crate::names::Sym;
 
 /// One declared node group: its name and members, in written order.
@@ -150,11 +153,17 @@ fn splice(
                 continue;
             }
             origin.push((member, Some(rule.name)));
+            let message = rule.judged.message.as_deref();
+            let message = message.map(|held| of_member(held, cx.names.resolve(member)));
             children.push(ChildRule {
                 name: member,
                 min: rule.min,
                 max: rule.max,
                 branches: rule.branches.clone(),
+                judged: Judged {
+                    message,
+                    ..rule.judged.clone()
+                },
                 site: rule.site,
             });
         }

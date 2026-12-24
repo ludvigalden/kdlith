@@ -1,0 +1,37 @@
+schema demo version="1" {
+    types {
+        object T {
+            field name String
+            field head String
+            field tail "optional<String>"
+        }
+        object E {
+            field at "optional<Integer>"
+        }
+    }
+    node t role=record type=T root=#true {
+        field name arg=0
+        field head child=head
+        field tail child=tail
+        children head min-occurs=1 max-occurs=1 severity=warning message="{name} has {head.count} heads"
+        children tail max-occurs=1 severity=warning
+    }
+    node g role=record type=T root=#true {
+        field name arg=0
+        field head property=head
+        children-group ends min-occurs=1 max-occurs=2 severity=warning \
+                message="{name} has {child.count} of {child}: one or two do"
+    }
+    group ends tip aside
+    node tip role=record type=E parent=g
+    node aside role=record type=E parent=g
+    node s role=record type=T root=#true {
+        field name arg=0
+        field head property=head
+        children step max-occurs=2 severity=warning message="{step.count} steps"
+        sequence {
+            step step max-occurs=4
+        }
+    }
+    node step role=record type=E parent=s
+}

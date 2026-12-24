@@ -1,0 +1,17 @@
+warning[KDLITH-BND002]: a has 1 points: three to five read best
+  --> data.kdl:1:1
+warning[KDLITH-BND002]: head under brief occurs 0 times; expected at least 1
+  --> data.kdl:1:1
+  help: Adjust the occurrences to the declared cardinality
+error[KDLITH-BND002]: head under brief occurs 2 times; expected at most 1
+  --> data.kdl:6:5
+  help: Adjust the occurrences to the declared cardinality
+warning[KDLITH-BND002]: b has 5 points: three to five read best
+  --> data.kdl:4:1
+warning[KDLITH-BND002]: b: aside is no longer read
+  --> data.kdl:4:1
+warning[KDLITH-BND002]: c: aside is no longer read
+  --> data.kdl:14:1
+error[KDLITH-BND002]: d links twice
+  --> data.kdl:27:5
+kdlith: not checked yet: what 1 node passed over holds

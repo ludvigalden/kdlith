@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node over children rules that warn and fill a field alone: a required one is an error where it is missing, and one with no least number has no warning to give",
+  "args": [
+    "inspect",
+    "node",
+    "t",
+    "--schema",
+    "{fx-suite}/invalid/data/children-warning-required/schema.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

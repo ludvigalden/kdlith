@@ -9,6 +9,7 @@ use kdlith_model::{Location, Position, SourceId, Span, Value};
 
 use crate::bindings::{BindingCatalog, Effect, SetFrom, Source};
 use crate::compile::Cx;
+use crate::compile::types::holdable;
 use crate::decode::{self, Decoder};
 use crate::definition::DefinitionKind;
 use crate::diag::{MALFORMED, META_SCHEMA_LITERAL, SCHEMA_LITERAL, Site};
@@ -45,6 +46,29 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             continue;
         };
         let owner = cx.names.resolve(decl.name);
+        let total = object.constraints.len();
+        for (at, constraint) in object.constraints.iter().enumerate() {
+            for (asked, equals) in constraint.conditions() {
+                let field = object.fields.iter().find(|field| field.name == *asked);
+                let Some(field) = field.filter(|field| known(cx, &field.ty, equals)) else {
+                    continue;
+                };
+                if decoder
+                    .decode(&cx.types, &cx.names, &field.ty, equals, nowhere())
+                    .is_some()
+                {
+                    continue;
+                }
+                let site = cx.diags.nth(site, ("constraints", None), (at, total));
+                let (kind, name) = (constraint.severity().0.kind(), cx.names.resolve(field.name));
+                let (shown, ty) = (decode::found(equals), summary::expr(&cx.names, &field.ty));
+                broken.push((
+                    site,
+                    format!("object {owner}"),
+                    format!("a when of {kind} asks that {name} equal {shown}, no value of {ty}"),
+                ));
+            }
+        }
         for field in &object.fields {
             let name = cx.names.resolve(field.name);
             let site = cx.diags.type_part(site, owner, "field", name);
@@ -60,11 +84,17 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                 let filled = filling.contains(&(decl.name, field.name));
                 let held = |asked: Sym| (asked == field.name).then_some(literal);
                 let rule = object.constraints.iter().find(|constraint| {
-                    // One that only warns lets the fallback stand.
+                    // One that only warns, or that a condition may keep from
+                    // applying, lets the fallback stand.
+                    let always = constraint.conditions().is_empty();
                     let (constraint, severity) = constraint.severity();
-                    let own = severity == Severity::Error
+                    let own = always
+                        && severity == Severity::Error
                         && matches!(constraint, Constraint::Bound { field: of, .. }
-                        | Constraint::Length { field: of, .. } if *of == field.name);
+                        | Constraint::Length { field: of, .. }
+                        | Constraint::TextLength { field: of, .. }
+                        | Constraint::Matches { field: of, .. }
+                        | Constraint::Excludes { field: of, .. } if *of == field.name);
                     filled && own && !decode::kept(constraint, &held)
                 });
                 if let Some(rule) = rule {
@@ -110,15 +140,9 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
         DefinitionKind::MetaSchema => META_SCHEMA_LITERAL,
         DefinitionKind::Schema => SCHEMA_LITERAL,
     };
-    // Literals are scalars of the definition itself; no source location
-    // is carried into a reference decoded from one.
-    let nowhere = Location::new(
-        SourceId(0),
-        Span::new(Position::new(0, 1, 1), Position::new(0, 1, 1)),
-    );
     for (site, label, ty, value) in found {
         if decoder
-            .decode(&cx.types, &cx.names, &ty, &value, nowhere)
+            .decode(&cx.types, &cx.names, &ty, &value, nowhere())
             .is_none()
         {
             let expected = summary::expr(&cx.names, &ty);
@@ -126,6 +150,24 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                 .error(code, site, &[&label, &decode::found(&value), &expected]);
         }
     }
+}
+
+/// Literals are scalars of the definition itself; no source location is
+/// carried into a reference decoded from one.
+fn nowhere() -> Location {
+    let start = Position::new(0, 1, 1);
+    Location::new(SourceId(0), Span::new(start, start))
+}
+
+/// Whether a condition's value is judged here: a type that has no such
+/// scalar at all is reported already, and a used schema's type is judged
+/// once the use is resolved.
+fn known(cx: &Cx<'_>, ty: &TypeExpr, equals: &Value) -> bool {
+    let mut inner = ty;
+    while let TypeExpr::Optional(held) | TypeExpr::Nullable(held) = inner {
+        inner = held;
+    }
+    !matches!(inner, TypeExpr::Foreign(..)) && holdable(cx, ty, equals).is_ok()
 }
 
 /// The fields, by type, whose fallback a node that leaves them out holds.

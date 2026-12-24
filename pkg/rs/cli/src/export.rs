@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use kdlith_diagnostic::ExitStatus;
-use kdlith_engine::{Delivery, Emit, OutputPolicy, export_read};
+use kdlith_engine::{Delivery, Emit, OutputPolicy, export_plain, export_read};
 
 use crate::report::{mirror_diagnostics_as_json, print_notes, report_all, warnings_fail};
 use crate::vet::{DataOptions, scope_of};
@@ -54,7 +54,7 @@ pub(crate) fn run(args: ExportArgs) -> ExitStatus {
         &emit,
         (delivery, policy),
         args.output.as_deref(),
-        (&options, lazy),
+        (&options, lazy, args.plain),
     )
 }
 
@@ -82,18 +82,26 @@ pub fn export(
     output: Option<&Path>,
     options: &DataOptions,
 ) -> ExitStatus {
-    export_with(schema, entries, emit, delivery, output, (options, false))
+    export_with(
+        schema,
+        entries,
+        emit,
+        delivery,
+        output,
+        (options, false, false),
+    )
 }
 
 /// [`export`], lazily when `lazy`: the reading demands the emitted type
-/// alone, binding only the nodes it can come from and linking nothing.
+/// alone, binding only the nodes it can come from and linking nothing;
+/// with `plain`, each line the plain JSON of what an item holds.
 fn export_with(
     schema: &Path,
     entries: &[&Path],
     emit: &Emit,
     (delivery, policy): (Delivery, Option<OutputPolicy>),
     output: Option<&Path>,
-    (options, lazy): (&DataOptions, bool),
+    (options, lazy, plain): (&DataOptions, bool, bool),
 ) -> ExitStatus {
     let extensions = options.extensions();
     let definition = match options.load_schema(schema, &extensions) {
@@ -112,7 +120,8 @@ fn export_with(
         read_options = read_options.with_demand([name.clone()]);
     }
     let reader = options.reader(&definition);
-    let outcome = export_read(
+    let write = if plain { export_plain } else { export_read };
+    let outcome = write(
         &reader,
         entries,
         emit,

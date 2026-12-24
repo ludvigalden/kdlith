@@ -1,5 +1,8 @@
 //! Reading `types` containers into the TypeCatalog.
 
+use std::cmp::Ordering;
+
+use crate::bind::bound::compare;
 use crate::compile::Cx;
 use crate::compile::expansions::Pending;
 use crate::compile::input::FormatInput;
@@ -10,9 +13,9 @@ use crate::names::Sym;
 use crate::pattern::anchored;
 use crate::syntax::SyntaxNode;
 use crate::types::{
-    CaptureDef, CodecDecl, Constraint, DatePrecision, DefaultSpec, EnumMember, EnumType, FieldDef,
-    FormatRule, MapType, ObjectType, Sensitivity, StringFormat, StringType, TypeDecl, TypeExpr,
-    TypeKind, UnionType, UrlScheme, ValidatorUse, Variant,
+    Builtin, CaptureDef, CodecDecl, Constraint, DatePrecision, DefaultSpec, EnumMember, EnumType,
+    FieldDef, FormatRule, MapType, ObjectType, QuantitySpelling, Range, Sensitivity, StringFormat,
+    StringType, TypeDecl, TypeExpr, TypeKind, UnionType, UrlScheme, ValidatorUse, Variant,
 };
 use kdlith_model::{FieldMerge, Value};
 
@@ -219,6 +222,15 @@ pub(crate) fn format_rule(
         }
         spelled => spelled.and_then(DatePrecision::from_name),
     };
+    let quantity = matches!(parsed, StringFormat::Duration | StringFormat::ByteSize);
+    let foreign = [("spelling", &input.spelling), ("least", &input.least)]
+        .into_iter()
+        .find(|(_, held)| held.is_some() && !quantity);
+    if let Some((name, _)) = foreign {
+        cx.malformed(site, label, &format!("format {format} takes no {name}"));
+        return None;
+    }
+    let spelling = (input.spelling.as_deref()).and_then(QuantitySpelling::from_name);
     let schemes = match input.schemes.as_deref() {
         Some(_) if parsed != StringFormat::Url => {
             cx.malformed(site, label, &format!("format {format} takes no schemes"));
@@ -236,12 +248,25 @@ pub(crate) fn format_rule(
             cx.malformed(site, label, "zero-padded width must be at least 1");
             None
         }
-        (StringFormat::ZeroPadded, Some(_)) | (_, None) => Some(FormatRule {
-            format: parsed,
-            width,
-            precision,
-            schemes,
-        }),
+        (StringFormat::ZeroPadded, Some(_)) | (_, None) => {
+            let mut rule = FormatRule {
+                format: parsed,
+                width,
+                precision,
+                schemes,
+                spelling,
+                least: None,
+            };
+            if let Some(least) = &input.least {
+                if let Some(why) = rule.violation(least) {
+                    let reason = format!("least {least:?} is no {format}: {why}");
+                    cx.malformed(site, label, &reason);
+                    return None;
+                }
+                rule.least = Some(least.clone());
+            }
+            Some(rule)
+        }
         (_, Some(_)) => {
             cx.malformed(site, label, &format!("format {format} takes no width"));
             None
@@ -572,14 +597,17 @@ fn constraint_list(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode, out: &mut Vec
             }
             "bound" => {
                 let field = part.string_arg(cx, 0, "field");
-                let min = part.u64_prop(cx, "min");
-                let max = part.u64_prop(cx, "max");
+                let min = part.u64_prop(cx, "min").map(|end| end.to_string());
+                let max = part.u64_prop(cx, "max").map(|end| end.to_string());
                 part.finish_leaf(cx);
                 if let Some(field) = field {
                     out.push(Constraint::Bound {
                         field: cx.names.intern(&field),
-                        min,
-                        max,
+                        range: Range {
+                            min,
+                            max,
+                            ..Range::default()
+                        },
                     });
                 }
             }
@@ -1010,6 +1038,7 @@ fn check_constraints(
                 }
             }
         }
+        check_conditions(cx, site, label, constraint, fields, unspliced);
         if let Some(message) = constraint.message()
             && let Some(reason) = message_fault(cx, message, fields, unspliced)
         {
@@ -1021,12 +1050,41 @@ fn check_constraints(
             Constraint::AtMostOne(list) => ("at-most-one", list),
             Constraint::ExactlyOneField(list) => ("exactly-one-field", list),
             Constraint::AtLeastOneField(list) => ("at-least-one-field", list),
-            Constraint::Bound { field, min, max } => {
-                check_bound(cx, site, label, fields, *field, (*min, *max));
+            Constraint::Bound { field, range } => {
+                check_bound(cx, site, label, fields, *field, range);
                 continue;
             }
             Constraint::Length { field, min, max } => {
                 check_length(cx, site, label, fields, *field, (*min, *max));
+                continue;
+            }
+            Constraint::TextLength {
+                field, min, max, ..
+            } => {
+                check_ends(cx, site, label, ("text-length", *field), (*min, *max));
+                check_text(cx, site, label, fields, ("text-length", *field));
+                continue;
+            }
+            Constraint::Matches { field, pattern } | Constraint::Excludes { field, pattern } => {
+                let kind = constraint.kind();
+                check_text(cx, site, label, fields, (kind, *field));
+                let compiled = match kind {
+                    "matches" => anchored(pattern.as_str()),
+                    _ => crate::pattern::compile(pattern.as_str()),
+                };
+                let why = match compiled {
+                    Err(error) => Some(format!(
+                        "is no pattern: {}",
+                        crate::pattern::fault_in(pattern.as_str(), &error)
+                    )),
+                    Ok(found) => (kind == "excludes" && anywhere(&found))
+                        .then(|| "is found in every text, as it matches nothing at all".to_owned()),
+                };
+                if let Some(why) = why {
+                    let field = cx.names.resolve(*field);
+                    let reason = format!("the pattern of {kind} {field} {why}");
+                    cx.malformed(site, label, &reason);
+                }
                 continue;
             }
             _ => continue,
@@ -1043,6 +1101,17 @@ fn check_constraints(
             }
         }
     }
+}
+
+/// Whether a pattern is found in every text, as far as a few unlike ones
+/// tell: `x*` is, and `^$` only where there is nothing.
+fn anywhere(pattern: &regex::Regex) -> bool {
+    // Every printable ASCII character, which a pattern that asks for one of
+    // them, or for none, tells apart.
+    let ascii: String = (' '..='~').collect();
+    ["", "a", "Zz 9", "\n", "-\u{e9}/", "0", &ascii]
+        .iter()
+        .all(|text| pattern.is_match(text))
 }
 
 /// What is wrong with a constraint's message: how it is written, or a
@@ -1077,18 +1146,49 @@ fn check_bound(
     label: &str,
     fields: &[FieldDef],
     field: Sym,
-    (min, max): (Option<u64>, Option<u64>),
+    range: &Range,
 ) {
     let spelled = cx.names.resolve(field).to_owned();
-    if min.is_none() && max.is_none() {
-        let reason = format!("bound {spelled} declares neither min nor max");
-        cx.malformed(site, label, &reason);
+    let of = |end: &Option<String>, name| end.clone().map(|end| (name, end));
+    let lower = [of(&range.min, "min"), of(&range.above, "above")];
+    let upper = [of(&range.max, "max"), of(&range.below, "below")];
+    let mut wrong = Vec::new();
+    for ends in [&lower, &upper] {
+        match ends {
+            [Some((one, _)), Some((other, _))] => {
+                wrong.push(format!(
+                    "declares both {one} and {other}, two ends on one side"
+                ));
+            }
+            _ => {
+                let end = ends.iter().flatten().next();
+                if let Some((name, end)) = end.filter(|(_, end)| compare(end, end).is_none()) {
+                    wrong.push(format!("has {name} {end}, which no number compares with"));
+                }
+            }
+        }
     }
-    if let (Some(min), Some(max)) = (min, max)
-        && min > max
-    {
-        let reason = format!("bound {spelled} has min {min} above max {max}");
-        cx.malformed(site, label, &reason);
+    let first = |ends: &[Option<(&'static str, String)>; 2]| ends.iter().flatten().next().cloned();
+    match (first(&lower), first(&upper)) {
+        (None, None) => wrong.push("declares no end: min, max, above or below".to_owned()),
+        (Some((low, from)), Some((high, to))) => {
+            let open = low == "above" || high == "below";
+            match compare(&from, &to) {
+                Some(Ordering::Greater) => {
+                    wrong.push(format!("has {low} {from} above {high} {to}"));
+                }
+                Some(Ordering::Equal) if open => {
+                    wrong.push(format!(
+                        "has {low} {from} and {high} {to}, with nothing between"
+                    ));
+                }
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+    for reason in wrong {
+        cx.malformed(site, label, &format!("bound {spelled} {reason}"));
     }
     let Some(def) = fields.iter().find(|f| f.name == field) else {
         return;
@@ -1107,19 +1207,10 @@ fn check_length(
     label: &str,
     fields: &[FieldDef],
     field: Sym,
-    (min, max): (Option<u64>, Option<u64>),
+    ends: (Option<u64>, Option<u64>),
 ) {
     let spelled = cx.names.resolve(field).to_owned();
-    if min.is_none() && max.is_none() {
-        let reason = format!("length {spelled} declares neither min nor max");
-        cx.malformed(site, label, &reason);
-    }
-    if let (Some(min), Some(max)) = (min, max)
-        && min > max
-    {
-        let reason = format!("length {spelled} has min {min} above max {max}");
-        cx.malformed(site, label, &reason);
-    }
+    check_ends(cx, site, label, ("length", field), ends);
     let Some(def) = fields.iter().find(|f| f.name == field) else {
         return;
     };
@@ -1131,6 +1222,159 @@ fn check_length(
         let reason = format!("length {spelled} names a field that is not a list");
         cx.malformed(site, label, &reason);
     }
+}
+
+/// A count's ends: at least one, and not crossed.
+fn check_ends(
+    cx: &mut Cx<'_>,
+    site: Site,
+    label: &str,
+    (kind, field): (&str, Sym),
+    (min, max): (Option<u64>, Option<u64>),
+) {
+    let spelled = cx.names.resolve(field).to_owned();
+    if min.is_none() && max.is_none() {
+        let reason = format!("{kind} {spelled} declares neither min nor max");
+        cx.malformed(site, label, &reason);
+    }
+    if let (Some(min), Some(max)) = (min, max)
+        && min > max
+    {
+        let reason = format!("{kind} {spelled} has min {min} above max {max}");
+        cx.malformed(site, label, &reason);
+    }
+}
+
+/// A rule over a text names a field that holds one: `String` or a
+/// declared string type, optional, nullable, or as list elements.
+fn check_text(
+    cx: &mut Cx<'_>,
+    site: Site,
+    label: &str,
+    fields: &[FieldDef],
+    (kind, field): (&str, Sym),
+) {
+    let Some(def) = fields.iter().find(|f| f.name == field) else {
+        return;
+    };
+    let mut ty = &def.ty;
+    while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) = ty {
+        ty = inner;
+    }
+    let texts = match ty {
+        TypeExpr::Named(name) => {
+            let decl = cx.types.lookup(*name).and_then(|id| cx.types.get(id));
+            // A type nobody declares is reported as that.
+            decl.is_none_or(|decl| holds_text(&decl.kind))
+        }
+        // Judged once the use is resolved.
+        TypeExpr::Foreign(..) => true,
+        _ => false,
+    };
+    if !texts {
+        let spelled = cx.names.resolve(field);
+        let reason = format!("{kind} {spelled} names a field that holds no text");
+        cx.malformed(site, label, &reason);
+    }
+}
+
+/// Each `when` of a constraint names a field of the object, and a value
+/// the field may hold.
+fn check_conditions(
+    cx: &mut Cx<'_>,
+    site: Site,
+    label: &str,
+    constraint: &Constraint,
+    fields: &[FieldDef],
+    unspliced: bool,
+) {
+    let kind = constraint.severity().0.kind();
+    for (sym, equals) in constraint.conditions() {
+        let name = cx.names.resolve(*sym).to_owned();
+        let Some(field) = fields.iter().find(|field| field.name == *sym) else {
+            if !unspliced {
+                let known = fields.iter().map(|held| cx.names.resolve(held.name));
+                let near = near_miss_note(&nearest_names(&name, known));
+                let near = near.map(|note| format!(": {note}")).unwrap_or_default();
+                let reason = format!("a when of {kind} names undeclared field {name}{near}");
+                cx.malformed(site, label, &reason);
+            }
+            continue;
+        };
+        if field.sensitivity == Some(Sensitivity::Secret) {
+            let reason = format!(
+                "a when of {kind} asks about {name}, a secret field: a breach would tell its value"
+            );
+            cx.malformed(site, label, &reason);
+        }
+        if let Err(why) = holdable(cx, &field.ty, equals) {
+            let equals = crate::decode::found(equals);
+            let reason = format!("a when of {kind} asks that {name} equal {equals}, {why}");
+            cx.malformed(site, label, &reason);
+        }
+    }
+}
+
+/// Whether a field of the type may hold `value`, a scalar: what a
+/// condition compares with is held as it is written, so a type a value is
+/// read into another form by is no use to one.
+pub(crate) fn holdable(cx: &Cx<'_>, ty: &TypeExpr, value: &Value) -> Result<(), String> {
+    let mut ty = ty;
+    while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+        if matches!(ty, TypeExpr::Nullable(_)) && *value == Value::Null {
+            return Ok(());
+        }
+        ty = inner;
+    }
+    match ty {
+        TypeExpr::Named(name) => {
+            let decl = cx.types.lookup(*name).and_then(|id| cx.types.get(id));
+            decl.map_or(Ok(()), |decl| {
+                holds_scalar(&decl.kind, cx.names.resolve(*name), value)
+            })
+        }
+        // Judged once the use is resolved.
+        TypeExpr::Foreign(..) => Ok(()),
+        _ => Err(NO_SCALAR.to_owned()),
+    }
+}
+
+const NO_SCALAR: &str = "a value the field never holds: it is no scalar";
+
+/// Whether a type is read as the text it is written as.
+pub(crate) fn holds_text(kind: &TypeKind) -> bool {
+    matches!(
+        kind,
+        TypeKind::Builtin(Builtin::String) | TypeKind::String(_)
+    )
+}
+
+/// Whether a type is a number.
+pub(crate) fn holds_number(kind: &TypeKind) -> bool {
+    matches!(
+        kind,
+        TypeKind::Builtin(Builtin::Integer | Builtin::Decimal | Builtin::U64)
+    )
+}
+
+/// Whether the type `shown` has the scalar `value` among its own.
+pub(crate) fn holds_scalar(kind: &TypeKind, shown: &str, value: &Value) -> Result<(), String> {
+    let holds = match kind {
+        TypeKind::Builtin(Builtin::ValueExpr) => true,
+        TypeKind::Builtin(Builtin::Bool) => matches!(value, Value::Bool(_)),
+        TypeKind::Builtin(Builtin::String) | TypeKind::String(_) => {
+            matches!(value, Value::String(_))
+        }
+        TypeKind::Builtin(_) => matches!(value, Value::Number(_)),
+        TypeKind::Enum(members) => {
+            let named = |text: &str| members.members.iter().any(|member| member.name == text);
+            matches!(value, Value::String(text) if named(text))
+        }
+        _ => return Err(NO_SCALAR.to_owned()),
+    };
+    holds
+        .then_some(())
+        .ok_or_else(|| format!("no value of {shown}"))
 }
 
 /// Whether a field type holds a number a bound compares exactly:
@@ -1155,6 +1399,8 @@ fn bounded_type(cx: &Cx<'_>, ty: &TypeExpr) -> Result<(), &'static str> {
             _ if cx.types.lookup(*name).is_none() => Ok(()),
             _ => Err("is not numeric"),
         },
+        // Judged once the use is resolved.
+        TypeExpr::Foreign(..) => Ok(()),
         TypeExpr::Union(_) => Err("may hold a non-number union member"),
         _ => Err("is not numeric"),
     }

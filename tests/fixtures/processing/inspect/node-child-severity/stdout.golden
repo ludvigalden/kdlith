@@ -1,0 +1,17 @@
+brief at the root, read as Brief (record)
+  arguments:
+    0: String, the name, required
+  properties:
+    kind: Kind, required
+  children:
+    point: 2 to 3 (a warning), for points
+      arguments:
+        0: String
+    head: exactly one (a warning where it is missing)
+      arguments:
+        0: String
+    aside: none (a warning); at most one when kind=note (a warning)
+    link: at most one
+
+types:
+  Kind: one of meeting, note

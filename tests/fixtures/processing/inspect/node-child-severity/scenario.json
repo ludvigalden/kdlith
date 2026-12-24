@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node tells which bound on a child only warns, a case's own and one a field needs once included",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "{fx-suite}/invalid/data/children-severity/schema.kdl",
+    "brief"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

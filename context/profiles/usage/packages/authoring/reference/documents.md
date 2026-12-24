@@ -233,6 +233,30 @@ that declares them: two documents of one reading may both declare
 `intro`, and each reference looks in its own document only. Without it a
 name is unique in the whole reading (`scope=reading`).
 
+A name that is unique within its parent composes the parent's name before its
+own, taken with `from { parent FIELD }`:
+
+```kdl
+node section type=Section parent=meeting {
+    field name arg=0
+    field meeting {
+        from {
+            parent id
+        }
+    }
+    identity {
+        domain sections
+        compose qualified-name meeting name
+    }
+}
+```
+
+Two meetings may then each have a section `opening`, in one document or in
+two, and a meeting that has two of them is `KDLITH-REF002`, also when the
+second is in another document that writes the same meeting. No reference type
+needs to look the domain up for that. The parent needs a name of its own; for
+one that has none and is alone in its document, `scope=document` says the same.
+
 `referenced` in an identity block says that some reference resolves to
 every declaration of the domain; one that none resolves to is
 `KDLITH-REF007`, a warning under `referenced severity=warning`. It is

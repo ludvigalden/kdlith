@@ -191,6 +191,18 @@ its own (`KDLITH-SCH019`). Branches must be provably disjoint
 (`KDLITH-SCH016`), of this schema or one it uses, and each value one the
 field's type has.
 
+`severity=warning` on the rule makes too few or too many a warning, and
+`message="…"` says it in your own words (`types.md`, Messages of your own),
+the branches' bounds included:
+
+```kdl
+children point max-occurs=5 severity=warning message="{name} has {point.count} points: five is the most one remembers"
+```
+
+A child a field takes once (`child NAME`) stays refused when it is there
+twice: the field could hold only one of them. One a required field takes is
+an error where it is missing (`KDLITH-BND004`), whatever the rule warns of.
+
 ## Cases and dependent values
 
 A `cases` block selects the logical type a node binds as by property

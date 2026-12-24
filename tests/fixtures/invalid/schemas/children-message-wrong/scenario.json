@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A severity or a message on a children rule with no bound; a message naming a field the node does not bind, another child's count, or nothing",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A bound with no end, two on one side or nothing between; a text rule on a number or an enum, with no length or none possible, a pattern that is none or is found in every text; a condition on an undeclared field, a value the field never holds, a list or a secret; a string type longer at least than at most",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

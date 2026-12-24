@@ -11,7 +11,7 @@ use kdlith_runtime::Repeated;
 use crate::bindings::{
     BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildRule, Collision, Condition,
     ContextPolicy, DependentBinding, DescendantRule, DomainScope, DuplicateKeys, Effect,
-    EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl,
+    EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl, Judged,
     NodeAnnotation, NodeDecl, PathValueBinding, PendingGroupSource, Placement, ReferencedRule,
     Role, SequenceDecl, SequenceStep, SetFrom, Source, WhenBranch,
 };
@@ -45,8 +45,8 @@ use crate::symbols::SymbolCatalog;
 use crate::syntax::parse_u64;
 use crate::types::{
     AssetBase, AssetDecl, AssetKind, CaptureDef, CodecDecl, Constraint, DefaultSpec, EnumMember,
-    EnumType, FieldDef, MapType, ObjectType, Sensitivity, StringType, TextReference, TypeExpr,
-    TypeKind, UnionType, Variant,
+    EnumType, FieldDef, MapType, ObjectType, Range, Sensitivity, StringType, TextPattern,
+    TextReference, TextUnit, TypeExpr, TypeKind, UnionType, Variant,
 };
 
 /// Read every construct of every document: the declarations imports and
@@ -190,6 +190,7 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
             pattern_message,
             validator,
             min_length,
+            max_length,
             layout,
             references,
         } => {
@@ -208,6 +209,13 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
                     validator_use(cx, site, &label, use_.name.clone(), use_.version.clone());
             }
             string.min_length = *min_length;
+            string.max_length = *max_length;
+            if let (Some(min), Some(max)) = (min_length, max_length)
+                && min > max
+            {
+                let reason = format!("has min-length {min} above max-length {max}");
+                cx.malformed(site, &label, &reason);
+            }
             string.layout = layout
                 .as_deref()
                 .and_then(crate::types::TextLayout::from_name);
@@ -527,56 +535,94 @@ fn pattern_message_written(cx: &mut Cx<'_>, site: Site, label: &str, message: &s
     cx.malformed(site, label, &format!("the message of the pattern {reason}"));
 }
 
-/// Check the message of a node's child group: each placeholder names a
-/// field the node takes from an argument or a property. Those are read
-/// before the first child, and a breach may be found at one.
-fn group_message_written(
-    cx: &mut Cx<'_>,
-    site: Site,
-    label: &str,
-    (kind, message): (&str, &str),
-    fields: &[FieldBinding],
-    input: &NodeInput,
-) {
-    let reason = match crate::message::slots(message) {
-        Err(reason) => Some(reason),
-        Ok(slots) => slots.iter().find_map(|slot| {
-            let name = slot.field;
-            let sym = cx.names.get(name);
-            let Some(field) = fields.iter().find(|field| Some(field.name) == sym) else {
-                // Its binding was refused, and says so itself.
-                if input.fields.iter().any(|held| held.name == *name) {
-                    return None;
-                }
-                let mut cased = input.cases.iter().flat_map(|case| &case.fields);
-                if cased.any(|held| held.name == *name) {
-                    return Some(format!(
-                        "names {name}, which only a case binds: the group is judged in every case"
-                    ));
-                }
-                let known = fields.iter().map(|held| cx.names.resolve(held.name));
-                let near = near_miss_note(&nearest_names(name, known));
-                let near = near.map(|note| format!(": {note}")).unwrap_or_default();
+/// What a message on a child group or a children rule may name: it is
+/// judged before the node's children are read, so only what the node takes
+/// from its arguments and properties, and how often the ruled child is
+/// there.
+struct Words<'a> {
+    fields: Vec<&'a FieldBinding>,
+    /// The node as written, whose bindings may be refused or a case's.
+    input: &'a NodeInput,
+    /// The ruled child, empty where the message is about several.
+    child: &'a str,
+    /// Whether the rule is about each member of a node group in turn.
+    grouped: bool,
+}
+
+impl<'a> Words<'a> {
+    fn of(input: &'a NodeInput, fields: &[&'a [FieldBinding]], child: &'a str) -> Words<'a> {
+        let fields = fields.iter().flat_map(|some| some.iter()).collect();
+        Words {
+            fields,
+            input,
+            child,
+            grouped: false,
+        }
+    }
+
+    fn grouped(self) -> Words<'a> {
+        let grouped = true;
+        Words { grouped, ..self }
+    }
+
+    fn written(&self, cx: &mut Cx<'_>, site: Site, label: &str, (kind, message): (&str, &str)) {
+        let reason = match crate::message::slots(message) {
+            Err(reason) => Some(reason),
+            Ok(slots) => slots.iter().find_map(|slot| self.refused(cx, slot)),
+        };
+        if let Some(reason) = reason {
+            cx.malformed(site, label, &format!("the message of {kind} {reason}"));
+        }
+    }
+
+    /// Why a placeholder names nothing the message can tell.
+    fn refused(&self, cx: &Cx<'_>, slot: &crate::message::Slot<'_>) -> Option<String> {
+        let name = slot.field;
+        if name == self.child && (slot.count || self.grouped) {
+            return None;
+        }
+        let sym = cx.names.get(name);
+        let Some(field) = self.fields.iter().find(|field| Some(field.name) == sym) else {
+            // Its binding was refused, and says so itself.
+            if self.input.fields.iter().any(|held| held.name == *name) {
+                return None;
+            }
+            if name == self.child {
                 return Some(format!(
-                    "names {name}, a field the node does not bind{near}"
+                    "names {name}, a child: {{{name}.count}} tells how many there are"
                 ));
+            }
+            let mut cased = self.input.cases.iter().flat_map(|case| &case.fields);
+            if cased.any(|held| held.name == *name) {
+                return Some(format!(
+                    "names {name}, which only a case binds: the rule is judged in every case"
+                ));
+            }
+            let known = self.fields.iter().map(|held| cx.names.resolve(held.name));
+            let near = near_miss_note(&nearest_names(name, known));
+            let near = match near {
+                Some(note) => format!(": {note}"),
+                None if self.grouped => {
+                    ": {child} is the member at hand, {child.count} how many there are".to_owned()
+                }
+                None => String::new(),
             };
-            let elsewhere = field.sources.iter().any(|source| {
-                !matches!(
-                    source,
-                    Source::Argument(_) | Source::Args | Source::Property(_)
-                )
-            });
-            (elsewhere || field.sources.is_empty()).then(|| {
-                format!(
-                    "names {name}, which does not come from the node's arguments and \
-                     properties alone: nothing else is read yet where the group is judged"
-                )
-            })
-        }),
-    };
-    if let Some(reason) = reason {
-        cx.malformed(site, label, &format!("the message of {kind} {reason}"));
+            return Some(format!(
+                "names {name}, a field the node does not bind{near}"
+            ));
+        };
+        let elsewhere = field.sources.iter().any(|source| {
+            !matches!(
+                source,
+                Source::Argument(_) | Source::Args | Source::Property(_)
+            )
+        });
+        (elsewhere || field.sources.is_empty()).then(|| {
+            format!(
+                "names {name}, which does not come from the node's arguments and properties \
+                 alone: nothing else is read yet where the rule is judged"
+            )
+        })
     }
 }
 
@@ -589,10 +635,53 @@ fn constraint(cx: &mut Cx<'_>, input: &ConstraintInput) -> Constraint {
             field: cx.names.intern(field),
             required: cx.names.intern(required),
         },
-        ConstraintInput::Bound { field, min, max } => Constraint::Bound {
+        ConstraintInput::Bound {
+            field,
+            min,
+            max,
+            above,
+            below,
+        } => Constraint::Bound {
+            field: cx.names.intern(field),
+            range: Range {
+                min: min.clone(),
+                max: max.clone(),
+                above: above.clone(),
+                below: below.clone(),
+            },
+        },
+        ConstraintInput::TextLength {
+            field,
+            min,
+            max,
+            words,
+        } => Constraint::TextLength {
             field: cx.names.intern(field),
             min: *min,
             max: *max,
+            unit: if *words {
+                TextUnit::Words
+            } else {
+                TextUnit::Characters
+            },
+        },
+        ConstraintInput::Matches { field, pattern } => Constraint::Matches {
+            field: cx.names.intern(field),
+            pattern: TextPattern::new(pattern.clone()),
+        },
+        ConstraintInput::Excludes { field, pattern } => Constraint::Excludes {
+            field: cx.names.intern(field),
+            pattern: TextPattern::new(pattern.clone()),
+        },
+        ConstraintInput::When {
+            constraint: inner,
+            any,
+        } => Constraint::When {
+            constraint: Box::new(constraint(cx, inner)),
+            any: any
+                .iter()
+                .map(|(field, equals)| (cx.names.intern(field), equals.clone()))
+                .collect(),
         },
         ConstraintInput::AtMostOne { fields } => {
             Constraint::AtMostOne(fields.iter().map(|f| cx.names.intern(f)).collect())
@@ -652,13 +741,15 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
     let mut children = Vec::new();
     for rule in &input.children {
         let at = cx.diags.part(site, "children", &rule.name);
-        if let Some(rule) = child_rule(cx, at, rule, &name) {
+        let words = Words::of(input, &[&fields], &rule.name);
+        if let Some(rule) = child_rule(cx, at, rule, &name, words) {
             children.push(rule);
         }
     }
     let mut children_groups = Vec::new();
     for rule in &input.children_groups {
-        if let Some(rule) = child_rule(cx, site, rule, &name) {
+        let words = Words::of(input, &[&fields], crate::message::MEMBER).grouped();
+        if let Some(rule) = child_rule(cx, site, rule, &name, words) {
             children_groups.push(rule);
         }
     }
@@ -711,7 +802,7 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
         };
         let message = group.message.as_deref().map(crate::message::folded);
         if let Some(message) = &message {
-            group_message_written(cx, site, &label, (kind, message), &fields, input);
+            Words::of(input, &[&fields], "").written(cx, site, &label, (kind, message));
         }
         groups.push(ChildGroup {
             kind: group.kind,
@@ -832,7 +923,8 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
         let mut case_children = Vec::new();
         for rule in &case.children {
             let at = cx.diags.part(site, "children", &rule.name);
-            let Some(rule) = child_rule(cx, at, rule, &label) else {
+            let words = Words::of(input, &[&fields, &case_fields], &rule.name);
+            let Some(rule) = child_rule(cx, at, rule, &label, words) else {
                 continue;
             };
             if case_children
@@ -854,7 +946,9 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
         }
         let mut case_groups = Vec::new();
         for rule in &case.children_groups {
-            if let Some(rule) = child_rule(cx, site, rule, &label) {
+            let words =
+                Words::of(input, &[&fields, &case_fields], crate::message::MEMBER).grouped();
+            if let Some(rule) = child_rule(cx, site, rule, &label, words) {
                 case_groups.push(rule);
             }
         }
@@ -1530,6 +1624,7 @@ fn child_rule(
     site: Site,
     input: &ChildRuleInput,
     owner: &str,
+    words: Words<'_>,
 ) -> Option<ChildRule> {
     let label = format!("children {}", input.name);
     // A rule with branches may refuse its fallback instances outright.
@@ -1552,6 +1647,7 @@ fn child_rule(
                 condition,
                 min,
                 max,
+                judged: None,
             }),
             None => ok = false,
         }
@@ -1569,7 +1665,34 @@ fn child_rule(
             .error(OVERLAPPING_WHEN_BRANCHES, site, &[owner, &input.name]);
         return None;
     }
+    let severity = match input.severity.as_deref() {
+        Some("warning") => Severity::Warning,
+        _ => Severity::Error,
+    };
+    let message = input.message.as_deref().map(crate::message::folded);
+    let said = match (&input.severity, &input.message) {
+        (Some(_), _) => Some("a severity"),
+        (None, Some(_)) => Some("a message"),
+        (None, None) => None,
+    };
+    let bounded = input.min.is_some() || input.max.is_some();
+    if let Some(said) = said.filter(|_| !bounded) {
+        cx.malformed(
+            site,
+            owner,
+            &format!("{label} has {said} and no bound: min-occurs or max-occurs"),
+        );
+        return None;
+    }
+    if let Some(message) = &message {
+        words.written(cx, site, owner, (&label, message));
+    }
     Some(ChildRule {
+        judged: Judged {
+            severity,
+            message,
+            single: false,
+        },
         name: cx.names.intern(&input.name),
         min: input.min,
         max: input.max,

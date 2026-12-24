@@ -77,12 +77,13 @@ pub enum TypeInput {
     String {
         name: String,
         parameters: Vec<String>,
-        format: Option<FormatInput>,
+        format: Option<Box<FormatInput>>,
         pattern: Option<String>,
         /// The author's own message for a text the pattern refuses.
         pattern_message: Option<String>,
         validator: Option<ValidatorInput>,
         min_length: Option<u64>,
+        max_length: Option<u64>,
         /// The `TextLayout` member the type's `layout` names.
         layout: Option<String>,
         references: Vec<TextReferenceInput>,
@@ -174,6 +175,8 @@ pub struct FormatInput {
     pub precision: Option<String>,
     /// The admitted url schemes, separated by spaces.
     pub schemes: Option<String>,
+    pub spelling: Option<String>,
+    pub least: Option<String>,
 }
 
 /// A registered validator a string type names.
@@ -253,10 +256,13 @@ pub enum ConstraintInput {
         field: String,
         required: String,
     },
+    /// Each end as the definition spells its number.
     Bound {
         field: String,
-        min: Option<u64>,
-        max: Option<u64>,
+        min: Option<String>,
+        max: Option<String>,
+        above: Option<String>,
+        below: Option<String>,
     },
     AtMostOne {
         fields: Vec<String>,
@@ -271,6 +277,27 @@ pub enum ConstraintInput {
         field: String,
         min: Option<u64>,
         max: Option<u64>,
+    },
+    /// `words` counts words where the default is characters.
+    TextLength {
+        field: String,
+        min: Option<u64>,
+        max: Option<u64>,
+        words: bool,
+    },
+    Matches {
+        field: String,
+        pattern: String,
+    },
+    Excludes {
+        field: String,
+        pattern: String,
+    },
+    /// A constraint with `when` children: each a field and the value it
+    /// holds where the constraint applies.
+    When {
+        constraint: Box<ConstraintInput>,
+        any: Vec<(String, Value)>,
     },
     /// A constraint declared with `severity=warning`.
     Warning {
@@ -423,6 +450,11 @@ pub struct ChildRuleInput {
     pub min: Option<u64>,
     pub max: Option<u64>,
     pub branches: Vec<ConditionInput>,
+    /// `error` or `warning`: what a breach of its bounds reports; `None`
+    /// is an error.
+    pub severity: Option<String>,
+    /// The author's own message for a breach.
+    pub message: Option<String>,
 }
 
 /// One condition, as declared: a branch root under a children rule (its

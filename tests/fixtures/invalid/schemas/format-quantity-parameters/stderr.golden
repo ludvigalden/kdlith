@@ -1,0 +1,13 @@
+error[KDLITH-DLC005]: malformed string A: format date takes no spelling
+  --> input.kdl:3:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string B: format url takes no least
+  --> input.kdl:6:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string C: least "PT1M" is no duration: expected digits for a duration group, found 'P' at byte 0
+  --> input.kdl:9:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string D: least "1 KB" is no byte-size: "KB" may be 1000 or 1024 bytes; write kB or KiB
+  --> input.kdl:12:9
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -15,7 +15,8 @@ declined value resolution; `BND010` a map key of unusable type;
 `BND011`–`BND014` broken object constraints, numeric bounds, field
 exclusivity, and case-selected shapes; `BND015` a path-typed payload with
 no field to type it; `BND016` (warning) a secret written as `[redacted]`,
-the text a withheld value is shown as.
+the text a withheld value is shown as; `BND017` a text a `text-length`,
+`matches` or `excludes` constraint judges.
 
 ## SCH and DLC — schema and meta-schema compile
 
@@ -78,9 +79,9 @@ fit its declaration; `REF007` a declaration nothing references where its
 identity block says `referenced`.
 
 A schema may set `severity=warning` on an object constraint
-(`BND011`-`BND013`), on `exactly-one` and `at-least-one` (`BND002`) and
+(`BND011`-`BND013`, `BND017`), on a `children` rule, `exactly-one` and `at-least-one` (`BND002`) and
 on `referenced` (`REF007`): the code stays, the run passes. A constraint,
-such a group and a string type's `pattern` may also carry the author's own
+such a rule or group and a string type's `pattern` may also carry the author's own
 `message`, which stands in place of the code's usual text and correction.
 
 ## CTX, SRC, CAC, GEN, CLI, SYN, EXP, CHG, FMT, WIR — the rest

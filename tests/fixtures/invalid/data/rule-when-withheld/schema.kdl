@@ -1,0 +1,32 @@
+schema demo version="1" {
+    types {
+        enum Kind {
+            member a
+            member b
+        }
+        object Open {
+            field kind Kind
+            field mode "optional<String>"
+            field note "optional<String>"
+            constraints {
+                at-least-one-field note {
+                    when field=mode equals=hunter2
+                }
+            }
+        }
+        object Closed {
+            field kind Kind
+            field mode "optional<String>" sensitivity=secret
+            field note "optional<String>"
+        }
+    }
+    node entry role=record type=Closed root=#true {
+        field kind property=kind
+        field mode property=mode
+        field note property=note
+        cases {
+            case property=kind equals=a type=Open
+            otherwise type=Closed
+        }
+    }
+}

@@ -1,0 +1,13 @@
+card a kind=meeting title="Quarterly planning meeting" ratio=0
+card b kind=note title="Ab" ratio=1.0
+card c kind=meeting title="lower" when-at="10:00" ratio=1.0000001 level=2
+card d kind=note level=-2 code="fox" {
+    p "see https://example.org/x now"
+    p "one two  three four five six"
+    sizes -16 10 11 -17
+}
+card e kind=note level=-3
+card f title="No kind given"
+card "nine long" kind=note
+card g kind=note serial=0x1_0000_0000_0000_0000_0000_0000_0000_0000
+card h kind=note serial=0x1_0000_0000_0000_0000_0000_0000_0000_0001
