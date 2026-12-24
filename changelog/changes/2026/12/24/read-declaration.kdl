@@ -1,0 +1,15 @@
+change read-declaration {
+    summary "read data reads a declaration by its name"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/cli" "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/model" \
+            "pkg/rs/runtime" "pkg/rs/schema-kdl" "tests/tools/kdlith-go" \
+            "tests/tools/kdlith-ts"
+    commit "c4aa4533e99b5ae743fa872e32f529d08da22254"
+    detail """
+        Where no record has the id, read data FILE ID prints the declaration of that \
+        name, spelled as list items prints it. A name that several identity domains \
+        hold needs --domain.
+        """
+}

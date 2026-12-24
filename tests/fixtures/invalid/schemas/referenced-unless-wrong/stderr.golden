@@ -1,0 +1,14 @@
+error[KDLITH-SCH006]: field prt of the referenced rule of node part is not declared
+  --> schema.kdl:37:5
+  note: did you mean port? (schema.kdl:37:5)
+  help: Declare it in a contributing document, or fix the reference
+error[KDLITH-DLC005]: malformed node level: says referenced unless=level, a field that always holds something, so the rule never applies
+  --> schema.kdl:46:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node named: says referenced unless=id, a field that always holds something, so the rule never applies
+  --> schema.kdl:55:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node another: gives the identity domain others another referenced rule than node other does
+  --> schema.kdl:92:5
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

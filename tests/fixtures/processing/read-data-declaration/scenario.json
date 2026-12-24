@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Where no record has the identity, read data prints the declaration of that name, one of several parts joined with dots as list items prints it",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/read-data-declaration/schema.kdl",
+    "{fx-suite}/processing/read-data-declaration/data.kdl",
+    "lan.web"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "{\"item\":\"declaration\",\"data\":{\"node\":{\"source\":0,\"index\":3},\"identity\":{\"domain\":\"addresses\",\"name\":[\"lan\",\"web\"]},\"type_name\":\"Address\""
+    ]
+  }
+}

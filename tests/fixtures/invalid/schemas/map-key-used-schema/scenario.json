@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A map keyed by a used schema's type that no text is, a codec that makes a number or an object, is refused as one keyed by its own is, while a used enum and string type are keys",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "x=.",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

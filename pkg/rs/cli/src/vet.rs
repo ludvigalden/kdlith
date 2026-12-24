@@ -14,11 +14,11 @@ use kdlith_engine::{
     UseMode, check_reading, check_uses, link_reading, resolved_uses,
     wire::{WireOptions, WireSchema, WireWriter},
 };
-use kdlith_model::{Item, SourceId};
+use kdlith_model::{Item, SourceId, Unjudged};
 use kdlith_schema_kdl::with_raw_uses;
 
 use crate::handlers;
-use crate::report::{mirror_diagnostics_as_json, report_all, say};
+use crate::report::{mirror_diagnostics_as_json, report_all, say, tell_undeclared, tell_unjudged};
 use crate::schema_cache::{self, Governing};
 use crate::schema_hint;
 use crate::{DiagnosticsArg, ScopeArg, StreamFormatArg, VetCommand, WirePartArg};
@@ -246,7 +246,13 @@ pub fn vet_with(
             }
             status
         }
-        Err(records) => schema_hint::on_definition_failure(entries, report_all(&records)),
+        Err(records) => {
+            let status = report_all(&records);
+            if scope == CheckScope::Complete && !schema_hint::reads_as_data(entries) {
+                tell_undeclared(&records);
+            }
+            schema_hint::on_definition_failure(entries, status)
+        }
     }
 }
 
@@ -852,12 +858,16 @@ pub(crate) fn stream_data_then(
     let mut records: Vec<DiagnosticRecord> = Vec::new();
     let mut out = stdout();
     let mut written = true;
+    let mut unjudged = Unjudged::default();
     let gating = options.scope == CheckScope::Complete;
     let linking = gating || report_links;
     let mut inputs = LinkInputs::new(definition);
     let mut sink = |item: Item| {
         if let Item::Diagnostic(record) = &item {
             records.push((**record).clone());
+        }
+        if let Item::ScopeComplete(completion) = &item {
+            unjudged += completion.unjudged;
         }
         if linking {
             inputs.observe(&item);
@@ -889,6 +899,8 @@ pub(crate) fn stream_data_then(
         Ok((_, contexts)) if written => {
             let status = report_all(&records);
             report_all(ungated);
+            let asks = inputs.demands_references();
+            tell_unjudged(unjudged, &records, gating, asks);
             (status, contexts)
         }
         Ok((_, contexts)) => (ExitStatus::Failure, contexts),

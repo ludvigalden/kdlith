@@ -4,3 +4,4 @@ error[KDLITH-DLC005]: malformed node job: when property mode equals string "paus
 error[KDLITH-DLC005]: malformed node job: case mode equals string "activ", which is no lib.Mode; did you mean active?
   --> input.kdl:27:13
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -136,4 +136,8 @@ A record carries no registered identity. Where a data lookup needs
 one — `read data ID`, `list items`, and the snapshot index — it uses
 the record's bound `id` field when that field holds a string
 (`record_identity` in `pkg/rs/engine/src/list.rs`); a resolution item
-is found by its target as the contributions wrote it.
+is found by its target as the contributions wrote it. Where no record has
+it, `read data ID` prints the declaration of that name, the parts of its
+identity joined with dots as `list items` prints them; a name several
+identity domains hold needs `--domain`, and under a `--scope` other than
+`complete` only records are looked among.

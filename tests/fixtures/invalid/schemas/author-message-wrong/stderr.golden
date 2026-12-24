@@ -28,3 +28,4 @@ error[KDLITH-DLC005]: malformed object Service: the message of all-or-none has a
 error[KDLITH-DLC005]: malformed object Service: the message of at-least-one-field has a } that closes nothing: write }} for a brace
   --> schema.kdl:25:17
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

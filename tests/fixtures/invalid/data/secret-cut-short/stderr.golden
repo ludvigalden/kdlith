@@ -94,3 +94,4 @@ error[KDLITH-BND001]: unknown node mistyped under the document root
   --> data.kdl:24:1
   note: the nodes admitted here are any, box, key, login, vault (data.kdl:24:1)
   help: Remove the node or use one the schema binds here
+kdlith: not checked yet: the case of 1 refused node; what 2 nodes passed over hold

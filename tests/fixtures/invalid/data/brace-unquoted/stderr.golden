@@ -42,3 +42,4 @@ error[KDLITH-SYN002]: unterminated children block
   --> data.kdl:14:19
   note: this { opens a block, right after a word: a value that holds a brace is written in quotes (data.kdl:14:19)
   help: Close the construct opened at the reported span
+kdlith: not checked yet: what a syntax error keeps from being read

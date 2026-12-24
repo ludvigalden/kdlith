@@ -10,3 +10,4 @@ error[KDLITH-DLC005]: malformed Laid: a union with a text that holds references 
 error[KDLITH-DLC005]: malformed held: a union with a text that holds references has a member that rewrites what it reads, a codec or a layout prose text beside another, so a value may not tell which member read it
   --> input.kdl:52:9
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

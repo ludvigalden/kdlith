@@ -61,6 +61,7 @@ schema shop version="1" {
         }
         object Shelf {
             field id Id
+            field room "optional<Id>"
         }
         object Item {
             field id Id
@@ -120,10 +121,11 @@ schema shop version="1" {
     }
     node shelf role=declaration type=Shelf parent=store {
         field id arg=0
+        field room property=room
         identity {
             domain shelves
             compose qualified-name id
-            referenced severity=warning
+            referenced severity=warning unless=room
         }
     }
     node item role=record type=Item parent=store description="A thing the shop sells." {

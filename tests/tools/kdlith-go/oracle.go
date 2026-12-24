@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -263,22 +264,27 @@ func (r *run) valuesCase() error {
 	return r.golden("calls and records", lines)
 }
 
+var said = regexp.MustCompile(`(?m)^kdlith: .*\n`)
+
 // judgeRendered requires the diagnostics to render as the CLI printed
 // them, when the scenario names its golden.
 func (r *run) judgeRendered(form string, diagnostics []*kdlith.Diagnostic) error {
 	if r.Expect.Rendered == "" {
 		return nil
 	}
-	want, err := os.ReadFile(filepath.Join(r.suite, r.Expect.Rendered))
+	printed, err := os.ReadFile(filepath.Join(r.suite, r.Expect.Rendered))
 	if err != nil {
 		return err
 	}
+	// What the command says of itself, a line that begins `kdlith:`, is no
+	// diagnostic.
+	want := said.ReplaceAllString(string(printed), "")
 	var got strings.Builder
 	for _, diagnostic := range diagnostics {
 		got.WriteString(diagnostic.Render() + "\n")
 	}
-	if got.String() == string(want) {
+	if got.String() == want {
 		return nil
 	}
-	return fmt.Errorf("%s: the diagnostics do not render as %s\n%s", form, r.Expect.Rendered, diff(string(want), got.String()))
+	return fmt.Errorf("%s: the diagnostics do not render as %s\n%s", form, r.Expect.Rendered, diff(want, got.String()))
 }

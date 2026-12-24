@@ -1,0 +1,22 @@
+warning[KDLITH-REF007]: no reference resolves to teams night
+  --> data.kdl:5:5
+  note: a reference written in the declaration itself does not count (data.kdl:5:5)
+  note: it holds no members either, which would excuse it (data.kdl:5:5)
+  help: Reference the declaration, or remove it
+warning[KDLITH-REF007]: no reference resolves to services batch
+  --> data.kdl:10:1
+  note: a reference written in the declaration itself does not count (data.kdl:10:1)
+  note: it holds no port either, which would excuse it (data.kdl:10:1)
+  help: Reference the declaration, or remove it
+warning[KDLITH-REF007]: no reference resolves to teams data
+  --> data.kdl:12:5
+  note: it holds no members either, which would excuse it (data.kdl:12:5)
+  help: Reference the declaration, or remove it
+warning[KDLITH-REF007]: no reference resolves to services lone
+  --> data.kdl:15:1
+  note: it holds no port either, which would excuse it (data.kdl:15:1)
+  help: Reference the declaration, or remove it
+warning[KDLITH-REF007]: no reference resolves to services off
+  --> data.kdl:17:1
+  note: it holds no port either, which would excuse it (data.kdl:17:1)
+  help: Reference the declaration, or remove it

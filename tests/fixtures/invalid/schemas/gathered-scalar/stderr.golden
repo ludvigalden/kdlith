@@ -4,3 +4,4 @@ error[KDLITH-SCH020]: node r: field size is U64, and its source args gathers a l
 error[KDLITH-SCH020]: node r: field name is optional<String>, and its source children gathers a list
   --> schema.kdl:14:9
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

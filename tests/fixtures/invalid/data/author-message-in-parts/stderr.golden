@@ -12,3 +12,4 @@ error[KDLITH-BND003]: item.pages expects RangeText, found string "1/2"
   help: Supply a value of the declared type
 error[KDLITH-BND013]: the loan car is due on a day or is open
   --> data.kdl:3:1
+kdlith: not checked yet: the case of 2 refused nodes and the constraints of 2

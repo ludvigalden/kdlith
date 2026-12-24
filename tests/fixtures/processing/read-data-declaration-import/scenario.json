@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "Of two declarations of one domain and name, one of them imported, read data prints the one of the file it was given, though the import is read first",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/schema.kdl",
+    "main.kdl",
+    "base"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "\"node\":{\"source\":0,\"index\":1}"
+    ],
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -2,3 +2,4 @@ error[KDLITH-BND001]: unknown node nam under item
   --> data.kdl:2:5
   note: did you mean name? (data.kdl:2:5)
   help: Remove the node or use one the schema binds here
+kdlith: not checked yet: what 1 node passed over holds

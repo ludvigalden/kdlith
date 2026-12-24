@@ -1,0 +1,4 @@
+// Every service is judged whole, and a note has nothing more to judge.
+service web port=9999
+service cache needs=nowhere
+note text line=three

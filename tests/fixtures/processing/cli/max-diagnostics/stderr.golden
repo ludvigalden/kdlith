@@ -11,4 +11,5 @@ error[KDLITH-BND003]: source.url expects Link, found string "ftp://c"
 error[KDLITH-BND005]: property page of source is not bound
   --> data.kdl:4:32
   help: Remove it, or bind it in the schema
+kdlith: not checked yet: the constraints of 3 refused nodes; which declarations nothing refers to
 kdlith: 3 more diagnostics are not shown: 2 KDLITH-BND003, 1 KDLITH-BND005 (--max-diagnostics all shows them)

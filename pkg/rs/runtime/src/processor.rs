@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 
 use kdlith_diagnostic::ByteSpan;
-use kdlith_model::{Identity, Item, NodeId, SourceId};
+use kdlith_model::{Identity, Item, NodeId, SourceId, Unjudged};
 
 use crate::context::{Context, FollowingEffects, HeaderEffects};
 
@@ -149,5 +149,11 @@ pub trait Processor {
     /// once after [`Processor::finish`].
     fn refused(&mut self) -> Vec<Identity> {
         Vec::new()
+    }
+
+    /// How many nodes an error stopped before every check of theirs was
+    /// made, asked once after [`Processor::finish`].
+    fn unjudged(&self) -> Unjudged {
+        Unjudged::default()
     }
 }

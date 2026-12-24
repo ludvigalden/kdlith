@@ -1,3 +1,4 @@
 error[KDLITH-DLC005]: malformed node job: case kind equals string "web" is written twice; the first takes every node
   --> input.kdl:15:13
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

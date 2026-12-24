@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "--domain asks for the declaration of one identity domain where a record or another domain has the name too",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/read-data-declaration/schema.kdl",
+    "{fx-suite}/processing/read-data-declaration/data.kdl",
+    "--domain",
+    "Service",
+    "api"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "{\"item\":\"declaration\",\"data\":{\"node\":{\"source\":0,\"index\":1},\"identity\":{\"domain\":\"Service\",\"name\":[\"api\"]}"
+    ]
+  }
+}

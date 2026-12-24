@@ -22,3 +22,4 @@ error[KDLITH-BND003]: note.title expects String, found number 2
 error[KDLITH-BND005]: property page of source is not bound
   --> data.kdl:8:32
   help: Remove it, or bind it in the schema
+kdlith: not checked yet: the constraints of 3 refused nodes; which declarations nothing refers to

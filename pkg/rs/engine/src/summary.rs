@@ -509,8 +509,11 @@ fn node_line(n: &Names, node: &NodeDecl) -> String {
             if identity.scope != crate::bindings::DomainScope::Reading {
                 let _ = write!(line, " scope={}", identity.scope.name());
             }
-            if let Some(severity) = identity.referenced {
-                let _ = write!(line, " referenced={severity:?}");
+            if let Some(rule) = identity.referenced {
+                let _ = write!(line, " referenced={:?}", rule.severity);
+                if let Some(field) = rule.unless {
+                    let _ = write!(line, " unless={}", n.resolve(field));
+                }
             }
             line
         },

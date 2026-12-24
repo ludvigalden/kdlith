@@ -569,7 +569,11 @@ fn finish<'d>(
         let describing = governing.unwrap_or(&definition);
         conform::run(&mut cx.diags, cx.kind, describing, documents);
         if cx.diags.has_errors() {
-            return Err(cx.diags.into_records());
+            let mut records = cx.diags.into_records();
+            for record in &mut records {
+                record.last_checks = true;
+            }
+            return Err(records);
         }
     }
     Ok(definition)

@@ -9,7 +9,7 @@
   "expect": {
     "exit": 0,
     "stdout-contains": [
-      "{\"item\":\"record\",\"data\":{\"node\":{\"source\":0,\"index\":345},\"type_name\":\"DocumentRule\",\"fields\":[{\"name\":\"first\",\"value\":{\"kind\":\"map\",\"value\":[{\"key\":\"exactly-one\",\"value\":{\"kind\":\"list\",\"value\":[{\"kind\":\"string\",\"value\":\"schema\"}]}}]},\"origin\":345},{\"name\":\"following\",\"value\":{\"kind\":\"list\",\"value\":[]},\"origin\":345}],\"origin\":345,\"validation\":\"valid\",\"parent\":{\"source\":0,\"index\":0}}}\n",
+      "{\"item\":\"record\",\"data\":{\"node\":{\"source\":0,\"index\":347},\"type_name\":\"DocumentRule\",\"fields\":[{\"name\":\"first\",\"value\":{\"kind\":\"map\",\"value\":[{\"key\":\"exactly-one\",\"value\":{\"kind\":\"list\",\"value\":[{\"kind\":\"string\",\"value\":\"schema\"}]}}]},\"origin\":347},{\"name\":\"following\",\"value\":{\"kind\":\"list\",\"value\":[]},\"origin\":347}],\"origin\":347,\"validation\":\"valid\",\"parent\":{\"source\":0,\"index\":0}}}\n",
       "{\"item\":\"scope-complete\",\"data\":{\"source\":0,\"scope\":{\"source\":0,\"index\":0}}}\n{\"item\":\"scope-complete\",\"data\":{\"source\":0,\"scope\":null}}\n"
     ]
   }

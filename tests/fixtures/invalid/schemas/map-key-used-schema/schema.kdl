@@ -1,0 +1,52 @@
+schema s version="1" {
+    use "$x/lib.kdl" as=lib version="1"
+    types {
+        object V {
+            field v String
+        }
+        object T {
+            field m "map<lib.Port, V>"
+            field k "map<lib.K, V>"
+            field e "map<lib.E, V>"
+            field n "map<lib.Name, V>"
+        }
+    }
+    node t role=record type=T {
+        field m {
+            from {
+                entries e key="arg(0)" value=V
+            }
+        }
+        field k {
+            from {
+                entries k key="arg(0)" value=V
+            }
+        }
+        field e {
+            from {
+                entries en key="arg(0)" value=V
+            }
+        }
+        field n {
+            from {
+                entries n key="arg(0)" value=V
+            }
+        }
+        children e
+        children k
+        children en
+        children n
+    }
+    node e type=V parent=t {
+        field v arg=1
+    }
+    node k type=V parent=t {
+        field v arg=1
+    }
+    node en type=V parent=t {
+        field v arg=1
+    }
+    node n type=V parent=t {
+        field v arg=1
+    }
+}

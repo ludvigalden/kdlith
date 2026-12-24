@@ -28,3 +28,4 @@ error[KDLITH-REF001]: reference gone-tag in sources held by doc.tag does not res
 error[KDLITH-REF001]: reference gone-note in sources held by doc.tag does not resolve
   --> data.kdl:21:1
   help: Declare the target or import the document that declares it
+kdlith: not checked yet: which declarations nothing refers to

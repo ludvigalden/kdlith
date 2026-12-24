@@ -1,0 +1,10 @@
+// Two services and an entry have an error of their own, and more to come:
+// a bound, a reference to nothing. The bound and the reference of the
+// others are judged in the same run, and a note has nothing to judge.
+service web port=9999
+service db port="x" needs=nowhere
+service cache needs=nowhere
+service queue port="80"
+entry line=one about=nowhere
+entry line=two
+note text line=three

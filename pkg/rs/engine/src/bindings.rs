@@ -300,10 +300,20 @@ pub struct IdentityDecl {
     /// How far the domain's names reach.
     pub scope: DomainScope,
     pub fields: Vec<Sym>,
-    /// The severity a declaration no reference resolves to reports,
-    /// when the domain declares that every one is referenced.
-    pub referenced: Option<Severity>,
+    /// The rule a declaration no reference resolves to breaks, when the
+    /// domain declares that every one is referenced.
+    pub referenced: Option<ReferencedRule>,
     pub site: Site,
+}
+
+/// The rule that a declaration is referenced from outside itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ReferencedRule {
+    pub severity: Severity,
+    /// The field that does in place of a reference where the declaration
+    /// holds something in it.
+    pub unless: Option<Sym>,
 }
 
 /// How a node's remaining payload binds against the declaration a field

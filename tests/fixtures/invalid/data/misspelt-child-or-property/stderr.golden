@@ -28,3 +28,4 @@ error[KDLITH-BND005]: property knid of host is not bound
   --> data.kdl:17:8
   note: did you mean kind, which host requires? (data.kdl:17:8)
   help: Remove it, or bind it in the schema
+kdlith: not checked yet: what 5 nodes passed over hold

@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "--domain takes a record's type as well, and finds nothing of another type",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/read-data-declaration/schema.kdl",
+    "{fx-suite}/processing/read-data-declaration/data.kdl",
+    "--domain",
+    "Job",
+    "web"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "kdlith: no record of Job with identity web in "
+    ]
+  }
+}

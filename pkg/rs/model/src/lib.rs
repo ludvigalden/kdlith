@@ -14,7 +14,7 @@ pub use identity::{Identity, NodeId, QualifiedName, Reference};
 pub use item::{
     BoundContribution, BoundDeclaration, BoundItem, BoundRecord, DocumentPlace, ExpansionRequest,
     HeldIdentity, HeldNode, ImportRequest, Item, PendingBinding, Repeated, ResolvedContribution,
-    ScopeCompletion, SourceDocument, TextReference, ValidationState, Within,
+    ScopeCompletion, SourceDocument, TextReference, Unjudged, ValidationState, Within,
 };
 pub use origin::{Derivation, Origin, OriginId, Trace};
 pub use resolution::{DuplicateTreatment, FieldMerge, MissingRequirement, ResolutionSelection};

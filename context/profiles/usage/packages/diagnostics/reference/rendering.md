@@ -63,7 +63,7 @@ Argument faults (`KDLITH-CLI001` through
 `CLI004`) print before any record exists and carry no help line.
 
 A run with many diagnostics shows the first 100 errors and the first 100
-warnings and notes, and ends by counting the rest by code:
+warnings and notes, and counts the rest by code on its last line:
 
 ```
 kdlith: 4312 more diagnostics are not shown: 4300 KDLITH-BND005, 12 KDLITH-REF001 (--max-diagnostics all shows them)
@@ -72,6 +72,30 @@ kdlith: 4312 more diagnostics are not shown: 4300 KDLITH-BND005, 12 KDLITH-REF00
 `--max-diagnostics N` shows more or fewer; what is shown whatever it says
 is in the `cli` package's `reference/host_inputs.md`. The JSON forms below
 are never cut.
+
+Every node is checked in one run, but some checks wait until an error is
+gone, and a line at the end of `vet data` counts them:
+
+```
+kdlith: not checked yet: the constraints of 3 refused nodes and the references of 2; what 1 node passed over holds
+```
+
+- A refused node: what the type its case selects asks of it (the case), its
+  type's constraints, its references, and the raw text another schema reads.
+- A node that is not known, or not taken where it stands, is passed over with
+  what it holds.
+- The document a refused import names is not read, nor is anything after an
+  error in the syntax. A property given twice (`KDLITH-SYN003`) ends no
+  reading.
+- Which declarations nothing refers to (`referenced`) is judged of a reading
+  without an error.
+
+One thing is not counted: a refused declaration may turn out to share its
+name with another (`KDLITH-REF002`).
+
+A definition is checked in stages, each judging what the one before found no
+error in. `vet schema` ends with such a line too, unless the errors are of
+the last stage or the file is no definition.
 
 ## JSON form
 

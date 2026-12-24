@@ -51,3 +51,4 @@ error[KDLITH-BND005]: argument 1 of cred is not bound
   --> data.kdl:57:14
   note: a text of several words is written in double quotes (data.kdl:57:14)
   help: Remove it, or bind it in the schema
+kdlith: not checked yet: the constraints of 12 refused nodes and the references of 1

@@ -1,0 +1,43 @@
+schema host version="1" {
+    use "$here/inner.kdl" as=inner version="0"
+    types {
+        enum Kind { member web; member db }
+        object Service {
+            field name String
+            field kind Kind
+            field port "optional<U64>"
+        }
+        object Web {
+            field name String
+            field kind Kind
+            field port U64
+        }
+        object Flow {
+            field name String
+            field n "optional<U64>"
+            field steps raw-kdl
+        }
+        object Import {
+            field path String
+            field n "optional<U64>"
+        }
+    }
+    node service role=record type=Service {
+        field name arg=0
+        field kind property=kind
+        field port property=port
+        cases {
+            case property=kind equals=web type=Web
+            case property=kind equals=db type=Service
+        }
+    }
+    node flow role=record type=Flow {
+        field name arg=0
+        field n property=n
+        raw steps { schema inner }
+    }
+    node import role=source-import type=Import {
+        field path arg=0
+        field n property=n
+    }
+}

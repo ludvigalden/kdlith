@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A name two imported declarations of one domain share is refused, with where each stands",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/schema.kdl",
+    "main.kdl",
+    "base"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

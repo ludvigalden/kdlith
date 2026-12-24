@@ -3,3 +3,4 @@ error[KDLITH-SCH006]: parent host of node port is not declared
   note: hots is declared here: is one of the names misspelled? (input.kdl:12:5)
   note: used here too (input.kdl:28:25)
   help: Declare it in a contributing document, or fix the reference
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

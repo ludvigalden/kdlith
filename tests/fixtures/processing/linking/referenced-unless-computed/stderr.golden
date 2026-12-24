@@ -1,0 +1,4 @@
+warning[KDLITH-REF007]: no reference resolves to services lone
+  --> data.kdl:2:1
+  note: it holds no port either, which would excuse it (data.kdl:2:1)
+  help: Reference the declaration, or remove it

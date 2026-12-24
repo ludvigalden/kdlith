@@ -1,0 +1,22 @@
+error[KDLITH-DLC005]: malformed map ByCount: a key is text, which no U64 is, so no document holds one: key it by String, or by a string type whose pattern admits digits
+  --> schema.kdl:21:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed map<U64, Entry>: a key is text, which no U64 is, so no document holds one: key it by String, or by a string type whose pattern admits digits
+  --> schema.kdl:26:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed ordered-map<Integer, String>: a key is text, which no Integer is, so no document holds one: key it by String, or by a string type whose pattern admits digits
+  --> schema.kdl:27:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed map<Bool, String>: a key is text, which no Bool is, so no document holds one: key it by String, a string type or an enum
+  --> schema.kdl:28:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed map<list<String>, String>: a key is text, which no list<String> is, so no document holds one: key it by String, a string type or an enum
+  --> schema.kdl:29:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed map<Entry, String>: a key is text, which no Entry is, so no document holds one: key it by String, a string type or an enum
+  --> schema.kdl:30:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed map<Port, String>: a key is text, which no Port is, so no document holds one: key it by String, or by a string type whose pattern admits digits
+  --> schema.kdl:31:13
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

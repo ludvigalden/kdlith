@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "A record of the asked identity is printed before a declaration of that name",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/read-data-declaration/schema.kdl",
+    "{fx-suite}/processing/read-data-declaration/data.kdl",
+    "api"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-contains": [
+      "{\"item\":\"record\",\"data\":{\"node\":{\"source\":0,\"index\":5},\"type_name\":\"Job\""
+    ]
+  }
+}

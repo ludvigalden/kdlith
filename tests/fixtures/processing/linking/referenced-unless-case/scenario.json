@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A field the type a case chose fills by its fallback does in place of a reference, on a node that is no declaration by its role as on one that is",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stderr-golden": "stderr.golden"
+  }
+}

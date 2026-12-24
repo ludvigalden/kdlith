@@ -2871,7 +2871,9 @@ fn remap(item: &mut Item, source: SourceId) {
                 node
             });
             let refused = std::mem::take(&mut completion.refused);
-            *completion = kdlith_model::ScopeCompletion::new(source, scope).with_refused(refused);
+            *completion = kdlith_model::ScopeCompletion::new(source, scope)
+                .with_refused(refused)
+                .with_unjudged(completion.unjudged);
         }
         // A diagnostic names its document by path, and an item variant
         // this version's replay does not know keeps its original

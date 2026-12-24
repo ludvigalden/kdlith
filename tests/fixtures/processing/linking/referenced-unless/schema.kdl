@@ -1,0 +1,65 @@
+// A service does something where another depends on it, or where it has a
+// port; a team where someone names it, or where it has members. A secret
+// that is held counts and is not shown.
+schema services version="1" {
+    types {
+        object Service {
+            field name String
+            field port "optional<nullable<U64>>"
+            field needs "list<Need>"
+            field teams "list<Team>"
+        }
+        object Need {
+            field service ServiceRef
+        }
+        object Team {
+            field name String
+            field members "list<String>" sensitivity=secret
+            field lead "optional<TeamRef>"
+        }
+        codec Name output=String {
+            match #"(?<name>\S+)"#
+            capture name String
+        }
+    }
+    reference ServiceRef target=Service codec=Name lookup=services qualification=explicit
+    reference TeamRef target=Team codec=Name lookup=teams qualification=explicit
+    node service role=declaration type=Service {
+        field name arg=0
+        field port property=port
+        field needs {
+            from {
+                children needs
+            }
+        }
+        field teams {
+            from {
+                children team
+            }
+        }
+        children needs
+        children team
+        identity {
+            domain services
+            compose qualified-name name
+            referenced severity=warning unless=port
+        }
+    }
+    node needs type=Need parent=service {
+        field service arg=0
+    }
+    node team type=Team parent=service {
+        field name property=name
+        field members {
+            from {
+                args
+            }
+        }
+        field lead property=lead
+        identity {
+            domain teams
+            compose qualified-name name
+            referenced unless=members severity=warning
+        }
+    }
+}

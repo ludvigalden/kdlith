@@ -7,3 +7,4 @@ error[KDLITH-DLC005]: malformed codec PairText: its output Pair requires must, w
 error[KDLITH-DLC005]: malformed codec EitherText: its output Either holds objects under their variants' names, which no capture gives; write an object
   --> schema.kdl:23:9
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

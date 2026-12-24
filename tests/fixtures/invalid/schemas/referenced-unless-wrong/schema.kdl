@@ -1,0 +1,101 @@
+// What does in place of a reference is a field the declaration may be
+// without, and the nodes of one type name the same one.
+schema parts version="1" {
+    types {
+        object Part {
+            field id String
+            field port "optional<U64>"
+        }
+        object Level {
+            field id String
+            field port "optional<U64>"
+            field level "optional<U64>" {
+                fallback 1
+            }
+        }
+        object Tagged {
+            field id String
+            field port "optional<U64>"
+            field tags "list<String>"
+        }
+        object Other {
+            field id String
+            field port "optional<U64>"
+        }
+        object Noted {
+            field id String
+            field port "nullable<U64>"
+        }
+        codec Name output=String {
+            match #"(?<id>\S+)"#
+            capture id String
+        }
+    }
+    reference PartRef target=Part codec=Name lookup=parts qualification=explicit
+    reference OtherRef target=Other codec=Name lookup=others qualification=explicit
+    reference NotedRef target=Noted codec=Name lookup=noted qualification=explicit
+    node part role=declaration type=Part {
+        field id arg=0
+        field port property=port
+        identity {
+            domain parts
+            compose qualified-name id
+            referenced unless=prt
+        }
+    }
+    node level role=declaration type=Level {
+        field id arg=0
+        field port property=port
+        identity {
+            domain parts
+            compose qualified-name id
+            referenced unless=level
+        }
+    }
+    node named role=declaration type=Level {
+        field id arg=0
+        field port property=port
+        identity {
+            domain others
+            compose qualified-name id
+            referenced unless=id
+        }
+    }
+    node tagged role=declaration type=Tagged {
+        field id arg=0
+        field port property=port
+        identity {
+            domain parts
+            compose qualified-name id
+            referenced unless=tags
+        }
+    }
+    // One that may be written #null may hold nothing: no error.
+    node noted role=declaration type=Noted {
+        field id arg=0
+        field port property=port
+        identity {
+            domain noted
+            compose qualified-name id
+            referenced unless=port
+        }
+    }
+    node other role=declaration type=Other {
+        field id arg=0
+        field port property=port
+        identity {
+            domain others
+            compose qualified-name id
+            referenced unless=port
+        }
+    }
+    node another role=declaration type=Other {
+        field id arg=0
+        field port property=port
+        identity {
+            domain others
+            compose qualified-name id
+            referenced
+        }
+    }
+}

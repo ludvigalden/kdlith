@@ -4,3 +4,4 @@ error[KDLITH-DLC005]: malformed compact child pin of item: its nested sources se
 error[KDLITH-DLC005]: malformed compact child code of item: property code is bound as well
   --> input.kdl:24:17
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

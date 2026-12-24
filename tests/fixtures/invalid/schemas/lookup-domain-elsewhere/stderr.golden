@@ -1,3 +1,4 @@
 error[KDLITH-DLC005]: malformed reference HostRef: looks names up in the domain teams, where no node of type Host registers one (nodes of type Host register in: hosts)
   --> input.kdl:17:5
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

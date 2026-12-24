@@ -1042,7 +1042,7 @@ struct ReadArgs {
 enum ReadCommand {
     /// Parse one document to its clean end
     File(ReadFileArgs),
-    /// Read one indexed data record by its identity through a schema
+    /// Read one record or declaration by its identity through a schema
     Data(Box<ReadDataArgs>),
 }
 
@@ -1090,13 +1090,17 @@ struct ReadDataArgs {
         value_parser = handlers::parse_read_scope
     )]
     scope: ReadScope,
+    /// Look only among the records of this type and the declarations of
+    /// this identity domain: the second word `list items` prints
+    #[arg(long, value_name = "NAME")]
+    domain: Option<String>,
     /// Also write every diagnostic of the run to stdout as one compact
     /// JSON line per record, beside the unchanged stderr text
     #[arg(long = "diagnostics", value_enum, value_name = "FORMAT")]
     diagnostics: Option<DiagnosticsArg>,
-    /// The data document holding the record
+    /// The data document holding the record or declaration
     file: PathBuf,
-    /// The identity of the record to read
+    /// The identity of the record, or the name of the declaration
     id: String,
 }
 

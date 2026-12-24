@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A node with an error is not held to its constraints, nor its references followed, until its values are right: the last line counts the nodes this holds for, and no node that has neither",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

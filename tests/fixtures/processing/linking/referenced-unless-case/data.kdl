@@ -1,0 +1,5 @@
+box {
+    k a kind=k
+    k b kind=l
+    k c kind=k f=1
+}

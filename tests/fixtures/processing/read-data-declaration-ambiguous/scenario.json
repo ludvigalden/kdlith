@@ -1,0 +1,19 @@
+{
+  "binary": "kdlith",
+  "description": "A name that declarations of two domains share is refused, with the option that chooses one",
+  "args": [
+    "read",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/read-data-declaration/schema.kdl",
+    "{fx-suite}/processing/read-data-declaration/data.kdl",
+    "web"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-contains": [
+      "kdlith: web is the name of a declaration of Ingress and of Service in ",
+      "  note: --domain Ingress asks for that one\n"
+    ]
+  }
+}

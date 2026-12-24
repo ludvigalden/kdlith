@@ -24,3 +24,4 @@ error[KDLITH-BND005]: property kinds of host is not bound
   --> data.kdl:10:8
   note: did you mean kind, which host requires? (data.kdl:10:8)
   help: Remove it, or bind it in the schema
+kdlith: not checked yet: what 2 nodes passed over hold

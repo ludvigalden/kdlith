@@ -1,3 +1,4 @@
 error[KDLITH-SCH022]: reference R: qualify-from is invalid: names context slot system, whose type admits values other than strings
   --> host.kdl:6:5
   help: Name a declared context slot whose type admits only strings
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

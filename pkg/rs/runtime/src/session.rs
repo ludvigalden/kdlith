@@ -426,7 +426,9 @@ where
             self.context.leave(scope)?;
         }
         let completion = ScopeCompletion::new(self.source_id, None);
-        let completion = completion.with_refused(self.processor.refused());
+        let completion = completion
+            .with_refused(self.processor.refused())
+            .with_unjudged(self.processor.unjudged());
         self.items.push_back(Item::ScopeComplete(completion));
         self.state = State::Finished;
         Ok(())

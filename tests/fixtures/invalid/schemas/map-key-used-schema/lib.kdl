@@ -1,0 +1,17 @@
+schema lib version="1" {
+    types {
+        codec Port output=U64 {
+            match "(?<n>[0-9]+)"
+            capture n U64
+        }
+        object K {
+            field a String
+        }
+        enum E {
+            member a
+        }
+        string Name {
+            pattern "[a-z]+"
+        }
+    }
+}

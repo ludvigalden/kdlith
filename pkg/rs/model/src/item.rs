@@ -108,6 +108,14 @@ pub struct HeldIdentity {
     /// item's serialized form.
     #[serde(skip)]
     pub fields: Vec<Field>,
+    /// The offset the node ends at, its children with it; `None` where it
+    /// is not known. Not part of the item's serialized form.
+    #[serde(skip)]
+    pub until: Option<u32>,
+    /// Whether the node holds something in the field that does in place of
+    /// a reference to it. Not part of the item's serialized form.
+    #[serde(skip)]
+    pub excused: bool,
 }
 
 impl HeldIdentity {
@@ -124,7 +132,23 @@ impl HeldIdentity {
             site,
             labels,
             fields,
+            until: None,
+            excused: false,
         }
+    }
+
+    /// The same identity, telling where its node ends.
+    #[must_use]
+    pub fn with_until(mut self, until: u32) -> Self {
+        self.until = Some(until);
+        self
+    }
+
+    /// The same identity, telling whether its node needs no reference.
+    #[must_use]
+    pub fn with_excused(mut self, excused: bool) -> Self {
+        self.excused = excused;
+        self
     }
 }
 
@@ -216,6 +240,10 @@ pub struct BoundDeclaration {
     /// the item's serialized form.
     #[serde(skip)]
     pub site: Option<Location>,
+    /// The offset the node ends at, its children with it; `None` where it
+    /// is not known. Not part of the item's serialized form.
+    #[serde(skip)]
+    pub until: Option<u32>,
     /// The nearest enclosing node whose role yields an item, as on a
     /// record.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -577,6 +605,41 @@ pub struct ScopeCompletion {
     /// no second error. Not part of the item's serialized form.
     #[serde(skip)]
     pub refused: Vec<Identity>,
+    /// At the end of a source, how many of its nodes an error stopped
+    /// before their constraints or their references were checked. Not part
+    /// of the item's serialized form.
+    #[serde(skip)]
+    pub unjudged: Unjudged,
+}
+
+/// What an error in a source kept from being checked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Unjudged {
+    /// The refused nodes whose types' constraints are left.
+    pub ruled: usize,
+    /// The refused nodes whose references are left.
+    pub referring: usize,
+    /// The refused nodes whose fields the type of a case is still to judge.
+    pub cased: usize,
+    /// The nodes that hold something and were passed over whole: one that is
+    /// not known, or not taken where it stands.
+    pub passed: usize,
+    /// The refused nodes whose raw text another schema reads.
+    pub raw: usize,
+    /// The refused imports, whose documents were not read.
+    pub imports: usize,
+}
+
+impl std::ops::AddAssign for Unjudged {
+    fn add_assign(&mut self, other: Self) {
+        self.ruled += other.ruled;
+        self.referring += other.referring;
+        self.cased += other.cased;
+        self.passed += other.passed;
+        self.raw += other.raw;
+        self.imports += other.imports;
+    }
 }
 
 impl BoundRecord {
@@ -661,6 +724,7 @@ impl BoundDeclaration {
             validation,
             span,
             site,
+            until: None,
             parent,
             decl,
             within,
@@ -671,6 +735,13 @@ impl BoundDeclaration {
     #[must_use]
     pub fn with_site(mut self, site: Location) -> Self {
         self.site = Some(site);
+        self
+    }
+
+    /// The declaration, telling where its node ends.
+    #[must_use]
+    pub fn with_until(mut self, until: u32) -> Self {
+        self.until = Some(until);
         self
     }
 }
@@ -865,12 +936,20 @@ impl ScopeCompletion {
             source,
             scope,
             refused: Vec::new(),
+            unjudged: Unjudged::default(),
         }
     }
 
     /// The same completion, telling the declarations an error refused.
     pub fn with_refused(mut self, refused: Vec<Identity>) -> Self {
         self.refused = refused;
+        self
+    }
+
+    /// The same completion, telling how many nodes have checks to come.
+    #[must_use]
+    pub fn with_unjudged(mut self, unjudged: Unjudged) -> Self {
+        self.unjudged = unjudged;
         self
     }
 }

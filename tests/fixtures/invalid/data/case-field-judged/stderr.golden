@@ -15,3 +15,4 @@ error[KDLITH-BND008]: row.held expects a member of Level, found string "middling
 error[KDLITH-BND003]: row.one expects optional<Small>, found a node with fields
   --> data.kdl:11:5
   help: Supply a value of the declared type
+kdlith: not checked yet: the case of 1 refused node

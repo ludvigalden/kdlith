@@ -7,3 +7,4 @@ error[KDLITH-DLC005]: malformed node seal: composes an identity of the secret fi
 error[KDLITH-DLC005]: malformed node owner: composes an identity of the secret field code
   --> input.kdl:56:5
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

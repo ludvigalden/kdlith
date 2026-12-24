@@ -7,3 +7,4 @@ error[KDLITH-DLC005]: malformed node table: at-least-one names a child twice
 error[KDLITH-SCH005]: node table: at-least-one names footer, which is not a permitted child
   --> input.kdl:10:5
   help: Bind every argument, property, and child exactly once and consistently
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

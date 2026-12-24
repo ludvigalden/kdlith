@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "Where every node with a constraint or a reference was checked, no closing line says that more is to come",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

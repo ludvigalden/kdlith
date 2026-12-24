@@ -586,7 +586,15 @@ impl<'d> Form<'d> {
                 DomainScope::Document => "unique in its document",
             };
             let referenced = match identity.referenced {
-                Some(severity) => format!(", and referenced somewhere{}", warns(severity)),
+                Some(rule) => {
+                    let unless = rule.unless.map(|field| self.name(field));
+                    let unless = unless.map(|field| format!(" unless it holds {field}"));
+                    format!(
+                        ", and referenced somewhere{}{}",
+                        unless.unwrap_or_default(),
+                        warns(rule.severity)
+                    )
+                }
                 None => String::new(),
             };
             let (domain, by) = (self.name(identity.domain), self.list(&identity.fields));

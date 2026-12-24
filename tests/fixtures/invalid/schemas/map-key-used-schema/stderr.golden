@@ -1,0 +1,7 @@
+error[KDLITH-DLC005]: malformed map<lib.Port, V>: a key is text, which no lib.Port is, so no document holds one: key it by String, or by a string type whose pattern admits digits
+  --> schema.kdl:8:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed map<lib.K, V>: a key is text, which no lib.K is, so no document holds one: key it by String, a string type or an enum
+  --> schema.kdl:9:13
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

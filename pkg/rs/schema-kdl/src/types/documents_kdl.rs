@@ -256,6 +256,7 @@ enum_type! {
 object_type! {
     pub struct ReferencedRule {
         "severity" => severity: Option<RuleSeverity>,
+        "unless" => unless: Option<FieldName>,
     }
 }
 

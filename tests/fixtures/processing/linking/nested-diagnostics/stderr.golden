@@ -8,3 +8,4 @@ error[KDLITH-REF001]: reference nowhere in sections held by note.sections does n
 error[KDLITH-REF001]: reference missing in sources held by para.text does not resolve
   --> data.kdl:3:33
   help: Declare the target or import the document that declares it
+kdlith: not checked yet: which declarations nothing refers to

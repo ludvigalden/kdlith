@@ -1,0 +1,56 @@
+schema s version="1" {
+    types {
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+        object K {
+            field id String
+            field kind String
+            field f "optional<U64>"
+        }
+        object L {
+            field id String
+            field kind String
+            field f "optional<U64>" {
+                fallback 1
+            }
+        }
+        object U {
+            field to KRef
+        }
+        union KL {
+            variant ka K
+            variant la L
+        }
+        object Box {
+            field ks "list<KL>"
+        }
+    }
+    reference KRef target=K codec=Name lookup=ks qualification=explicit
+    node box role=record type=Box {
+        field ks {
+            from {
+                children k
+            }
+        }
+        children k
+}
+    node k parent=box {
+        field id String arg=0
+        field kind String property=kind
+        field f "optional<U64>" property=f
+        cases {
+            case property=kind equals=k type=K
+            case property=kind equals=l type=L
+        }
+        identity {
+            domain ks
+            compose qualified-name id
+            referenced severity=warning unless=f
+        }
+    }
+    node u role=record type=U {
+        field to arg=0
+    }
+}

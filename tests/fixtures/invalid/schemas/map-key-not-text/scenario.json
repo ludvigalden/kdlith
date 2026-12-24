@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A map keyed by a type no text is, a number, a flag, a list, an object or a codec that writes a number, is refused where the schema writes it: no document holds such a key. Digits under a pattern, an enum, a codec that writes a text and a union with a text key a map",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

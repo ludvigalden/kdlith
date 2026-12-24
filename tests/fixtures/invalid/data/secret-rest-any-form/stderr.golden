@@ -151,3 +151,4 @@ error[KDLITH-REF001]: reference a withheld sensitive value in services held by s
   --> data.kdl:28:23
   note: another error may have kept the declaration out of the reading: mend that first (data.kdl:28:23)
   help: Declare the target or import the document that declares it
+kdlith: not checked yet: what 6 nodes passed over hold

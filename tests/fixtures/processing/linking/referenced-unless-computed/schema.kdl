@@ -1,0 +1,32 @@
+// A port computed from the region may be left empty, so a service may
+// still need a reference.
+schema services version="1" {
+    types {
+        object Service {
+            field name String
+            field region "optional<String>"
+            field port "optional<U64>" {
+                fallback computed=#true {
+                    dependency region
+                }
+            }
+            field needs "optional<ServiceRef>"
+        }
+        codec Name output=String {
+            match #"(?<name>\S+)"#
+            capture name String
+        }
+    }
+    reference ServiceRef target=Service codec=Name lookup=services qualification=explicit
+    node service role=declaration type=Service {
+        field name arg=0
+        field region property=region
+        field port property=port
+        field needs property=needs
+        identity {
+            domain services
+            compose qualified-name name
+            referenced severity=warning unless=port
+        }
+    }
+}

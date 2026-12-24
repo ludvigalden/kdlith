@@ -2,4 +2,5 @@ error[KDLITH-BND003]: note.title expects String, found number 1
   --> data.kdl:1:6
   note: a text is written in quotes: "1" (data.kdl:1:6)
   help: Supply a value of the declared type
+kdlith: not checked yet: the constraints of 1 refused node; which declarations nothing refers to
 kdlith: 1 more diagnostic is not shown: 1 KDLITH-BND005 (--max-diagnostics all shows it)

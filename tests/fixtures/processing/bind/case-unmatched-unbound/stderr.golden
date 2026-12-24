@@ -2,3 +2,4 @@ error[KDLITH-BND001]: unknown node g under its cases: none of them matches, and 
   --> data.kdl:1:1
   note: a case takes shape circle or square (data.kdl:1:1)
   help: Give the node a value one of its cases takes
+kdlith: not checked yet: the case of 1 refused node

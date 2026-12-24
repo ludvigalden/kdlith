@@ -1,0 +1,39 @@
+schema example version="1" {
+    types {
+        string Digits {
+            pattern "[0-9]+"
+        }
+        enum Mode {
+            member fast
+            member slow
+        }
+        object Entry {
+            field value String
+        }
+        codec Port output=U64 {
+            match "(?<number>[0-9]+)"
+            capture number U64
+        }
+        codec Word output=String {
+            match "(?<word>[a-z]+)"
+            capture word String
+        }
+        map ByCount {
+            key-type U64
+            value-type Entry
+        }
+        object Tables {
+            field count "map<U64, Entry>"
+            field nested "optional<list<ordered-map<Integer, String>>>"
+            field within "map<String, map<Bool, String>>"
+            field listed "map<list<String>, String>"
+            field entry "map<Entry, String>"
+            field port "map<Port, String>"
+            field digits "map<Digits, Entry>"
+            field mode "map<Mode, Entry>"
+            field word "map<Word, Entry>"
+            field either "map<union<U64, String>, Entry>"
+            field any "map<ValueExpr, Entry>"
+        }
+    }
+}

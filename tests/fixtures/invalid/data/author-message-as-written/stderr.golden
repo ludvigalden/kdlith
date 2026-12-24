@@ -30,3 +30,4 @@ error[KDLITH-BND011]: Aldén हिन्दी ❤️ of accented has no unit
   --> data.kdl:23:1
 error[KDLITH-BND011]: "a\u{202e}b" of turned has no unit
   --> data.kdl:26:1
+kdlith: not checked yet: the constraints of 9 refused nodes

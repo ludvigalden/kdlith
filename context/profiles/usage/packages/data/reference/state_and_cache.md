@@ -39,7 +39,8 @@ replay does — its imports number the read document's invocation —
 and the output equals replay's.
 
 - **Miss** — no `--state`, an absent directory, a changed read
-  document, a store indexing no such record, or a snapshot recording
+  document, a store indexing no such record (a declaration is not
+  indexed), or a snapshot recording
   a named source whose tree now has another identity (its content
   changed, or an override now replaces it): the reading replays.
   So it does where a restored record has an error or a warning and the

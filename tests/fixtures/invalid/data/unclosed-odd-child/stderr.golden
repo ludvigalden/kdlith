@@ -1,3 +1,4 @@
 error[KDLITH-SYN002]: unterminated children block
   --> data.kdl:1:5
   help: Close the construct opened at the reported span
+kdlith: not checked yet: what a syntax error keeps from being read

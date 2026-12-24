@@ -237,7 +237,16 @@ name is unique in the whole reading (`scope=reading`).
 every declaration of the domain; one that none resolves to is
 `KDLITH-REF007`, a warning under `referenced severity=warning`. It is
 checked where links are, under complete scope, and only in a reading
-without errors: a node that is refused may hold the reference.
+without errors: a node that is refused may hold the reference. What a
+declaration says of itself, in its own line or in its children, is no
+reference to it.
+
+`unless=FIELD` joins the rule with a second fact: a declaration that holds
+something in the field needs no reference. `referenced severity=warning
+unless=port` tells of a service that nothing depends on and that has no
+port. An empty list or map is nothing, `#null` is something. A field that
+is required or has a written fallback, and is no list or map, always holds
+something and is `KDLITH-DLC005`, since the rule would never apply.
 
 ```kdl
 node source type=Source parent=brief {
@@ -259,8 +268,8 @@ An identity is printed, so composing it of a secret field is
 `KDLITH-DLC005`.
 
 Every identity block of one domain gives it the same scope, and those of
-one type the same `referenced`: footnotes and sources may share a domain
-where only a footnote must be referenced. A domain with `referenced` is
+one type the same `referenced`, with its severity and `unless`: footnotes
+and sources may share a domain where only a footnote must be referenced. A domain with `referenced` is
 one some reference type looks up; a schema that breaks this is
 `KDLITH-DLC005`.
 

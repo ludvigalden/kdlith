@@ -182,7 +182,10 @@ fn resolve(
 /// Every type expression the schema writes, where, and the type
 /// parameters it may name: type declarations' members, slots, and node
 /// field, case, and `otherwise` types.
-fn expressions(cx: &Cx<'_>, bindings: &BindingCatalog) -> Vec<(Site, TypeExpr, Vec<Sym>)> {
+pub(super) fn expressions(
+    cx: &Cx<'_>,
+    bindings: &BindingCatalog,
+) -> Vec<(Site, TypeExpr, Vec<Sym>)> {
     let mut found = Vec::new();
     for (_, decl) in cx.types.iter() {
         let Some(site) = decl.site else { continue };

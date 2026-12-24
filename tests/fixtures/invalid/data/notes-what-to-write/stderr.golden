@@ -26,3 +26,4 @@ error[KDLITH-BND001]: unknown node book under the document root
   --> data.kdl:5:1
   note: book goes inside a `shelf` block here (data.kdl:5:1)
   help: Remove the node or use one the schema binds here
+kdlith: not checked yet: what 2 nodes passed over hold

@@ -21,26 +21,6 @@
         "$ref": "#/$defs/Slug"
       }
     },
-    "by_int": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "string"
-      },
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^-?[0-9]+$"
-      }
-    },
-    "by_count": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "string"
-      },
-      "propertyNames": {
-        "type": "string",
-        "pattern": "^[0-9]+$"
-      }
-    },
     "by_name": {
       "type": "object",
       "additionalProperties": {
@@ -51,8 +31,6 @@
   "required": [
     "by_mode",
     "by_slug",
-    "by_int",
-    "by_count",
     "by_name"
   ],
   "additionalProperties": false,

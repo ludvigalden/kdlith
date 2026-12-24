@@ -12,3 +12,4 @@ error[KDLITH-BND003]: source.title expects String, found number 443
   --> data.kdl:9:17
   note: a text is written in quotes: "443" (data.kdl:9:17)
   help: Supply a value of the declared type
+kdlith: not checked yet: the constraints of 1 refused node and the references of 1; which declarations nothing refers to

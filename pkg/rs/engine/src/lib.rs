@@ -56,8 +56,8 @@ pub use bindings::{
     Arity, BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildPlan, ChildRule, Collision,
     Condition, ContextPolicy, DependentBinding, DescendantRule, DuplicateKeys, Effect, EffectGroup,
     EffectTarget, FieldBinding, GroupKind, IdentityDecl, LayoutDecl, LayoutOrder, NodeAnnotation,
-    NodeDecl, NodeDeclId, ParentKey, PathValueBinding, Placement, Role, Scope, ScopeId,
-    SequenceDecl, SequenceStep, SetFrom, Source as FieldSource, WhenBranch,
+    NodeDecl, NodeDeclId, ParentKey, PathValueBinding, Placement, ReferencedRule, Role, Scope,
+    ScopeId, SequenceDecl, SequenceStep, SetFrom, Source as FieldSource, WhenBranch,
 };
 pub use cache::{DerivedState, derive_state};
 pub use compile::input::{

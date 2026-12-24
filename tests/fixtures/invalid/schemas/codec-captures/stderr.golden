@@ -10,3 +10,4 @@ error[KDLITH-DLC005]: malformed codec Bare: capture name names no group of its m
 error[KDLITH-DLC005]: malformed codec Pair: its match names the group value that no capture types
   --> input.kdl:16:9
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

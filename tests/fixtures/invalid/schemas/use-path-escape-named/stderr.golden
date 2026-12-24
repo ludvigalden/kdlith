@@ -1,3 +1,4 @@
 error[KDLITH-LOC002]: location $probe/../host.kdl resolves outside $probe
   --> host.kdl:2:5
   help: Keep every location inside its source; reach another tree through a named source ($name/PATH)
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

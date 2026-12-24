@@ -1,0 +1,17 @@
+// Nothing depends on web, which has a port.
+service web port=80 {
+    needs db
+    team ada grace name=shop
+    team name=night lead=night
+}
+// It has no port, and web depends on it.
+service db
+// It has no port, and only it depends on itself.
+service batch {
+    needs batch
+    team name=data lead=empty
+    team name=empty
+}
+service lone
+// A port written #null is none.
+service off port=#null

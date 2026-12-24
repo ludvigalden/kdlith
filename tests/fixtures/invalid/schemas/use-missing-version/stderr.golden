@@ -1,3 +1,4 @@
 error[KDLITH-BND004]: use is missing required property version
   --> host.kdl:2:5
   help: Add the required field
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors
