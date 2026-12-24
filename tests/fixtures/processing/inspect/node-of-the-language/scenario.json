@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "Without --schema the node is one of the schema language: each declaration of the name, by where it stands",
+  "args": [
+    "inspect",
+    "node",
+    "field"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

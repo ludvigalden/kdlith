@@ -28,6 +28,7 @@ mod locations;
 mod manifest;
 mod message;
 mod names;
+mod node_form;
 mod overlap;
 mod pattern;
 mod plan;
@@ -142,6 +143,7 @@ pub use list::{
 pub use locations::{SourceTree, is_literal, pattern_names};
 pub use manifest::SourceOrigin;
 pub use names::{Names, Sym};
+pub use node_form::{near_nodes, node_forms};
 /// The pinned `regex` type is public API: tools and the generated
 /// crates that re-export it name it through the engine.
 pub use pattern::{Regex, matches_line};

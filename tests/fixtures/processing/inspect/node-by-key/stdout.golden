@@ -1,0 +1,7 @@
+price in item, read as Price
+  arguments:
+    0: Id, required: its key among the prices of item
+    1: Decimal, the value, required
+
+types:
+  Id: a text of the format kebab-case

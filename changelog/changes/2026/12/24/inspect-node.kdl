@@ -1,0 +1,16 @@
+change inspect-node {
+    summary "inspect node NAME shows how a node is written"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/cli" \
+            "pkg/rs/engine"
+    commit "29ba3385dd5558d9baa54a69a86ec725ec89499d"
+    detail """
+        kdlith inspect node NAME --schema FILE prints the arguments, properties and \
+        children a node takes, each with its type and whether it may be left out, then \
+        what each case and constraint adds and the types it names, one line each: \
+        their members, patterns and bounds. Without --schema it shows a node of the \
+        schema language itself. A name the schema does not have is refused with the \
+        nearest ones.
+        """
+}

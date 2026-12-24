@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node says of a node the document rule names first that it stands only there",
+  "args": [
+    "inspect",
+    "node",
+    "head",
+    "--schema",
+    "{fx-suite}/processing/inspect/node-required/schema.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

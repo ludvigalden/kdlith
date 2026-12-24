@@ -1,0 +1,13 @@
+head at the root, read as Base (record)
+  only as the first node of a document
+  arguments:
+    0: String, the name, required
+  properties:
+    kind: Kind, required
+  children:
+    mode: exactly one
+      arguments:
+        0: String, required
+
+types:
+  Kind: one of web, db, other

@@ -1,0 +1,64 @@
+field in object, read as FieldDef
+  arguments:
+    0: FieldName, required: its key among the fields of object
+    1: TypeExpression, the type, required
+  properties:
+    description: String
+    sensitivity: Sensitivity
+    merge: MergePolicy
+  children:
+    documented-default: at most one
+      arguments:
+        0: ValueExpr, required
+    fallback: at most one
+
+field in node, case, read as FieldBinding
+  arguments:
+    0: FieldName, required: its key among the fields of node
+    1: TypeExpression, the type
+  properties:
+    arg: U64
+    property: FieldName
+    child: NodeName
+    context: SlotName
+    qualify-from: SlotName
+  children:
+    from: at most one, for sources
+      children:
+        argument: any number, for sources, or as child args or child property or child child or child children or child children-group or child child-group or child entries or child expand or child context or child ordinal or child parent
+        args: any number, for sources, or as child argument or child property or child child or child children or child children-group or child child-group or child entries or child expand or child context or child ordinal or child parent
+        property: any number, for sources, or as child argument or child args or child child or child children or child children-group or child child-group or child entries or child expand or child context or child ordinal or child parent
+        child: any number, for sources, or as child argument or child args or child property or child children or child children-group or child child-group or child entries or child expand or child context or child ordinal or child parent
+        children: any number, for sources, or as child argument or child args or child property or child child or child children-group or child child-group or child entries or child expand or child context or child ordinal or child parent
+        children-group: any number, for sources, or as child argument or child args or child property or child child or child children or child child-group or child entries or child expand or child context or child ordinal or child parent
+        child-group: any number, for sources, or as child argument or child args or child property or child child or child children or child children-group or child entries or child expand or child context or child ordinal or child parent
+        entries: any number, for sources, or as child argument or child args or child property or child child or child children or child children-group or child child-group or child expand or child context or child ordinal or child parent
+        expand: any number, for sources, or as child argument or child args or child property or child child or child children or child children-group or child child-group or child entries or child context or child ordinal or child parent
+        context: any number, for sources, or as child argument or child args or child property or child child or child children or child children-group or child child-group or child entries or child expand or child ordinal or child parent
+        ordinal: any number, for sources, or as child argument or child args or child property or child child or child children or child children-group or child child-group or child entries or child expand or child context or child parent
+        parent: any number, for sources, or as child argument or child args or child property or child child or child children or child children-group or child child-group or child entries or child expand or child context or child ordinal
+    collision: at most one
+      arguments:
+        0: Collision, required
+    duplicate-keys: at most one
+      arguments:
+        0: DuplicateKeys, required
+
+field in source-context, read as SourceFieldDef
+  arguments:
+    0: FieldName, required: its key among the fields of source-context
+    1: TypeExpression, the type, required
+  children:
+    from: at most one, for sources
+      children:
+        path-stem: any number, for sources
+
+types:
+  Collision: always reject
+  DuplicateKeys: always reject
+  FieldName: a text matching ^[A-Za-z][A-Za-z0-9_-]*$
+  MergePolicy: always union
+  NodeName: a text matching ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+  Sensitivity: one of secret, reference
+  SlotName: a text of the format kebab-case
+  TypeExpression: a text checked by type-expression

@@ -21,6 +21,25 @@ workspace checkout, else the store's `origin/<key>`) and warns
 `KDLITH-USE005` where it differs from the `kdlith.lock` pin;
 `--warnings-as-errors` makes that exit 1.
 
+`kdlith inspect node NAME --schema SCHEMA` shows how a node of that name
+is written, which is the place to look before writing a document:
+
+```sh
+kdlith inspect node step --schema shop.kdl
+kdlith inspect node field            # of the schema language itself
+```
+
+It prints a block per declaration of the name, headed by where that one
+stands: each argument, property and child with its type, whether it is
+required, secret, or filled by a fallback, how often a child may stand,
+what each case adds, and the rules over them; then each type those name,
+told once. It reads the schema alone and takes the schema inputs (`--schema`,
+`--meta-schema`, `--root`, `--source`, `--sources`, `--store`, `--lock`).
+Without `--schema` the node is one of the schema language. A name the
+schema does not declare is `KDLITH-CLI001`, with the names near it. The
+text is for reading, not for parsing: a program reads the schema's items
+(`inspect schema`) or a type's JSON Schema (`export schema`).
+
 `kdlith list types|nodes --schema SCHEMA` prints a definition's types or node
 declarations. `kdlith list items` lists the items a data reading
 yields.

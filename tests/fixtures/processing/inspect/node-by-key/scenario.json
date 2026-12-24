@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A node its parent keys a map by names the key argument, which its own declaration does not bind",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "{fx-suite}/processing/inspect/node-parts/schema.kdl",
+    "price"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

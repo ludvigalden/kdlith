@@ -1,0 +1,32 @@
+service at the root, read as Base (record)
+  only after the first node of a document, one of head
+  arguments:
+    0: String, the name, required
+  properties:
+    kind: Kind, required
+    port: U64
+    path: Path
+  children:
+    tag: any number, for tags
+      arguments:
+        0: String
+    mode: exactly one
+      arguments:
+        0: String, required here or as property value
+      properties:
+        value: String, required here or as argument 0
+    note: at most one
+      arguments:
+        0: String
+  with kind=web, read as Web
+    required: port, tags
+    not taken: path, note
+  with kind=db, read as Db
+    where left out: path, else "/x"
+    not taken: tags, note
+    at most one of port, path
+  otherwise, read as Base
+
+types:
+  Kind: one of web, db, other
+  Path: a text matching (?x) /[a-z]+ (/[a-z]+)*

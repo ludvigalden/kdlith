@@ -1,0 +1,19 @@
+schema part version="1" {
+    types {
+        string Code {
+            pattern "[A-Z]{2}"
+        }
+        enum Finish {
+            member raw
+            member painted
+        }
+        object Part {
+            field code Code
+            field finish Finish
+        }
+    }
+    node part role=record type=Part root=#true {
+        field code arg=0
+        field finish property=finish
+    }
+}

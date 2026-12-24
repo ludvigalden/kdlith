@@ -23,6 +23,9 @@ catalog {
 }
 ```
 
+How a node is written, `kdlith inspect node NAME --schema FILE` shows:
+its arguments, properties and children, with their types and rules.
+
 Read on demand:
 
 - what a reading yields: item kinds, stream order, and parentage —

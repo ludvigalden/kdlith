@@ -1,0 +1,66 @@
+item in store, read as Item (record)
+  A thing the shop sells.
+  arguments:
+    0: Id, the id, required
+    the rest: any number, each Id
+  properties:
+    kind: Kind, required - What it is
+    title: Title, or as child title, else "untitled"
+    size: Size
+    cover: Cover
+    day: Day or #null, required
+    on: ShelfRef, the shelf
+    pin: Pin, secret
+    owner: String, required unless computed from OWNER
+    site: Site
+  children:
+    title: at most one, or as property title, else "untitled"
+      arguments:
+        0: Title
+    note: at most one; also written note=VALUE
+      arguments:
+        0: Prose
+    code: any number, for codes
+      arguments:
+        0: Code
+    price: any number, for prices; argument 0 is its key, Id
+    part: at most 3; none when kind=map
+  number is not written: it is its number among its siblings
+  branch is not written: it is the branch of the node around it
+  with kind=book, read as Item
+    properties:
+      pages: U64
+    children:
+      chapter: at least one
+  with kind=map, read as Map
+    properties:
+      scale: Decimal
+    required: scale
+    not taken: title, note, size, cover, day, shelf, pin, owner, tags, codes, prices, site, number, branch
+    scale: 2 or more
+  rules:
+    at least one of the children code, price (a warning)
+    chapter at any depth: at most 9
+    cover only with title
+    at most one of note, size
+    all or none of day, site (a warning)
+    pages: 1 to 9000
+    scale: at most 10
+    tags: 1 to 4 of them
+
+types:
+  Amount: a text matching (?<n>[0-9]+)(?<unit>[a-z]+), where n is U64, unit is Unit
+  Code: a text of the format zero-padded, 3 digits
+  Cover: the path of a file ending in .png, .jpg, from the document's directory
+  Day: a text of the format date, to the month at least
+  Id: a text of the format kebab-case
+  Kind: one of book (Bound pages), map
+  Mark: a text matching @[a-z]+
+  Pin: a text matching [a-z]{8,}
+  Prose: a text naming a ShelfRef where it matches \[(shelf:[^\]]*)\]
+  ShelfName: a text matching shelf:(?<id>[a-z-]+), where id is Id
+  ShelfRef: the name of a Shelf, written as ShelfName
+  Site: a text of the format url (https)
+  Size: one of Amount, Mark where it starts with "@"
+  Title: a text of at least 1 character
+  Unit: one of g, kg

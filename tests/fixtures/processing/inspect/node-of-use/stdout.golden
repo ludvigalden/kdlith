@@ -1,0 +1,10 @@
+order at the root, read as Order (record)
+  arguments:
+    0: part.Code, the code, required
+  properties:
+    finish: part.Finish
+  children block: any KDL, kept as text, which the schema used as part reads
+
+types:
+  part.Code: a text matching [A-Z]{2}
+  part.Finish: one of raw, painted

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A field typed in the node itself is said to be required and named as a declared type's is; a child of one value says its value is required, though a node of its name stands elsewhere; a number among siblings needs no writing",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "schema.kdl",
+    "house"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node of a name the schema does not declare is refused with the names near it (KDLITH-CLI001, exit 2)",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "{fx-suite}/processing/linking/notes.kdl",
+    "sorce"
+  ],
+  "expect": {
+    "exit": 2,
+    "stderr-golden": "stderr.golden"
+  }
+}
