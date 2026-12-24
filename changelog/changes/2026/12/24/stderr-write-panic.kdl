@@ -1,0 +1,13 @@
+change stderr-write-panic {
+    summary "A failed write to standard error no longer panics"
+    category fixed
+    impact public
+    touches "input:fixtures" "pkg/rs/cli"
+    commit "218ad3ddddf47b78001545e82b9da7d2ae5bee98"
+    detail """
+        A run whose standard error is a full device or a closed pipe keeps its exit \
+        code and its standard output instead of panicking, as the WASI build did with \
+        a trap. On a full non-blocking pipe it waits for the reader, so every line \
+        arrives.
+        """
+}
