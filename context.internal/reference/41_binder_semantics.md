@@ -120,13 +120,13 @@ enclosing node whose role yields an item — a context control is
 passed over — and `None` at a document's root level, including the
 root of an imported document. The parent is always in the same
 source, has a lower index, and is emitted later in the stream;
-readers may rely on this order and linkage. `parent` is not part of
-an item's serialized form; the typed reader carries it unchanged.
-Each also carries, as `decl`, the position of the node declaration
+readers may rely on this order and linkage. An item's JSON writes
+`parent` where there is one, so a cache entry keeps it
+(`CACHE_CANONICALIZATION` 2). Each also carries, as `decl`, the position of the node declaration
 that bound it among the definition's node bindings: the node index
 `kdlith-wire/1` writes (`47_wire_contract.md`), so the writer looks
 no node up by name. An item restored from a snapshot or cache carries
-none.
+no `decl`.
 
 Literals a definition writes (fallbacks, documented defaults, and
 `set` values) are decoded against their types when the definition

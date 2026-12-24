@@ -13,7 +13,7 @@
   "expect": {
     "exit": 0,
     "stdout-contains": [
-      "{\"item\":\"declaration\",\"data\":{\"node\":{\"source\":0,\"index\":1},\"identity\":{\"domain\":\"packs\",\"name\":[\"A01\"]},\"type_name\":\"Pack\",\"fields\":[{\"name\":\"code\",\"value\":{\"kind\":\"string\",\"value\":\"A01\"},\"origin\":1},{\"name\":\"note\",\"value\":{\"kind\":\"string\",\"value\":\"outer\"},\"origin\":1}],\"origin\":1,\"validation\":\"valid\"}}\n"
+      "{\"item\":\"declaration\",\"data\":{\"node\":{\"source\":0,\"index\":1},\"identity\":{\"domain\":\"packs\",\"name\":[\"A01\"]},\"type_name\":\"Pack\",\"fields\":[{\"name\":\"code\",\"value\":{\"kind\":\"string\",\"value\":\"A01\"},\"origin\":1},{\"name\":\"note\",\"value\":{\"kind\":\"string\",\"value\":\"outer\"},\"origin\":1}],\"origin\":1,\"validation\":\"valid\",\"parent\":{\"source\":0,\"index\":0}}}\n"
     ]
   }
 }

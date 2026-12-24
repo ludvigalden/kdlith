@@ -1,0 +1,15 @@
+change item-parent {
+    summary "The JSON of an item names the item it is written in"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/model" \
+            "pkg/rs/runtime"
+    commit "f4f7f7f3c16ece8df6e220217056d962a7db20ef"
+    detail """
+        A record or a declaration in the JSON of export, vet data, inspect data and \
+        read data has parent, the node of the nearest item it is written in: "parent": \
+        {"source": 0, "index": 2}. It is left out for an item at the root of a \
+        document and for a contribution. A cache written by an earlier version is read \
+        anew.
+        """
+}

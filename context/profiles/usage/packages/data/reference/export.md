@@ -28,13 +28,15 @@ tree with `vet data`; export from a vetted tree lazily.
 One line is one item, its values tagged with their kind:
 
 ```json
-{"item":"record","data":{"node":{"source":0,"index":5},"type_name":"Decision","fields":[{"name":"text","value":{"kind":"string","value":"Hire"},"origin":5},{"name":"owner","value":{"kind":"string","value":"Cy"},"origin":5}],"origin":5,"validation":"valid"},"provenance":{…}}
+{"item":"record","data":{"node":{"source":0,"index":5},"type_name":"Decision","fields":[{"name":"text","value":{"kind":"string","value":"Hire"},"origin":5},{"name":"owner","value":{"kind":"string","value":"Cy"},"origin":5}],"origin":5,"validation":"valid","parent":{"source":0,"index":2}},"provenance":{…}}
 ```
 
 A number's value is the text the document spells, `"0x10"` or `"1_000"`
 as well as `"16"`: read it as a KDL number.
 
-An absent field is left out. `validation` is `provisional` for an item
+An absent field is left out, and so is `parent`, the `node` of the item this
+one is written in, for an item at the document's root and for a
+`contribution` (`item_stream.md`, Stream order). `validation` is `provisional` for an item
 that holds a reference: it was validated before linking, which had the
 whole reading to wait for; a run that ends well has linked it. The JSON
 Schema below describes the plain value, `{"text":"Hire","owner":"Cy"}`,
