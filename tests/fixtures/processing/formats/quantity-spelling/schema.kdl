@@ -1,0 +1,28 @@
+schema demo version="1" {
+    types {
+        string Wait {
+            format duration spelling=free least="1s"
+        }
+        string Size {
+            format byte-size spelling=free least="1 KiB"
+        }
+        string Strict {
+            format duration least="1m"
+        }
+        string StrictSize {
+            format byte-size least="1KB" spelling=strict
+        }
+        object Entry {
+            field wait "optional<Wait>"
+            field size "optional<Size>"
+            field strict "optional<Strict>"
+            field big "optional<StrictSize>"
+        }
+    }
+    node entry role=record type=Entry {
+        field wait property=wait
+        field size property=size
+        field strict property=strict
+        field big property=big
+    }
+}

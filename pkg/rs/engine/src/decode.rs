@@ -11,7 +11,7 @@ use kdlith_diagnostic::Severity;
 use kdlith_model::{Asset, Entry, Location, QualifiedName, Reference, Value};
 use regex::Regex;
 
-use crate::bind::{CONCEALED, bound};
+use crate::bind::CONCEALED;
 use crate::definition::{Definition, Qualification, ReferenceDecl};
 use crate::extensions::TYPE_EXPRESSION_VALIDATOR;
 use crate::message;
@@ -1370,10 +1370,13 @@ impl Decoder {
         if string.pattern.is_some() && !self.patterns.get(&id).is_some_and(|re| re.is_match(text)) {
             return false;
         }
-        if let Some(min) = string.min_length
-            && (text.chars().count() as u64) < min
-        {
-            return false;
+        if string.min_length.is_some() || string.max_length.is_some() {
+            let count = text.chars().count() as u64;
+            if string.min_length.is_some_and(|min| count < min)
+                || string.max_length.is_some_and(|max| count > max)
+            {
+                return false;
+            }
         }
         match &string.validator {
             None => true,
@@ -1480,6 +1483,11 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
                 let min = string.min_length?;
                 let short = (text.chars().count() as u64) < min;
                 short.then(|| format!("it holds fewer than {min} characters"))
+            })
+            .or_else(|| {
+                let max = string.max_length?;
+                let count = text.chars().count() as u64;
+                (count > max).then(|| format!("it holds {count} characters; {max} is the most"))
             })
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         TypeKind::Codec(codec) => unmatched(
@@ -1594,12 +1602,63 @@ fn breach(types: &TypeCatalog, names: &Names, codec: &CodecDecl, made: &Value) -
     })?;
     if let Some(message) = broken.message() {
         return Some(message::filled(message, |slot| {
-            let value = names.get(slot.field).and_then(held);
-            match value {
-                None => message::absent(slot.field),
-                Some(Value::List(items)) if slot.count => items.len().to_string(),
-                Some(value) => message::shown(value).unwrap_or_default(),
-            }
+            let Some(value) = names.get(slot.field).and_then(held) else {
+                return message::absent(slot.field);
+            };
+            // Of the field the rule judges, what it refuses is told.
+            let of = |field: &Sym| names.resolve(*field) == slot.field;
+            let refused = |judged: &dyn Fn(&Value) -> Option<String>| match value {
+                Value::List(items) => items.iter().find_map(judged),
+                value => judged(value),
+            };
+            let part = match broken.severity().0 {
+                Constraint::TextLength {
+                    field,
+                    min,
+                    max,
+                    unit,
+                } if of(field) => refused(&|value| {
+                    let Value::String(text) = value else {
+                        return None;
+                    };
+                    let count = unit.count(text);
+                    let kept =
+                        min.is_none_or(|min| count >= min) && max.is_none_or(|max| count <= max);
+                    let told = || match slot.count {
+                        true => count.to_string(),
+                        false => message::told(slot.field, value),
+                    };
+                    (!kept).then(told)
+                }),
+                Constraint::Excludes { field, pattern } if of(field) && !slot.count => {
+                    refused(&|value| match value {
+                        Value::String(text) => {
+                            let part = Value::String(pattern.found(text)?.to_owned());
+                            Some(message::told(slot.field, &part))
+                        }
+                        _ => None,
+                    })
+                }
+                Constraint::Matches { field, pattern } if of(field) && !slot.count => {
+                    refused(&|value| match value {
+                        Value::String(text) if !pattern.covers(text) => {
+                            Some(message::told(slot.field, value))
+                        }
+                        _ => None,
+                    })
+                }
+                Constraint::Bound { field, range } if of(field) && !slot.count => {
+                    refused(&|value| match value {
+                        Value::Number(text) if !range.holds(text) => Some(text.clone()),
+                        _ => None,
+                    })
+                }
+                _ => None,
+            };
+            part.unwrap_or_else(|| match value {
+                Value::List(items) if slot.count => items.len().to_string(),
+                value => message::told(slot.field, value),
+            })
         }));
     }
     Some(format!(
@@ -1607,6 +1666,16 @@ fn breach(types: &TypeCatalog, names: &Names, codec: &CodecDecl, made: &Value) -
         summary::constraint(names, broken),
         names.resolve(*output)
     ))
+}
+
+/// Whether what a field holds, each element where it is a list, keeps a
+/// rule; a field that holds nothing does.
+fn every(held: Option<&Value>, keeps: &dyn Fn(&Value) -> bool) -> bool {
+    match held {
+        Some(Value::List(items)) => items.iter().all(|item| every(Some(item), keeps)),
+        Some(value) => keeps(value),
+        None => true,
+    }
 }
 
 /// Whether the values `held` answers keep a constraint, as the binder
@@ -1624,17 +1693,33 @@ pub(crate) fn kept<'v>(constraint: &Constraint, held: &dyn Fn(Sym) -> Option<&'v
         Constraint::AtMostOne(fields) => count(fields) <= 1,
         Constraint::ExactlyOneField(fields) => count(fields) == 1,
         Constraint::AtLeastOneField(fields) => count(fields) > 0,
-        Constraint::Bound { field, min, max } => {
-            let within = |value: &Value| match value {
-                Value::Number(text) => bound::within(text, *min, *max),
-                _ => true,
-            };
-            match held(*field) {
-                Some(Value::List(items)) => items.iter().all(within),
-                Some(value) => within(value),
-                None => true,
+        Constraint::Bound { field, range } => every(held(*field), &|value| match value {
+            Value::Number(text) => range.holds(text),
+            _ => true,
+        }),
+        Constraint::TextLength {
+            field,
+            min,
+            max,
+            unit,
+        } => every(held(*field), &|value| match value {
+            Value::String(text) => {
+                let count = unit.count(text);
+                min.is_none_or(|min| count >= min) && max.is_none_or(|max| count <= max)
             }
-        }
+            _ => true,
+        }),
+        Constraint::Matches { field, pattern } => every(held(*field), &|value| match value {
+            Value::String(text) => pattern.covers(text),
+            _ => true,
+        }),
+        Constraint::Excludes { field, pattern } => every(held(*field), &|value| match value {
+            Value::String(text) => pattern.found(text).is_none(),
+            _ => true,
+        }),
+        Constraint::When {
+            constraint: inner, ..
+        } => !constraint.applies(held) || kept(inner, held),
         Constraint::Length { field, min, max } => match held(*field) {
             Some(Value::List(items)) => {
                 let count = items.len() as u64;
@@ -1684,6 +1769,9 @@ pub(crate) fn asked(def: &Definition, ty: &TypeExpr) -> Option<String> {
             }
             if let Some(min) = string.min_length {
                 rules.push(format!("it holds at least {min} characters"));
+            }
+            if let Some(max) = string.max_length {
+                rules.push(format!("it holds at most {max} characters"));
             }
             Some(rules.join("; "))
         }

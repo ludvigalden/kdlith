@@ -1,0 +1,10 @@
+t at the root, read as T (record)
+  arguments:
+    0: String, the name, required
+  children:
+    head: exactly one
+      arguments:
+        0: String, required
+    tail: at most one
+      arguments:
+        0: String, required

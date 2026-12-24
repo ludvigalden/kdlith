@@ -61,6 +61,16 @@ pub(crate) fn filled(message: &str, told: impl Fn(Slot<'_>) -> String) -> String
     out
 }
 
+/// What the message of a rule over a node group calls the member at hand.
+pub(crate) const MEMBER: &str = "child";
+
+/// The message of a rule over a node group as the rule of one member has it.
+pub(crate) fn of_member(message: &str, member: &str) -> String {
+    message
+        .replace("{child}", member)
+        .replace("{child.count}", &format!("{{{member}.count}}"))
+}
+
 /// What a message says of the value a field holds, `None` for a value
 /// that has no text of its own. Only what is shown of it is read.
 pub(crate) fn shown(value: &Value) -> Option<String> {

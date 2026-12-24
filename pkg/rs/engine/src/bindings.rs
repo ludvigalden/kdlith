@@ -567,6 +567,8 @@ pub struct ChildRule {
     pub min: Option<u64>,
     pub max: Option<u64>,
     pub branches: Vec<WhenBranch>,
+    /// What a breach of its bounds, a branch's too, is reported with.
+    pub judged: Judged,
     pub site: Site,
 }
 
@@ -578,6 +580,42 @@ pub struct WhenBranch {
     pub condition: Condition,
     pub min: Option<u64>,
     pub max: Option<u64>,
+    /// What a breach is reported with, where the branch comes from a
+    /// case's rule rather than the scope's own; `None` as the rule says.
+    pub judged: Option<Judged>,
+}
+
+/// What a breach of a children rule's bounds is reported with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Judged {
+    pub severity: Severity,
+    /// The author's own message, whose placeholders are filled per node.
+    pub message: Option<String>,
+    /// Whether a field takes one child alone: more than its rule allows
+    /// are then refused, whatever the severity.
+    pub single: bool,
+}
+
+impl Default for Judged {
+    fn default() -> Judged {
+        Judged {
+            severity: Severity::Error,
+            message: None,
+            single: false,
+        }
+    }
+}
+
+impl Judged {
+    /// The severity of one child too many.
+    pub(crate) fn many(&self) -> Severity {
+        if self.single {
+            Severity::Error
+        } else {
+            self.severity
+        }
+    }
 }
 
 /// A condition over a node's own bound property values.

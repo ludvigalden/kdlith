@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A rule over a field of a used schema's type is judged as one over a type of its own: a text and an enum's member are taken, a rule that no value of the type can meet or break is refused",
+  "args": [
+    "vet",
+    "schema",
+    "--source",
+    "base=.",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

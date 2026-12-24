@@ -1,0 +1,49 @@
+error[KDLITH-DLC005]: malformed string Short: has min-length 5 above max-length 4
+  --> schema.kdl:7:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: bound n declares no end: min, max, above or below
+  --> schema.kdl:18:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: bound n declares both min and above, two ends on one side
+  --> schema.kdl:19:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: bound n has above 1 and below 1.0, with nothing between
+  --> schema.kdl:20:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: bound n has min 2 above max 1.5
+  --> schema.kdl:21:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: text-length n names a field that holds no text
+  --> schema.kdl:22:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: text-length name declares neither min nor max
+  --> schema.kdl:23:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: text-length name has min 3 above max 2
+  --> schema.kdl:24:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: matches kind names a field that holds no text
+  --> schema.kdl:25:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: the pattern of matches name is no pattern: unclosed group, at (
+  --> schema.kdl:26:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: the pattern of excludes name is found in every text, as it matches nothing at all
+  --> schema.kdl:27:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: a when of bound names undeclared field knd: did you mean one of kind, n?
+  --> schema.kdl:29:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: a when of bound asks that kind equal string "c", no value of Kind
+  --> schema.kdl:32:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: a when of bound asks that l equal string "c", a value the field never holds: it is no scalar
+  --> schema.kdl:35:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: a when of bound asks about s, a secret field: a breach would tell its value
+  --> schema.kdl:38:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: a when of bound asks that n equal string "1", no value of Integer
+  --> schema.kdl:41:17
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "How often a child occurs, only warned about: too few and too many are said once all children are read, in the author's own words with the count, also where a when branch gives the bounds; a second child of a field that takes one is refused all the same, and a rule that refuses may have a message too",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

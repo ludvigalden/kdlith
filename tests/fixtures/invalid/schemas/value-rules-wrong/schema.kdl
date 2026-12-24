@@ -1,0 +1,59 @@
+schema wrong version="1" {
+    types {
+        enum Kind {
+            member a
+            member b
+        }
+        string Short {
+            min-length 5
+            max-length 4
+        }
+        object W {
+            field name String
+            field kind Kind
+            field n "optional<Integer>"
+            field s "optional<String>" sensitivity=secret
+            field l "optional<list<String>>"
+            constraints {
+                bound n
+                bound n min=1 above=0
+                bound n above=1 below=1.0
+                bound n min=2 max=1.5
+                text-length n max=3
+                text-length name
+                text-length name min=3 max=2
+                matches kind "a"
+                matches name "("
+                excludes name "x*"
+                excludes name "^$"
+                bound n min=0 {
+                    when field=knd equals=a
+                }
+                bound n min=0 {
+                    when field=kind equals=c
+                }
+                bound n min=0 {
+                    when field=l equals=c
+                }
+                bound n min=0 {
+                    when field=s equals=c
+                }
+                bound n min=0 {
+                    when field=n equals="1"
+                }
+                length l max=3 message="{name.count}"
+            }
+        }
+    }
+    node w role=record type=W root=#true {
+        field name arg=0
+        field kind property=kind
+        field n property=n
+        field s property=s
+        field l {
+            from {
+                args
+            }
+        }
+    }
+}

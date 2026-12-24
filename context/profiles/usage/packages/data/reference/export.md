@@ -39,8 +39,31 @@ one is written in, for an item at the document's root and for a
 `contribution` (`item_stream.md`, Stream order). `validation` is `provisional` for an item
 that holds a reference: it was validated before linking, which had the
 whole reading to wait for; a run that ends well has linked it. The JSON
-Schema below describes the plain value, `{"text":"Hire","owner":"Cy"}`,
-which a consumer makes from `fields`; no flag writes that form.
+Schema below describes the plain value, which `--plain` writes.
+
+## Plain values
+
+`--plain` writes each line as the JSON object of the item's fields alone,
+`{"text":"Hire","owner":"Cy"}`: no kinds, no node, no `parent`, no
+provenance, and no type name, so emit one type at a time where the reader
+must know it. It is what the JSON Schema of the type (below) describes:
+
+- A number is a JSON number of the same value with every digit it was
+  written with, `0x10` as `16` and `1_000` as `1000`. A reader that holds
+  numbers as doubles rounds a long one. `#inf`, `#-inf` and `#nan`, which
+  only a `ValueExpr` holds, are the strings `"#inf"`, `"#-inf"` and `"#nan"`,
+  and so is the spelling of a number in base 2, 8 or 16 of more than 16,384
+  digits, whose decimal digits are not worked out.
+- A map is an object by its keys, a reference the text it was written as, an
+  asset its location, a raw field its text.
+- A field typed by a codec is what the codec read, where the schema
+  describes the text it reads.
+- A redacted secret is the string `"[redacted]"`, whatever its type.
+- An absent field is left out; a fallback that filled one is written.
+- A `contribution`, which `--emit roots` may select, is its value.
+
+Everything else is as without it: the selection, the linking, the delivery
+and the sensitivity policy.
 
 ## Provenance envelope
 
@@ -111,8 +134,8 @@ it). A type of a used schema is keyed `ns.Type`.
 | `list<T>`                             | `type: array`, `items`                                                 |
 | `map<K, V>`, `ordered-map<K, V>`      | `type: object`, `additionalProperties: V`, `propertyNames` when K constrains the spelling |
 | enum                                  | `type: string`, `enum`                                                 |
-| string `pattern`, `min-length`        | `pattern` (anchored whole-string, its groups unnamed), `minLength`                         |
-| string `format`                       | `uuid` as `format`; the case, zero-padded, `duration`, `byte-size`, and `http-method` formats as the `pattern` that spells them (under `allOf` when the type has a pattern too); `url` and `timestamp` as `format` `uri` and `date-time` with a `description` of kdlith's stricter check, a `url` with `schemes` with their `pattern` too; `date` as `format` `date` and the `pattern` of the forms its `precision` admits (the pattern alone below `day`); `regex` as a `description` alone, never `format: regex` (see below); `glob` and `selector` as a `description` naming the format |
+| string `pattern`, `min-length`, `max-length` | `pattern` (anchored whole-string, its groups unnamed), `minLength`, `maxLength` |
+| string `format`                       | `uuid` as `format`; the case, zero-padded, `duration`, `byte-size`, and `http-method` formats as the `pattern` that spells them (under `allOf` when the type has a pattern too), a duration's and a byte size's `least` and what the pattern of `spelling=free` cannot say as a `description`; `url` and `timestamp` as `format` `uri` and `date-time` with a `description` of kdlith's stricter check, a `url` with `schemes` with their `pattern` too; `date` as `format` `date` and the `pattern` of the forms its `precision` admits (the pattern alone below `day`); `regex` as a `description` alone, never `format: regex` (see below); `glob` and `selector` as a `description` naming the format |
 | string `validator`                    | a `description`: a JSON Schema does not express it                     |
 | union                                 | `anyOf` of its variants, each titled by its discriminator. A scalar variant is bare: a prefixed one carries `pattern: ^prefix`, an un-prefixed one `not: {type: string, pattern: ^(?:prefixes)}`. A variant of an object or map is spelled by a child node and bound under its discriminator, so it is `{type: object, properties: {disc: …}, required: [disc], additionalProperties: false}`; a variant that is itself a union is an `anyOf` of the inner union bare (its scalars bind directly) and wrapped |
 | `ref<T>`, a reference type            | `type: string`, a `description` naming the target                      |
@@ -120,12 +143,14 @@ it). A type of a used schema is keyed `ns.Type`.
 | codec                                 | `type: string`, the anchored codec `pattern`, a `description` naming the output type |
 | asset                                 | `type: string`, a `description` of the location                        |
 | `String`, `Bool`, `Integer`, `Decimal`, `U64`, `ValueExpr` | `string`, `boolean`, `integer`, `number`, `integer` with `minimum: 0` and `maximum: 18446744073709551615`, any scalar |
-| constraint `bound`                    | `minimum` and `maximum` on the field, on `items` for a list field      |
+| constraint `bound`                    | `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum` on the field, on `items` for a list field; an end of more digits than a double holds is the next number outward, so the schema refuses nothing the bound admits |
+| constraint `text-length`              | `minLength` and `maxLength` likewise; nothing for `unit=words`, which a JSON Schema does not count |
+| constraint `matches`, `excludes`      | an `allOf` entry likewise: the anchored `pattern`, or `not` of a string with the `pattern`: where a validator reads a pattern otherwise than kdlith (below), the `not` may refuse what kdlith accepts |
 | constraint `length`                   | `minItems` and `maxItems` on the list field (inside the `anyOf` arm of a nullable list) |
 | constraint `requires`, `all-or-none`  | `dependentRequired` |
 | constraint `exactly-one-field`, `at-least-one-field`, `at-most-one` | `allOf` entries: `oneOf` or `anyOf` over `required`, or `not` of `anyOf` over pairs |
 | any of these over a field with a `fallback` | that field counts as given, since reading fills it: the others are required in `allOf`, or refused by `not`; a computed fallback leaves the rule out |
-| a constraint with `severity=warning` | nothing: a JSON Schema can only refuse |
+| a constraint with `severity=warning` or a `when` | nothing: a JSON Schema can only refuse, and refuse always |
 | map key type                          | `propertyNames`: the key type's schema for an enum or pattern |
 
 Not projected: defaults, enum member descriptions, and the folding of

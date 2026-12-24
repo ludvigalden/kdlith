@@ -1045,7 +1045,7 @@ pub const CODES: &[CodeDefinition] = &[
         label: "bound-violated",
         severity: Severity::Error,
         exit_class: 1,
-        trigger: "a bound node's numeric field holds a number outside the inclusive range a bound constraint of a type it binds as declares, or a list field holds more or fewer elements than a length constraint allows; a list field is checked per element by a bound, and an absent field is not checked",
+        trigger: "a bound node's numeric field holds a number outside the range a bound constraint of a type it binds as declares, or a list field holds more or fewer elements than a length constraint allows; a list field is checked per element by a bound, and an absent field is not checked",
         message_template: "<node> violates <constraint>: <field> holds <found>, outside the bound",
         correction: "Write a value within the bound, or widen the bound",
         retired: false,
@@ -1091,6 +1091,16 @@ pub const CODES: &[CodeDefinition] = &[
         retired: false,
     },
     // CTX
+    CodeDefinition {
+        code: "KDLITH-BND017",
+        label: "text-refused",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "a bound node's field holds a text that a text-length, matches or excludes constraint of a type it binds as refuses: too short or too long, not matching the pattern, or holding what the pattern finds; a list field is judged per element, and an absent field is not judged",
+        message_template: "<node> violates <constraint>: <field> holds <found>",
+        correction: "Write a text the constraint allows, or change the constraint",
+        retired: false,
+    },
     CodeDefinition {
         code: "KDLITH-CTX001",
         label: "context-unavailable",

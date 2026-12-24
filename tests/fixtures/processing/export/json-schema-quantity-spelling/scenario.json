@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The JSON Schema of a duration and a byte-size carries the pattern of its spelling, and says in words the rest of the free one and the least value",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "{fx-suite}/processing/formats/quantity-spelling/schema.kdl",
+    "--type",
+    "Entry"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

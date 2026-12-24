@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use kdlith_diagnostic::Severity;
 use kdlith_model::Value;
 
-use crate::bindings::{ChildGroup, Condition, GroupKind, SequenceStep, WhenBranch};
+use crate::bindings::{ChildGroup, Condition, GroupKind, Judged, SequenceStep, WhenBranch};
 use crate::names::{Names, Sym};
 
 /// Occurrence bounds for one child name; `max: None` is unbounded.
@@ -69,6 +69,9 @@ pub struct ScopeRules {
     /// Their bounds depend on the owning node's bound values, so they are
     /// checked only once those are known.
     pub(crate) conditional: BTreeMap<usize, Vec<WhenBranch>>,
+    /// What a breach of a counter's bounds is reported with, by counter
+    /// position, where its rule says so.
+    pub(crate) judged: BTreeMap<usize, Judged>,
 }
 
 /// The mutable state of one open scope: one count per counter, the
@@ -95,18 +98,22 @@ pub struct ScopeState {
 #[non_exhaustive]
 pub enum Violation {
     /// No field binding consumes the child and no children rule names it.
-    NotPermitted {
-        child: Sym,
-    },
+    NotPermitted { child: Sym },
     TooMany {
         child: Sym,
         count: u64,
         max: u64,
+        severity: Severity,
+        /// The author's own message, its placeholders not filled yet.
+        message: Option<String>,
     },
     TooFew {
         child: Sym,
         count: u64,
         min: u64,
+        severity: Severity,
+        /// As on [`Violation::TooMany`].
+        message: Option<String>,
     },
     /// More than one member of an exactly-one group appeared.
     GroupRepeated {
@@ -128,13 +135,9 @@ pub enum Violation {
         severity: Severity,
     },
     /// The first node is not one the order rule lists.
-    FirstNotAllowed {
-        child: Sym,
-    },
+    FirstNotAllowed { child: Sym },
     /// A node after the first is not one the order rule lists.
-    NotFollowing {
-        child: Sym,
-    },
+    NotFollowing { child: Sym },
     /// The scope completed without the node the order rule requires.
     FirstMissing,
     /// A child the ordered sequence names arrived where the compiled
@@ -183,12 +186,12 @@ impl Violation {
             Violation::NotPermitted { .. }
             | Violation::FirstNotAllowed { .. }
             | Violation::NotFollowing { .. } => return None,
-            Violation::TooMany { child, count, max } => {
-                (under(child), *count, format!("at most {max}"))
-            }
-            Violation::TooFew { child, count, min } => {
-                (under(child), *count, format!("at least {min}"))
-            }
+            Violation::TooMany {
+                child, count, max, ..
+            } => (under(child), *count, format!("at most {max}")),
+            Violation::TooFew {
+                child, count, min, ..
+            } => (under(child), *count, format!("at least {min}")),
             Violation::GroupRepeated { child, count, .. } => (
                 format!("the exactly-one group of {}", under(child)),
                 *count,
@@ -255,13 +258,35 @@ impl Violation {
         }
     }
 
-    /// The severity it is reported with: a warning only where a group
-    /// rule declares one.
+    /// The author's own message for a breach of a children rule, and the
+    /// child counted.
+    pub(crate) fn worded(&self) -> Option<(&str, Sym, u64)> {
+        match self {
+            Violation::TooMany {
+                message: Some(message),
+                child,
+                count,
+                ..
+            }
+            | Violation::TooFew {
+                message: Some(message),
+                child,
+                count,
+                ..
+            } => Some((message, *child, *count)),
+            _ => None,
+        }
+    }
+
+    /// The severity it is reported with: a warning only where a children
+    /// or a group rule declares one.
     pub fn severity(&self) -> Severity {
         match self {
             Violation::GroupRepeated { severity, .. }
             | Violation::GroupMissing { severity, .. }
-            | Violation::GroupEmpty { severity, .. } => *severity,
+            | Violation::GroupEmpty { severity, .. }
+            | Violation::TooMany { severity, .. }
+            | Violation::TooFew { severity, .. } => *severity,
             _ => Severity::Error,
         }
     }
@@ -281,6 +306,16 @@ impl ScopeRules {
     pub(crate) fn permit_conditional(&mut self, occurs: Occurs, branches: Vec<WhenBranch>) {
         self.conditional.insert(self.counters.len(), branches);
         self.permit(occurs);
+    }
+
+    /// Report a breach of the bounds of the name permitted last as
+    /// `judged` says.
+    pub(crate) fn judge(&mut self, judged: Judged) {
+        if let Some(last) = self.counters.len().checked_sub(1)
+            && judged != Judged::default()
+        {
+            self.judged.insert(last, judged);
+        }
     }
 
     /// Add a child group; returns the names that are not permitted.
@@ -344,6 +379,12 @@ impl ScopeRules {
         !self.conditional.is_empty()
     }
 
+    /// Whether any counter's bounds say what their breach is reported
+    /// with: one that warns is checked only when the scope completes.
+    pub fn has_judged(&self) -> bool {
+        !self.judged.is_empty()
+    }
+
     pub fn permits(&self, child: Sym) -> bool {
         self.by_name.contains_key(&child)
     }
@@ -365,6 +406,17 @@ impl ScopeRules {
         let branches = self.conditional.get(at).into_iter().flatten();
         let asked = branches.filter_map(|branch| branch.min).max();
         self.counters[*at].min.max(asked.unwrap_or(0))
+    }
+
+    /// Whether one of a child too many is judged once all are there: one that
+    /// only warns is there, and what a message counts is how many there are.
+    /// One that fills a field alone is refused where it stands.
+    fn at_the_end(&self, at: usize) -> bool {
+        self.judged.get(&at).is_some_and(|judged| {
+            let counts = |message: &String| message.contains(".count}");
+            let counted = judged.message.as_ref().is_some_and(counts);
+            judged.many() != Severity::Error || (counted && !judged.single)
+        })
     }
 
     /// A fresh state for a newly opened scope.
@@ -410,7 +462,12 @@ impl ScopeRules {
                 }
                 None => {
                     state.sequence_broken = true;
-                    if let Some(&at) = self.by_name.get(&child) {
+                    // Out of order it is there all the same, though what
+                    // is refused here is not too many as well.
+                    if let Some(&at) = self.by_name.get(&child)
+                        && (self.at_the_end(at)
+                            || (self.counters[at].max).is_none_or(|max| state.counts[at] < max))
+                    {
                         state.counts[at] = state.counts[at].saturating_add(1);
                     }
                     // One more of a step's own node than it takes stands
@@ -425,7 +482,7 @@ impl ScopeRules {
                         && takers.count() == 1
                     {
                         let count = state.step_count.saturating_add(1);
-                        return Err(Violation::TooMany { child, count, max });
+                        return Err(refused_many(child, count, max));
                     }
                     return Err(Violation::SequenceRejected {
                         child,
@@ -446,7 +503,16 @@ impl ScopeRules {
             && count > max
             && !self.conditional.contains_key(&at)
         {
-            return Err(Violation::TooMany { child, count, max });
+            let judged = self.judged.get(&at);
+            if !self.at_the_end(at) {
+                return Err(Violation::TooMany {
+                    child,
+                    count,
+                    max,
+                    severity: Severity::Error,
+                    message: judged.and_then(|judged| judged.message.clone()),
+                });
+            }
         }
         for (group, rule) in self.groups.iter().enumerate() {
             if rule.refuses()
@@ -476,14 +542,16 @@ impl ScopeRules {
             violations.push(Violation::FirstMissing);
         }
         for (at, occurs) in self.counters.iter().enumerate() {
-            let count = state.counts[at];
-            if count < occurs.min && !self.conditional.contains_key(&at) {
-                violations.push(Violation::TooFew {
-                    child: occurs.name,
-                    count,
-                    min: occurs.min,
-                });
+            if self.conditional.contains_key(&at) {
+                continue;
             }
+            let judged = self.judged.get(&at);
+            occurring(
+                &mut violations,
+                (occurs.name, state.counts[at]),
+                (occurs.min, occurs.max),
+                judged.unwrap_or(&Judged::default()),
+            );
         }
         for (group, rule) in self.groups.iter().enumerate() {
             let severity = rule.severity;
@@ -545,17 +613,16 @@ impl ScopeRules {
             if let Some(max) = occurs.max
                 && count > max
             {
-                violations.push(Violation::TooMany {
-                    child: occurs.name,
-                    count: max.saturating_add(1),
-                    max,
-                });
+                let count = max.saturating_add(1);
+                violations.push(refused_many(occurs.name, count, max));
             }
             if count < occurs.min {
                 violations.push(Violation::TooFew {
                     child: occurs.name,
                     count,
                     min: occurs.min,
+                    severity: Severity::Error,
+                    message: None,
                 });
             }
         }
@@ -575,29 +642,21 @@ impl ScopeRules {
         let mut violations = Vec::new();
         for (&at, branches) in &self.conditional {
             let occurs = self.counters[at];
-            let (min, max) = branches
+            let matched = branches
                 .iter()
-                .find(|branch| holds(&branch.condition, &held))
-                .map_or((occurs.min, occurs.max), |branch| {
-                    (branch.min.unwrap_or(0), branch.max)
-                });
-            let count = state.counts[at];
-            if let Some(max) = max
-                && count > max
-            {
-                violations.push(Violation::TooMany {
-                    child: occurs.name,
-                    count,
-                    max,
-                });
-            }
-            if count < min {
-                violations.push(Violation::TooFew {
-                    child: occurs.name,
-                    count,
-                    min,
-                });
-            }
+                .find(|branch| holds(&branch.condition, &held));
+            let bounds = matched.map_or((occurs.min, occurs.max), |branch| {
+                (branch.min.unwrap_or(0), branch.max)
+            });
+            let judged = matched
+                .and_then(|branch| branch.judged.as_ref())
+                .or_else(|| self.judged.get(&at));
+            occurring(
+                &mut violations,
+                (occurs.name, state.counts[at]),
+                bounds,
+                judged.unwrap_or(&Judged::default()),
+            );
         }
         violations
     }
@@ -616,6 +675,47 @@ impl ScopeRules {
             let held = parent.subtree.get(name).copied().unwrap_or(0);
             parent.subtree.insert(*name, held + count);
         }
+    }
+}
+
+/// One child more than `max` that is refused.
+fn refused_many(child: Sym, count: u64, max: u64) -> Violation {
+    Violation::TooMany {
+        child,
+        count,
+        max,
+        severity: Severity::Error,
+        message: None,
+    }
+}
+
+/// What a child that occurs `count` times breaks of its bounds, reported
+/// as `judged` says.
+fn occurring(
+    violations: &mut Vec<Violation>,
+    (child, count): (Sym, u64),
+    (min, max): (u64, Option<u64>),
+    judged: &Judged,
+) {
+    if let Some(max) = max
+        && count > max
+    {
+        violations.push(Violation::TooMany {
+            child,
+            count,
+            max,
+            severity: judged.many(),
+            message: judged.message.clone(),
+        });
+    }
+    if count < min {
+        violations.push(Violation::TooFew {
+            child,
+            count,
+            min,
+            severity: judged.severity,
+            message: judged.message.clone(),
+        });
     }
 }
 

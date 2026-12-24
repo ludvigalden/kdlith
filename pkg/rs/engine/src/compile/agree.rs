@@ -8,10 +8,12 @@ use std::collections::{HashMap, HashSet};
 use crate::bindings::{BindingCatalog, FieldBinding, NodeDecl, Role, Source};
 use crate::compile::Cx;
 use crate::compile::link::foreign_kind;
+use crate::compile::types::{holds_number, holds_scalar, holds_text};
 use crate::compile::uses::expressions;
 use crate::diag::{INVALID_FIELD_CHILD_BINDING, MALFORMED, Site};
 use crate::names::Sym;
-use crate::types::{Builtin, CodecDecl, FieldDef, ObjectType, TypeExpr, TypeKind};
+use crate::types::{Builtin, CodecDecl, Constraint, FieldDef, ObjectType, TypeExpr, TypeKind};
+use kdlith_model::Value;
 
 pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     let mut found = Vec::new();
@@ -25,6 +27,9 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     for (_, decl) in cx.types.iter() {
         if let (TypeKind::Codec(codec), Some(site)) = (&decl.kind, decl.site) {
             decoded(cx, cx.names.resolve(decl.name), codec, site, &mut found);
+        }
+        if let (TypeKind::Object(object), Some(site)) = (&decl.kind, decl.site) {
+            ruled(cx, cx.names.resolve(decl.name), object, site, &mut found);
         }
         if let (TypeKind::Map(map), Some(site)) = (&decl.kind, decl.site) {
             let label = format!("map {}", cx.names.resolve(decl.name));
@@ -51,6 +56,58 @@ type Found = Vec<(&'static str, Site, String)>;
 
 fn malformed(label: &str, why: &str) -> String {
     format!("malformed {label}: {why}")
+}
+
+/// The rules over fields of a used schema's types, which could not be
+/// judged before the use was resolved: a rule over a text or a number names
+/// a field that holds one, and a condition a value the field may hold.
+fn ruled(cx: &Cx<'_>, name: &str, object: &ObjectType, site: Site, found: &mut Found) {
+    let foreign = |field: Sym| {
+        let field = object.fields.iter().find(|held| held.name == field)?;
+        let mut ty = &field.ty;
+        while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) = ty
+        {
+            ty = inner;
+        }
+        let TypeExpr::Foreign(namespace, name) = ty else {
+            return None;
+        };
+        Some((field, ty, foreign_kind(cx, *namespace, *name)?))
+    };
+    let total = object.constraints.len();
+    for (at, constraint) in object.constraints.iter().enumerate() {
+        let site = cx.diags.nth(site, ("constraints", None), (at, total));
+        let kind = constraint.severity().0.kind();
+        let mut refuse = |why: String| {
+            found.push((MALFORMED, site, malformed(&format!("object {name}"), &why)));
+        };
+        let (field, what, fits): (_, _, fn(&TypeKind) -> bool) = match constraint.severity().0 {
+            Constraint::TextLength { field, .. }
+            | Constraint::Matches { field, .. }
+            | Constraint::Excludes { field, .. } => (Some(field), "holds no text", holds_text),
+            Constraint::Bound { field, .. } => (Some(field), "is not numeric", holds_number),
+            _ => (None, "", |_| true),
+        };
+        if let Some((field, _, held)) = field.and_then(|field| foreign(*field))
+            && !fits(held)
+        {
+            let field = cx.names.resolve(field.name);
+            refuse(format!("{kind} {field} names a field that {what}"));
+        }
+        for (field, equals) in constraint.conditions() {
+            let Some((held, ty, of)) = foreign(*field) else {
+                continue;
+            };
+            let null = *equals == Value::Null && nullable(&held.ty);
+            if let (false, Err(why)) = (null, holds_scalar(of, &ty.render(&cx.names), equals)) {
+                let field = cx.names.resolve(*field);
+                let equals = crate::decode::found(equals);
+                refuse(format!(
+                    "a when of {kind} asks that {field} equal {equals}, {why}"
+                ));
+            }
+        }
+    }
 }
 
 /// The maps a type expression writes.

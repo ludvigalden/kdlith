@@ -721,7 +721,7 @@ fn default(spec: &DefaultSpec) -> DefaultInput {
 
 const CONSTRAINT: &str = r##"
 fn constraint(constraint: &Constraint) -> ConstraintInput {
-    let (input, severity, message) = match constraint {
+    let (input, severity, message, conditions) = match constraint {
         Constraint::AllOrNone(all_or_none) => (
             ConstraintInput::AllOrNone {
                 fields: all_or_none
@@ -732,6 +732,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             },
             all_or_none.severity,
             &all_or_none.message,
+            &all_or_none.conditions,
         ),
         Constraint::Requires(requires) => (
             ConstraintInput::Requires {
@@ -740,15 +741,19 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             },
             requires.severity,
             &requires.message,
+            &requires.conditions,
         ),
         Constraint::Bound(bound) => (
             ConstraintInput::Bound {
                 field: bound.field.as_str().to_owned(),
-                min: bound.min,
-                max: bound.max,
+                min: bound.min.as_ref().map(|end| end.as_str().to_owned()),
+                max: bound.max.as_ref().map(|end| end.as_str().to_owned()),
+                above: bound.above.as_ref().map(|end| end.as_str().to_owned()),
+                below: bound.below.as_ref().map(|end| end.as_str().to_owned()),
             },
             bound.severity,
             &bound.message,
+            &bound.conditions,
         ),
         Constraint::Length(length) => (
             ConstraintInput::Length {
@@ -758,6 +763,36 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             },
             length.severity,
             &length.message,
+            &length.conditions,
+        ),
+        Constraint::TextLength(text_length) => (
+            ConstraintInput::TextLength {
+                field: text_length.field.as_str().to_owned(),
+                min: text_length.min,
+                max: text_length.max,
+                words: matches!(text_length.unit, Some(TextUnit::Words)),
+            },
+            text_length.severity,
+            &text_length.message,
+            &text_length.conditions,
+        ),
+        Constraint::Matches(matches) => (
+            ConstraintInput::Matches {
+                field: matches.field.as_str().to_owned(),
+                pattern: matches.pattern.clone(),
+            },
+            matches.severity,
+            &matches.message,
+            &matches.conditions,
+        ),
+        Constraint::Excludes(excludes) => (
+            ConstraintInput::Excludes {
+                field: excludes.field.as_str().to_owned(),
+                pattern: excludes.pattern.clone(),
+            },
+            excludes.severity,
+            &excludes.message,
+            &excludes.conditions,
         ),
         Constraint::AtMostOne(at_most_one) => (
             ConstraintInput::AtMostOne {
@@ -769,6 +804,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             },
             at_most_one.severity,
             &at_most_one.message,
+            &at_most_one.conditions,
         ),
         Constraint::ExactlyOneField(exactly_one_field) => (
             ConstraintInput::ExactlyOneField {
@@ -780,6 +816,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             },
             exactly_one_field.severity,
             &exactly_one_field.message,
+            &exactly_one_field.conditions,
         ),
         Constraint::AtLeastOneField(at_least_one_field) => (
             ConstraintInput::AtLeastOneField {
@@ -791,6 +828,7 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             },
             at_least_one_field.severity,
             &at_least_one_field.message,
+            &at_least_one_field.conditions,
         ),
     };
     let input = match severity {
@@ -799,12 +837,22 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
         },
         _ => input,
     };
-    match message {
+    let input = match message {
         Some(message) => ConstraintInput::Told {
             constraint: Box::new(input),
             message: message.clone(),
         },
         None => input,
+    };
+    match conditions.as_deref() {
+        None | Some([]) => input,
+        Some(any) => ConstraintInput::When {
+            constraint: Box::new(input),
+            any: any
+                .iter()
+                .map(|when| (when.field.as_str().to_owned(), when.equals.clone()))
+                .collect(),
+        },
     }
 }
 "##;
@@ -1133,6 +1181,8 @@ fn child_rule(name: &str, rule: &ChildRule) -> ChildRuleInput {
         min: rule.min_occurs,
         max: rule.max_occurs,
         branches: rule.branches.iter().flatten().map(condition).collect(),
+        severity: rule.severity.map(|severity| severity.member().to_owned()),
+        message: rule.message.clone(),
     }
 }
 

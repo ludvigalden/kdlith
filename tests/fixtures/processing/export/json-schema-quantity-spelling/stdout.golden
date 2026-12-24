@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Entry",
+  "type": "object",
+  "properties": {
+    "wait": {
+      "$ref": "#/$defs/Wait"
+    },
+    "size": {
+      "$ref": "#/$defs/Size"
+    },
+    "strict": {
+      "$ref": "#/$defs/Strict"
+    },
+    "big": {
+      "$ref": "#/$defs/StrictSize"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Size": {
+      "type": "string",
+      "pattern": "^[0-9][0-9_]*(?:\\.[0-9][0-9_]*)?(?: ?(?:B|kB|MB|GB|TB|PB|KiB|MiB|GiB|TiB|PiB))?$",
+      "description": "A whole number of bytes, at least 1 KiB (kdlith format byte-size)."
+    },
+    "Strict": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+d(?:[0-9]+h)?(?:[0-9]+m)?(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+h(?:[0-9]+m)?(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+m(?:[0-9]+s)?(?:[0-9]+ms)?|[0-9]+s(?:[0-9]+ms)?|[0-9]+ms)$",
+      "description": "At least 1m (kdlith format duration)."
+    },
+    "StrictSize": {
+      "type": "string",
+      "pattern": "^[0-9]+(?:B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$",
+      "description": "At least 1KB (kdlith format byte-size)."
+    },
+    "Wait": {
+      "type": "string",
+      "pattern": "^(?:(?:[0-9]+(?:\\.[0-9]+)?(?:w|d|h|m|s|ms|us|µs|ns))+|P(?:[0-9]+(?:\\.[0-9]+)?[WD])*(?:T(?:[0-9]+(?:\\.[0-9]+)?[HMS])+)?)$",
+      "description": "A duration, its units from the longest and each once, at least 1s (kdlith format duration)."
+    }
+  }
+}

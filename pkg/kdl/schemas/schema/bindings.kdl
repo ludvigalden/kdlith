@@ -368,11 +368,14 @@ schema schema version="0" {
         // happens to use a property named min-occurs or max-count. A rule
         // may carry when branches: each gates bounds of its own on the
         // node's bound property values, and the rule's own bounds apply
-        // when no branch matches.
+        // when no branch matches. A severity says what a breach reports,
+        // and a message says it in the author's own words.
         object ChildRule {
             field min-occurs "optional<U64>"
             field max-occurs "optional<U64>"
             field branches "optional<list<Condition>>"
+            field severity "optional<RuleSeverity>"
+            field message "optional<String>"
         }
 
         // A condition over the node's own bound property values: a when
@@ -692,6 +695,8 @@ schema schema version="0" {
         parents node case
         field min-occurs property=min-occurs
         field max-occurs property=max-occurs
+        field severity property=severity
+        field message property=message
         field branches {
             from {
                 children when
@@ -710,6 +715,8 @@ schema schema version="0" {
         parents node case
         field min-occurs property=min-occurs
         field max-occurs property=max-occurs
+        field severity property=severity
+        field message property=message
         field branches {
             from {
                 children when

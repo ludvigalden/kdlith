@@ -1,0 +1,12 @@
+error[KDLITH-BND003]: entry.part expects Part, found string "2share"
+  --> data.kdl:2:7
+  note: 2 of share is more than a whole (data.kdl:2:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.part expects Part, found string "0.5sharess"
+  --> data.kdl:3:7
+  note: sharess is 7 long (data.kdl:3:7)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.part expects Part, found string "0.5shARe"
+  --> data.kdl:4:7
+  note: AR stands in 0.5 (data.kdl:4:7)
+  help: Supply a value of the declared type

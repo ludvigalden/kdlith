@@ -1173,6 +1173,11 @@ struct ExportArgs {
     /// `--scope local`
     #[arg(long)]
     lazy: bool,
+    /// Write each item as the plain JSON object of its fields, the one
+    /// `export schema` describes, without the kinds of its values, its
+    /// node, or its provenance
+    #[arg(long)]
+    plain: bool,
     /// Also write every diagnostic of the run to stdout as one compact
     /// JSON line per record, beside the unchanged stderr text
     #[arg(long = "diagnostics", value_enum, value_name = "FORMAT")]

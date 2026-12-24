@@ -1,0 +1,97 @@
+schema demo version="1" {
+    types {
+        enum Level {
+            member low
+            member high
+        }
+        asset Art {
+            kind file
+        }
+        codec Size output=Box {
+            match "(?<wide>[0-9]+)x(?<high>[0-9]+)"
+            capture wide Integer
+            capture high Integer
+        }
+        object Box {
+            field wide Integer
+            field high Integer
+        }
+        codec Name output=String {
+            match "#(?<id>[a-z]+)"
+            capture id String
+        }
+        object Step {
+            field say String
+            field times "optional<Integer>"
+        }
+        object Page {
+            field id String
+            field body raw-kdl
+        }
+        object Card {
+            field id String
+            field level Level {
+                fallback low
+            }
+            field title "optional<String>"
+            field note "nullable<String>"
+            field done "optional<Bool>"
+            field share "optional<Decimal>"
+            field numbers "list<Decimal>"
+            field labels "map<String, Step>"
+            field steps "list<Step>"
+            field next "optional<CardRef>"
+            field art "optional<Art>"
+            field size "optional<Size>"
+            field any "optional<ValueExpr>"
+            field pin "optional<String>" sensitivity=secret
+        }
+    }
+    reference CardRef target=Card codec=Name lookup=cards qualification=explicit
+    node card role=declaration type=Card root=#true {
+        field id arg=0
+        field level property=level
+        field title property=title
+        field note property=note
+        field done property=done
+        field share property=share
+        field next property=next
+        field art property=art
+        field size property=size
+        field any property=any
+        field pin property=pin
+        field numbers {
+            from {
+                child numbers {
+                    args
+                }
+            }
+        }
+        field labels {
+            from {
+                entries label key="arg(0)" value=Step
+            }
+        }
+        field steps {
+            from {
+                children step
+            }
+        }
+        identity {
+            domain cards
+            compose qualified-name id
+        }
+    }
+    node page role=record type=Page root=#true {
+        field id arg=0
+        raw body
+    }
+    node label type=Step parent=card {
+        field say arg=1
+        field times property=times
+    }
+    node step type=Step parent=card {
+        field say arg=0
+        field times property=times
+    }
+}

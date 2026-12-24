@@ -11,19 +11,21 @@
 //! Output is deterministic: `$defs` entries are in name order, and
 //! every other member keeps the declaration order of the type.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{DiagnosticRecord, Severity};
 use serde_json::{Map, Value as Json, json};
 
+use crate::bind::bound::{self, compare};
 use crate::definition::Definition;
 use crate::diag::UNKNOWN_TYPE;
 use crate::names::Sym;
 use crate::types::{
-    AssetDecl, Builtin, CodecDecl, Constraint, DatePrecision, FormatRule, ObjectType, RAW_KDL,
-    Sensitivity, StringFormat, StringType, TextLayout, TypeDecl, TypeExpr, TypeId, TypeKind,
-    UnionType,
+    AssetDecl, Builtin, CodecDecl, Constraint, DatePrecision, FormatRule, ObjectType,
+    QuantitySpelling, RAW_KDL, Sensitivity, StringFormat, StringType, TextLayout, TextUnit,
+    TypeDecl, TypeExpr, TypeId, TypeKind, UnionType,
 };
 
 /// The dialect a projection declares in `$schema`.
@@ -496,6 +498,9 @@ fn string_schema(string: &StringType) -> Json {
     if let Some(min) = string.min_length {
         schema.insert("minLength".to_owned(), json!(min));
     }
+    if let Some(max) = string.max_length {
+        schema.insert("maxLength".to_owned(), json!(max));
+    }
     if !extra.is_empty() {
         schema.insert("allOf".to_owned(), Json::Array(extra));
     }
@@ -562,8 +567,7 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
             pattern: rule.width.map(|width| format!("^[0-9]{{{width}}}$")),
             note: None,
         },
-        StringFormat::Duration => exact(None, &duration_pattern()),
-        StringFormat::ByteSize => exact(None, "^[0-9]+(?:B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$"),
+        StringFormat::Duration | StringFormat::ByteSize => quantity(rule),
         StringFormat::HttpMethod => exact(
             None,
             "^(?:GET|HEAD|POST|PUT|DELETE|CONNECT|OPTIONS|TRACE|PATCH)$",
@@ -611,6 +615,44 @@ fn format_projection(rule: &FormatRule) -> FormatProjection {
             None,
             "A comma list of CSS selectors in the Selectors Level 4 grammar; any pseudo-class and pseudo-element name is accepted, only syntax is checked (kdlith format selector).",
         ),
+    }
+}
+
+/// A `duration` or a `byte-size`: the pattern of its spelling, and in words
+/// what a pattern cannot say.
+fn quantity(rule: &FormatRule) -> FormatProjection {
+    let duration = rule.format == StringFormat::Duration;
+    let free = rule.spelling == Some(QuantitySpelling::Free);
+    let number = r"[0-9]+(?:\.[0-9]+)?";
+    let pattern = match (duration, free) {
+        (true, false) => duration_pattern(),
+        (true, true) => format!(
+            "^(?:(?:{number}(?:w|d|h|m|s|ms|us|\u{b5}s|ns))+|P(?:{number}[WD])*(?:T(?:{number}[HMS])+)?)$"
+        ),
+        (false, false) => "^[0-9]+(?:B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$".to_owned(),
+        (false, true) => {
+            let number = r"[0-9][0-9_]*(?:\.[0-9][0-9_]*)?";
+            format!("^{number}(?: ?(?:B|kB|MB|GB|TB|PB|KiB|MiB|GiB|TiB|PiB))?$")
+        }
+    };
+    let what = match (free, duration) {
+        (false, _) => None,
+        (true, true) => Some("A duration, its units from the longest and each once"),
+        (true, false) => Some("A whole number of bytes"),
+    };
+    let least = rule.least.as_ref().map(|least| match what {
+        Some(_) => format!(", at least {least}"),
+        None => format!("At least {least}"),
+    });
+    let note = (what.is_some() || least.is_some()).then(|| {
+        let name = rule.format.name();
+        let (what, least) = (what.unwrap_or_default(), least.unwrap_or_default());
+        format!("{what}{least} (kdlith format {name}).")
+    });
+    FormatProjection {
+        format: None,
+        pattern: Some(pattern),
+        note,
     }
 }
 
@@ -772,6 +814,11 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
     };
     let never = || json!({"not": {}});
     for constraint in &object.constraints {
+        // One that applies only at times is left out: said without its
+        // condition, it would refuse what binds.
+        if !constraint.conditions().is_empty() {
+            continue;
+        }
         // One that warns refuses nothing.
         let (constraint, Severity::Error) = constraint.severity() else {
             continue;
@@ -799,7 +846,7 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
                 .collect()
         };
         match constraint {
-            Constraint::Warning(_) | Constraint::Told { .. } => {}
+            Constraint::Warning(_) | Constraint::When { .. } | Constraint::Told { .. } => {}
             Constraint::AtLeastOneField(_) if !always.is_empty() => {}
             Constraint::AllOrNone(_) if !always.is_empty() => {
                 if !open.is_empty() {
@@ -881,40 +928,55 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
             Constraint::AtLeastOneField(_) => {
                 all_of.push(json!({"anyOf": any_of(&open)}));
             }
-            Constraint::Bound { field, min, max } => {
-                let Some(Json::Object(property)) = schema
-                    .get_mut("properties")
-                    .and_then(Json::as_object_mut)
-                    .and_then(|properties| properties.get_mut(scope.def.names.resolve(*field)))
-                else {
+            Constraint::Bound { field, range } => {
+                let Some(target) = element(schema, scope.def.names.resolve(*field)) else {
                     continue;
                 };
-                // A list is bounded per element, also inside the `anyOf`
-                // a nullable list is.
-                let has_items = |schema: &Json| schema.get("items").is_some();
-                let target = if property.get("items").is_some() {
-                    match property.get_mut("items") {
-                        Some(Json::Object(items)) => items,
-                        _ => continue,
+                for (key, end, looser) in [
+                    ("minimum", &range.min, Ordering::Less),
+                    ("maximum", &range.max, Ordering::Greater),
+                    ("exclusiveMinimum", &range.above, Ordering::Less),
+                    ("exclusiveMaximum", &range.below, Ordering::Greater),
+                ] {
+                    let Some(end) = end else { continue };
+                    let held = target.get(key).map(Json::to_string);
+                    let tighter = held.is_none_or(|held| compare(&held, end) == Some(looser));
+                    if let Some(end) = bound::plain(end, looser.is_lt()).filter(|_| tighter) {
+                        target.insert(key.to_owned(), end);
                     }
-                } else if let Some(Json::Array(arms)) = property.get_mut("anyOf")
-                    && let Some(Json::Object(list)) = arms.iter_mut().find(|arm| has_items(arm))
-                    && let Some(Json::Object(items)) = list.get_mut("items")
-                {
-                    items
-                } else {
-                    property
-                };
-                if let Some(min) = min {
-                    let held = target.get("minimum").and_then(Json::as_u64).unwrap_or(0);
-                    target.insert("minimum".to_owned(), json!(held.max(*min)));
                 }
-                if let Some(max) = max {
-                    let held = target
-                        .get("maximum")
-                        .and_then(Json::as_u64)
-                        .unwrap_or(u64::MAX);
-                    target.insert("maximum".to_owned(), json!(held.min(*max)));
+            }
+            // A JSON Schema counts no words.
+            Constraint::TextLength {
+                unit: TextUnit::Words,
+                ..
+            } => {}
+            Constraint::TextLength {
+                field, min, max, ..
+            } => {
+                let Some(target) = element(schema, scope.def.names.resolve(*field)) else {
+                    continue;
+                };
+                let held = |key: &str| target.get(key).and_then(Json::as_u64);
+                let min = min.map(|min| held("minLength").unwrap_or(0).max(min));
+                let max = max.map(|max| held("maxLength").unwrap_or(u64::MAX).min(max));
+                for (key, end) in [("minLength", min), ("maxLength", max)] {
+                    if let Some(end) = end {
+                        target.insert(key.to_owned(), json!(end));
+                    }
+                }
+            }
+            Constraint::Matches { field, pattern } | Constraint::Excludes { field, pattern } => {
+                let Some(target) = element(schema, scope.def.names.resolve(*field)) else {
+                    continue;
+                };
+                let rule = match constraint {
+                    Constraint::Matches { .. } => json!({"pattern": anchor(pattern.as_str())}),
+                    _ => json!({"not": {"type": "string", "pattern": unnamed(pattern.as_str())}}),
+                };
+                let rules = target.entry("allOf").or_insert_with(|| json!([]));
+                if let Json::Array(rules) = rules {
+                    rules.push(rule);
                 }
             }
         }
@@ -927,12 +989,34 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
     }
 }
 
-/// The pattern as the engine matches it: the whole string. The names of
+/// The schema of what a rule over a property judges: its elements where it
+/// is a list, also inside the `anyOf` a nullable list is.
+fn element<'s>(
+    schema: &'s mut serde_json::Map<String, Json>,
+    name: &str,
+) -> Option<&'s mut serde_json::Map<String, Json>> {
+    let has_items = |schema: &Json| schema.get("items").is_some();
+    let property = schema.get_mut("properties")?.get_mut(name)?;
+    if has_items(property) {
+        return property.get_mut("items")?.as_object_mut();
+    }
+    let arm = property.get("anyOf").and_then(Json::as_array);
+    match arm.and_then(|arms| arms.iter().position(has_items)) {
+        Some(at) => property["anyOf"][at]["items"].as_object_mut(),
+        None => property.as_object_mut(),
+    }
+}
+
+/// The pattern as the engine matches it: the whole string.
+fn anchor(pattern: &str) -> String {
+    format!("^(?:{})$", unnamed(pattern))
+}
+
+/// The pattern with the names of
 /// its groups are left out, as the engines a JSON Schema is read by spell
 /// them each its own way, and nothing in a pattern refers to one.
-fn anchor(pattern: &str) -> String {
-    let mut out = String::with_capacity(pattern.len() + 6);
-    out.push_str("^(?:");
+fn unnamed(pattern: &str) -> String {
+    let mut out = String::with_capacity(pattern.len());
     let mut rest = pattern;
     let mut class = 0_usize;
     while let Some(next) = rest.chars().next() {
@@ -961,7 +1045,6 @@ fn anchor(pattern: &str) -> String {
         out.push_str(&rest[..taken]);
         rest = &rest[taken..];
     }
-    out.push_str(")$");
     out
 }
 

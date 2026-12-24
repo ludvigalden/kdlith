@@ -19,6 +19,12 @@ error[KDLITH-DLC005]: malformed node service: the message of exactly-one counts 
 error[KDLITH-DLC005]: malformed node service: the message of exactly-one names owner, a field whose value has no text to show
   --> schema.kdl:62:5
   help: Change the construct as the message says
-error[KDLITH-DLC005]: malformed node service: the message of at-least-one names region, whose fallback is not known yet where the group is judged
+error[KDLITH-DLC005]: malformed node service: the message of at-least-one names region, whose fallback is not known yet where the rule is judged
+  --> schema.kdl:62:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node service: the message of children start names region, whose fallback is not known yet where the rule is judged
+  --> schema.kdl:62:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node service: the message of children step names owner, a field whose value has no text to show
   --> schema.kdl:62:5
   help: Change the construct as the message says

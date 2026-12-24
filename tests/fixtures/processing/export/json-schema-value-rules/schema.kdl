@@ -1,0 +1,61 @@
+schema cards version="1" {
+    types {
+        string Slug {
+            pattern "[a-z-]+"
+            max-length 40
+        }
+        object Card {
+            field name Slug
+            field title "optional<String>"
+            field tags "optional<list<Slug>>"
+            field notes "nullable<list<String>>"
+            field ratio "optional<Decimal>"
+            field level "optional<Integer>"
+            field weight "optional<Decimal>"
+            field code "optional<String>"
+            constraints {
+                text-length title min=1 max=80
+                text-length title max=60
+                text-length title max=12 unit=words
+                text-length title max=20 severity=warning
+                text-length tags max=10
+                text-length notes max=200
+                matches title "[A-Z].*"
+                excludes title "https?://"
+                excludes tags "(?<double>--)"
+                bound ratio above=0 max=0.25
+                bound ratio min=0.1 below=1.1
+                bound weight max=0.3
+                excludes code "^[^?]*$"
+                bound level min=-0x10 below=1e3
+                bound level min=-18446744073709551617 max=18446744073709551617
+                bound weight min=0.12345678901234567891 max=1234567890.12345678901
+                matches code "[0-9]+" {
+                    when field=level equals=1
+                }
+            }
+        }
+    }
+    node card role=record type=Card root=#true {
+        field name arg=0
+        field title property=title
+        field ratio property=ratio
+        field level property=level
+        field weight property=weight
+        field code property=code
+        field tags {
+            from {
+                child tags {
+                    args
+                }
+            }
+        }
+        field notes {
+            from {
+                child notes {
+                    args
+                }
+            }
+        }
+    }
+}

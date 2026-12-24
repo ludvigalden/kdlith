@@ -1,0 +1,8 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"a is long and has 1 parts"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":0,"end":4},"line":1,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"","message":"a lacks an extra"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Long","fields":[{"name":"name","value":{"kind":"string","value":"a"},"origin":0},{"name":"kind","value":{"kind":"string","value":"long"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"diagnostic","data":{"code":"KDLITH-BND002","severity":"warning","source_path":"data.kdl","span":{"start":38,"end":42},"line":5,"col":1,"origin":"data-document","labels":[],"related":[],"correction":"Adjust the occurrences to the declared cardinality","message":"part under note occurs 2 times; expected at most 1"}}
+{"item":"record","data":{"node":{"source":0,"index":3},"type_name":"Short","fields":[{"name":"name","value":{"kind":"string","value":"b"},"origin":3},{"name":"kind","value":{"kind":"string","value":"short"},"origin":3}],"origin":3,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:e8d03e11702a6341643ed7001d12ecdc5cca54382789cc9414d03c6ace151ff3","overridden":false}]}}

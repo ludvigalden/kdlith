@@ -1,0 +1,20 @@
+warning[KDLITH-BND002]: none has 0 heads
+  --> data.kdl:1:1
+error[KDLITH-BND004]: t is missing required child head
+  --> data.kdl:1:1
+  help: Add the required field
+error[KDLITH-BND002]: two has 2 heads
+  --> data.kdl:4:5
+error[KDLITH-BND002]: tail under t occurs 2 times; expected at most 1
+  --> data.kdl:9:5
+  help: Adjust the occurrences to the declared cardinality
+warning[KDLITH-BND002]: ends has 0 of tip: one or two do
+  --> data.kdl:11:1
+warning[KDLITH-BND002]: ends has 3 of aside: one or two do
+  --> data.kdl:11:1
+error[KDLITH-BND002]: step under s occurs 5 times; expected at most 4
+  --> data.kdl:21:5
+  help: Adjust the occurrences to the declared cardinality
+warning[KDLITH-BND002]: 6 steps
+  --> data.kdl:16:1
+kdlith: not checked yet: what 2 nodes passed over hold

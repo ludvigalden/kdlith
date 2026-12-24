@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An identity composed of the parent's name and its own is unique within the parent, whichever documents the parent is written in: two meetings each open, one that opens twice is refused, and so is a section a second file repeats",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "spring.kdl",
+    "spring-more.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

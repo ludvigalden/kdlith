@@ -1,0 +1,20 @@
+schema demo version="1" {
+    node pair role=container root=#true {
+        children a max-occurs=2
+        children b max-occurs=1
+        sequence {
+            step a max-occurs=2
+            step b
+        }
+    }
+    node bag role=container root=#true {
+        children a max-occurs=1 message="{a.count} of a, where one is enough"
+        children b max-occurs=1 message="b twice"
+    }
+    node a role=container {
+        parents pair bag
+    }
+    node b role=container {
+        parents pair bag
+    }
+}

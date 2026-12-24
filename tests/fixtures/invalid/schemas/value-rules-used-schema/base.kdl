@@ -1,0 +1,14 @@
+schema base version="1" {
+    types {
+        enum K {
+            member a
+            member b
+        }
+        object O {
+            field a String
+        }
+        string T {
+            min-length 1
+        }
+    }
+}

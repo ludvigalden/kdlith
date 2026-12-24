@@ -13,8 +13,8 @@
     "exit": 0,
     "stdout-contains": [
       "ok: schema schema version 0 scope=complete documents=4 ",
-      " types=149 nodes=99 ",
-      " digest=a826a346ad0a509d"
+      " types=154 nodes=103 ",
+      " digest=58ddc9c9990bea28"
     ]
   }
 }

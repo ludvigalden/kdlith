@@ -902,6 +902,7 @@ fn child_rule(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode, owner: &str) -> Op
         min,
         max,
         branches: Vec::new(),
+        judged: crate::bindings::Judged::default(),
         site,
     })
 }

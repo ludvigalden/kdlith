@@ -4,10 +4,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use kdlith_diagnostic::Severity;
+
 use crate::bindings::{
     Arity, BindingCatalog, ChildGroup, ChildPlan, ChildRule, Condition, DescendantRule,
-    FieldBinding, NodeDecl, NodeDeclId, ParentKey, Scope, ScopeId, SequenceDecl, SequenceStep,
-    Source, WhenBranch,
+    FieldBinding, Judged, NodeDecl, NodeDeclId, ParentKey, Scope, ScopeId, SequenceDecl,
+    SequenceStep, Source, WhenBranch,
 };
 use crate::compile::Cx;
 use crate::definition::CheckScope;
@@ -386,6 +388,9 @@ impl Builder<'_> {
                 Some(rule) => rules.permit_conditional(occurs, rule.branches.clone()),
                 None => rules.permit(occurs),
             }
+            if let Some(rule) = rule {
+                rules.judge(judged(rule, single));
+            }
         }
         for group in &input.groups {
             for missing in rules.group(group) {
@@ -511,7 +516,8 @@ impl Builder<'_> {
                 stakes.entry(name).or_default().push(stake);
             }
             for rule in case.children {
-                if stakes.contains_key(&rule.name) {
+                let mut staked = stakes.get(&rule.name).into_iter().flatten();
+                if staked.any(|stake| stake.case == case.at) {
                     continue;
                 }
                 stakes.entry(rule.name).or_default().push(Stake {
@@ -584,9 +590,11 @@ impl Builder<'_> {
                             condition: branch.condition.clone(),
                             min: branch.min,
                             max: branch.max,
+                            judged: None,
                         })
                         .collect::<Vec<_>>()
                 });
+                let judged = stake.rule.map(|rule| judged(rule, single));
                 match owned {
                     Some(branches_of_rule) if !branches_of_rule.is_empty() => {
                         for branch in branches_of_rule {
@@ -594,6 +602,7 @@ impl Builder<'_> {
                                 condition: Condition::All(vec![gating.clone(), branch.condition]),
                                 min: branch.min,
                                 max: branch.max,
+                                judged: judged.clone(),
                             });
                         }
                         // The case matched but no when branch did: the
@@ -602,12 +611,14 @@ impl Builder<'_> {
                             condition: gating,
                             min: Some(min),
                             max,
+                            judged,
                         });
                     }
                     _ => branches.push(WhenBranch {
                         condition: gating,
                         min: Some(min),
                         max,
+                        judged,
                     }),
                 }
             }
@@ -991,4 +1002,13 @@ fn compile_sequence(
         return None;
     }
     Some(sequence.steps.clone())
+}
+
+/// What a breach of `rule` is reported with, where `single` says that a
+/// field takes one such child alone.
+fn judged(rule: &ChildRule, single: bool) -> Judged {
+    Judged {
+        single: single && rule.judged.severity == Severity::Warning,
+        ..rule.judged.clone()
+    }
 }

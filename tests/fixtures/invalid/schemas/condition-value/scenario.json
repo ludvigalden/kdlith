@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A constraint's when asks for a value its field can hold: a number below 0 of a U64, a fraction of an Integer and a text the pattern of its type refuses are none, and the rule would never apply",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

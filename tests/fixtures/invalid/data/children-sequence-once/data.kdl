@@ -1,0 +1,23 @@
+pair {
+    a
+    a
+    a
+    b
+}
+pair {
+    a
+    b
+    b
+}
+pair {
+    b
+    a
+    b
+}
+bag {
+    a
+    a
+    a
+    b
+    b
+}

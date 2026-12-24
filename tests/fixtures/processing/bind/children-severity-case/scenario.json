@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A case's children rules that only warn: each case's own bounds, severity and message hold for its nodes, for a group of nodes too, and the nodes bind",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

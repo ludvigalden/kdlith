@@ -45,6 +45,29 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("at-least-one-field")
         .under(&["constraints"])
         .ty("AtLeastOneField"),
+    NodeShape::new("text-length")
+        .under(&["constraints"])
+        .ty("TextLength"),
+    NodeShape::new("matches")
+        .under(&["constraints"])
+        .ty("TextPattern"),
+    NodeShape::new("excludes")
+        .under(&["constraints"])
+        .ty("TextPattern"),
+    NodeShape::new("when")
+        .under(&[
+            "all-or-none",
+            "requires",
+            "bound",
+            "at-most-one",
+            "exactly-one-field",
+            "at-least-one-field",
+            "length",
+            "text-length",
+            "matches",
+            "excludes",
+        ])
+        .ty("FieldCondition"),
     NodeShape::new("union")
         .under(&["types"])
         .declaration()

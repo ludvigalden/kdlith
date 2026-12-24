@@ -1,0 +1,20 @@
+{
+  "binary": "kdlith",
+  "description": "--plain writes each item as the plain JSON object of its fields: a number in any base in base ten with every digit it was written with, a map keyed by its names, a reference as written, an asset its location, a raw field its text, a codec what it read, a number JSON has no form for its spelling, a secret redacted; an absent field is left out",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "--emit",
+    "roots",
+    "--format",
+    "ndjson",
+    "--plain",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

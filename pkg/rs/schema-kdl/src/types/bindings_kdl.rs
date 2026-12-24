@@ -8,8 +8,8 @@ use kdlith_engine::{
 
 use super::{
     AtLeastOneGroup, ContextPolicy, DescendantRule, EffectGroup, ExactlyOneGroup, FieldName,
-    IdentityBlock, MemberName, NamespaceName, NodeName, ProfileName, SequenceRule, SlotName,
-    TypeExpression, TypeName,
+    IdentityBlock, MemberName, NamespaceName, NodeName, ProfileName, RuleSeverity, SequenceRule,
+    SlotName, TypeExpression, TypeName,
 };
 
 enum_type! {
@@ -327,6 +327,8 @@ object_type! {
         "min-occurs" => min_occurs: Option<u64>,
         "max-occurs" => max_occurs: Option<u64>,
         "branches" => branches: Option<Vec<Condition>>,
+        "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
     }
 }
 

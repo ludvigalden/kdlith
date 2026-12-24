@@ -17,6 +17,8 @@ figure at the root, read as Figure (record)
     not required: source, else "none"
     not taken: title, key
   with as=table, read as Figure
+    children:
+      mark: at most 2; at least one when level=high
   with as=card, read as part.Card
     required: title, size
     not taken: id, source, level, key

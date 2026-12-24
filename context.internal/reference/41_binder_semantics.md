@@ -74,8 +74,9 @@ the selected type does not declare is not emitted.
 
 ## The author's messages
 
-`message="…"` on a constraint, a child group or a string type's `pattern`
-(`Constraint::Told`, `ChildGroup::message`, `StringType::pattern_message`)
+`message="…"` on a constraint, a children rule, a child group or a string
+type's `pattern` (`Constraint::Told`, `Judged::message`,
+`ChildGroup::message`, `StringType::pattern_message`)
 replaces the text of the breach and its registered correction, never its
 code, severity or span. `message.rs` reads it: whitespace folded, `{FIELD}`,
 `{FIELD.count}` and doubled braces; `vet schema` refuses the rest
@@ -83,12 +84,27 @@ code, severity or span. `message.rs` reads it: whitespace folded, `{FIELD}`,
 the node's bound values, so its message may name any field of the object. A
 child group is judged when the block ends, before the fields its children
 fill are bound, so its message may name only what arguments and properties
-alone feed, with a literal fallback of the node's own type standing in.
+alone feed, with a literal fallback of the node's own type standing in, and
+a children rule's the same and `{CHILD.count}`: a rule whose message
+counts is judged when the block ends, once, with the count there is.
 Names are checked as the rule is collected; what a value's type can show is
-checked in `compile/messages.rs`, once used schemas are resolved. A placeholder of a withheld field is `a withheld sensitive value`.
-In a `bound` the bounded field's own placeholder is the number refused, and
+checked in `compile/messages.rs`, once used schemas are resolved. A
+placeholder of a withheld field is `a withheld sensitive value`.
+In a `bound`, a `text-length` or a `matches` the judged field's own
+placeholder is the value refused, in an `excludes` the part found, and
 `all-or-none` is told once. A pattern of a union's variant, a codec's
 capture and the constraints of what a codec reads carry theirs in the note.
+
+## Rules that only warn
+
+A constraint, a child group, a children rule and an identity's `referenced`
+take `severity=warning`. A children rule that refuses stops at the first
+child too many; one that warns counts it, since the node binds, and is
+judged once the scope completes (`ScopeRules::judged`), a when branch's
+bounds as the rule itself, a case's by its own rule. A `child` binding holds
+one node, so a second stays refused (`Judged::single`). A constraint's
+`when` (`Constraint::When`) is asked over the same filled values as the
+constraint it wraps.
 
 ## Context, items, stream order
 

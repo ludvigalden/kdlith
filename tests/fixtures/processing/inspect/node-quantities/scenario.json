@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node tells the spelling and the least value of a duration and a byte-size",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "{fx-suite}/processing/formats/quantity-spelling/schema.kdl",
+    "entry"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

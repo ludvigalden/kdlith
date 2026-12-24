@@ -1,0 +1,7 @@
+warning[KDLITH-BND002]: a is long and has 1 parts
+  --> data.kdl:1:1
+warning[KDLITH-BND002]: a lacks an extra
+  --> data.kdl:1:1
+warning[KDLITH-BND002]: part under note occurs 2 times; expected at most 1
+  --> data.kdl:5:1
+  help: Adjust the occurrences to the declared cardinality

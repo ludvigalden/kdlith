@@ -1,0 +1,42 @@
+schema briefs version="1" {
+    types {
+        enum Kind {
+            member meeting
+            member note
+        }
+        object Brief {
+            field name String
+            field kind Kind
+            field points "optional<list<String>>"
+            field head "optional<String>"
+        }
+    }
+    node brief role=record type=Brief root=#true {
+        field name arg=0
+        field kind property=kind
+        field points {
+            from {
+                children point {
+                    argument 0
+                }
+            }
+        }
+        field head {
+            from {
+                child head {
+                    argument 0
+                }
+            }
+        }
+        children point min-occurs=2 max-occurs=3 severity=warning \
+                message="{name} has {point.count} points: three to five read best"
+        children head min-occurs=1 max-occurs=1 severity=warning
+        children aside max-occurs=0 severity=warning \
+                message="{name}: aside is no longer read" {
+            when property=kind equals=note max-occurs=1
+        }
+        children link max-occurs=1 message="{name} links twice"
+    }
+    node aside parent=brief
+    node link parent=brief
+}

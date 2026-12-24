@@ -1,0 +1,19 @@
+error[KDLITH-DLC005]: malformed b: children p has a severity and no bound: min-occurs or max-occurs
+  --> schema.kdl:9:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed b: the message of children q names nme, a field the node does not bind: did you mean name?
+  --> schema.kdl:10:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed b: the message of children r names q, a field the node does not bind
+  --> schema.kdl:11:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed b: children t has a message and no bound: min-occurs or max-occurs
+  --> schema.kdl:12:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed b: the message of children u says nothing
+  --> schema.kdl:13:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed b: the message of children ends names v, a field the node does not bind: {child} is the member at hand, {child.count} how many there are
+  --> schema.kdl:7:5
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node tells the rules over a text and a number, open and fractional ends, a pattern that must match or be nowhere, and the value of another field a rule waits for",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "{fx-suite}/invalid/data/text-and-number-rules/schema.kdl",
+    "card"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

@@ -1,0 +1,10 @@
+error[KDLITH-DLC005]: malformed object W: a when of bound asks that u equal number -1, no value of optional<U64>
+  --> schema.kdl:13:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: a when of bound asks that n equal number 1.5, no value of optional<Integer>
+  --> schema.kdl:17:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object W: a when of bound asks that t equal string "ABC", no value of nullable<Short>
+  --> schema.kdl:21:17
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

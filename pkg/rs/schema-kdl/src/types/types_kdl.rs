@@ -2,7 +2,8 @@
 //! built-in scalars and formats, and the type declarations themselves.
 
 use kdlith_engine::{
-    OrderedMap, Shaped, TypeShape, ValueExpr, enum_type, object_type, string_type, union_type,
+    Decimal, OrderedMap, Shaped, TypeShape, ValueExpr, enum_type, object_type, string_type,
+    union_type,
 };
 
 use super::DefaultSpec;
@@ -87,6 +88,15 @@ enum_type! {
 }
 
 enum_type! {
+    /// How a `duration` or a `byte-size` may be written: the one form of its
+    /// grammar, or the forms people write as well.
+    pub enum QuantitySpelling {
+        "strict" => Strict,
+        "free" => Free,
+    }
+}
+
+enum_type! {
     /// What a broken rule reports: an error rejects the node, a warning
     /// lets it bind.
     pub enum RuleSeverity {
@@ -154,11 +164,14 @@ object_type! {
         "width" => width: Option<u64>,
         "precision" => precision: Option<DatePrecision>,
         "schemes" => schemes: Option<String>,
+        "spelling" => spelling: Option<QuantitySpelling>,
+        "least" => least: Option<String>,
         "references" => references: Option<Vec<TextReference>>,
         "pattern" => pattern: Option<StringPattern>,
         "validator" => validator: Option<ValidatorName>,
         "validator-version" => validator_version: Option<String>,
         "min-length" => min_length: Option<u64>,
+        "max-length" => max_length: Option<u64>,
         "layout" => layout: Option<TextLayout>,
     }
 }
@@ -319,6 +332,17 @@ union_type! {
         "exactly-one-field" => ExactlyOneField(ExactlyOneField),
         "at-least-one-field" => AtLeastOneField(AtLeastOneField),
         "length" => Length(Length),
+        "text-length" => TextLength(TextLength),
+        "matches" => Matches(TextPattern),
+        "excludes" => Excludes(TextPattern),
+    }
+}
+
+object_type! {
+    /// When a constraint applies: while `field` holds `equals`.
+    pub struct FieldCondition {
+        "field" => field: FieldName,
+        "equals" => equals: ValueExpr,
     }
 }
 
@@ -327,6 +351,7 @@ object_type! {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
         "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
     }
 }
 
@@ -336,18 +361,22 @@ object_type! {
         "other-field" => other_field: FieldName,
         "severity" => severity: Option<RuleSeverity>,
         "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
     }
 }
 
 object_type! {
-    /// An inclusive range over a numeric field's value; either end may be
-    /// absent. A list field is bounded per element.
+    /// A range over a numeric field's value: `min` and `max` are in it, `above`
+    /// and `below` are not. A list field is bounded per element.
     pub struct Bound {
         "field" => field: FieldName,
-        "min" => min: Option<u64>,
-        "max" => max: Option<u64>,
+        "min" => min: Option<Decimal>,
+        "above" => above: Option<Decimal>,
+        "max" => max: Option<Decimal>,
+        "below" => below: Option<Decimal>,
         "severity" => severity: Option<RuleSeverity>,
         "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
     }
 }
 
@@ -356,6 +385,7 @@ object_type! {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
         "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
     }
 }
 
@@ -364,6 +394,7 @@ object_type! {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
         "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
     }
 }
 
@@ -372,6 +403,7 @@ object_type! {
         "fields" => fields: Vec<FieldName>,
         "severity" => severity: Option<RuleSeverity>,
         "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
     }
 }
 
@@ -384,6 +416,42 @@ object_type! {
         "max" => max: Option<u64>,
         "severity" => severity: Option<RuleSeverity>,
         "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
+    }
+}
+
+enum_type! {
+    /// What a text is measured in.
+    pub enum TextUnit {
+        "characters" => Characters,
+        "words" => Words,
+    }
+}
+
+object_type! {
+    /// An inclusive bound on how long the text of a field is; a list field is
+    /// bounded per element.
+    pub struct TextLength {
+        "field" => field: FieldName,
+        "min" => min: Option<u64>,
+        "max" => max: Option<u64>,
+        "unit" => unit: Option<TextUnit>,
+        "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
+    }
+}
+
+object_type! {
+    /// A pattern the text of a field is judged by, per element of a list:
+    /// `matches` asks that it match the whole text, `excludes` that it be
+    /// found nowhere in it.
+    pub struct TextPattern {
+        "field" => field: FieldName,
+        "pattern" => pattern: String,
+        "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
     }
 }
 
@@ -399,6 +467,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     TypeConstructor::SHAPE,
     StringFormat::SHAPE,
     DatePrecision::SHAPE,
+    QuantitySpelling::SHAPE,
     RuleSeverity::SHAPE,
     TextLayout::SHAPE,
     Sensitivity::SHAPE,
@@ -421,6 +490,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     AssetBase::SHAPE,
     IncludeRef::SHAPE,
     Constraint::SHAPE,
+    FieldCondition::SHAPE,
     AllOrNone::SHAPE,
     Requires::SHAPE,
     Bound::SHAPE,
@@ -428,4 +498,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     ExactlyOneField::SHAPE,
     AtLeastOneField::SHAPE,
     Length::SHAPE,
+    TextUnit::SHAPE,
+    TextLength::SHAPE,
+    TextPattern::SHAPE,
 ];

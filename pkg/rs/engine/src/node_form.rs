@@ -10,15 +10,15 @@ use kdlith_model::Value;
 use kdlith_parse::{write_name, write_string};
 
 use crate::bindings::{
-    CaseRule, ChildPlan, Condition, DomainScope, FieldBinding, GroupKind, NodeDecl, Placement,
-    ScopeId, Source, WhenBranch,
+    CaseRule, ChildPlan, Condition, DomainScope, FieldBinding, GroupKind, Judged, NodeDecl,
+    Placement, ScopeId, Source, WhenBranch,
 };
 use crate::definition::Definition;
 use crate::names::Sym;
 use crate::structure::Occurs;
 use crate::types::{
-    AssetBase, AssetKind, Constraint, DefaultSpec, FieldDef, ObjectType, Sensitivity, StringType,
-    TypeExpr, TypeKind,
+    AssetBase, AssetKind, Constraint, DefaultSpec, FieldDef, ObjectType, QuantitySpelling, Range,
+    Sensitivity, StringType, TypeExpr, TypeKind,
 };
 
 /// How every node of the name is written, one block of lines per
@@ -472,8 +472,10 @@ impl<'d> Form<'d> {
             let mut line = match at.map(|at| (counters[at], at)) {
                 Some((occurs, at)) => {
                     let branches = held.and_then(|held| held.rules.conditional.get(&at));
+                    let judged = held.and_then(|held| held.rules.judged.get(&at));
+                    let ruled = (branches.map_or(&[][..], Vec::as_slice), judged);
                     let required = fills.iter().any(|child| child.required);
-                    self.occurs(occurs, required, branches.map_or(&[], Vec::as_slice), case)
+                    self.occurs(occurs, required, ruled, case)
                 }
                 None => "any number".to_owned(),
             };
@@ -500,7 +502,7 @@ impl<'d> Form<'d> {
         &self,
         occurs: Occurs,
         required: bool,
-        branches: &[WhenBranch],
+        (branches, judged): (&[WhenBranch], Option<&Judged>),
         case: Case<'d>,
     ) -> String {
         // A case's rule is a branch where the case holds, after one for each
@@ -512,12 +514,14 @@ impl<'d> Form<'d> {
             })
         };
         let (mut min, mut max) = (occurs.min, occurs.max);
+        let mut told = judged;
         let mut conditional = String::new();
         for branch in branches {
             let when = match &branch.condition {
                 held if case.is_none() => self.condition(held),
                 held if of_case(held) => {
                     (min, max) = (branch.min.unwrap_or(0), branch.max);
+                    told = branch.judged.as_ref().or(judged);
                     continue;
                 }
                 Condition::All(held) if held.first().is_some_and(of_case) => {
@@ -526,9 +530,12 @@ impl<'d> Form<'d> {
                 _ => continue,
             };
             let count = times(branch.min.unwrap_or(0), branch.max);
-            let _ = write!(conditional, "; {count} when {when}");
+            let warned = warned(branch.min, branch.judged.as_ref().or(judged));
+            let _ = write!(conditional, "; {count} when {when}{warned}");
         }
-        times(min.max(u64::from(required)), max) + &conditional
+        // Where the field must be given, a missing child is an error of its.
+        let least = (!required).then_some(min);
+        times(min.max(u64::from(required)), max) + warned(least, told) + &conditional
     }
 
     fn condition(&self, held: &Condition) -> String {
@@ -610,20 +617,51 @@ impl<'d> Form<'d> {
     }
 
     fn constraint(&self, held: &Constraint) -> String {
+        let any = held
+            .conditions()
+            .iter()
+            .map(|(field, value)| format!("{}={}", self.name(*field), chosen_by(value)));
+        let any: Vec<String> = any.collect();
+        let when = match any.as_slice() {
+            [] => String::new(),
+            any => format!(" when {}", any.join(" or ")),
+        };
         let (held, severity) = held.severity();
+        format!("{}{when}{}", self.ruled(held), warns(severity))
+    }
+
+    /// A constraint in words, without when it applies and what a breach of
+    /// it does.
+    fn ruled(&self, held: &Constraint) -> String {
         let ends = |min: &Option<u64>, max: &Option<u64>| match (min, max) {
             (Some(min), Some(max)) => format!("{min} to {max}"),
             (Some(min), None) => format!("{min} or more"),
             (None, Some(max)) => format!("at most {max}"),
             (None, None) => "any".to_owned(),
         };
-        let said = match held {
+        match held {
             Constraint::AllOrNone(fields) => format!("all or none of {}", self.list(fields)),
             Constraint::Requires { field, required } => {
                 format!("{} only with {}", self.name(*field), self.name(*required))
             }
-            Constraint::Bound { field, min, max } => {
-                format!("{}: {}", self.name(*field), ends(min, max))
+            Constraint::Bound { field, range } => {
+                format!("{}: {}", self.name(*field), number_ends(range))
+            }
+            Constraint::TextLength {
+                field,
+                min,
+                max,
+                unit,
+            } => {
+                let ends = ends(min, max);
+                format!("{}: {ends} {}", self.name(*field), unit.name())
+            }
+            Constraint::Matches { field, pattern } => {
+                format!("{}: matching {}", self.name(*field), pattern.as_str())
+            }
+            Constraint::Excludes { field, pattern } => {
+                let pattern = pattern.as_str();
+                format!("{}: nothing in it matching {pattern}", self.name(*field))
             }
             Constraint::Length { field, min, max } => {
                 format!("{}: {} of them", self.name(*field), ends(min, max))
@@ -631,9 +669,14 @@ impl<'d> Form<'d> {
             Constraint::AtMostOne(fields) => format!("at most one of {}", self.list(fields)),
             Constraint::ExactlyOneField(fields) => format!("exactly one of {}", self.list(fields)),
             Constraint::AtLeastOneField(fields) => format!("at least one of {}", self.list(fields)),
-            Constraint::Warning(_) | Constraint::Told { .. } => String::new(),
-        };
-        format!("{said}{}", warns(severity))
+            Constraint::Warning(inner)
+            | Constraint::Told {
+                constraint: inner, ..
+            }
+            | Constraint::When {
+                constraint: inner, ..
+            } => self.ruled(inner),
+        }
     }
 
     fn taken_by_fields(
@@ -1099,6 +1142,12 @@ fn text(def: &Definition, string: &StringType) -> String {
             let schemes: Vec<&str> = rule.schemes.iter().map(|scheme| scheme.name()).collect();
             let _ = write!(said, " ({})", schemes.join(", "));
         }
+        if rule.spelling == Some(QuantitySpelling::Free) {
+            said.push_str(", spelled freely");
+        }
+        if let Some(least) = &rule.least {
+            let _ = write!(said, ", at least {least}");
+        }
         rules.push(said);
     }
     if let Some(pattern) = &string.pattern {
@@ -1110,6 +1159,10 @@ fn text(def: &Definition, string: &StringType) -> String {
     if let Some(min) = string.min_length {
         let unit = if min == 1 { "character" } else { "characters" };
         rules.push(format!("of at least {min} {unit}"));
+    }
+    if let Some(max) = string.max_length {
+        let unit = if max == 1 { "character" } else { "characters" };
+        rules.push(format!("of at most {max} {unit}"));
     }
     for reference in &string.references {
         let name = def.names.resolve(reference.ty);
@@ -1207,6 +1260,40 @@ fn warns(severity: Severity) -> &'static str {
     match severity {
         Severity::Error => "",
         _ => " (a warning)",
+    }
+}
+
+/// What a breach of how often a child occurs does, where it warns. One that
+/// fills a field alone is refused twice whatever the rule says.
+fn warned(min: Option<u64>, judged: Option<&Judged>) -> &'static str {
+    match judged {
+        Some(judged) if judged.single && min.unwrap_or(0) == 0 => "",
+        Some(judged) if judged.severity != Severity::Error && judged.single => {
+            " (a warning where it is missing)"
+        }
+        Some(judged) => warns(judged.severity),
+        None => "",
+    }
+}
+
+/// The ends of a number in words.
+fn number_ends(range: &Range) -> String {
+    let least = match (&range.min, &range.above) {
+        (Some(min), _) => Some(format!("{min} or more")),
+        (None, Some(above)) => Some(format!("above {above}")),
+        (None, None) => None,
+    };
+    let most = match (&range.max, &range.below) {
+        (Some(max), _) => Some(format!("at most {max}")),
+        (None, Some(below)) => Some(format!("below {below}")),
+        (None, None) => None,
+    };
+    match (&range.min, &range.max) {
+        (Some(min), Some(max)) => format!("{min} to {max}"),
+        _ => {
+            let ends: Vec<String> = least.into_iter().chain(most).collect();
+            ends.join(" and ")
+        }
     }
 }
 

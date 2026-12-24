@@ -1,7 +1,9 @@
 //! The TypeCatalog: built-in scalars, declared logical types, and the
 //! compiled type expressions that name them.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use kdlith_diagnostic::Severity;
 use kdlith_model::{Entry, FieldMerge, Value};
@@ -264,6 +266,7 @@ pub struct StringType {
     pub pattern_message: Option<String>,
     pub validator: Option<ValidatorUse>,
     pub min_length: Option<u64>,
+    pub max_length: Option<u64>,
     /// How the type's values are read and formatted; absent keeps every
     /// value exactly as written.
     pub layout: Option<TextLayout>,
@@ -354,6 +357,12 @@ pub struct FormatRule {
     pub precision: Option<DatePrecision>,
     /// The schemes a `url` admits; empty means http and https.
     pub schemes: Vec<UrlScheme>,
+    /// The spelling a `duration` or a `byte-size` admits; absent means
+    /// `strict`.
+    pub spelling: Option<QuantitySpelling>,
+    /// The least `duration` or `byte-size` admitted, as the schema writes
+    /// it.
+    pub least: Option<String>,
 }
 
 impl FormatRule {
@@ -377,6 +386,23 @@ impl FormatRule {
         }
     }
 
+    /// The check of a `duration` or a `byte-size`: how it is written, and
+    /// that it is not less than the least admitted.
+    fn quantity(&self, text: &str) -> Result<(), String> {
+        let spelling = self.spelling.unwrap_or_default();
+        let read = |text: &str| match self.format {
+            StringFormat::Duration => formats::nanoseconds(text, spelling),
+            _ => formats::bytes(text, spelling),
+        };
+        let held = read(text)?;
+        match &self.least {
+            Some(least) if read(least).is_ok_and(|least| held < least) => {
+                Err(format!("it is less than {least}, the least admitted"))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// The check of a semantic format whose grammar takes parameters.
     fn parameterized(&self, text: &str) -> Option<Result<(), String>> {
         match self.format {
@@ -387,7 +413,36 @@ impl FormatRule {
             StringFormat::Url if !self.schemes.is_empty() => {
                 Some(formats::url(text, &self.schemes))
             }
+            StringFormat::Duration | StringFormat::ByteSize => Some(self.quantity(text)),
             _ => None,
+        }
+    }
+}
+
+/// How a `duration` or a `byte-size` may be written.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum QuantitySpelling {
+    /// The one form of the format's grammar.
+    #[default]
+    Strict,
+    /// The forms people write as well.
+    Free,
+}
+
+impl QuantitySpelling {
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "strict" => QuantitySpelling::Strict,
+            "free" => QuantitySpelling::Free,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            QuantitySpelling::Strict => "strict",
+            QuantitySpelling::Free => "free",
         }
     }
 }
@@ -573,8 +628,10 @@ impl StringFormat {
     /// The result of the grammar check of a semantic format.
     fn semantic_check(self, text: &str) -> Option<Result<(), String>> {
         Some(match self {
-            StringFormat::Duration => formats::duration(text),
-            StringFormat::ByteSize => formats::byte_size(text),
+            StringFormat::Duration => {
+                formats::nanoseconds(text, QuantitySpelling::Strict).map(|_| ())
+            }
+            StringFormat::ByteSize => formats::bytes(text, QuantitySpelling::Strict).map(|_| ()),
             StringFormat::Url => formats::url(text, &[UrlScheme::Http, UrlScheme::Https]),
             StringFormat::HttpMethod => formats::http_method(text),
             StringFormat::Glob => formats::glob(text),
@@ -860,12 +917,11 @@ pub enum Constraint {
         field: Sym,
         required: Sym,
     },
-    /// An inclusive range over a numeric field's value; a list field is
-    /// bounded per element.
+    /// A range over a numeric field's value; a list field is bounded per
+    /// element.
     Bound {
         field: Sym,
-        min: Option<u64>,
-        max: Option<u64>,
+        range: Range,
     },
     /// At most one of the listed fields holds a value.
     AtMostOne(Vec<Sym>),
@@ -879,6 +935,32 @@ pub enum Constraint {
         min: Option<u64>,
         max: Option<u64>,
     },
+    /// An inclusive bound on how long a field's text is; a list field is
+    /// bounded per element.
+    TextLength {
+        field: Sym,
+        min: Option<u64>,
+        max: Option<u64>,
+        unit: TextUnit,
+    },
+    /// A pattern the whole text of a field matches; a list field is
+    /// judged per element.
+    Matches {
+        field: Sym,
+        pattern: TextPattern,
+    },
+    /// A pattern found nowhere in the text of a field; a list field is
+    /// judged per element.
+    Excludes {
+        field: Sym,
+        pattern: TextPattern,
+    },
+    /// A constraint that applies only while one of the conditions holds:
+    /// a field, and the value it then has.
+    When {
+        constraint: Box<Constraint>,
+        any: Vec<(Sym, Value)>,
+    },
     /// A constraint whose breach warns and lets the node bind.
     Warning(Box<Constraint>),
     /// A constraint whose breach reports the author's own message.
@@ -888,8 +970,109 @@ pub enum Constraint {
     },
 }
 
+/// The ends of a `bound`, each the number as the schema spells it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Range {
+    pub min: Option<String>,
+    pub max: Option<String>,
+    /// The end the numbers stay above, itself outside.
+    pub above: Option<String>,
+    /// The end the numbers stay below, itself outside.
+    pub below: Option<String>,
+}
+
+impl Range {
+    /// The ends as a schema writes them, `between` its name and number.
+    pub(crate) fn spelled(&self, between: &str) -> String {
+        let ends = [
+            ("min", &self.min),
+            ("above", &self.above),
+            ("max", &self.max),
+            ("below", &self.below),
+        ];
+        let ends = ends.iter();
+        let ends: Vec<String> = ends
+            .filter_map(|(name, end)| Some(format!("{name}{between}{}", end.as_ref()?)))
+            .collect();
+        ends.join(" ")
+    }
+}
+
+/// What the length of a text is counted in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TextUnit {
+    /// Unicode scalar values.
+    #[default]
+    Characters,
+    /// Runs of anything but whitespace.
+    Words,
+}
+
+impl TextUnit {
+    pub fn name(self) -> &'static str {
+        match self {
+            TextUnit::Characters => "characters",
+            TextUnit::Words => "words",
+        }
+    }
+
+    pub(crate) fn count(self, text: &str) -> u64 {
+        let count = match self {
+            TextUnit::Characters => text.chars().count(),
+            TextUnit::Words => text.split_whitespace().count(),
+        };
+        count as u64
+    }
+}
+
+/// The pattern of a `matches` or an `excludes`, compiled when a text is
+/// first judged by it.
+#[derive(Clone, Debug)]
+pub struct TextPattern {
+    pub(crate) text: String,
+    pub(crate) compiled: OnceLock<Option<crate::pattern::Regex>>,
+}
+
+impl TextPattern {
+    pub(crate) fn new(text: String) -> Self {
+        TextPattern {
+            text,
+            compiled: OnceLock::new(),
+        }
+    }
+
+    /// The pattern as the schema writes it.
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    /// Whether it matches the whole of `text`.
+    pub(crate) fn covers(&self, text: &str) -> bool {
+        let compiled = || crate::pattern::anchored(&self.text).ok();
+        let compiled = self.compiled.get_or_init(compiled);
+        compiled.as_ref().is_some_and(|regex| regex.is_match(text))
+    }
+
+    /// The first place in `text` it is found.
+    pub(crate) fn found<'t>(&self, text: &'t str) -> Option<&'t str> {
+        let compiled = || crate::pattern::compile(&self.text).ok();
+        let compiled = self.compiled.get_or_init(compiled).as_ref()?;
+        Some(compiled.find(text)?.as_str())
+    }
+}
+
+impl PartialEq for TextPattern {
+    fn eq(&self, other: &Self) -> bool {
+        self.text == other.text
+    }
+}
+
+impl Eq for TextPattern {}
+
 impl Constraint {
-    /// The fields the constraint names, in its spelling's order.
+    /// The fields the constraint judges, in its spelling's order.
     pub fn fields(&self) -> Vec<Sym> {
         match self {
             Constraint::AllOrNone(list)
@@ -897,19 +1080,56 @@ impl Constraint {
             | Constraint::ExactlyOneField(list)
             | Constraint::AtLeastOneField(list) => list.clone(),
             Constraint::Requires { field, required } => vec![*field, *required],
-            Constraint::Bound { field, .. } | Constraint::Length { field, .. } => vec![*field],
+            Constraint::Bound { field, .. }
+            | Constraint::Length { field, .. }
+            | Constraint::TextLength { field, .. }
+            | Constraint::Matches { field, .. }
+            | Constraint::Excludes { field, .. } => vec![*field],
             Constraint::Warning(inner)
+            | Constraint::When {
+                constraint: inner, ..
+            }
             | Constraint::Told {
                 constraint: inner, ..
             } => inner.fields(),
         }
     }
 
+    /// The conditions one of which holds where the constraint applies;
+    /// none where it always does.
+    pub fn conditions(&self) -> &[(Sym, Value)] {
+        match self {
+            Constraint::When { any, .. } => any,
+            Constraint::Warning(inner)
+            | Constraint::Told {
+                constraint: inner, ..
+            } => inner.conditions(),
+            _ => &[],
+        }
+    }
+
+    /// Whether the constraint applies to an object that holds in its
+    /// fields what `held` answers.
+    pub(crate) fn applies<'v>(&self, held: impl Fn(Sym) -> Option<&'v Value>) -> bool {
+        let equal = |held: &Value, equals: &Value| match (held, equals) {
+            (Value::Number(held), Value::Number(equals)) => {
+                held == equals || crate::bind::bound::compare(held, equals) == Some(Ordering::Equal)
+            }
+            _ => held == equals,
+        };
+        let any = self.conditions();
+        any.is_empty()
+            || (any.iter())
+                .any(|(field, equals)| held(*field).is_some_and(|held| equal(held, equals)))
+    }
+
     /// The constraint itself, and the severity its breach reports.
     pub fn severity(&self) -> (&Constraint, Severity) {
         match self {
             Constraint::Warning(inner) => (inner.severity().0, Severity::Warning),
-            Constraint::Told { constraint, .. } => constraint.severity(),
+            Constraint::Told { constraint, .. } | Constraint::When { constraint, .. } => {
+                constraint.severity()
+            }
             own => (own, Severity::Error),
         }
     }
@@ -924,7 +1144,13 @@ impl Constraint {
             Constraint::ExactlyOneField(_) => "exactly-one-field",
             Constraint::AtLeastOneField(_) => "at-least-one-field",
             Constraint::Length { .. } => "length",
+            Constraint::TextLength { .. } => "text-length",
+            Constraint::Matches { .. } => "matches",
+            Constraint::Excludes { .. } => "excludes",
             Constraint::Warning(inner)
+            | Constraint::When {
+                constraint: inner, ..
+            }
             | Constraint::Told {
                 constraint: inner, ..
             } => inner.kind(),
@@ -934,7 +1160,10 @@ impl Constraint {
     /// The author's own message for its breach.
     pub fn message(&self) -> Option<&str> {
         match self {
-            Constraint::Warning(inner) => inner.message(),
+            Constraint::Warning(inner)
+            | Constraint::When {
+                constraint: inner, ..
+            } => inner.message(),
             Constraint::Told { message, .. } => Some(message),
             _ => None,
         }

@@ -245,6 +245,9 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
                 "string format={format} pattern={:?} validator={:?} min-length={:?}",
                 string.pattern, string.validator, string.min_length
             );
+            if let Some(max) = string.max_length {
+                let _ = write!(line, " max-length={max}");
+            }
             if let Some(message) = &string.pattern_message {
                 let _ = write!(line, " pattern-message={message:?}");
             }
@@ -255,6 +258,12 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
                 if !rule.schemes.is_empty() {
                     let schemes: Vec<&str> = rule.schemes.iter().map(|s| s.name()).collect();
                     let _ = write!(line, " schemes=[{}]", schemes.join(","));
+                }
+                if let Some(spelling) = rule.spelling {
+                    let _ = write!(line, " spelling={}", spelling.name());
+                }
+                if let Some(least) = &rule.least {
+                    let _ = write!(line, " least={least:?}");
                 }
             }
             if let Some(layout) = string.layout {
@@ -346,18 +355,68 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
     }
 }
 
+/// The ends of a count, each its name and its number.
+pub(crate) fn ends(min: Option<u64>, max: Option<u64>) -> String {
+    let ends = [("min", min), ("max", max)];
+    let ends = ends.iter();
+    let ends: Vec<String> = ends
+        .filter_map(|(name, end)| Some(format!("{name} {}", (*end)?)))
+        .collect();
+    ends.join(" ")
+}
+
+/// When a constraint applies, after a space; nothing where it always does.
+/// A value the schema itself gives a field that is `withheld` is not told:
+/// that the rule applies tells what the field holds.
+pub(crate) fn when(n: &Names, held: &Constraint, withheld: impl Fn(Sym) -> bool) -> String {
+    let any = held.conditions().iter();
+    let any: Vec<String> = any
+        .map(|(field, equals)| {
+            if withheld(*field) {
+                return format!("{} is a withheld value", n.resolve(*field));
+            }
+            let equals = match equals {
+                kdlith_model::Value::String(text) => format!("{text:?}"),
+                kdlith_model::Value::Number(number) => number.clone(),
+                equals => crate::message::shown(equals).unwrap_or_default(),
+            };
+            format!("{} is {equals}", n.resolve(*field))
+        })
+        .collect();
+    if any.is_empty() {
+        return String::new();
+    }
+    format!(" when {}", any.join(" or "))
+}
+
 pub(crate) fn constraint(n: &Names, held: &Constraint) -> String {
     match held {
         Constraint::AllOrNone(fields) => format!("all-or-none{}", list(n, fields)),
         Constraint::Requires { field, required } => {
             format!("requires {} {}", n.resolve(*field), n.resolve(*required))
         }
-        Constraint::Bound { field, min, max } => {
-            let end = |key: &str, end: &Option<u64>| {
-                end.map(|end| format!(" {key} {end}")).unwrap_or_default()
-            };
-            let (min, max) = (end("min", min), end("max", max));
-            format!("bound {}{min}{max}", n.resolve(*field))
+        Constraint::Bound { field, range } => {
+            format!("bound {} {}", n.resolve(*field), range.spelled(" "))
+        }
+        Constraint::TextLength {
+            field,
+            min,
+            max,
+            unit,
+        } => {
+            let range = ends(*min, *max);
+            format!("text-length {} {range} {}", n.resolve(*field), unit.name())
+        }
+        Constraint::Matches { field, pattern } => {
+            format!("matches {} {:?}", n.resolve(*field), pattern.as_str())
+        }
+        Constraint::Excludes { field, pattern } => {
+            format!("excludes {} {:?}", n.resolve(*field), pattern.as_str())
+        }
+        Constraint::When {
+            constraint: inner, ..
+        } => {
+            format!("{}{}", constraint(n, inner), when(n, held, |_| false))
         }
         Constraint::Length { field, min, max } => {
             let end = |key: &str, end: &Option<u64>| {
@@ -395,6 +454,12 @@ fn node_line(n: &Names, node: &NodeDecl) -> String {
         .iter()
         .map(|c| {
             let mut rule = format!("{}:{:?}..{:?}", n.resolve(c.name), c.min, c.max);
+            if c.judged.severity == Severity::Warning {
+                rule.push_str(" severity=warning");
+            }
+            if let Some(message) = &c.judged.message {
+                let _ = write!(rule, " message={message:?}");
+            }
             // Branches are written only when declared, so every rule
             // carrying none keeps its summary line and digest.
             for branch in &c.branches {

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "What no spelling=free admits, each with the rule it broke: years and months, KB, which is 1000 bytes to some and 1024 to others, an amount finer than a nanosecond or a byte, one past what is counted; a value below least=; and the free forms under strict",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/formats/quantity-spelling/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

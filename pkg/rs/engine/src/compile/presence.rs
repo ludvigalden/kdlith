@@ -20,7 +20,11 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
             let kind = constraint.kind();
             if matches!(
                 constraint,
-                Constraint::Bound { .. } | Constraint::Length { .. }
+                Constraint::Bound { .. }
+                    | Constraint::Length { .. }
+                    | Constraint::TextLength { .. }
+                    | Constraint::Matches { .. }
+                    | Constraint::Excludes { .. }
             ) {
                 continue;
             }

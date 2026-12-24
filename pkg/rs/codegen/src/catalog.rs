@@ -21,12 +21,27 @@ pub(crate) fn type_doc(name: &str) -> Option<&'static [&'static str]> {
         ],
         "IncludeRef" => &["An include directive among a declaring container's like members."],
         "Bound" => &[
-            "An inclusive range over a numeric field's value; either end may be",
-            "absent. A list field is bounded per element.",
+            "A range over a numeric field's value: `min` and `max` are in it, `above`",
+            "and `below` are not. A list field is bounded per element.",
+        ],
+        "FieldCondition" => &["When a constraint applies: while `field` holds `equals`."],
+        "TextUnit" => &["What a text is measured in."],
+        "TextLength" => &[
+            "An inclusive bound on how long the text of a field is; a list field is",
+            "bounded per element.",
+        ],
+        "TextPattern" => &[
+            "A pattern the text of a field is judged by, per element of a list:",
+            "`matches` asks that it match the whole text, `excludes` that it be",
+            "found nowhere in it.",
         ],
         "DatePrecision" => &[
             "The least precise form a `date` format admits; each admits the more",
             "precise ones too.",
+        ],
+        "QuantitySpelling" => &[
+            "How a `duration` or a `byte-size` may be written: the one form of its",
+            "grammar, or the forms people write as well.",
         ],
         "RuleSeverity" => &[
             "What a broken rule reports: an error rejects the node, a warning",
@@ -352,7 +367,13 @@ pub(crate) fn glue(name: &str) -> Option<Glue> {
             arm: OBJECT_TYPE_ARM,
             record_arm: None,
             engine_inputs: &["TypeInput", "FieldInput", "ConstraintInput", "DefaultInput"],
-            types: &["ObjectType", "Constraint", "DefaultSpec", "RuleSeverity"],
+            types: &[
+                "ObjectType",
+                "Constraint",
+                "DefaultSpec",
+                "RuleSeverity",
+                "TextUnit",
+            ],
         },
         "UnionType" => Glue {
             arm: UNION_TYPE_ARM,
@@ -497,11 +518,14 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
             width,
             precision,
             schemes,
+            spelling,
+            least,
             references,
             pattern,
             validator,
             validator_version,
             min_length,
+            max_length,
             layout,
         }) => Construct::Type(TypeInput::String {
             name: name.as_str().to_owned(),
@@ -510,11 +534,15 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
                 .flatten()
                 .map(|parameter| parameter.as_str().to_owned())
                 .collect(),
-            format: format.map(|format| FormatInput {
-                format: format.member().to_owned(),
-                width,
-                precision: precision.map(|least| least.member().to_owned()),
-                schemes,
+            format: format.map(|format| {
+                Box::new(FormatInput {
+                    format: format.member().to_owned(),
+                    width,
+                    precision: precision.map(|least| least.member().to_owned()),
+                    schemes,
+                    spelling: spelling.map(|spelling| spelling.member().to_owned()),
+                    least,
+                })
             }),
             pattern: pattern.as_ref().map(|rule| rule.regex.clone()),
             pattern_message: pattern.and_then(|rule| rule.message),
@@ -523,6 +551,7 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
                 version: validator_version,
             }),
             min_length,
+            max_length,
             layout: layout.map(|layout| layout.member().to_owned()),
             references: references
                 .iter()

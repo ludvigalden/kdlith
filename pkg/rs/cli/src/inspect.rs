@@ -683,6 +683,7 @@ fn id_names(n: &Names, ids: impl Iterator<Item = (usize, Sym)>) -> Vec<String> {
 /// bounds.
 fn completes(rules: &ScopeRules) -> bool {
     rules.counters().iter().any(|occurs| occurs.min > 0)
+        || rules.has_judged()
         || rules.has_conditional()
         || !rules.groups().is_empty()
         || rules

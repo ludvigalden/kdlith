@@ -7,16 +7,16 @@ error[KDLITH-DLC005]: malformed string Name: the message of the pattern says not
 error[KDLITH-SCH005]: node service: field zone has no source
   --> schema.kdl:37:9
   help: Bind every argument, property, and child exactly once and consistently
-error[KDLITH-DLC005]: malformed node service: the message of exactly-one names socket, which does not come from the node's arguments and properties alone: nothing else is read yet where the group is judged
+error[KDLITH-DLC005]: malformed node service: the message of exactly-one names socket, which does not come from the node's arguments and properties alone: nothing else is read yet where the rule is judged
   --> schema.kdl:32:5
   help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed node service: the message of at-least-one names name, a field the node does not bind
   --> schema.kdl:32:5
   help: Change the construct as the message says
-error[KDLITH-DLC005]: malformed node service: the message of at-least-one names region, which does not come from the node's arguments and properties alone: nothing else is read yet where the group is judged
+error[KDLITH-DLC005]: malformed node service: the message of at-least-one names region, which does not come from the node's arguments and properties alone: nothing else is read yet where the rule is judged
   --> schema.kdl:32:5
   help: Change the construct as the message says
-error[KDLITH-DLC005]: malformed node service: the message of at-least-one names due, which only a case binds: the group is judged in every case
+error[KDLITH-DLC005]: malformed node service: the message of at-least-one names due, which only a case binds: the rule is judged in every case
   --> schema.kdl:32:5
   help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed object Service: the message of exactly-one-field names undeclared field ide: did you mean one of id, due?

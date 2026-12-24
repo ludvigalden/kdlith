@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "spelling= and least= are a duration's and a byte-size's alone, and a least value follows the format as the type spells it",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}
