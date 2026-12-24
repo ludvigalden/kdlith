@@ -1,0 +1,12 @@
+schema items version="1" {
+    types {
+        object Item {
+            field id String
+            field count U64
+        }
+    }
+    node item role=record type=Item {
+        field id arg=0
+        field count property=count
+    }
+}

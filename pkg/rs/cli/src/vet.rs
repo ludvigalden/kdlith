@@ -2,6 +2,7 @@
 //! bind data documents against one; diagnostics go to stderr. `vet data`
 //! streams bound items to stdout as one JSON object per line.
 
+use crate::report::tell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -229,7 +230,7 @@ pub fn vet_with(
             Err(records) => Err(records),
         },
         VetTarget::Data => {
-            eprintln!("kdlith: vet data binds data documents through vet data");
+            tell!("kdlith: vet data binds data documents through vet data");
             return ExitStatus::Usage;
         }
     };
@@ -906,7 +907,7 @@ pub(crate) fn stream_data_then(
         Ok((_, contexts)) => (ExitStatus::Failure, contexts),
         Err(error) => {
             report_all(&records);
-            eprintln!("kdlith: {error}");
+            tell!("kdlith: {error}");
             (ExitStatus::Failure, Vec::new())
         }
     };

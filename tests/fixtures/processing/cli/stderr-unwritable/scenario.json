@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A failed write to standard error never ends a run: on a full device (/dev/full, where the system has one) and on a pipe nobody reads, vet data keeps exit 1, export exit 0 and a usage error exit 2, with standard output as usual; on a non-blocking pipe whose reader is late, every line arrives. No generate step runs (the entrypoint and crate keys the kind requires go unused); the one exercise step runs check.sh in the scratch copy",
+  "kind": "codegen-oracle",
+  "entrypoint": "unused.kdl",
+  "crate": "unused",
+  "steps": [
+    {
+      "exercise": {
+        "command": ["sh", "check.sh"],
+        "stdout-contains": ["standard error as declared\n"]
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 //! the codegen library, which owns emission, the workspace checks,
 //! and the ownership guards.
 
+use crate::report::tell;
 use std::path::{Path, PathBuf};
 
 use kdlith_codegen as codegen;
@@ -403,7 +404,7 @@ pub fn generate(
     let crate_name = tree.crate_name();
     let unit = tree.unit();
     for warning in tree.warnings() {
-        eprintln!("warning: {warning}");
+        tell!("warning: {warning}");
     }
     let noted = report_all(tree.notes());
     if noted != ExitStatus::Success {
@@ -451,6 +452,6 @@ pub fn generate(
 /// Report a matchable library error under the verb's context; the exit
 /// is the general failure stratum.
 fn failed(form: &str, error: &dyn std::fmt::Display) -> ExitStatus {
-    eprintln!("kdlith: gen {form}: {error}");
+    tell!("kdlith: gen {form}: {error}");
     ExitStatus::Failure
 }

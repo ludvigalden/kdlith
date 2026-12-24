@@ -3,6 +3,7 @@
 //! view), then check a definition as `vet` does; diagnostics go to
 //! stderr.
 
+use crate::report::tell;
 use std::path::{Path, PathBuf};
 
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus, Severity};
@@ -210,9 +211,7 @@ fn inspect_wire(
     let written = written.and_then(|()| out.flush());
     drop(out);
     if skipped > 0 {
-        eprintln!(
-            "kdlith: {shown}: skipped {skipped} item(s) of a kind this version does not know"
-        );
+        tell!("kdlith: {shown}: skipped {skipped} item(s) of a kind this version does not know");
     }
     let status = match decoded {
         Ok(()) => ExitStatus::Success,
@@ -365,7 +364,7 @@ fn inspect_view(
     options: ReadOptions,
 ) -> ExitStatus {
     if target == VetTarget::Data {
-        eprintln!("kdlith: inspect data binds data documents through vet data");
+        tell!("kdlith: inspect data binds data documents through vet data");
         return ExitStatus::Usage;
     }
     let extensions = definition_extensions();
@@ -417,14 +416,14 @@ fn inspect_view(
         Ok(_) => ExitStatus::Failure,
         Err(error) => {
             report_all(&records);
-            eprintln!("kdlith: {error}");
+            tell!("kdlith: {error}");
             ExitStatus::Failure
         }
     }
 }
 
 fn uncompiled(view: ViewArg) -> ExitStatus {
-    eprintln!(
+    tell!(
         "kdlith: the {} view needs the compiled definition, which did not compile",
         view.name()
     );

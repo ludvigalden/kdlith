@@ -6,6 +6,7 @@
 //! `KDLITH_SCHEMA_CACHE_TRACE` set, each load also says on standard
 //! error where its definition came from.
 
+use crate::report::tell;
 use std::ops::Deref;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -29,7 +30,7 @@ fn cache() -> Option<&'static SchemaCache> {
             let cache = SchemaCache::new().with_dir(dir);
             let traced = std::env::var_os(TRACE_VARIABLE).is_some_and(|value| !value.is_empty());
             Some(if traced {
-                cache.observe(|event| eprintln!("kdlith: schema cache: {event}"))
+                cache.observe(|event| tell!("kdlith: schema cache: {event}"))
             } else {
                 cache
             })

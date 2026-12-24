@@ -1,6 +1,7 @@
 //! The `--schema` hint: one plain stderr line, never a diagnostic.
 //! See [`on_failure`] for when it fires.
 
+use crate::report::tell;
 use std::path::{Path, PathBuf};
 
 use kdlith_diagnostic::ExitStatus;
@@ -22,7 +23,7 @@ pub(crate) fn on_failure(
     }
     if let Some(path) = schema {
         if let Some((_, name)) = data_document(&[path]) {
-            eprintln!(
+            tell!(
                 "hint: {}, given as --schema, opens with a node {name}, not schema; pass the \
                  schema as --schema and this file as data",
                 path.display()
@@ -32,7 +33,7 @@ pub(crate) fn on_failure(
     }
     if let Some(path) = entries.iter().find(|path| opens_with_schema(path)) {
         if let Some((data, _)) = data_document(entries) {
-            eprintln!(
+            tell!(
                 "hint: without --schema, {} is read as a schema definition too; to check it \
                  against {}, run kdlith vet data --schema {} {}",
                 data.display(),
@@ -42,13 +43,13 @@ pub(crate) fn on_failure(
             );
             return status;
         }
-        eprintln!(
+        tell!(
             "hint: {} is a schema definition; pass it as --schema {}",
             path.display(),
             path.display()
         );
     } else if let Some((path, _)) = data_document(entries) {
-        eprintln!(
+        tell!(
             "hint: without --schema, {} is read as a schema definition; to read it as data, \
              pass the schema it follows as --schema FILE",
             path.display()
@@ -72,7 +73,7 @@ pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> Ex
     if let [path] = entries
         && let Some(whole) = importer(path)
     {
-        eprintln!(
+        tell!(
             "hint: {} imports {}: check the schema as a whole with kdlith vet schema {}, or \
              this file alone with --scope local",
             whole.display(),
@@ -81,7 +82,7 @@ pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> Ex
         );
     }
     if let Some((path, name)) = data_document(entries) {
-        eprintln!(
+        tell!(
             "hint: {} opens with a node {name}, not schema; to check it as data, run \
              kdlith vet data --schema FILE {}",
             path.display(),

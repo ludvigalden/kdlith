@@ -28,6 +28,36 @@ pub(crate) fn say_line(line: std::fmt::Arguments<'_>) {
     }
 }
 
+/// `tell!`, save that a standard error that cannot be written to ends
+/// no command: it keeps its exit code.
+macro_rules! tell {
+    ($($said:tt)+) => { $crate::report::tell_line(format_args!($($said)+)) };
+}
+pub(crate) use tell;
+
+/// Write one line to standard error for [`tell!`].
+pub(crate) fn tell_line(line: std::fmt::Arguments<'_>) {
+    tell_text(&format!("{line}\n"));
+}
+
+/// Write `text` to standard error, waiting where a non-blocking one is
+/// full; on any other failure the rest of it is dropped.
+pub(crate) fn tell_text(text: &str) {
+    let mut left = text.as_bytes();
+    let mut stderr = std::io::stderr().lock();
+    while !left.is_empty() {
+        match stderr.write(left) {
+            Ok(0) => return,
+            Ok(written) => left = &left[written..],
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            Err(_) => return,
+        }
+    }
+}
+
 /// Whether a warning fails the run, as `--warnings-as-errors` says.
 static WARNINGS_AS_ERRORS: AtomicBool = AtomicBool::new(false);
 
@@ -144,7 +174,7 @@ pub(crate) fn tell_rest() {
         1 => ("diagnostic is", "it"),
         _ => ("diagnostics are", "them"),
     };
-    eprintln!(
+    tell!(
         "kdlith: {count} more {what} not shown: {} (--max-diagnostics all shows {them})",
         codes.join(", ")
     );
@@ -206,7 +236,7 @@ pub(crate) fn tell_unjudged(
         left.push("what a syntax error keeps from being read".to_owned());
     }
     if !left.is_empty() {
-        eprintln!("kdlith: not checked yet: {}", left.join("; "));
+        tell!("kdlith: not checked yet: {}", left.join("; "));
     }
 }
 
@@ -217,7 +247,7 @@ pub(crate) fn tell_undeclared(records: &[DiagnosticRecord]) {
     let mut errors = records.iter().filter(|r| r.severity == Severity::Error);
     let errors = errors.any(|r| r.code != "KDLITH-SRC001");
     if errors && !records.iter().any(|record| record.last_checks) {
-        eprintln!(
+        tell!(
             "kdlith: not checked yet: the rest of the schema's rules, which wait until it has \
              none of these errors"
         );
@@ -263,7 +293,7 @@ pub(crate) fn print_notes(records: &[DiagnosticRecord]) {
     let mirror = DIAGNOSTICS_JSON.load(Ordering::Relaxed);
     for record in records {
         if is_shown(record) {
-            eprintln!("{}", record.render());
+            tell!("{}", record.render());
         }
         if mirror {
             let mut out = std::io::stdout().lock();

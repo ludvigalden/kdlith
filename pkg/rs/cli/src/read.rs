@@ -3,6 +3,7 @@
 //! document through a schema and prints the one record or declaration
 //! whose identity was asked for.
 
+use crate::report::tell;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -129,7 +130,7 @@ pub(crate) fn read_data(args: &crate::ReadDataArgs) -> ExitStatus {
             }
             Err(error) => {
                 report_all(&found.records);
-                eprintln!("kdlith: {error}");
+                tell!("kdlith: {error}");
                 return ExitStatus::Failure;
             }
             // A miss emitted nothing: the documents are replayed.
@@ -140,7 +141,7 @@ pub(crate) fn read_data(args: &crate::ReadDataArgs) -> ExitStatus {
     let read = reader.read(&documents, &read_options, &mut |item| found.take(item));
     if let Err(error) = read {
         report_all(&found.records);
-        eprintln!("kdlith: {error}");
+        tell!("kdlith: {error}");
         return ExitStatus::Failure;
     }
     found.finish(args)
@@ -227,19 +228,19 @@ impl<'a> Found<'a> {
         if self.item.is_none() && domains.len() > 1 {
             report_all(&self.records);
             let domains: Vec<&str> = domains.into_keys().collect();
-            eprintln!(
+            tell!(
                 "kdlith: {} is the name of a declaration of {} in {}",
                 args.id,
                 domains.join(" and of "),
                 args.file.display()
             );
-            eprintln!("  note: --domain {} asks for that one", domains[0]);
+            tell!("  note: --domain {} asks for that one", domains[0]);
             return ExitStatus::Failure;
         }
         let declared = domains.into_values().next().unwrap_or_default();
         if let (None, [one, _, ..]) = (&self.item, &declared[..]) {
             report_all(&self.records);
-            eprintln!(
+            tell!(
                 "kdlith: {} is the name of {} declarations of {}",
                 args.id,
                 declared.len(),
@@ -249,7 +250,7 @@ impl<'a> Found<'a> {
                 let path = self.paths.get(&held.node.source);
                 let line = held.site.map(|site| site.span.start.line);
                 if let (Some(path), Some(line)) = (path, line) {
-                    eprintln!("  --> {path}:{line}");
+                    tell!("  --> {path}:{line}");
                 }
             }
             return ExitStatus::Failure;
@@ -279,12 +280,12 @@ impl<'a> Found<'a> {
                     ReadScope::Complete => ", and no declaration of that name",
                     _ => "",
                 };
-                eprintln!(
+                tell!(
                     "kdlith: no record{of} with identity {} in {}{scope}{declared}",
                     args.id,
                     args.file.display()
                 );
-                eprintln!(
+                tell!(
                     "  note: the identity of a record is the value of its `id` field; `kdlith list \
                      items` prints the identity of every record and declaration"
                 );
