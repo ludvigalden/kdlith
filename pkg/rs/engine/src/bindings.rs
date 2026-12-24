@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use kdlith_diagnostic::Severity;
 use kdlith_model::Value;
+use kdlith_parse::write_name;
 
 use crate::diag::Site;
 use crate::names::Sym;
@@ -129,6 +130,17 @@ impl NodeDecl {
             _ => None,
         });
         self.ty.into_iter().chain(named).collect()
+    }
+
+    /// The declared types a declaration of the node may register as: those
+    /// its cases select, as a value none of them names is refused, or its
+    /// own where it has no cases.
+    pub(crate) fn registered_types(&self) -> Vec<Sym> {
+        let mut types = self.bound_types();
+        if self.ty.is_some() && self.path_value.is_none() && !self.cases.is_empty() {
+            types.remove(0);
+        }
+        types
     }
 }
 
@@ -378,6 +390,21 @@ pub struct CaseRule {
     /// expanded into `children` once every declaration is read.
     pub children_groups: Vec<ChildRule>,
     pub site: Site,
+}
+
+impl CaseRule {
+    /// The value the case names, as a document writes it.
+    pub(crate) fn written(&self) -> Option<String> {
+        let mut written = String::new();
+        match &self.equals {
+            Value::Null => written.push_str("#null"),
+            Value::Bool(held) => written = format!("#{held}"),
+            Value::Number(number) => written.push_str(number),
+            Value::String(text) => write_name(&mut written, text),
+            _ => return None,
+        }
+        Some(written)
+    }
 }
 
 /// How a scope owner's positional arguments are consumed.

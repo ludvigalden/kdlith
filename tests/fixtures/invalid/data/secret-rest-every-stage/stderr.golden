@@ -1,0 +1,79 @@
+error[KDLITH-LOC001]: location a withheld sensitive value does not resolve
+  --> data.kdl:3:19
+  help: Point the location at an existing document
+error[KDLITH-BND003]: part.of expects Code, found a withheld sensitive value
+  --> data.kdl:5:5
+  note: a text is wanted, written in quotes unless it is a plain word; the pattern is [a-z]{1,3}, which must match the whole value (data.kdl:5:5)
+  note: it is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:5:5)
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted
+  --> data.kdl:8:5
+  help: Remove the node or use one the schema binds here
+error[KDLITH-CTX005]: handler remove-from-args removes context slot a withheld sensitive value, which the definition does not declare
+  --> data.kdl:10:9
+  help: Declare the slot or namespace in the schema's context block, install a handler that addresses only declared ones, or name only declared slots in the document
+error[KDLITH-BND003]: the raw text of field flow of node sealed breaks its schema probe here; the field is secret, so the text is not quoted
+  --> data.kdl:12:17
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:12:22
+  note: the nodes admitted here are check, clear, door, host, sealed, service (data.kdl:12:22)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property (name withheld) of check is not bound
+  --> data.kdl:13:19
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:13:19)
+  note: the one property here is code (data.kdl:13:19)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property named of check is not bound
+  --> data.kdl:14:21
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted
+  --> data.kdl:16:5
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property named of check is not bound
+  --> data.kdl:18:21
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property named of check is not bound
+  --> data.kdl:19:29
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property named of check is not bound
+  --> data.kdl:20:17
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property named of check is not bound
+  --> data.kdl:21:24
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node named under the document root
+  --> data.kdl:23:5
+  note: the one node admitted here is step (data.kdl:23:5)
+  note: in used schema probe, read as schema probe version 0 ($probe/probe.kdl)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted
+  --> data.kdl:26:5
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property (name withheld) of check is not bound
+  --> data.kdl:28:21
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:28:21)
+  note: the one property here is code (data.kdl:28:21)
+  help: Remove it, or bind it in the schema
+error[KDLITH-LOC001]: location a withheld sensitive value does not resolve
+  --> data.kdl:29:19
+  help: Point the location at an existing document
+error[KDLITH-LOC001]: location a withheld sensitive value does not resolve
+  --> data.kdl:30:19
+  help: Point the location at an existing document
+error[KDLITH-SYN001]: invalid KDL: unmatched '}'
+  --> data.kdl:35:1
+  help: Fix the syntax at the reported span
+error[KDLITH-REF001]: reference a withheld sensitive value in services held by service.text does not resolve
+  --> data.kdl:2:31
+  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:2:31)
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference a withheld sensitive value in services held by service.to does not resolve
+  --> data.kdl:11:19
+  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:11:19)
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference prod-eux in services held by service.to does not resolve
+  --> data.kdl:34:11
+  note: did you mean prod-eu? (data.kdl:34:11)
+  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:34:11)
+  help: Declare the target or import the document that declares it

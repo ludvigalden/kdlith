@@ -1,7 +1,7 @@
 error[KDLITH-REF005]: pending payload of put-pin under codec fixture-value does not match optional<U64>: found a withheld sensitive value
   --> data.kdl:2:9
   help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one
-error[KDLITH-REF005]: pending payload of put-pin under codec fixture-value does not match optional<U64>: found 2 values
+error[KDLITH-REF005]: pending payload of put-pin under codec fixture-value does not match optional<U64>: found a withheld sensitive value values
   --> data.kdl:3:9
   help: Write the payload as the referenced declaration's member type declares it: a list member takes zero or more values, any other member exactly one, and an optional member none or one
 error[KDLITH-REF005]: pending payload of put-plain under codec fixture-value does not match optional<U64>: found string "oops"

@@ -1,0 +1,6 @@
+warning[KDLITH-BND012]: note violates bound size max 5 of Note: size holds a withheld sensitive value, outside the bound
+  --> data.kdl:1:18
+  help: Write a value within the bound, or widen the bound
+warning[KDLITH-BND012]: note violates bound size max 5 of Note: size holds a withheld sensitive value, outside the bound
+  --> data.kdl:3:1
+  help: Write a value within the bound, or widen the bound

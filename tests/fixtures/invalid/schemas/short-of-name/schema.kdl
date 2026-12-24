@@ -1,0 +1,18 @@
+schema hosts version="1" {
+    types {
+        object Host {
+            field name String
+            field labels "list<String>"
+        }
+        object Label {
+            field name String
+        }
+    }
+    node host role=record type=Host root=#true {
+        field name argument=0
+        children label max=3
+    }
+    node label parent=host type=Label {
+        field name arg=0
+    }
+}

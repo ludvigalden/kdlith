@@ -25,9 +25,41 @@ names the nodes it goes inside, else the nodes admitted there
 when they are at most 12; a rejected string's note gives the format,
 pattern or length it breaks, naming the type where the pattern is too
 long to show, with the field's description where the schema has one, and a
-broken order's the whole sequence. A block nobody closes, a node whose
-block was never opened and a brace too many are noted where the indentation stops matching; the nodes after that
-get no errors of their own, as they were read in the wrong place. Argument faults (`KDLITH-CLI001` through
+broken order's the whole sequence. A value of another kind is told how
+the kind asked for is written (`443` without quotes, `#true`), a text a
+codec matches which of its parts is of another type, and a property that
+spells out or shortens the name of one the node takes that name
+(`argument` for `arg`). A name that is near a required one stands for it,
+a property for a property and a child for a child, one for each that is
+missing: what it left out is no second error. Where a property is near
+that one name alone, the note says that the node requires it.
+
+A block nobody closes, a node whose block was never opened and a brace too
+many are reported where the indentation stops matching, with a note at the
+brace the parser stopped at, or at the one left open. Where the indentation
+does not settle it, the error stands at the brace and the note at the line
+that differs. The nodes after that get no errors of their own, as they were
+read in the wrong place.
+
+A secret written without quotes may go on in what follows it, so no message
+tells a name or a value from there to the end of the line, nor in the rest
+of the node: a name is `(name withheld)`, with the names taken there where
+they are few, and a value is `a withheld sensitive value`, in quotes or not,
+in a public field, a reference and an import too. An error about another
+place that would repeat such a word, such as a missing file of that name,
+withholds it as well. The same holds after an
+unbound value that may be the secret the node lacks, and after a secret
+commented out with `/-`. Two things are still
+told: a name the schema has, and one near a name that is taken there, unless
+it is of three letters or fewer; then only the name it is near is. A secret
+written whole in quotes ends itself: the properties after it are named, and
+a node after `;` is not. Before the secret argument the names are shown where
+that argument is in quotes and the node has no room for another. A secret
+that is refused is never shown, nor which of its rules it breaks. An item
+holds its public fields as they are bound, wherever they stand: only
+messages withhold them.
+
+Argument faults (`KDLITH-CLI001` through
 `CLI004`) print before any record exists and carry no help line.
 
 ## JSON form

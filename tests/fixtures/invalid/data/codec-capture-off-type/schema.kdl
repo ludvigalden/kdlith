@@ -1,0 +1,39 @@
+schema recipes version="1" {
+    types {
+        enum Unit {
+            member g
+            member ml
+            member pc
+        }
+        codec Amount output=AmountOf {
+            match #"(?<n>[0-9]+)(?<unit>[a-z]+)"#
+            capture n U64
+            capture unit Unit
+        }
+        object AmountOf {
+            field n U64
+            field unit Unit
+        }
+        codec Rows output=RowsOf {
+            match #"(?<head>[a-z]+)(?:,(?<tail>.*))?"#
+            capture head String
+            capture tail "optional<Rows>"
+        }
+        object RowsOf {
+            field head String
+            field tail "optional<Rows>"
+        }
+        object Item {
+            field name String
+            field amount "optional<Amount>"
+            field key "optional<Amount>" sensitivity=secret
+            field rows "optional<Rows>"
+        }
+    }
+    node item role=record type=Item root=#true {
+        field name arg=0
+        field amount property=amount
+        field key property=key
+        field rows property=rows
+    }
+}

@@ -3,7 +3,7 @@
 //! The binder checks a value once, where it is read; a declaration under
 //! which that check is not the declared type's is refused here.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::bindings::{BindingCatalog, FieldBinding, NodeDecl, Role, Source};
 use crate::compile::Cx;
@@ -26,8 +26,12 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             decoded(cx, cx.names.resolve(decl.name), codec, site, &mut found);
         }
     }
+    // Two ways to one mistake say it in the same words: once is enough.
+    let mut told = HashSet::new();
     for (code, site, message) in found {
-        cx.diags.error_with_message(code, site, &message);
+        if told.insert((site.document, site.span.start, message.clone())) {
+            cx.diags.error_with_message(code, site, &message);
+        }
     }
 }
 

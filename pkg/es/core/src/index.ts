@@ -27,6 +27,7 @@ export {
 	diagnosticOf,
 	diagnosticsOf,
 	type Label,
+	renderDiagnostic,
 	type Severity,
 } from "./diagnostics.ts";
 export { digestMismatch, hex, KdlithError, Status, statusName, statusOf } from "./errors.ts";

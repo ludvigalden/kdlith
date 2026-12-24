@@ -2,6 +2,8 @@ package kdlith
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 )
 
 // Severity is a diagnostic's severity.
@@ -11,7 +13,7 @@ type Severity string
 const (
 	SeverityError   Severity = "error"
 	SeverityWarning Severity = "warning"
-	SeverityInfo    Severity = "info"
+	SeverityNote    Severity = "note"
 )
 
 // ByteSpan is a byte span of a document.
@@ -56,6 +58,40 @@ func (d *Diagnostic) Text() string {
 }
 
 func (d *Diagnostic) Error() string { return d.Code + ": " + d.Text() }
+
+// Render is the diagnostic as the command line prints it, without a line
+// break at its end: the severity, code and message, its place, a note for
+// each label, and the correction as help.
+func (d *Diagnostic) Render() string {
+	var b strings.Builder
+	severity := d.Severity
+	if severity != SeverityWarning && severity != SeverityNote {
+		severity = SeverityError
+	}
+	fmt.Fprintf(&b, "%s[%s]", severity, d.Code)
+	if d.Message != nil {
+		b.WriteString(": " + *d.Message)
+	}
+	place := func(path string, line, column *uint32) string {
+		if line == nil || column == nil {
+			return path
+		}
+		return fmt.Sprintf("%s:%d:%d", path, *line, *column)
+	}
+	if d.SourcePath != nil {
+		b.WriteString("\n  --> " + place(*d.SourcePath, d.Line, d.Column))
+	}
+	for _, label := range d.Labels {
+		b.WriteString("\n  note: " + label.Message)
+		if label.SourcePath != nil {
+			b.WriteString(" (" + place(*label.SourcePath, label.Line, label.Column) + ")")
+		}
+	}
+	if d.Correction != "" {
+		b.WriteString("\n  help: " + d.Correction)
+	}
+	return b.String()
+}
 
 // parseDiagnostic reads a diagnostic item's payload: its JSON text.
 func parseDiagnostic(payload []byte) (*Diagnostic, error) {

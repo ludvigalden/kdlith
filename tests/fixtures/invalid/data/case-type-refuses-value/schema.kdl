@@ -1,0 +1,32 @@
+schema hooks version="1" {
+    types {
+        string Token {
+            pattern "[a-z]{4,}"
+        }
+        object Hook {
+            field kind String
+            field path "optional<String>"
+            field token "optional<String>" sensitivity=secret
+        }
+        object Signed {
+            field kind String
+            field path "optional<Token>"
+            field token "optional<Token>" sensitivity=secret
+        }
+    }
+    node hook role=record type=Hook root=#true {
+        field kind property=kind
+        field path property=path
+        field token {
+            from {
+                child token {
+                    argument 0
+                }
+            }
+        }
+        cases {
+            case property=kind equals=signed type=Signed
+            otherwise type=Hook
+        }
+    }
+}

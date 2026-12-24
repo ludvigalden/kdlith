@@ -1,0 +1,32 @@
+schema hosts version="1" {
+    types {
+        object Host {
+            field name String
+            field kind String
+            field parts "optional<list<Part>>"
+        }
+        object Part {
+            field id String
+            field n U64
+        }
+    }
+    node host role=record type=Host root=#true {
+        field name arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=web type=Host {
+                field parts {
+                    from {
+                        children part
+                    }
+                }
+                children part min-occurs=1
+            }
+            case property=kind equals=db type=Host
+        }
+    }
+    node part type=Part parent=host {
+        field id arg=0
+        field n property=n
+    }
+}

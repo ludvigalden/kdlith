@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "One unknown name stands for one of the names it is near, the nearest that nothing wrote; what the others would have filled is missing all the same",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

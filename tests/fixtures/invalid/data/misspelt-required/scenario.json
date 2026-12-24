@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A required property, child or argument field whose name is misspelt is one error, the unknown name with the one meant; a required one nothing near is written for stays missing, and so does the second of two that one name could mean",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -312,6 +312,9 @@ func (r *run) typedCase() error {
 		if err := r.golden(form, out.lines); err != nil {
 			return err
 		}
+		if err := r.judgeRendered(form, out.diagnostics); err != nil {
+			return err
+		}
 		if first == nil {
 			first = out
 		}

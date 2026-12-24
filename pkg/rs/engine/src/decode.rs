@@ -1303,6 +1303,60 @@ impl Decoder {
         None
     }
 
+    /// The first part of `text` a codec captures that is not of the type its
+    /// capture has, told as a note.
+    fn capture_off_type(
+        &self,
+        def: &Definition,
+        (id, codec): (TypeId, &CodecDecl),
+        text: &str,
+    ) -> Option<String> {
+        let captures = self.codecs.get(&id)?.captures(text)?;
+        codec.captures.iter().find_map(|capture| {
+            let part = captures.name(&capture.name)?.as_str();
+            let ty = present(&capture.ty);
+            // A capture may be typed by the codec itself.
+            if part == text {
+                return None;
+            }
+            let value = match numeric_builtin(&def.types, ty) {
+                Some(_) => Value::Number(part.to_owned()),
+                None => Value::String(part.to_owned()),
+            };
+            if fits(def, ty, &value) {
+                return None;
+            }
+            let named = || format!("is no {}", summary::expr(&def.names, ty));
+            // A codec's own reason is of a part of the part, and one that
+            // reads itself has as many of those as the text is long.
+            let why = if is_codec(&def.types, ty) {
+                named()
+            } else {
+                match mismatch(def, ty, &value) {
+                    Mismatch::Member { ty } => {
+                        let members = members_of(def, ty.as_str());
+                        match members.filter(|members| members.len() <= LISTED_VARIANTS) {
+                            Some(members) => {
+                                format!("is no member of {ty}: {}", members.join(", "))
+                            }
+                            None => format!("is no member of {ty}"),
+                        }
+                    }
+                    Mismatch::Format { reason } | Mismatch::TypeExpression { reason } => {
+                        format!("{}: {reason}", named())
+                    }
+                    _ => named(),
+                }
+            };
+            let shown = if part.chars().count() <= QUOTED_PATTERN {
+                format!("{part:?}")
+            } else {
+                "a longer text".to_owned()
+            };
+            Some(format!("its part {} is {shown}, which {why}", capture.name))
+        })
+    }
+
     fn string(&self, id: TypeId, string: &StringType, text: &str) -> bool {
         if let Some(rule) = &string.format
             && !rule.matches(text)
@@ -1428,8 +1482,10 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
                 asked: None,
                 open: None,
             };
-            let made = decoder.codec_reads(types, names, (id, codec), text, at)?;
-            breach(types, names, codec, &made)
+            match decoder.codec_reads(types, names, (id, codec), text, at) {
+                Some(made) => breach(types, names, codec, &made),
+                None => decoder.capture_off_type(def, (id, codec), text),
+            }
         })
         .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         TypeKind::Union(union) => unread(def, union, value, text)
@@ -1475,6 +1531,20 @@ fn unread(def: &Definition, union: &UnionType, value: &Value, text: &str) -> Opt
     });
     let shown: Vec<String> = shown.collect();
     Some(format!("its variants are {}", shown.join("; ")))
+}
+
+/// The members of the enum `name`.
+fn members_of<'d>(def: &'d Definition, name: &str) -> Option<Vec<&'d str>> {
+    let decl = def.types.get(def.types.lookup(def.names.get(name)?)?)?;
+    let TypeKind::Enum(held) = &decl.kind else {
+        return None;
+    };
+    Some(
+        held.members
+            .iter()
+            .map(|member| member.name.as_str())
+            .collect(),
+    )
 }
 
 /// Whether `name` is a union, which could name the one that names it.
@@ -1603,6 +1673,36 @@ pub(crate) fn fits(def: &Definition, ty: &TypeExpr, value: &Value) -> bool {
         .is_some()
 }
 
+/// How `value`, which is not of the type `ty`, is written so that it is:
+/// without the quotes it has, or in the quotes it lacks.
+pub(crate) fn respelt(def: &Definition, ty: &TypeExpr, value: &Value) -> Option<String> {
+    let quoted = |text: &str| {
+        let fits = fits(def, ty, &Value::String(text.to_owned()));
+        fits.then(|| format!("a text is written in quotes: \"{text}\""))
+    };
+    match value {
+        Value::String(text) => {
+            let (as_read, written) = match text.as_str() {
+                "true" => (Value::Bool(true), "#true"),
+                "false" => (Value::Bool(false), "#false"),
+                "null" => (Value::Null, "#null"),
+                number => (Value::Number(number.to_owned()), number),
+            };
+            let number = matches!(&as_read, Value::Number(_));
+            if number && !kdlith_parse::is_number(text) || !fits(def, ty, &as_read) {
+                return None;
+            }
+            Some(match number {
+                true => format!("a number is written without quotes: {written}"),
+                false => format!("write it {written}, without quotes"),
+            })
+        }
+        Value::Number(text) => quoted(text),
+        Value::Bool(held) => quoted(&held.to_string()),
+        _ => None,
+    }
+}
+
 /// The longest pattern a note quotes.
 pub(crate) const QUOTED_PATTERN: usize = 120;
 
@@ -1647,6 +1747,15 @@ fn nowhere() -> Location {
         kdlith_model::SourceId(0),
         kdlith_model::Span::new(start, start),
     )
+}
+
+/// Whether a type expression names a codec.
+fn is_codec(types: &TypeCatalog, ty: &TypeExpr) -> bool {
+    let TypeExpr::Named(name) = ty else {
+        return false;
+    };
+    let decl = types.lookup(*name).and_then(|id| types.get(id));
+    decl.is_some_and(|decl| matches!(decl.kind, TypeKind::Codec(_)))
 }
 
 /// The numeric builtin a type expression names, if any: a codec capture

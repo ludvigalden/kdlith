@@ -1,0 +1,6 @@
+kdlith-snapshot format=2 canonicalization=2
+{"key":"d3dbbc561aa69d9b","entry":"data.kdl","revision":"fnv1a64:adc9cc64ea1aeca5","schema":"fnv1a64:0dd129440961a19c","profiles":"fnv1a64:e1b51df36e161fca","lineage":["data.kdl"],"records":4,"slots":1,"layout":"fnv1a64:0770154d0e05cddc","digest":"fnv1a64:c1e1dcb42d389ba8"}
+{"identity":null,"type":"Door","digest":"fnv1a64:adc9cc64ea1aeca5","source":0,"node":0,"span":{"start":0,"end":4},"snapshot":"d3dbbc561aa69d9b/0","validation":"validated","slots":[{"name":"size","value":null,"layer":null}]}
+{"identity":"one","type":"Note","digest":"fnv1a64:adc9cc64ea1aeca5","source":0,"node":1,"span":{"start":8,"end":12},"snapshot":"d3dbbc561aa69d9b/1","validation":"validated","slots":[{"name":"size","value":null,"layer":null}]}
+{"identity":null,"type":"Door","digest":"fnv1a64:adc9cc64ea1aeca5","source":0,"node":2,"span":{"start":27,"end":31},"snapshot":"d3dbbc561aa69d9b/2","validation":"validated","slots":[{"name":"size","value":null,"layer":null}]}
+{"identity":"two","type":"Note","digest":"fnv1a64:adc9cc64ea1aeca5","source":0,"node":4,"span":{"start":46,"end":50},"snapshot":"d3dbbc561aa69d9b/3","validation":"validated","slots":[{"name":"size","value":{"kind":"number","value":"4712"},"layer":null}]}

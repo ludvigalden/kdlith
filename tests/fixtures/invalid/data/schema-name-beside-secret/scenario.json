@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "An unknown child on the line of a node that holds a secret is reported without its name, which may be a part of the secret, save a name the schema itself declares",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

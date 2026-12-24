@@ -1,0 +1,12 @@
+change brace-spot {
+    summary "A missing or extra brace is reported at the likely spot"
+    category fixed
+    impact public
+    touches "input:fixtures" "pkg/rs/parse"
+    commit "580247bdf3a2ef6e5bd79c87953a58a4303d7713"
+    detail """
+        KDLITH-SYN002 stands where the indentation says the brace is missing or one \
+        too many, with the brace that is open or left over in a note. It used to stand \
+        at the last closing brace, or at the outermost one still open.
+        """
+}

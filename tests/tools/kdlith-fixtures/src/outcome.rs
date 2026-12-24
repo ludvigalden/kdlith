@@ -303,6 +303,7 @@ fn judge(expectation: &Expectation, output: &Output) -> Vec<String> {
             stdout_contains,
             stdout_not_contains,
             stderr_contains,
+            stderr_not_contains,
             ..
         } => {
             if code != Some(*exit) {
@@ -321,6 +322,11 @@ fn judge(expectation: &Expectation, output: &Output) -> Vec<String> {
             for needle in stderr_contains {
                 if !stderr.contains(needle.as_str()) {
                     failures.push(format!("stderr does not contain {needle:?}"));
+                }
+            }
+            for needle in stderr_not_contains {
+                if stderr.contains(needle.as_str()) {
+                    failures.push(format!("stderr contains forbidden {needle:?}"));
                 }
             }
         }

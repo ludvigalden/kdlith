@@ -1,0 +1,14 @@
+{
+  "description": "Diagnostics read through the generated TypeScript module render, in every form, as the command line prints them (invalid/data/diagnostics-rendered)",
+  "case": "typed",
+  "module": "notes",
+  "dir": "invalid/data/diagnostics-rendered",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/rendered/typed.golden",
+  "expect": {
+    "failed": true,
+    "rendered": "invalid/data/diagnostics-rendered/stderr.golden"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A property that spells out, or shortens, the name of one the node takes says which: argument= for arg=, max= for max-occurs=; one that begins two of them names neither",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

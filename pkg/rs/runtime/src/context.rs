@@ -114,12 +114,15 @@ pub struct SlotValue {
     pub layer: Option<String>,
     /// The value is, or holds, a secret: a debug rendering leaves it out.
     secret: bool,
+    /// The value may be the rest of a secret written without quotes, which
+    /// no message tells.
+    untold: bool,
 }
 
 impl std::fmt::Debug for SlotValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut shown = f.debug_struct("SlotValue");
-        match self.secret {
+        match self.secret || self.untold {
             true => shown.field("value", &format_args!("[redacted]")),
             false => shown.field("value", &self.value),
         };
@@ -139,6 +142,18 @@ impl SlotValue {
         self
     }
 
+    /// The value, marked as one no message may tell, or as any other.
+    #[must_use]
+    pub fn with_untold(mut self, untold: bool) -> Self {
+        self.untold = untold;
+        self
+    }
+
+    /// Whether no message may tell the value.
+    pub fn is_untold(&self) -> bool {
+        self.untold
+    }
+
     pub fn new(value: Value, origin: OriginId) -> Self {
         Self {
             value,
@@ -146,6 +161,7 @@ impl SlotValue {
             trace: Trace::default(),
             layer: None,
             secret: false,
+            untold: false,
         }
     }
 

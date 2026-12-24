@@ -1,0 +1,26 @@
+error[KDLITH-BND005]: property kinds of host is not bound
+  --> data.kdl:1:17
+  note: did you mean kind, which host requires? (data.kdl:1:17)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND003]: part.n expects U64, found string "bad"
+  --> data.kdl:2:12
+  help: Supply a value of the declared type
+error[KDLITH-BND005]: property kinds of host is not bound
+  --> data.kdl:4:8
+  note: did you mean kind, which host requires? (data.kdl:4:8)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND003]: part.n expects U64, found string "bad"
+  --> data.kdl:5:12
+  help: Supply a value of the declared type
+error[KDLITH-BND005]: property kid of host is not bound
+  --> data.kdl:7:16
+  note: did you mean kind, which host requires? (data.kdl:7:16)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node part under host
+  --> data.kdl:8:5
+  note: the case that binds it takes kind web (data.kdl:8:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property kinds of host is not bound
+  --> data.kdl:10:8
+  note: did you mean kind, which host requires? (data.kdl:10:8)
+  help: Remove it, or bind it in the schema

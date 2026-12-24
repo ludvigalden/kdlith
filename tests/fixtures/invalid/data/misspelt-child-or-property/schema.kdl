@@ -1,0 +1,27 @@
+schema hosts version="1" {
+    types {
+        object Host {
+            field name String
+            field kind String
+            field alias "optional<String>"
+            field zones "list<String>"
+        }
+    }
+    node host role=record type=Host root=#true {
+        field name arg=0
+        field kind property=kind
+        field alias {
+            from {
+                child kind {
+                    argument 0
+                }
+            }
+        }
+        field zones {
+            from {
+                children zone
+            }
+        }
+        children zone min-occurs=2
+    }
+}

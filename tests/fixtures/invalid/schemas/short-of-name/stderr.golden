@@ -1,0 +1,8 @@
+error[KDLITH-BND005]: property argument of field is not bound
+  --> schema.kdl:12:20
+  note: did you mean arg? (schema.kdl:12:20)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property max of children is not bound
+  --> schema.kdl:13:24
+  note: did you mean max-occurs? (schema.kdl:13:24)
+  help: Remove it, or bind it in the schema

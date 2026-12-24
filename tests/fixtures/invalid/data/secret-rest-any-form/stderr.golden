@@ -1,0 +1,153 @@
+error[KDLITH-BND005]: property (name withheld) of door is not bound
+  --> data.kdl:1:6
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:1:6)
+  note: the one property here is label (data.kdl:1:6)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: door is missing required code
+  --> data.kdl:1:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:1:12
+  note: the nodes admitted here are door, import, job, login, mark, service, zone (data.kdl:1:12)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property (name withheld) of token is not bound
+  --> data.kdl:3:11
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node (name withheld) under login
+  --> data.kdl:3:17
+  note: the nodes admitted here are port, token (data.kdl:3:17)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: login is missing required child token
+  --> data.kdl:2:1
+  help: Add the required field
+error[KDLITH-BND005]: argument 1 of login is not bound
+  --> data.kdl:5:11
+  note: a text of several words is written in double quotes (data.kdl:5:11)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:5:16
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:5:16)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:5:22
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:5:22)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: login is missing required child token
+  --> data.kdl:5:1
+  help: Add the required field
+error[KDLITH-BND005]: argument 1 of login is not bound
+  --> data.kdl:6:11
+  note: a text of several words is written in double quotes (data.kdl:6:11)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of login is not bound
+  --> data.kdl:6:16
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:6:16)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of port is not bound
+  --> data.kdl:6:31
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:6:31)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: login is missing required child token
+  --> data.kdl:6:1
+  help: Add the required field
+error[KDLITH-BND003]: mark.name expects String, found a withheld sensitive value
+  --> data.kdl:7:19
+  note: a text is wanted, written in quotes unless it is a plain word (data.kdl:7:19)
+  note: it is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:7:19)
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node code under job
+  --> data.kdl:9:5
+  note: the case that binds it takes kind x (data.kdl:9:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under job
+  --> data.kdl:9:13
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node dor under the document root
+  --> data.kdl:11:1
+  note: did you mean one of door, job? (data.kdl:11:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:11:8
+  note: the nodes admitted here are door, import, job, login, mark, service, zone (data.kdl:11:8)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node dor under the document root
+  --> data.kdl:12:1
+  note: did you mean one of door, job? (data.kdl:12:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:14:3
+  note: the nodes admitted here are door, import, job, login, mark, service, zone (data.kdl:14:3)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property token of port is not bound
+  --> data.kdl:16:12
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property (name withheld) of port is not bound
+  --> data.kdl:16:21
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:16:21)
+  help: Remove it, or bind it in the schema
+error[KDLITH-CTX002]: service.zone is a withheld sensitive value but context zone holds a withheld sensitive value
+  --> data.kdl:24:11
+  help: Remove the explicit value, or make it agree with the context
+error[KDLITH-LOC001]: location missing does not resolve: the project root holds no such file
+  --> data.kdl:25:1
+  help: Point the location at an existing document
+error[KDLITH-LOC001]: location a withheld sensitive value does not resolve
+  --> data.kdl:25:23
+  help: Point the location at an existing document
+error[KDLITH-BND005]: property lable of door is not bound
+  --> data.kdl:26:9
+  note: did you mean label? (data.kdl:26:9)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property labels of door is not bound
+  --> data.kdl:26:17
+  note: did you mean label? (data.kdl:26:17)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND005]: property colour of door is not bound
+  --> data.kdl:27:25
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND001]: unknown node (name withheld) under the document root
+  --> data.kdl:29:12
+  note: the nodes admitted here are door, import, job, login, mark, service, zone (data.kdl:29:12)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND005]: property (name withheld) of door is not bound
+  --> data.kdl:30:6
+  note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:30:6)
+  note: the one property here is label (data.kdl:30:6)
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND004]: door is missing required code
+  --> data.kdl:30:1
+  help: Add the required field
+error[KDLITH-BND005]: property prot of login is not bound
+  --> data.kdl:31:11
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND003]: port.number expects U64, found a withheld sensitive value
+  --> data.kdl:32:10
+  note: it is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:32:10)
+  help: Supply a value of the declared type
+error[KDLITH-BND004]: login is missing required child token
+  --> data.kdl:31:1
+  help: Add the required field
+error[KDLITH-LOC001]: location a withheld sensitive value does not resolve
+  --> data.kdl:34:9
+  help: Point the location at an existing document
+error[KDLITH-LOC003]: location a withheld sensitive value names unknown source a withheld sensitive value
+  --> data.kdl:34:35
+  help: Register the source (--source NAME=DIR, a manifest of sources with --sources FILE, or a source the host provides), or correct its name
+error[KDLITH-LOC001]: location a withheld sensitive value does not resolve
+  --> data.kdl:34:55
+  help: Point the location at an existing document
+error[KDLITH-LOC004]: location  is not admitted: it is empty
+  --> data.kdl:35:9
+  help: Write a literal location, or enable the pattern in the schema's or profile's locations rule
+error[KDLITH-REF002]: services a withheld sensitive value declared more than once
+  --> data.kdl:21:1
+  note: first declared here (data.kdl:20:23)
+  help: Rename or remove one declaration
+error[KDLITH-REF001]: reference huntre2 in services held by service.to does not resolve
+  --> data.kdl:22:11
+  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:22:11)
+  help: Declare the target or import the document that declares it
+error[KDLITH-REF001]: reference a withheld sensitive value in services held by service.to does not resolve
+  --> data.kdl:28:23
+  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:28:23)
+  help: Declare the target or import the document that declares it

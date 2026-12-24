@@ -2456,7 +2456,7 @@ pub(crate) fn reference_targets(
         if declared.identity.is_none()
             && let Some(node) = bindings.get(declared.node)
         {
-            domains.extend(node.bound_types());
+            domains.extend(node.registered_types());
         }
     }
     let targeted = |domain: Sym, targets: &[Sym]| {
@@ -2465,7 +2465,7 @@ pub(crate) fn reference_targets(
             let Some(node) = bindings.get(held.node) else {
                 return true;
             };
-            let bound = node.bound_types();
+            let bound = node.registered_types();
             let within =
                 held.domain == domain || held.identity.is_none() && bound.contains(&domain);
             // A node without a type registers under its own name.
@@ -2521,8 +2521,17 @@ pub(crate) fn reference_targets(
             .into_iter()
             .map(|(site, name, domain, targets, right)| {
                 let label = format!("reference {}", cx.names.resolve(name));
+                let targets_replaced = bindings.iter().any(|(_, node)| {
+                    node.role == Some(Role::Declaration)
+                        && node.ty.is_some_and(|ty| targets.contains(&ty))
+                });
                 let targets = shown(&targets);
                 let right = match right.as_slice() {
+                    [] if targets_replaced => format!(
+                        "a node of type {targets} registers as the type its case selects, never \
+                         as {targets}: name those types with target or \
+                         also-target"
+                    ),
                     [] => format!("no node of type {targets} registers a name"),
                     right => format!("nodes of type {targets} register in: {}", shown(right)),
                 };

@@ -205,7 +205,10 @@ type; a `string` type is none. `lookup=` is the identity domain the
 name is looked up in, the target type's name when it is absent.
 One no node of the target type registers in resolves nothing, and is
 `KDLITH-DLC005` where no open-world arm links them; the message names the domains there are. A declaration without an identity block
-registers in the domain of its type.
+registers in the domain of its type. A node with `cases` registers as the
+type the matching case, or `otherwise`, selects, which need not be its own:
+a reference to such a node names each type they select, the first as
+`target=` and the others in `also-target=`.
 
 A reference resolves only to a declaration of its `target=` type: a name
 its lookup domain holds only as a declaration of another type is

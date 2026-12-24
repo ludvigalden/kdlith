@@ -1,0 +1,27 @@
+{
+  "binary": "kdlith",
+  "description": "No output holds the marker that a document of some 300 secrets has in what follows them, each written without quotes: names, values, quoted pieces, annotations, comments, continued lines, blocks, nodes after a semicolon, children of other cases, imports, references and misspelt nodes, drawn at random",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-contains": [
+      "(name withheld)",
+      "a withheld sensitive value"
+    ],
+    "stdout-not-contains": [
+      "hushq"
+    ],
+    "stderr-contains": [
+      "KDLITH-REF001"
+    ],
+    "stderr-not-contains": [
+      "hushq"
+    ]
+  }
+}

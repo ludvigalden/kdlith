@@ -103,7 +103,8 @@ Go dependency.
   index or map key below it). Diagnostics are `Diagnostic` values
   (code, severity, message, source path, byte span, line, column,
   labels, related notes, facts), from a reading's diagnostic items and
-  from the batch the core hands back with a failure (`Error.Diagnostics`).
+  from the batch the core hands back with a failure (`Error.Diagnostics`);
+  `Render()` is the command line's text of one.
   Strings a batch holds are read without copying; `Reader.Read` copies
   each batch once, so what is decoded from it stays valid.
 

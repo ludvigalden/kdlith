@@ -1,0 +1,6 @@
+warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the value there
+  --> input.kdl:8:20
+  help: Write a value that holds // or /* in quotes; put a space before a comment
+error[KDLITH-SCH005]: node note: field title has no source
+  --> input.kdl:8:9
+  help: Bind every argument, property, and child exactly once and consistently

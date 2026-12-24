@@ -1,0 +1,21 @@
+{
+  "binary": "kdlith",
+  "description": "What follows an unquoted secret is withheld where a lazy export passes over the node that holds the secret, too",
+  "args": [
+    "export",
+    "--schema",
+    "schema.kdl",
+    "data.kdl",
+    "--emit",
+    "Note",
+    "--format",
+    "ndjson",
+    "--scope",
+    "local",
+    "--lazy"
+  ],
+  "expect": {
+    "exit": 0,
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,18 @@
+error[KDLITH-BND001]: unknown node secton under plan
+  --> data.kdl:2:5
+  note: did you mean section? (data.kdl:2:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node strat under plan
+  --> data.kdl:6:5
+  note: did you mean start? (data.kdl:6:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND002]: section under plan occurs 0 times; expected at least 1
+  --> data.kdl:8:1
+  help: Adjust the occurrences to the declared cardinality
+error[KDLITH-BND002]: the exactly-one group of start, stop under plan occurs 0 times; expected exactly 1
+  --> data.kdl:11:1
+  help: Adjust the occurrences to the declared cardinality
+error[KDLITH-BND001]: unknown node ntoe under plan
+  --> data.kdl:13:5
+  note: did you mean one of note, stop? (data.kdl:13:5)
+  help: Remove the node or use one the schema binds here

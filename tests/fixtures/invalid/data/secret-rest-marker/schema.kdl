@@ -1,0 +1,315 @@
+schema logins version="1" {
+    types {
+        string Token {
+            pattern "[a-z]{2,}"
+        }
+        object Login {
+            field user String
+            field token "optional<Token>" sensitivity=secret
+            field port "optional<U64>"
+            field label "optional<String>"
+        }
+        object Kid {
+            field user String
+            field token "optional<Token>" sensitivity=secret
+            field tokens "optional<list<Token>>" sensitivity=secret
+            field host "optional<String>"
+        }
+        object Pw {
+            field user "optional<String>"
+            field pass String sensitivity=secret
+        }
+        codec PwText output=Pw {
+            match #"(?<user>[a-z]+):(?<pass>[a-z]+)"#
+            capture user String
+            capture pass String
+        }
+        object Store {
+            field name String
+            field at "optional<PwText>"
+            field one "optional<PwText>"
+            field others "optional<list<PwText>>"
+            field label "optional<String>"
+        }
+        object Nest {
+            field name String
+            field host "optional<String>"
+            field phrase "optional<Token>" sensitivity=secret
+            field opts "optional<list<Token>>" sensitivity=secret
+        }
+        enum Mode {
+            member on
+            member off
+        }
+        object Lim {
+            field pin "optional<Token>" sensitivity=secret
+            field mode "optional<Mode>"
+            field n "optional<U64>"
+            field url "optional<Url>"
+            field a "optional<String>"
+            field b "optional<String>"
+            field tags "optional<list<Mode>>"
+            constraints {
+                bound n max=5
+                at-most-one a b
+                requires a n
+            }
+        }
+        string Url {
+            pattern "[a-z]+://.*"
+        }
+        codec SvcName output=String {
+            match "(?<id>[a-z-]+)"
+            capture id String
+        }
+        object Imp {
+            field path String
+            field pin "optional<Token>" sensitivity=secret
+        }
+        object EnvVar {
+            field value U64
+        }
+        object Fill {
+            field pin "optional<Token>" sensitivity=secret
+            field target SvcRef
+        }
+        object Svc {
+            field id String
+            field phrase "optional<Token>" sensitivity=secret
+            field to "optional<SvcRef>"
+            field uses "optional<list<SvcRef>>"
+            field env "optional<map<String, EnvVar>>"
+            field zone "optional<String>"
+        }
+        object Job {
+            field name String
+            field kind "optional<String>"
+            field code "optional<Token>" sensitivity=secret
+            field note "optional<String>"
+        }
+        object Put {
+            field path String
+            field kind "optional<String>"
+        }
+        object Own {
+            field pin "optional<String>" sensitivity=secret
+            field n "optional<U64>"
+        }
+        object Base {
+            field n "optional<U64>"
+        }
+        object Mark {
+            field name "optional<U64>"
+            field code "optional<String>" sensitivity=secret
+        }
+        object Port {
+            field n U64
+            field up "optional<String>"
+        }
+        object Host {
+            field name String
+            field token "optional<Token>" sensitivity=secret
+            field ports "list<Port>"
+        }
+        object Cs {
+            field kind String
+            field key "optional<Token>" sensitivity=secret
+            field n "optional<U64>"
+        }
+    }
+    reference SvcRef target=Svc codec=SvcName lookup=svcs qualification=explicit
+    context {
+        slot zone String
+        slot marks "list<String>" duplicates=reject
+    }
+    node zone role=context-control {
+        field pin "optional<Token>" property=pin
+        field value String arg=0
+        effects target=following {
+            set zone field=value
+        }
+    }
+    node env type=EnvVar parent=svc {
+        field value arg=1
+    }
+    node login role=record type=Login root=#true {
+        field user arg=0
+        field token arg=1
+        field port property=port
+        field label property=label
+    }
+    node kid role=record type=Kid root=#true {
+        field user arg=0
+        field token {
+            from {
+                child token {
+                    argument 0
+                }
+            }
+        }
+        field tokens {
+            from {
+                child tokens {
+                    args
+                }
+            }
+        }
+        field host property=host
+    }
+    node comp role=record type=Kid root=#true {
+        field user arg=0
+        field token {
+            from {
+                child token compact=#true {
+                    argument 0
+                }
+            }
+        }
+        field host property=host
+    }
+    node prop role=record type=Kid root=#true {
+        field user arg=0
+        field token property=token
+        field host property=host
+    }
+    node store role=record type=Store root=#true {
+        field name arg=0
+        field at property=at
+        field one {
+            from {
+                child one {
+                    argument 0
+                }
+            }
+        }
+        field others {
+            from {
+                child others {
+                    args
+                }
+            }
+        }
+        field label property=label
+    }
+    node nest role=record type=Nest root=#true {
+        field name arg=0
+        field host { from { child conn { property host } } }
+        field phrase { from { child conn { property phrase } } }
+        field opts { from { child conn { children opt } } }
+    }
+    node cs role=record type=Cs root=#true {
+        field kind arg=0
+        field key property=key
+        field n property=n
+    }
+    node lim role=record type=Lim root=#true {
+        field pin arg=0
+        field mode property=mode
+        field n property=n
+        field url property=url
+        field a property=a
+        field b property=b
+        field tags {
+            from {
+                child tags {
+                    args
+                }
+            }
+        }
+    }
+    node svc role=declaration type=Svc root=#true {
+        identity {
+            domain svcs
+            compose qualified-name id
+        }
+        field id arg=0
+        field phrase property=phrase
+        field zone {
+            from {
+                property zone
+                context zone policy=fixed
+            }
+        }
+        field to property=to
+        field uses {
+            from {
+                child uses {
+                    args
+                }
+            }
+        }
+        field env {
+            from {
+                entries env key="arg(0)" value=EnvVar
+            }
+        }
+    }
+    node job role=record type=Job root=#true {
+        field name arg=0
+        field kind property=kind
+        cases {
+            case property=kind equals=x type=Job {
+                field code {
+                    from {
+                        child code {
+                            argument 0
+                        }
+                    }
+                }
+            }
+            case property=kind equals=y type=Job {
+                field note {
+                    from {
+                        child note {
+                            argument 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+    node put role=record type=Put root=#true {
+        field path arg=0
+        field kind property=kind
+        value-from-path field=path
+        cases {
+            case property=kind equals=own type=Own
+            otherwise type=Base
+        }
+    }
+    node mark role=record type=Mark root=#true {
+        field name arg=0
+        field code property=code
+    }
+    node host role=record type=Host root=#true {
+        field name arg=0
+        field token {
+            from {
+                child token {
+                    argument 0
+                }
+            }
+        }
+        field ports {
+            from {
+                children port
+            }
+        }
+        children port
+    }
+    node port type=Port parent=host {
+        field n arg=0
+        field up property=up
+    }
+    node fill role=contribution type=Fill root=#true {
+        field pin property=pin
+        field target arg=0
+        value codec=argument-tail {
+            against target=target member=id
+        }
+    }
+    node imp role=source-import type=Imp root=#true {
+        field path arg=0
+        field pin property=pin
+    }
+}

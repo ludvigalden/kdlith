@@ -1,0 +1,23 @@
+login a token=ab hunter2=4
+login b tokne=ab hunter2=4
+login c {
+    tokne ab; hunter2 4
+}
+compact d token=ab hunter2=4
+compact e tokne=ab hunter2=4
+compact f token="ab" colour=4
+door hunter2=4 ab "front"
+door hunter2=4 "front"
+door colour=4 "ab" "front"
+store g at=ab:x hunter2=3
+store h at=ab;hunter2 3
+store i at=ab{hunter2 3;}
+store j {
+    others ab hunter2=3
+}
+store k at="ab:cd@1" colour=1
+wide l { inner opt=ab;hunter2 }
+mark m {
+    code ab;hunter2
+}
+mark code=ab staple hunter2=4

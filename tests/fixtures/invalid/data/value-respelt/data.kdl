@@ -1,0 +1,8 @@
+host a port="443"
+host b load="1.5" on="true"
+host c label=443 on=1
+host d port=https label=#true
+host e {
+    ports "80" 443
+}
+host 7

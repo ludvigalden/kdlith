@@ -1,0 +1,22 @@
+schema hosts version="1" {
+    types {
+        object Host {
+            field name String
+            field port "optional<Integer>"
+            field on "optional<Bool>"
+            field ports "list<Integer>"
+        }
+    }
+    node host role=record type=Host root=#true {
+        field name arg=0
+        field port property=port
+        field on property=on
+        field ports {
+            from {
+                child ports {
+                    args
+                }
+            }
+        }
+    }
+}

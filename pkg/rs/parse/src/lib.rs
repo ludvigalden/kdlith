@@ -22,8 +22,9 @@ pub use coords::{Locator, locate};
 pub use error::{Construct, ErrorKind, Limit, ParseError};
 pub use event::{Entry, Event, Number, NumberKind, Radix, Spanned, Value};
 pub use limits::Limits;
-pub use line::line_end;
-pub use parse::Parser;
+pub use line::{Commented, commented_entries, comments_out, line_end, past_annotation, quoted_end};
+pub use number::is_number;
+pub use parse::{Parser, arguments_ahead};
 pub use write::{
     WriteDocument, WriteNode, WriteValue, is_bare_string, write_name, write_string, write_value,
 };

@@ -27,10 +27,12 @@ dependency.
 
 ## Failure and caching
 
-A resolver that declines returns a reason and the node fails with
+A value that was written and refused is reported where it stands, and the
+resolver is not asked for another. A resolver that declines returns a reason and the node fails with
 `KDLITH-BND009` naming the field, the node, and that reason. A
 resolved value that fails the field's type is a decode failure whose
-message never names a concealed value. A resolved value records the
+message never names a concealed value, with a note that the value was
+resolved and from what, as it stands nowhere in the document. A resolved value records the
 origin kind `resolved`.
 
 Resolved values join the bound result's invocation identity, so a

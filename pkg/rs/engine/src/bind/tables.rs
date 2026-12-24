@@ -2,7 +2,8 @@
 //! per node declaration, the logical fields a bound node produces; per
 //! scope, the field each argument, property, and child supplies.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::OnceLock;
 
 use kdlith_model::Value;
 use kdlith_runtime::SlotId;
@@ -244,6 +245,32 @@ pub(crate) struct Tables {
     pub(crate) text_references: Vec<(Sym, Option<SlotId>)>,
     /// Whether some object a value may hold has a sensitive field.
     pub(crate) sensitive: bool,
+    /// The fields of each declaration whose type may hold such an object:
+    /// a text that spells one spells what it withholds.
+    /// Told once asked, as the types a value may have are part of the
+    /// runtime these tables are built for.
+    spelling: OnceLock<Vec<BTreeSet<usize>>>,
+}
+
+impl Tables {
+    /// Whether the type of a declaration's field may hold a sensitive one.
+    pub(crate) fn spells_sensitive(&self, def: &Definition, owner: usize, field: usize) -> bool {
+        if !self.sensitive {
+            return false;
+        }
+        let spelling = self.spelling.get_or_init(|| {
+            let spells = |info: &FieldInfo| {
+                let ty = info.ty.as_ref();
+                ty.is_some_and(|ty| crate::withhold::holds(def, ty, &|_| true))
+            };
+            let decls = self.decls.iter().map(|decl| {
+                let fields = decl.fields.iter().enumerate();
+                fields.filter(|(_, info)| spells(info)).map(|(at, _)| at)
+            });
+            decls.map(Iterator::collect).collect()
+        });
+        spelling[owner].contains(&field)
+    }
 }
 
 /// The reference types the texts of `def`'s string types hold.
@@ -308,6 +335,7 @@ pub(crate) fn build(def: &Definition) -> Tables {
     let mut tables = Tables {
         text_references: text_references(def),
         sensitive: crate::withhold::declares_sensitive(def),
+        spelling: OnceLock::new(),
         namespace: def
             .names
             .get(NAMESPACE_SLOT)

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A misspelt child counts as the one it was likely meant to be for a bound a `when` branch sets and for an exactly-one group",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

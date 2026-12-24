@@ -1,0 +1,16 @@
+error[KDLITH-BND003]: item.amount expects Amount, found string "200kg"
+  --> data.kdl:1:12
+  note: its part unit is "kg", which is no member of Unit: g, ml, pc (data.kdl:1:12)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.amount expects Amount, found string "some"
+  --> data.kdl:2:11
+  note: the codec's match is (?<n>[0-9]+)(?<unit>[a-z]+), which must match the whole value (data.kdl:2:11)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.key expects Amount, found a withheld sensitive value
+  --> data.kdl:3:12
+  note: the codec's match is (?<n>[0-9]+)(?<unit>[a-z]+), which must match the whole value (data.kdl:3:12)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: item.rows expects Rows, found string "a,b,4"
+  --> data.kdl:4:11
+  note: its part tail is "b,4", which is no Rows (data.kdl:4:11)
+  help: Supply a value of the declared type

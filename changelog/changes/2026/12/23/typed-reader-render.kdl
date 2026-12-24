@@ -1,0 +1,17 @@
+change typed-reader-render {
+    summary "The Go and TypeScript readers print diagnostics as the CLI does"
+    category breaking
+    impact breaking
+    touches "context" "context.internal" "input:fixtures" "pkg/es/core" "pkg/go" \
+            "tests/tools/kdlith-go" "tests/tools/kdlith-ts"
+    commit "69f8d77f1ddc113157328c53692c7fa5386d9744"
+    detail """
+        Diagnostic.Render in Go and renderDiagnostic in TypeScript give the text the \
+        command line prints: the message, its place, the notes and the help. The third \
+        severity is a note, as the command line and the item stream call it.
+        """
+    migration """
+        In Go, SeverityInfo is SeverityNote. In TypeScript, the severity "info" is \
+        "note". Nothing kdlith writes has ever carried the old name.
+        """
+}

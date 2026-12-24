@@ -11,6 +11,7 @@ use crate::names::Sym;
 use crate::structure::ScopeState;
 
 use super::tables::{Bind, Table, Tables};
+use super::written_at;
 
 /// The node bound last among one open scope's children: the sibling an
 /// unknown node written after it is compared against.
@@ -20,6 +21,23 @@ pub(crate) struct Sibling {
     pub(crate) span: ByteSpan,
     /// The scope admitting the sibling's own children.
     pub(crate) scope: Option<ScopeId>,
+}
+
+/// What a name nothing knows was likely meant to be, the nearest first, in
+/// the form it was written in: a node may take a property and a child of
+/// one name.
+#[derive(Debug)]
+pub(crate) enum Meant {
+    Property(Vec<Sym>),
+    Child(Vec<Sym>),
+}
+
+impl Meant {
+    pub(crate) fn names(&self) -> &[Sym] {
+        match self {
+            Self::Property(names) | Self::Child(names) => names,
+        }
+    }
 }
 
 /// How an open node binds.
@@ -119,6 +137,23 @@ pub struct BindFrame {
     /// Where the last entry ends, and whether its value is withheld or
     /// may be, as no binding takes it.
     pub(crate) tail: Option<(u32, bool)>,
+    /// Whether a value that is or may be part of a withheld one was read in
+    /// the node without quotes: all that follows in it may be the rest.
+    pub(crate) tainted: bool,
+    /// Whether anything that may be the rest of such a value was read in
+    /// the node, or within it: what the node holds may be that.
+    pub(crate) mixed: bool,
+    /// Whether the node is tainted only as its payload may be withheld,
+    /// which the case it turns out to be decides.
+    pub(crate) by_payload: bool,
+    /// What was read since then, not to be told where the payload is not.
+    pub(crate) waiting: Vec<(ByteSpan, String)>,
+    /// For each unknown name within the node, those it was likely meant to
+    /// be: what one of them would have filled is not also missing.
+    pub(crate) misspelt: Vec<Meant>,
+    /// The arguments still to come, once that was asked: from the entry it
+    /// was asked at on, as [`kdlith_parse::arguments_ahead`] tells them.
+    pub(crate) ahead: Option<Option<Vec<(usize, bool)>>>,
     /// Positional arguments seen so far.
     pub(crate) args: u64,
     pub(crate) props: Vec<Sym>,
@@ -172,6 +207,8 @@ pub struct BindFrame {
     /// A raw-bound node's open children block: the offset just after
     /// its `{`, where the raw text starts.
     pub(crate) raw_open: Option<u32>,
+    /// Whether a node of its block was read.
+    pub(crate) begun: bool,
     /// The children block of a node that admits no child, while no node
     /// has opened inside it: reported when the node closes.
     pub(crate) leaf_block: Option<ByteSpan>,
@@ -215,6 +252,21 @@ pub(crate) struct Opened {
 }
 
 impl BindFrame {
+    /// Where the value of the field at `at` was written, else the node.
+    pub(crate) fn written_at(&self, at: usize) -> ByteSpan {
+        let trace = self.traces.get(at).filter(|trace| !trace.is_empty());
+        let written = trace.and_then(|trace| written_at(trace, 1).first().copied().flatten());
+        written.unwrap_or(self.span)
+    }
+
+    /// Where element `of` of the `count` a list field holds was written,
+    /// else the node.
+    pub(crate) fn element_at(&self, at: usize, (of, count): (usize, usize)) -> ByteSpan {
+        let trace = self.traces.get(at).filter(|trace| !trace.is_empty());
+        let written = trace.and_then(|trace| written_at(trace, count).get(of).copied().flatten());
+        written.unwrap_or(self.span)
+    }
+
     pub(crate) fn new(opened: Opened) -> Self {
         let mut fields = Vec::new();
         fields.resize_with(opened.width, || None);
@@ -231,6 +283,12 @@ impl BindFrame {
             state: opened.state,
             span: opened.span,
             tail: None,
+            tainted: false,
+            mixed: false,
+            by_payload: false,
+            waiting: Vec::new(),
+            misspelt: Vec::new(),
+            ahead: None,
             args: 0,
             props: Vec::new(),
             overfull: false,
@@ -252,6 +310,7 @@ impl BindFrame {
             traces: Vec::new(),
             last_child: None,
             raw_open: None,
+            begun: false,
             leaf_block: None,
             within: None,
             handed: Vec::new(),

@@ -1,0 +1,4 @@
+box a siz=1
+box b size="1" siz=1
+box c siz=1 sid=1
+box d siz=1 sizes=1

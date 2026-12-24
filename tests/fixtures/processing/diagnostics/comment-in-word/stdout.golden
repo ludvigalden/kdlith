@@ -1,0 +1,5 @@
+{"item":"document","data":{"source":0,"path":"data.kdl"}}
+{"item":"diagnostic","data":{"code":"KDLITH-SYN004","severity":"warning","source_path":"data.kdl","span":{"start":17,"end":19},"line":1,"col":18,"origin":"data-document","labels":[],"related":[],"correction":"Write a value that holds // or /* in quotes; put a space before a comment","message":"// right after a word begins a comment, which cuts the value there"}}
+{"item":"record","data":{"node":{"source":0,"index":0},"type_name":"Link","fields":[{"name":"name","value":{"kind":"string","value":"a"},"origin":0},{"name":"url","value":{"kind":"string","value":"https:"},"origin":0}],"origin":0,"validation":"valid"}}
+{"item":"scope-complete","data":{"source":0,"scope":null}}
+{"item":"sources","data":{"sources":[{"name":null,"kind":"local","identity":"sha256:84f05f375c7faf67aa000a7fe8ae6ff7f8318ef29b1a2dd59709fdad77c03036","overridden":false}]}}

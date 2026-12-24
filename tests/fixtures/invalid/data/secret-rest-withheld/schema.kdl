@@ -1,0 +1,29 @@
+schema logins version="1" {
+    types {
+        string Token {
+            pattern "[a-z]{4,}|\\[redacted\\]"
+        }
+        object Login {
+            field user String
+            field token Token sensitivity=secret
+            field port "optional<U64>"
+            field label "optional<String>"
+            field auth "optional<Token>" sensitivity=secret
+            field tokens "optional<list<Token>>" sensitivity=secret
+        }
+    }
+    node login role=record type=Login root=#true {
+        field user arg=0
+        field token arg=1
+        field port property=port
+        field label property=label
+        field auth property=auth
+        field tokens {
+            from {
+                child tokens {
+                    args
+                }
+            }
+        }
+    }
+}

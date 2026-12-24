@@ -2,6 +2,3 @@ error[KDLITH-BND001]: unknown node nam under item
   --> data.kdl:2:5
   note: did you mean name? (data.kdl:2:5)
   help: Remove the node or use one the schema binds here
-error[KDLITH-BND002]: name under item occurs 0 times; expected at least 1
-  --> data.kdl:1:1
-  help: Adjust the occurrences to the declared cardinality

@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "The rest of a secret written without quotes is not named where the secret is a child written as a property, a child under a misspelt name, an argument before a quoted one, or part of a text a codec reads; after one in quotes a property is named",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

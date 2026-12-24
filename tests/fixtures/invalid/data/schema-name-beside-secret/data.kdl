@@ -1,0 +1,3 @@
+login ada abcd { hunter2; }
+login ada abcd { group x; }
+login ada abcd { owner x; }

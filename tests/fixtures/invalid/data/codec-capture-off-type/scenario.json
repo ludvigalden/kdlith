@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A text a codec matches, one of whose parts is not of the type its capture has, says which part and what it should be; a codec that reads itself is told of the first part alone",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

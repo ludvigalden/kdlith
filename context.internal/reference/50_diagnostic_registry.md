@@ -62,7 +62,45 @@ column; KDL indentation is not structure. Unknown nodes
 (`BND001`), unbound properties (`BND005`), and unknown enum values
 (`BND008`) carry a `did you mean` note for candidates within an edit
 distance of 2 that is shorter than the name (Unicode scalars; distance, then name — deterministic),
-and an unbound property whose name the node admits as a child first
+as does an unbound property (`BND005`) that begins with the name of the
+one property the node takes that does, or begins it, in at least three
+letters. When the node ends, each unknown name stands for the nearest of
+those near ones that is still missing (`Binder::settle_misspelt`): a
+property for a property, a child for a child, counted toward its
+`min-occurs`, that of a `when` branch and a group it is a member of. What it stands for is not reported missing beside it. What a
+compile compares is bounded, 100,000 names in one definition
+(`Diagnostics::nearest`), as thousands of undeclared names would each be
+compared with thousands of declared ones. What follows a secret written
+without quotes may be the rest of it, however it reads, and one rule decides
+that, not the form it has. `Binder::taint` asks of each entry whether it is
+or may be part of a withheld value without quotes: one a withheld field is
+read from, one named like such a field here or elsewhere in the schema, or an
+unbound one in a node that still lacks a withheld value. What nothing reads
+counts as one: a node passed over, under a demand too, a node or an entry
+commented out (`passes_over_withheld`), and a raw text that is or may hold a
+secret. From there on the rest of the line
+(`withheld_to`) and of the node (`BindFrame::tainted`) are masked
+(`Binder::masked`), what the node reports when it ends included
+(`BindFrame::mixed`), and every message quotes through `is_untold`,
+`unquotable` or `quoted`, which ask it. The binder also keeps the place and
+the words of every masked name and value in one set, `Untold`, which the
+reading's documents carry (`SourceDocument::untold`), so it is whole where a
+document ends in an error too. Every record no binder makes (of an import, an
+asset, a reference, a contribution, a raw text under a used schema) passes
+through `diag::screened`, which withholds each word of its message that is
+one of those, or shares four letters or more with one, and leaves out a note
+that has one; a name of the schema and the words the messages are written
+with (`diag::PHRASES`) are told, and a record whose own place may not be
+told, such as the path of an import, says what its template says and no value. A new kind of record must pass there. A
+record restored from a snapshot knows nothing of what stands before it, so
+one that reports anything under a schema with secrets is a miss, and its
+documents are read whole. A context slot holds
+the mark with its value (`SlotValue::is_untold`). Two names are told all the same: one the schema
+has, and one near a name taken there. Before a secret argument is read, the
+rest of the node is parsed ahead once (`arguments_ahead`), and the names
+before it are shown only where the next argument, which is the secret, is in
+quotes and the node has no place for one more (`Binder::settled`). A text a
+codec reads a secret from counts as one (`Binder::spells_withheld`). And an unbound property whose name the node admits as a child first
 carries a note saying to write it as that child. Every record-rendered
 diagnostic ends with a `help:` line carrying its code's registered
 correction; argument faults (`CLI001`–`CLI004`) precede any record
@@ -102,6 +140,11 @@ misuses reuse `DLC005`.
 `REF007` joins with `referenced` in an identity block: a declaration no
 reference resolves to. A reading that reported an error reports none, as
 the reference may stand in a node it refused.
+Three warnings tell of a document or schema that is accepted and likely
+means something else, each a code of its own as nothing is refused:
+`SYN004` a comment that cuts a word, `BND016` a secret written as the text
+a withheld one is shown as, and `SCH025` a field a type requires that some
+cases binding the type do not bind.
 
 A code's severity is what its breach reports unless the schema says
 otherwise: `severity=warning` on an object constraint (`BND011` to

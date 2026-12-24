@@ -80,6 +80,9 @@ type expect struct {
 	MessageContains    string `json:"message-contains"`
 	Failed             *bool  `json:"failed"`
 	DiagnosticContains string `json:"diagnostic-contains"`
+	// Rendered is a CLI scenario's golden of standard error, under the
+	// suite, the reading's diagnostics must render as in every form.
+	Rendered string `json:"rendered"`
 }
 
 // run is one scenario's run in its own process.

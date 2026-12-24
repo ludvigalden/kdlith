@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A schema that does not compile still warns of the comment that cut a name short, which is why the errors after it stand",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

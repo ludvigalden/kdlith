@@ -1,0 +1,12 @@
+host a kind=web kinds=x {
+    part p n="bad"
+}
+host b kinds=x kind=web {
+    part p n="bad"
+}
+host c kind=db kid=3 {
+    part p n=1
+}
+host d kinds=web {
+    part p n=1
+}

@@ -1,0 +1,18 @@
+host a knid=web {
+    adrr "10.0.0.1"
+}
+host b colour=red {
+    addr "10.0.0.1"
+}
+host c kind=web {
+    address "10.0.0.1"
+}
+host d knid=web kind=web {
+    addr "10.0.0.1"
+}
+host e namekind=web {
+    addr "10.0.0.1"
+}
+host f kindred=web {
+    addr "10.0.0.1"
+}

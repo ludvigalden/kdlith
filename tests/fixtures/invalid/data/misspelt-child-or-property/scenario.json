@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A misspelt child stands for the child of the name it was meant to be, not for a required property of that name, and counts as one of those the node asks for; a misspelt property stands for the property",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,8 @@
+error[KDLITH-BND003]: hook.path expects optional<Token>, found string "A1"
+  --> data.kdl:4:18
+  note: the pattern is [a-z]{4,}, which must match the whole value (data.kdl:4:18)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: hook.token expects optional<Token>, found a withheld sensitive value
+  --> data.kdl:5:11
+  note: a text is wanted, written in quotes unless it is a plain word; the pattern is [a-z]{4,}, which must match the whole value (data.kdl:5:11)
+  help: Supply a value of the declared type

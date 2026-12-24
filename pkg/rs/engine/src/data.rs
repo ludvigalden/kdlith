@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, mpsc};
 
 use kdlith_diagnostic::{DiagnosticRecord, Severity};
-use kdlith_model::{ImportRequest, Item, SourceDocument, SourceId};
+use kdlith_model::{ImportRequest, Item, SourceDocument, SourceId, Untold};
 use kdlith_runtime::{
     Admission, Context, ContributionRecord, Derivation, Handlers, HostFs, ImportFailure,
     InvocationId, InvocationIdentity, Invocations, MAX_INVOCATIONS, NormPath, SlotId, SlotValue,
@@ -17,7 +17,7 @@ use kdlith_runtime::{
 
 use crate::bind::{BindingSession, dispatch_scope};
 use crate::definition::{Definition, DefinitionKind, ProfileSelection};
-use crate::diag::{SOURCE_LIMIT, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, record};
+use crate::diag::{SOURCE_LIMIT, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, record, screened};
 use crate::digest::{bytes_hex, lines_digest};
 use crate::documents::{MAX_DOCUMENT_BYTES, import_failure, read_host_text, read_opened};
 use crate::list::record_identity;
@@ -1093,9 +1093,10 @@ impl<'d> DataReader<'d> {
         }
         // The earlier entries bind as in replay: their import trees, which
         // may have grown since the scan, number the record's invocation.
+        let mut earlier_told = Vec::new();
         let mut tap = |item: Item| {
             if let Item::Diagnostic(_) = &item {
-                sink(item);
+                earlier_told.push(item);
             }
         };
         let mode = Mode {
@@ -1107,11 +1108,14 @@ impl<'d> DataReader<'d> {
         let Some((scope, enclosing)) = dispatch_scope(def, &text, record.node) else {
             return Ok(Restored::Miss);
         };
-        let mut item = SourceDocument::new(source, shown.clone()).with_digest(&revision);
+        let untold = Untold::default();
+        let mut item = SourceDocument::new(source, shown.clone())
+            .with_digest(&revision)
+            .with_untold(untold.clone());
         if options.document_texts {
             item = item.with_text(text.as_str());
         }
-        sink(Item::Document(item));
+        let mut restored = vec![Item::Document(item)];
         let mut session = BindingSession::restored(
             def,
             (source, &shown, &text),
@@ -1122,6 +1126,7 @@ impl<'d> DataReader<'d> {
         )
         .under_policy(options.output_policy)
         .leaving_raw(options.withheld_raw.clone())
+        .telling_not(untold.clone())
         .keeping_sites(options.value_sites)
         .with_resolver(self.resolver.clone());
         let mut failed = before.failed;
@@ -1146,16 +1151,23 @@ impl<'d> DataReader<'d> {
                         &shown,
                         &mut item,
                     );
-                    failed |= is_error(&item) || !failures.is_empty();
-                    sink(item);
-                    for failure in failures {
-                        sink(Item::Diagnostic(Box::new(failure)));
+                    // What a message may tell is known of a whole document
+                    // alone: a secret before the record on its line, or in a
+                    // node around it, may go on in the record.
+                    let told = matches!(item, Item::Diagnostic(_)) || !failures.is_empty();
+                    if told && crate::withhold::declares_sensitive(def) {
+                        return Ok(Restored::Miss);
                     }
+                    failed |= is_error(&item) || !failures.is_empty();
+                    restored.push(item);
+                    let failures = failures.into_iter().map(Box::new);
+                    restored.extend(failures.map(Item::Diagnostic));
                 }
                 Ok(None) => break,
                 Err(error) => return Err(ReadError::Session(error)),
             }
         }
+        earlier_told.into_iter().chain(restored).for_each(sink);
         Ok(Restored::Bound(failed || session.failed()))
     }
 
@@ -1445,6 +1457,7 @@ impl<'d> DataReader<'d> {
             ahead,
             held: HashMap::new(),
             anchored: HashMap::new(),
+            untold: Untold::default(),
             seen: HashSet::new(),
             bound: HashMap::new(),
             results: Vec::new(),
@@ -1531,6 +1544,7 @@ impl<'d> DataReader<'d> {
         let local = (!reading.local.is_empty())
             .then(|| lines_digest(std::mem::take(&mut reading.local).into_iter().collect()));
         let set = reading.sources.source_set(local);
+        let untold = reading.untold;
         let (mut failed, mut results, contexts) =
             (reading.failed, reading.results, reading.contexts);
         for result in &mut results {
@@ -1545,7 +1559,9 @@ impl<'d> DataReader<'d> {
                     .for_each(|resolved| sink(Item::Resolution(resolved))),
                 Err(error) => {
                     failed = true;
-                    sink(Item::Diagnostic(Box::new(failure_record(&error, ORIGIN))));
+                    let failure =
+                        screened(failure_record(&error, ORIGIN), &untold, &def.names, None);
+                    sink(Item::Diagnostic(Box::new(failure)));
                 }
             }
         }
@@ -1701,6 +1717,7 @@ impl Prebinding<'_> {
         let context = self
             .context
             .unwrap_or_else(|| Context::new(def.plan.context.layout.clone()));
+        let untold = Untold::default();
         let mut session = BindingSession::with_handlers(
             def,
             AHEAD,
@@ -1712,6 +1729,7 @@ impl Prebinding<'_> {
         )
         .under_policy(self.output_policy)
         .leaving_raw(self.withheld_raw.clone())
+        .telling_not(untold.clone())
         .keeping_sites(self.value_sites)
         .skipping(self.skips);
         let mut items = Vec::new();
@@ -1741,6 +1759,7 @@ impl Prebinding<'_> {
             failed: session.failed(),
             left: session.left_context(),
             broken,
+            untold,
         };
         drop(session);
         read.bound = Some(bound);
@@ -1783,6 +1802,7 @@ struct Bound {
     failed: bool,
     left: Vec<Option<SlotValue>>,
     broken: Option<kdlith_runtime::SessionError>,
+    untold: Untold,
 }
 
 /// One document's binding in progress.
@@ -1958,6 +1978,8 @@ struct Reading<'r, 'd> {
     output_policy: Option<OutputPolicy>,
     /// Where the raw text of a withheld field is left for its check.
     withheld_raw: Option<WithheldRaw>,
+    /// What no message of the reading may tell.
+    untold: Untold,
     sink: &'r mut dyn FnMut(Item),
     failed: bool,
     broken: Option<ReadError>,
@@ -1965,7 +1987,13 @@ struct Reading<'r, 'd> {
 
 impl Reading<'_, '_> {
     fn diagnose(&mut self, record: DiagnosticRecord) {
+        self.diagnose_in(None, record);
+    }
+
+    /// Report `record`, about a place of `source` where one is given.
+    fn diagnose_in(&mut self, source: Option<SourceId>, record: DiagnosticRecord) {
         self.failed = true;
+        let record = screened(record, &self.untold, &self.reader.def.names, source);
         (self.sink)(Item::Diagnostic(Box::new(record)));
     }
 
@@ -2103,6 +2131,13 @@ impl Reading<'_, '_> {
     ) {
         let source = SourceId(u32::try_from(id.index()).unwrap_or(u32::MAX));
         self.document(id, shown, digest, text);
+        let from = cached.iter().rev().find_map(|item| match item {
+            Item::ScopeComplete(completion) => Some(completion.source),
+            _ => None,
+        });
+        if let Some(from) = from {
+            self.untold.adopt(&self.untold, from, source);
+        }
         let mut bound = bound.iter();
         for item in cached {
             if let Some(entering) = &mut self.entering
@@ -2116,7 +2151,7 @@ impl Reading<'_, '_> {
             let failures = self.assets(id, shown, &mut item);
             (self.sink)(item);
             for failure in failures {
-                self.diagnose(failure);
+                self.diagnose_in(Some(source), failure);
             }
         }
     }
@@ -2146,7 +2181,8 @@ impl Reading<'_, '_> {
         (self.texts)(text);
         let mut document = SourceDocument::new(source, shown.to_owned())
             .with_digest(digest)
-            .with_place(place);
+            .with_place(place)
+            .with_untold(self.untold.clone());
         if self.mode.texts {
             document = document.with_text(text);
         }
@@ -2176,6 +2212,7 @@ impl Reading<'_, '_> {
         )
         .under_policy(self.output_policy)
         .leaving_raw(self.withheld_raw.clone())
+        .telling_not(self.untold.clone())
         .keeping_sites(self.mode.value_sites)
         .with_resolver(self.reader.resolver.clone())
         .skipping(self.skips.clone());
@@ -2226,6 +2263,7 @@ impl Reading<'_, '_> {
         key: Option<ReplayKey>,
     ) {
         let mut binding = self.begin(id, (shown, digest, text), key.as_ref());
+        self.untold.adopt(&bound.untold, AHEAD, binding.source);
         for (item, values) in bound.items {
             let mut item = Item::from(item);
             remap(&mut item, binding.source);
@@ -2325,7 +2363,7 @@ impl Reading<'_, '_> {
         }
         self.emit(item);
         for failure in failures {
-            self.diagnose(failure);
+            self.diagnose_in(Some(binding.source), failure);
         }
     }
 
@@ -2488,7 +2526,10 @@ impl Reading<'_, '_> {
                         UNRESOLVED_SCHEMA
                     };
                     let record = record(code, &["context slot", name], ORIGIN);
-                    self.diagnose(at_request(record, shown, request));
+                    self.diagnose_in(
+                        Some(request.site.source),
+                        at_request(record, shown, request),
+                    );
                     return None;
                 }
             }
@@ -2512,7 +2553,10 @@ impl Reading<'_, '_> {
         let targets = match targets {
             Ok(targets) => targets,
             Err(record) => {
-                self.diagnose(at_request(*record, shown, request));
+                self.diagnose_in(
+                    Some(request.site.source),
+                    at_request(*record, shown, request),
+                );
                 return;
             }
         };
@@ -2570,7 +2614,10 @@ impl Reading<'_, '_> {
                 Ok(_) => {}
                 Err(failure) => {
                     let record = import_failure(failure, ORIGIN);
-                    self.diagnose(at_request(record, shown, request));
+                    self.diagnose_in(
+                        Some(request.site.source),
+                        at_request(record, shown, request),
+                    );
                 }
             }
             if self.broken.is_some() {

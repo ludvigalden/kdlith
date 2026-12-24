@@ -1,0 +1,4 @@
+link a
+link https://example.org {
+    paths c
+}

@@ -273,6 +273,16 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Keep one occurrence of the property",
         retired: false,
     },
+    CodeDefinition {
+        code: "KDLITH-SYN004",
+        label: "comment-in-word",
+        severity: Severity::Warning,
+        exit_class: 0,
+        trigger: "a comment begins right after a word written without quotes",
+        message_template: "<opener> right after a word begins a comment, which cuts the value there",
+        correction: "Write a value that holds // or /* in quotes; put a space before a comment",
+        retired: false,
+    },
     // IMP
     CodeDefinition {
         code: "KDLITH-IMP001",
@@ -807,6 +817,16 @@ pub const CODES: &[CodeDefinition] = &[
         correction: "Give the schema another name; only a meta-schema takes the name schema",
         retired: false,
     },
+    CodeDefinition {
+        code: "KDLITH-SCH025",
+        label: "field-absent-under-cases",
+        severity: Severity::Warning,
+        exit_class: 0,
+        trigger: "a field that some of a node's cases bind, and the node in common does not, is required or has a fallback in the node's own type while another case binds that type too: a record of that case holds no such field, though the type says each has one; the definition compiles",
+        message_template: "node <node>: <type> <says> field <field>, which no record of <cases> holds: only other cases bind it",
+        correction: "Type the field as optional, bind it for every case of the type, or give those cases a type without it",
+        retired: false,
+    },
     // USE
     CodeDefinition {
         code: "KDLITH-USE001",
@@ -1058,6 +1078,16 @@ pub const CODES: &[CodeDefinition] = &[
         trigger: "a value-from-path binding finds no subject type, because the node's case dispatch selects none, or its path names no field of the subject type's object; a payload that resolves its field but fails its type is KDLITH-BND003",
         message_template: "<node> declares value-from-path, but <what>",
         correction: "Bind the node under a case that selects a subject type declaring the path's field, or spell a path the subject type declares",
+        retired: false,
+    },
+    CodeDefinition {
+        code: "KDLITH-BND016",
+        label: "stand-in-for-secret",
+        severity: Severity::Warning,
+        exit_class: 0,
+        trigger: "a field whose value is withheld is written as [redacted], the text every output shows in place of a withheld value, so the two cannot be told apart; the value binds",
+        message_template: "<field> is written as <text>, the text a withheld value is shown as",
+        correction: "Write the value itself: a text copied from an output that withholds secrets is not it",
         retired: false,
     },
     // CTX

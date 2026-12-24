@@ -1,0 +1,18 @@
+change case-fields-warned {
+    summary "vet schema warns of a field some cases of a type leave out"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/diagnostic" \
+            "pkg/rs/engine"
+    commit "3e71b44c921a1db47eaf53f11826f7691d593beb"
+    detail """
+        KDLITH-SCH025 warns of a field that a node's type requires or gives a fallback \
+        and that only some of the node's cases bind: records of the other cases do not \
+        have it. A reference to a type every case replaces matches nothing, and is now \
+        refused (KDLITH-DLC005).
+
+        Comparing a misspelt name with every other stops after 100,000 comparisons, so \
+        a schema with thousands of errors no longer takes time by the square of their \
+        number.
+        """
+}

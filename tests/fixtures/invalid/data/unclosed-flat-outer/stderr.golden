@@ -7,5 +7,5 @@ error[KDLITH-BND001]: unknown node c under c
   help: Remove the node or use one the schema binds here
 error[KDLITH-SYN002]: unterminated children block
   --> data.kdl:6:9
-  note: what stands here is not indented as a part of the block, which no } closes before it (data.kdl:8:1)
+  note: a } is missing before this: what stands here is not indented as a part of the block (data.kdl:8:1)
   help: Close the construct opened at the reported span

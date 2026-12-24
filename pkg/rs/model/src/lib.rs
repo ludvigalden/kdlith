@@ -7,6 +7,7 @@ mod origin;
 mod resolution;
 mod source;
 mod sources;
+mod untold;
 mod value;
 
 pub use identity::{Identity, NodeId, QualifiedName, Reference};
@@ -19,4 +20,5 @@ pub use origin::{Derivation, Origin, OriginId, Trace};
 pub use resolution::{DuplicateTreatment, FieldMerge, MissingRequirement, ResolutionSelection};
 pub use source::{DocumentRole, Location, Position, SourceDescriptor, SourceId, Span};
 pub use sources::{SourceKind, SourceOrigin, SourceOverride, SourceSet, SourceUse};
+pub use untold::{Untold, words};
 pub use value::{Asset, AssetSpelling, Entry, Field, RawSubtree, RawValidated, Value, WITHHELD};

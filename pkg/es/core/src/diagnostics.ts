@@ -4,7 +4,7 @@
 import { Cursor } from "./bytes.ts";
 import { eachItem, ItemKind } from "./wire.ts";
 
-export type Severity = "error" | "warning" | "info";
+export type Severity = "error" | "warning" | "note";
 
 /** A byte span of a document. */
 export interface ByteSpan {
@@ -91,6 +91,26 @@ export function diagnosticOf(json: string): Diagnostic {
 		facts: raw.facts,
 		text: message ?? raw.code,
 	};
+}
+
+/**
+ * The diagnostic as the command line prints it, without a line break at
+ * its end: the severity, code and message, its place, a note for each
+ * label, and the correction as help.
+ */
+export function renderDiagnostic(diagnostic: Diagnostic): string {
+	const { severity, code, message, sourcePath, line, column, labels, correction } = diagnostic;
+	const place = (path: string, line?: number | null, column?: number | null): string =>
+		line == null || column == null ? path : `${path}:${line}:${column}`;
+	let text = `${severity === "warning" || severity === "note" ? severity : "error"}[${code}]`;
+	if (message !== null) text += `: ${message}`;
+	if (sourcePath !== null) text += `\n  --> ${place(sourcePath, line, column)}`;
+	for (const label of labels) {
+		text += `\n  note: ${label.message}`;
+		if (label.sourcePath !== null) text += ` (${place(label.sourcePath, label.line, label.column)})`;
+	}
+	if (correction !== "") text += `\n  help: ${correction}`;
+	return text;
 }
 
 /** A diagnostic item's payload: its JSON text. */

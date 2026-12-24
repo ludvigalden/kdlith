@@ -1,0 +1,4 @@
+item flour amount="200kg"
+item salt amount="some"
+item sugar key="200kg"
+item list rows="a,b,4"

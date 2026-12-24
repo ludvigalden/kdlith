@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "What follows a secret written without quotes may be the rest of it, so an unbound property there is reported without its name, with the names the node takes; one near a name the node takes keeps its own, as does any after a quoted secret or before it",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

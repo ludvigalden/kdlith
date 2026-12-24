@@ -249,7 +249,8 @@ way; the matched case says which. A
 case-level children rule enforces its
 bounds only under its own case, composing with the rule's `when`
 branches. A field one case binds alone should be optional in the
-node's type, since it is absent wherever that case does not match.
+node's type, since it is absent wherever that case does not match, its
+fallback too; `vet schema` warns of one that is not (`KDLITH-SCH025`).
 A case-level binding naming what the node binds in common — a field
 name, or a child name a common rule or field source takes — is
 refused at compile (`KDLITH-SCH023`). A node whose cases declare

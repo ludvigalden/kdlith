@@ -16,6 +16,11 @@ enum State {
     Exponent,
 }
 
+/// Whether `text` is a number as KDL writes one with digits.
+pub fn is_number(text: &str) -> bool {
+    classify(text).is_some()
+}
+
 /// Classify a bare number spelling; `None` when it is not a KDL number.
 pub(crate) fn classify(text: &str) -> Option<NumberKind> {
     use State::{

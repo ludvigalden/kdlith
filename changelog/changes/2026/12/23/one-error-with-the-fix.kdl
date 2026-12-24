@@ -1,0 +1,25 @@
+change one-error-with-the-fix {
+    summary "An error says how to write the value, and one mistake gives one error"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "pkg/rs/diagnostic" \
+            "pkg/rs/engine"
+    commit "57159b859bda10b9bf27bef2d3bc55f05032098e"
+    commit "ccdfade1b2152d9fad017df6c23a5b95ca9b5187"
+    commit "513f32bf9ded7ac971309cbba6e621de03189489"
+    detail """
+        A type error says what to change: leave out the quotes of ports "443", or put \
+        some around a text KDL reads as a number. A misspelt property or child that is \
+        required gives one error, which says what it was likely meant to be, and not a \
+        second one for the missing name.
+
+        A child that only another case binds says which case takes it, a refused case \
+        value and a refused secret stand at the value, and a captured part that is not \
+        of its type says why. A list that the selected case's type does not make \
+        optional binds as an empty list, as it does in a node of that type.
+
+        Two new warnings: KDLITH-SYN004 for a comment that begins in the middle of a \
+        word or a number, as in url=https://example.org, and KDLITH-BND016 for a \
+        secret written as the text [redacted].
+        """
+}

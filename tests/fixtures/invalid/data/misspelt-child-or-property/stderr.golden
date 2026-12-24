@@ -1,0 +1,30 @@
+error[KDLITH-BND001]: unknown node kid under host
+  --> data.kdl:2:5
+  note: did you mean kind? (data.kdl:2:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND004]: host is missing required property kind
+  --> data.kdl:1:1
+  help: Add the required field
+error[KDLITH-BND001]: unknown node zoen under host
+  --> data.kdl:7:5
+  note: did you mean zone? (data.kdl:7:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node zoen under host
+  --> data.kdl:11:5
+  note: did you mean zone? (data.kdl:11:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node zoen under host
+  --> data.kdl:12:5
+  note: did you mean zone? (data.kdl:12:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node zoen under host
+  --> data.kdl:15:5
+  note: did you mean zone? (data.kdl:15:5)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND002]: zone under host occurs 0 times; expected at least 2
+  --> data.kdl:14:1
+  help: Adjust the occurrences to the declared cardinality
+error[KDLITH-BND005]: property knid of host is not bound
+  --> data.kdl:17:8
+  note: did you mean kind, which host requires? (data.kdl:17:8)
+  help: Remove it, or bind it in the schema

@@ -1,0 +1,35 @@
+door a="b";hunter2 3
+login c {
+    token a="b";hunter2 4
+}
+login ada abcd c="d" hunter2=4
+login ada abcd c="d" { port 1 hunter2=3; }
+mark code=correct 4711
+job a kind=y {
+    code ab;hunter2
+}
+dor ab;hunter2
+dor ab {
+    x
+};hunter2
+login ada {
+    port 1 token=ab hunter2=3
+    token cd
+}
+service a password=ab to=hunter2
+service b password=ab;service hunter2
+service hunter2
+service c to=huntre2
+service d password=ab;zone hunter2
+service e zone=north
+import missing pin=ab;import hunter2
+door ab lable=x labels=y
+door "ab" label="front" colour=4
+service f password=ab to=hunter22
+/-door ab; hunter2 3
+door a="b";door ab label="[redacted]"
+login ada prot=1 {
+    port x
+}
+door ab;import "./hunter2//x.kdl";import "$hunter2/x";import o
+door ab;import ""

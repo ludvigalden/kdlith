@@ -134,6 +134,7 @@ pub(crate) enum OracleStep {
         stdout_contains: Vec<String>,
         stdout_not_contains: Vec<String>,
         stderr_contains: Vec<String>,
+        stderr_not_contains: Vec<String>,
     },
 }
 
@@ -210,6 +211,7 @@ pub(crate) enum Expectation {
         stdout_contains: Vec<String>,
         stdout_not_contains: Vec<String>,
         stderr_contains: Vec<String>,
+        stderr_not_contains: Vec<String>,
         goldens: Goldens,
     },
     /// Negative control: a nonzero exit whose stderr names every code.
@@ -610,6 +612,7 @@ fn oracle_step(index: usize, value: &Value) -> Result<OracleStep, String> {
             "stdout-contains",
             "stdout-not-contains",
             "stderr-contains",
+            "stderr-not-contains",
         ],
         &format!("{what} exercise"),
     )?;
@@ -626,11 +629,16 @@ fn oracle_step(index: usize, value: &Value) -> Result<OracleStep, String> {
         None => Vec::new(),
         Some(v) => string_array(v, &format!("{what} exercise stderr-contains"))?,
     };
+    let stderr_not_contains = match obj.get("stderr-not-contains") {
+        None => Vec::new(),
+        Some(v) => string_array(v, &format!("{what} exercise stderr-not-contains"))?,
+    };
     Ok(OracleStep::Exercise {
         command,
         stdout_contains,
         stdout_not_contains,
         stderr_contains,
+        stderr_not_contains,
     })
 }
 
@@ -685,6 +693,7 @@ fn positive(dir: &Path, value: &Value) -> Result<(Expectation, Option<ScratchChe
             "stdout-contains",
             "stdout-not-contains",
             "stderr-contains",
+            "stderr-not-contains",
             "stdout-golden",
             "stderr-golden",
             "files",
@@ -712,6 +721,10 @@ fn positive(dir: &Path, value: &Value) -> Result<(Expectation, Option<ScratchChe
         None => Vec::new(),
         Some(v) => string_array(v, "expect.stderr-contains")?,
     };
+    let stderr_not_contains = match obj.get("stderr-not-contains") {
+        None => Vec::new(),
+        Some(v) => string_array(v, "expect.stderr-not-contains")?,
+    };
     let scratch_check = match obj.get("scratch-check") {
         None => None,
         Some(v) => Some(scratch_check(dir, v)?),
@@ -723,6 +736,7 @@ fn positive(dir: &Path, value: &Value) -> Result<(Expectation, Option<ScratchChe
             stdout_contains,
             stdout_not_contains,
             stderr_contains,
+            stderr_not_contains,
             goldens,
         },
         scratch_check,

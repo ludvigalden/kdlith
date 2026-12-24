@@ -334,6 +334,40 @@ impl<'src> Parser<'src> {
     }
 }
 
+/// Each argument that follows `from` within a node of `text`: where it
+/// begins and whether it is written in quotes. They end with the node's
+/// entries; `None` where one of those does not parse.
+pub fn arguments_ahead(text: &str, from: usize) -> Option<Vec<(usize, bool)>> {
+    let rest = text.get(from..)?;
+    let mut parser = Parser::new(rest);
+    parser.state = State::Node {
+        node: Node {
+            hidden: false,
+            entries: true,
+            ended: false,
+        },
+        // An argument ends after the space that follows it.
+        spaced: true,
+    };
+    let mut ahead = Vec::new();
+    while let Some(step) = parser.step().ok()? {
+        let Event::Entry(entry) = &step.event else {
+            break;
+        };
+        if entry.name.is_some() || step.hidden {
+            continue;
+        }
+        let written = &rest[step.start..step.end];
+        let quoted = match entry.ty {
+            // An annotated one ends with its value.
+            Some(_) => written.trim_end_matches('#').ends_with('"'),
+            None => written.trim_start_matches('#').starts_with('"'),
+        };
+        ahead.push((from + step.start, quoted));
+    }
+    Some(ahead)
+}
+
 /// The pull stream as an iterator: each error is yielded once, then the
 /// iterator ends.
 impl<'src> Iterator for Parser<'src> {

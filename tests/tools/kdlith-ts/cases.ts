@@ -75,6 +75,8 @@ interface Expect {
 	"message-contains"?: string;
 	failed?: boolean;
 	"diagnostic-contains"?: string;
+	/** A CLI scenario's golden of standard error, under the suite, the diagnostics must render as in every form. */
+	rendered?: string;
 }
 
 const KEYS = new Set([
@@ -507,6 +509,12 @@ async function typedCase(run: Run): Promise<void> {
 			throw new Error(`${form}: read: ${(error as Error).message}`, { cause: error });
 		});
 		run.golden(form, out.lines);
+		const rendered = run.s.expect?.rendered;
+		if (rendered !== undefined) {
+			const want = fs.readFileSync(`${run.lane.suite}/${rendered}`, "utf8");
+			const got = out.diagnostics.map((diagnostic) => `${k.renderDiagnostic(diagnostic)}\n`).join("");
+			if (got !== want) throw new Error(`${form}: the diagnostics do not render as ${rendered}:\n${got}`);
+		}
 		first ??= out;
 	}
 	const expect = run.s.expect?.failed;

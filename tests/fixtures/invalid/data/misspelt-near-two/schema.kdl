@@ -1,0 +1,14 @@
+schema boxes version="1" {
+    types {
+        object Box {
+            field name String
+            field side String
+            field size String
+        }
+    }
+    node box role=record type=Box root=#true {
+        field name arg=0
+        field side property=side
+        field size property=size
+    }
+}

@@ -2,17 +2,18 @@
 //! definition references must be declared, prefixes must be
 //! unambiguous, and dependent targets must resolve.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bindings::{
-    BindingCatalog, Effect, EffectTarget, NodeDecl, NodeDeclId, Role, SetFrom, Source,
+    BindingCatalog, Effect, EffectTarget, FieldBinding, NodeDecl, NodeDeclId, Role, SetFrom, Source,
 };
 use crate::compile::Cx;
 use crate::decode::QUOTED_PATTERN;
 use crate::definition::{Definition, DefinitionKind, SlotDuplicates};
 use crate::diag::{
-    DISPATCH_PREFIX, FALLBACK_IDENTITY, INHERITANCE_CYCLE, NOT_STREAMABLE, Site, TYPE_EXPRESSION,
-    UNKNOWN_TYPE, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, near_miss_note, nearest_names,
+    ABSENT_UNDER_CASES, DISPATCH_PREFIX, FALLBACK_IDENTITY, INHERITANCE_CYCLE, NOT_STREAMABLE,
+    Site, TYPE_EXPRESSION, UNKNOWN_TYPE, UNRESOLVED_META_SCHEMA, UNRESOLVED_SCHEMA, near_miss_note,
+    nearest_names,
 };
 use crate::names::Sym;
 use crate::pattern::may_begin;
@@ -34,6 +35,7 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCa
     for (id, node) in bindings.iter() {
         node_refs(cx, bindings, symbols, node);
         fallback_identity(cx, symbols, id, node);
+        absent_under_cases(cx, node);
     }
     profiles(cx);
     document_rule(cx, bindings);
@@ -138,7 +140,9 @@ pub(crate) fn unresolved_near(
                 .filter(|(_, held)| held.parameters.is_empty());
             let declared = declared.map(|(_, held)| held.name);
             let known = declared.chain(cx.references.iter().map(|held| held.name));
-            nearest_names(name, known.map(|name| cx.names.resolve(name)))
+            let count = cx.types.len() + cx.references.len();
+            let known = known.map(|name| cx.names.resolve(name));
+            cx.diags.nearest(name, count, known)
         }
         _ => near.to_vec(),
     };
@@ -400,12 +404,15 @@ pub(crate) fn parents(cx: &mut Cx<'_>) {
             }
             let given = cx.names.resolve(*parent);
             let site = cx.diags.placed(node.site, given);
-            let near = nearest_names(given, nodes.iter().map(|name| cx.names.resolve(*name)));
+            let names = nodes.iter().map(|name| cx.names.resolve(*name));
+            let near = cx.diags.nearest(given, nodes.len(), names);
             // A near node that no other names as its parent may be the one
             // misspelled.
-            let alone = cx.nodes.iter().find(|held| {
-                let name = cx.names.resolve(held.name);
-                near.first().is_some_and(|near| near == name) && !parents.contains(&held.name)
+            let alone = near.first().and_then(|near| {
+                let mut held = cx.nodes.iter();
+                held.find(|held| {
+                    cx.names.resolve(held.name) == near && !parents.contains(&held.name)
+                })
             });
             let note = match alone {
                 Some(held) => {
@@ -423,10 +430,10 @@ pub(crate) fn parents(cx: &mut Cx<'_>) {
         DefinitionKind::MetaSchema => UNRESOLVED_META_SCHEMA,
         DefinitionKind::Schema => UNRESOLVED_SCHEMA,
     };
-    let mut told: Vec<(Sym, String)> = Vec::new();
+    let mut told: BTreeMap<Sym, String> = BTreeMap::new();
     for (parent, site, spelled, note) in found {
         // One name nobody declares is one mistake, however many name it.
-        if let Some((_, first)) = told.iter().find(|(name, _)| *name == parent) {
+        if let Some(first) = told.get(&parent) {
             cx.diags.again(code, site, &["parent", first]);
             continue;
         }
@@ -435,7 +442,7 @@ pub(crate) fn parents(cx: &mut Cx<'_>) {
             Some((at, note)) => cx.diags.labelled(code, site, at, &values, &note),
             None => cx.diags.error(code, site, &values),
         }
-        told.push((parent, spelled));
+        told.insert(parent, spelled);
     }
 }
 
@@ -846,6 +853,65 @@ fn node_refs(cx: &mut Cx<'_>, bindings: &BindingCatalog, symbols: &SymbolCatalog
                 Effect::Handler { .. } => {}
             }
         }
+    }
+}
+
+/// A field some cases of a node bind is absent from the records of the
+/// others, so the type they share cannot hold it to be there: a reader of
+/// such a record would find it missing though the type requires it.
+fn absent_under_cases(cx: &mut Cx<'_>, node: &NodeDecl) {
+    /// The most cases one message names.
+    const NAMED: usize = 3;
+    let declared = node.ty.and_then(|ty| cx.types.get(cx.types.lookup(ty)?));
+    let Some(TypeKind::Object(object)) = declared.map(|decl| &decl.kind) else {
+        return;
+    };
+    // The cases of the node's own type, and what each binds.
+    let own = |ty: &TypeExpr| matches!(ty, TypeExpr::Named(name) if Some(*name) == node.ty);
+    let cases = node.cases.iter().filter(|case| own(&case.ty));
+    let mut shared: Vec<(String, &[FieldBinding])> = cases
+        .map(|case| {
+            let property = cx.names.resolve(case.property);
+            let value = case.written().unwrap_or_default();
+            (format!("case {property}={value}"), &case.fields[..])
+        })
+        .collect();
+    if node.otherwise.as_ref().is_some_and(own) {
+        shared.push(("the otherwise case".to_owned(), &[]));
+    }
+    let mut told = BTreeSet::new();
+    let mut found = Vec::new();
+    for binding in node.cases.iter().flat_map(|case| &case.fields) {
+        let binds = |fields: &[FieldBinding]| fields.iter().any(|held| held.name == binding.name);
+        if binds(&node.fields) || !told.insert(binding.name) {
+            continue;
+        }
+        let Some(field) = object.fields.iter().find(|held| held.name == binding.name) else {
+            continue;
+        };
+        let says = match (&field.fallback, &field.ty) {
+            (Some(_), _) => "gives a fallback to",
+            (None, TypeExpr::Optional(_)) => continue,
+            (None, _) => "requires",
+        };
+        let without = shared.iter().filter(|(_, fields)| !binds(fields));
+        let without: Vec<&str> = without.map(|(name, _)| name.as_str()).collect();
+        if !without.is_empty() {
+            let more = without.len().saturating_sub(NAMED);
+            let named = match without.split_last() {
+                _ if more > 0 => format!("{} or {more} more", without[..NAMED].join(", ")),
+                Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+                _ => without.join(", "),
+            };
+            found.push((binding.site, says, binding.name, named));
+        }
+    }
+    let ty = node.ty.map_or("", |ty| cx.names.resolve(ty)).to_owned();
+    let name = cx.names.resolve(node.name).to_owned();
+    for (site, says, field, without) in found {
+        let field = cx.names.resolve(field).to_owned();
+        let values = [name.as_str(), &ty, says, &field, &without];
+        cx.diags.note(ABSENT_UNDER_CASES, site, &values);
     }
 }
 
