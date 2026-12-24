@@ -1,0 +1,14 @@
+release kdlith version="0.13.0" channel=stable {
+    summary "Schemas declare more rules, errors read shorter"
+    paragraph """
+        Schemas carry their own messages and judge text, numbers and counts that code \
+        checked before. Standard error is shorter and shows 100 diagnostics, inspect \
+        node shows how a node is written, and read data reads declarations.
+        """
+    includes author-message brace-spot case-fields-warned checks-to-come \
+            children-severity export-plain inspect-node item-parent map-key-text \
+            max-diagnostics number-bounds one-error-with-the-fix pattern-read-whole \
+            quantity-spelling read-declaration referenced-unless restore-reads-around \
+            secret-rest-withheld text-constraints typed-reader-render
+    sealed at="0fa992787dcda805b3d90a2878881c5dca9ddaee"
+}
