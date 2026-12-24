@@ -5,3 +5,4 @@ error[KDLITH-BND008]: step.kind expects a member of Kind, found string "shel"
 error[KDLITH-BND014]: step binds url, which Shell does not declare
   --> data.kdl:4:19
   help: Remove the field, or spell the case the type belongs under
+kdlith: not checked yet: the case of 1 refused node; what 1 node passed over holds

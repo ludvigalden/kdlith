@@ -126,14 +126,14 @@ it). A type of a used schema is keyed `ns.Type`.
 | constraint `exactly-one-field`, `at-least-one-field`, `at-most-one` | `allOf` entries: `oneOf` or `anyOf` over `required`, or `not` of `anyOf` over pairs |
 | any of these over a field with a `fallback` | that field counts as given, since reading fills it: the others are required in `allOf`, or refused by `not`; a computed fallback leaves the rule out |
 | a constraint with `severity=warning` | nothing: a JSON Schema can only refuse |
-| map key type                          | `propertyNames`: the key type's schema for an enum or pattern, digits for `U64`, signed digits for `Integer` |
+| map key type                          | `propertyNames`: the key type's schema for an enum or pattern |
 
 Not projected: defaults, enum member descriptions, and the folding of
 a prose string (named in a `description`). A union is an `anyOf`
 because the engine dispatches by first match: a scalar with a prefix
 belongs to that variant alone, and any other scalar to the first
 un-prefixed variant that accepts it. JSON Schema 2020-12 cannot tell
-`1.0` from `1`, so an `Integer` accepts `1.0` there. A map keyed by `Integer` or `U64` projects its digit `propertyNames`, but the engine never binds such a map (it reports `KDLITH-BND003`, expecting the number and finding a string), so no document holds one; the projection states the key type, not a value the engine accepts. Patterns are the
+`1.0` from `1`, so an `Integer` accepts `1.0` there. Patterns are the
 engine's (Rust `regex`) syntax, which an ECMA-262 validator reads alike
 for the common forms; a validator may ignore `format`, so `uuid` also
 carries its hex pattern.

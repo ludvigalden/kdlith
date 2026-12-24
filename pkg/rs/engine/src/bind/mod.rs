@@ -18,7 +18,7 @@ use kdlith_model::{
     BoundContribution, BoundDeclaration, BoundItem, BoundRecord, Derivation, Entry,
     ExpansionRequest, Field, Identity, ImportRequest, Location, NodeId, Origin, OriginId,
     PendingBinding, QualifiedName, RawSubtree, Reference, Repeated, ScopeCompletion, SourceId,
-    TELLING, Trace, Untold, ValidationState, Value, WITHHELD, words,
+    TELLING, Trace, Unjudged, Untold, ValidationState, Value, WITHHELD, words,
 };
 use kdlith_parse::{
     BRACE_IN_WORD, Commented, Event, Locator, Parser, arguments_ahead, commented_entries,
@@ -435,6 +435,8 @@ pub struct Binder<'d, 's> {
     errors: u64,
     /// The names of the declarations written here that an error refused.
     refused: Vec<Identity>,
+    /// The nodes an error stopped before every check of theirs was made.
+    unjudged: Unjudged,
     /// Where the braces of the document stop matching its indentation,
     /// where they do not balance; asked for at the first error.
     unbalanced: Option<Option<u32>>,
@@ -575,6 +577,7 @@ impl<'d, 's> Binder<'d, 's> {
             masked: false,
             errors: 0,
             refused: Vec::new(),
+            unjudged: Unjudged::default(),
             unbalanced: None,
             withheld_to: None,
             unended: false,
@@ -2573,6 +2576,7 @@ impl<'d, 's> Binder<'d, 's> {
         frame: &mut BindFrame,
         values: &[Option<Value>],
         typed_as: Option<&'d TypeExpr>,
+        extras: &[(&'d str, Value)],
     ) -> bool {
         let tables: &'d Tables = self.tables;
         let info = &tables.decls[frame.owner.index()];
@@ -2618,7 +2622,19 @@ impl<'d, 's> Binder<'d, 's> {
             }
         }
         let site = self.location(frame.span);
-        let held = kdlith_model::HeldIdentity::new(identity, type_name, site, labels, fields);
+        // Told here: a secret, or a value with parts, is no field above.
+        let declared = self.def.bindings.get(frame.owner);
+        let rule = declared.and_then(|decl| decl.identity.as_ref()?.referenced);
+        let excused = rule.and_then(|rule| rule.unless).is_some_and(|unless| {
+            let at = info.fields.iter().position(|field| field.name == unless);
+            let supplied = || extras.iter().find(|(name, _)| *name == self.name(unless));
+            at.and_then(|at| values[at].as_ref())
+                .or_else(|| supplied().map(|(_, value)| value))
+                .is_some_and(crate::link::holds)
+        });
+        let held = kdlith_model::HeldIdentity::new(identity, type_name, site, labels, fields)
+            .with_until(cx.span().end)
+            .with_excused(excused);
         frame.within.get_or_insert_default().identities.push(held);
         true
     }
@@ -5369,7 +5385,8 @@ impl<'d, 's> Binder<'d, 's> {
                         .with_decl(u32::try_from(owner.index()).ok()),
                         identity,
                     )
-                    .with_site(node_site),
+                    .with_site(node_site)
+                    .with_until(cx.span().end),
                 )
             }
             Role::Contribution => {
@@ -5587,6 +5604,74 @@ impl<'d, 's> Binder<'d, 's> {
         }
     }
 
+    /// Count a refused node whose references, or with `rules` whose types'
+    /// constraints, are first checked once its error is gone.
+    fn unjudged(&mut self, frame: &BindFrame, values: &[Option<Value>], rules: bool) {
+        let own = self.def.bindings.get(frame.owner).and_then(|decl| decl.ty);
+        let own = own.map(TypeExpr::Named);
+        let info = &self.tables.decls[frame.owner.index()];
+        // The case it takes where that is known, else any it may take.
+        let value = |case: &CaseRule| {
+            let at = info.fields.iter().position(|f| f.name == case.property)?;
+            values.get(at)?.as_ref()
+        };
+        let taken = (info.cases.iter()).find(|case| value(case) == Some(&case.equals));
+        let cases = info.cases.iter().map(|case| &case.ty);
+        let types: Vec<&TypeExpr> = match taken {
+            Some(case) => own.iter().chain([&case.ty]).collect(),
+            None => own.iter().chain(cases).chain(&info.otherwise).collect(),
+        };
+        let mut objects = types
+            .iter()
+            .filter_map(|ty| crate::withhold::object_of(self.def, ty));
+        let ruled = rules && objects.any(|(_, object)| !object.constraints.is_empty());
+        let texts = |ty: &TypeExpr| self.decoder.reads_texts() && reads_text(self.def, ty);
+        let refer = info.fields.iter().zip(values).any(|(field, value)| {
+            let read = value.as_ref().filter(|value| crate::link::holds(value));
+            let typed = types.iter().find_map(|ty| {
+                let chosen = Chosen::of(self.def, ty)?;
+                Some(&chosen.field(self.name(field.name))?.ty)
+            });
+            let ty = field.ty.as_ref().or(typed);
+            read.is_some_and(|value| refers(value) || ty.is_some_and(texts))
+        });
+        // A case that gives the node another type judges its fields by it.
+        let cased = rules && (types.iter()).any(|ty| Some(*ty) != own.as_ref());
+        let raw = |value: &Value| matches!(value, Value::Raw(raw) if raw.schema.is_some());
+        let raw = values.iter().flatten().any(raw);
+        let imports = self.imports(frame);
+        self.unjudged.ruled += usize::from(ruled);
+        self.unjudged.referring += usize::from(refer);
+        self.unjudged.cased += usize::from(cased);
+        self.unjudged.raw += usize::from(raw);
+        self.unjudged.imports += usize::from(imports);
+    }
+
+    fn imports(&self, frame: &BindFrame) -> bool {
+        let decl = self.def.bindings.get(frame.owner);
+        decl.is_some_and(|decl| decl.role == Some(Role::SourceImport))
+    }
+
+    /// Whether the node at `span` holds anything: an entry, or a child of
+    /// its own, that no comment takes away.
+    fn holds_more(&self, span: ByteSpan) -> bool {
+        let rest = self.text.get(span.start as usize..).unwrap_or_default();
+        let mut parser = Parser::new(rest);
+        let mut next = || {
+            parser
+                .next_event()
+                .map(|event| event.map(|event| event.item))
+        };
+        // Its name, then what follows. Where the rest cannot be read,
+        // something is there.
+        let _ = next();
+        match next() {
+            Ok(Some(Event::End)) | Ok(None) => false,
+            Ok(Some(Event::Children)) => !matches!(next(), Ok(Some(Event::End))),
+            _ => true,
+        }
+    }
+
     /// Keep the names a refused node declares, and those of the nodes
     /// within it that go with it, as far as they are known: under every
     /// type it may bind as where the type names the domain.
@@ -5665,6 +5750,7 @@ impl<'d, 's> Binder<'d, 's> {
         };
         self.conditional_bounds(cx, frame, closing, held);
         if self.errors - frame.mark > frame.excluded {
+            self.unjudged(frame, &values, true);
             self.refuse(frame, &values);
             // A part that failed is reported already; its owner's field
             // is not also missing.
@@ -5678,6 +5764,7 @@ impl<'d, 's> Binder<'d, 's> {
         }
         let def = self.def;
         if self.overlapping(cx, frame, &values) {
+            self.unjudged(frame, &values, true);
             self.refuse(frame, &values);
             return;
         }
@@ -5690,6 +5777,7 @@ impl<'d, 's> Binder<'d, 's> {
         // spells. No match and no otherwise rejects the node outright.
         let selection = self.select_case(cx, frame, &values);
         if matches!(selection, CaseSelection::Unmatched) {
+            self.unjudged(frame, &values, true);
             self.refuse(frame, &values);
             return;
         }
@@ -5717,6 +5805,7 @@ impl<'d, 's> Binder<'d, 's> {
         self.selected_values(cx, frame, &values, binding_type, selected_on);
         self.constraints(cx, frame, Held::new(&values, &extras), binding_type);
         if self.errors > errors {
+            self.unjudged(frame, &values, false);
             self.refuse(frame, &values);
             let bind = parent
                 .as_deref()
@@ -5742,7 +5831,7 @@ impl<'d, 's> Binder<'d, 's> {
         }
         let role = def.bindings.get(owner).and_then(|decl| decl.role);
         if self.tables.decls[owner.index()].registers
-            && !self.register(cx, frame, &values, typed_as)
+            && !self.register(cx, frame, &values, typed_as, &extras)
         {
             let bind = parent
                 .as_deref()
@@ -6629,6 +6718,9 @@ impl<'s> Processor for Binder<'_, 's> {
             self.taint_line(span.end);
             self.unended = true;
         }
+        if matches!(opened, Disposition::Skip) && self.holds_more(span) {
+            self.unjudged.passed += 1;
+        }
         opened
     }
 
@@ -6945,6 +7037,37 @@ impl<'s> Processor for Binder<'_, 's> {
 
     fn refused(&mut self) -> Vec<Identity> {
         std::mem::take(&mut self.refused)
+    }
+
+    fn unjudged(&self) -> Unjudged {
+        self.unjudged
+    }
+}
+
+/// Whether a text of the type holds references.
+fn reads_text(def: &Definition, ty: &TypeExpr) -> bool {
+    match ty {
+        TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) => {
+            reads_text(def, inner)
+        }
+        TypeExpr::Map(_, value) | TypeExpr::OrderedMap(_, value) => reads_text(def, value),
+        TypeExpr::Named(name) => {
+            let decl = def.types.lookup(*name).and_then(|id| def.types.get(id));
+            matches!(decl.map(|decl| &decl.kind), Some(TypeKind::String(string)) if !string.references.is_empty())
+        }
+        _ => false,
+    }
+}
+
+/// Whether a value is a reference or holds one.
+fn refers(value: &Value) -> bool {
+    match value {
+        Value::Reference(_) => true,
+        Value::List(items) => items.iter().any(refers),
+        Value::Map(entries) => entries
+            .iter()
+            .any(|entry| entry.reference.is_some() || refers(&entry.value)),
+        _ => false,
     }
 }
 

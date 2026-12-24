@@ -1,3 +1,4 @@
 error[KDLITH-DLC007]: invalid type expression string: string is neither a constructor nor a type name: did you mean String?
   --> input.kdl:4:24
   help: Write a declared type, a built-in scalar, or a constructor applied to its arguments
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

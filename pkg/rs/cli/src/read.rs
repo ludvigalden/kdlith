@@ -1,14 +1,15 @@
 //! `kdlith read file <FILE>` (bare `kdlith read <FILE>` also accepted)
 //! parses one document to its clean end; `read data` binds a data
-//! document through a schema and prints the one record whose identity
-//! was asked for.
+//! document through a schema and prints the one record or declaration
+//! whose identity was asked for.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use kdlith_diagnostic::registry::{lookup, render};
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus};
 use kdlith_engine::{Restored, record_identity};
-use kdlith_model::Item;
+use kdlith_model::{BoundDeclaration, Item, SourceId};
 use kdlith_parse::Parser;
 
 use crate::DiagnosticsArg;
@@ -73,7 +74,9 @@ pub(crate) fn source_error(code: &str, values: &[&str]) -> DiagnosticRecord {
 /// given) through the schema under the bundled meta-schema or the one
 /// `--meta_schema` names, print the one record item whose identity was
 /// asked for as a single JSON line, and report a missing identity as a
-/// failure with a clear diagnostic. The
+/// failure with a clear diagnostic. Where no record has it, a declaration
+/// of that name is printed, as `list items` spells it; `--domain` asks for
+/// the items of one type or identity domain alone. The
 /// documents' imports execute as invocations, so a record reached
 /// through an import is found like any other. `--scope` selects the
 /// partition the lookup consults — every `(target, scope)` partition
@@ -112,13 +115,13 @@ pub(crate) fn read_data(args: &crate::ReadDataArgs) -> ExitStatus {
         Err(status) => return status,
     };
     if let Some(state) = args.state.as_deref() {
-        let mut found = Found::new(&args.id, &args.scope);
+        let mut found = Found::new(args);
         let restored =
             reader.read_restored(&documents, &read_options, state, &args.id, &mut |item| {
                 found.take(item)
             });
         match restored {
-            Ok(Restored::Bound(_)) => return found.finish(args),
+            Ok(Restored::Bound(_)) if found.item.is_some() => return found.finish(args),
             Ok(Restored::Unusable(record)) => return report(&record),
             Ok(Restored::Mismatch(mismatch)) => {
                 let (error, snapshot) = *mismatch;
@@ -133,7 +136,7 @@ pub(crate) fn read_data(args: &crate::ReadDataArgs) -> ExitStatus {
             Ok(_) => {}
         }
     }
-    let mut found = Found::new(&args.id, &args.scope);
+    let mut found = Found::new(args);
     let read = reader.read(&documents, &read_options, &mut |item| found.take(item));
     if let Err(error) = read {
         report_all(&found.records);
@@ -148,17 +151,26 @@ pub(crate) fn read_data(args: &crate::ReadDataArgs) -> ExitStatus {
 struct Found<'a> {
     id: &'a str,
     scope: &'a ReadScope,
+    domain: Option<&'a str>,
     records: Vec<DiagnosticRecord>,
     item: Option<Item>,
+    /// The declarations of that name, for where no record has the
+    /// identity, in stream order.
+    declared: Vec<BoundDeclaration>,
+    /// The shown path of each document read.
+    paths: BTreeMap<SourceId, String>,
 }
 
 impl<'a> Found<'a> {
-    fn new(id: &'a str, scope: &'a ReadScope) -> Self {
+    fn new(args: &'a crate::ReadDataArgs) -> Self {
         Self {
-            id,
-            scope,
+            id: &args.id,
+            scope: &args.scope,
+            domain: args.domain.as_deref(),
             records: Vec::new(),
             item: None,
+            declared: Vec::new(),
+            paths: BTreeMap::new(),
         }
     }
 
@@ -166,8 +178,29 @@ impl<'a> Found<'a> {
         if let Item::Diagnostic(record) = &item {
             self.records.push((**record).clone());
         }
+        if let Item::Document(document) = &item {
+            self.paths.insert(document.source, document.path.clone());
+        }
+        let item = match item {
+            Item::Declaration(held) if held.identity.name.0.join(".") == self.id => {
+                // A scope is asked of what a setting holds in it, which
+                // its declaration does not say.
+                let domain = &held.identity.domain;
+                let complete = matches!(self.scope, ReadScope::Complete);
+                if complete && self.domain.is_none_or(|asked| asked == domain) {
+                    self.declared.push(held);
+                }
+                return;
+            }
+            item => item,
+        };
+        let typed = match &item {
+            Item::Record(record) => Some(record.type_name.as_str()),
+            _ => None,
+        };
         if self.item.is_none()
             && record_identity(&item) == Some(self.id)
+            && self.domain.is_none_or(|asked| typed == Some(asked))
             && admitted(self.scope, &item)
         {
             self.item = Some(item);
@@ -177,7 +210,52 @@ impl<'a> Found<'a> {
     /// Print the record found and every diagnostic, or report that none
     /// was found.
     fn finish(self, args: &crate::ReadDataArgs) -> ExitStatus {
-        match self.item {
+        // Of several in one domain, as one an import shares its name with,
+        // FILE's own is meant.
+        let shown = args.file.display().to_string();
+        let own = |held: &BoundDeclaration| self.paths.get(&held.node.source) == Some(&shown);
+        let mut domains: BTreeMap<&str, Vec<&BoundDeclaration>> = BTreeMap::new();
+        for held in &self.declared {
+            let domain = domains.entry(&held.identity.domain);
+            domain.or_default().push(held);
+        }
+        for held in domains.values_mut() {
+            if held.iter().any(|held| own(held)) {
+                held.retain(|held| own(held));
+            }
+        }
+        if self.item.is_none() && domains.len() > 1 {
+            report_all(&self.records);
+            let domains: Vec<&str> = domains.into_keys().collect();
+            eprintln!(
+                "kdlith: {} is the name of a declaration of {} in {}",
+                args.id,
+                domains.join(" and of "),
+                args.file.display()
+            );
+            eprintln!("  note: --domain {} asks for that one", domains[0]);
+            return ExitStatus::Failure;
+        }
+        let declared = domains.into_values().next().unwrap_or_default();
+        if let (None, [one, _, ..]) = (&self.item, &declared[..]) {
+            report_all(&self.records);
+            eprintln!(
+                "kdlith: {} is the name of {} declarations of {}",
+                args.id,
+                declared.len(),
+                one.identity.domain
+            );
+            for held in &declared {
+                let path = self.paths.get(&held.node.source);
+                let line = held.site.map(|site| site.span.start.line);
+                if let (Some(path), Some(line)) = (path, line) {
+                    eprintln!("  --> {path}:{line}");
+                }
+            }
+            return ExitStatus::Failure;
+        }
+        let declared = (declared.into_iter().next()).map(|held| Item::Declaration(held.clone()));
+        match self.item.or(declared) {
             Some(item) => {
                 let mut out = std::io::stdout().lock();
                 let written = write_item(&mut out, &item).is_ok();
@@ -195,14 +273,20 @@ impl<'a> Found<'a> {
                     ReadScope::Complete => String::new(),
                     ReadScope::Named(name) => format!(" under --scope {name}"),
                 };
+                let of = args.domain.as_ref();
+                let of = of.map(|domain| format!(" of {domain}")).unwrap_or_default();
+                let declared = match args.scope {
+                    ReadScope::Complete => ", and no declaration of that name",
+                    _ => "",
+                };
                 eprintln!(
-                    "kdlith: no record with identity {} in {}{scope}",
+                    "kdlith: no record{of} with identity {} in {}{scope}{declared}",
                     args.id,
                     args.file.display()
                 );
                 eprintln!(
-                    "  note: the identity of a record is the value of its `id` field; a \
-                     role=declaration node is no record: `kdlith export --emit TYPE` prints those"
+                    "  note: the identity of a record is the value of its `id` field; `kdlith list \
+                     items` prints the identity of every record and declaration"
                 );
                 ExitStatus::Failure
             }

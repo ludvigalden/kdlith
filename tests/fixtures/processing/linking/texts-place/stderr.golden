@@ -25,3 +25,4 @@ error[KDLITH-REF001]: reference gone-six in sources held by doc.footer does not 
 error[KDLITH-REF001]: reference gone-seven in sources held by doc.aside does not resolve
   --> data.kdl:10:5
   help: Declare the target or import the document that declares it
+kdlith: not checked yet: which declarations nothing refers to

@@ -57,6 +57,12 @@ pub(crate) fn on_failure(
     status
 }
 
+/// Whether one of `entries` is no definition but a data document, of which a
+/// definition's checks say nothing.
+pub(crate) fn reads_as_data(entries: &[&Path]) -> bool {
+    data_document(entries).is_some()
+}
+
 /// Print the hint when a run that reads `entries` as a schema definition
 /// failed, and one of them opens with a node no definition opens with.
 pub(crate) fn on_definition_failure(entries: &[&Path], status: ExitStatus) -> ExitStatus {

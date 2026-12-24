@@ -79,8 +79,14 @@ stops writing and reports no error; an export or an item stream cut off so exits
 `--emit roots` writes those of the entry documents' top-level nodes, which
 is nothing where they are `role=container`.
 
-`read data FILE ID` prints the record of FILE whose `id` field is ID; a
-`role=declaration` node is no record.
+`read data FILE ID` prints the record of FILE whose `id` field is ID, or
+where there is none the declaration of that name, spelled as `list items`
+prints it. A name that declarations of several domains share needs
+`--domain NAME`, which looks only among the records of that type and the
+declarations of that domain (the second word of a `list items` line). Of
+several in one domain, as where an import shares the name, FILE's own is
+meant, and where FILE has none they are refused with their places.
+Under `--scope local` or `--scope NAME` declarations are not looked among.
 The `--entry` documents bind first, so their declarations are visible to
 it and imports and numbering match. `--state DIR` restores the record from a snapshot
 `cache refresh` wrote instead of replaying. `--scope local|complete|NAME`

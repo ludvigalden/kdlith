@@ -1,7 +1,7 @@
 // The schema the reference-keyed map scenarios share: attributes declared
 // by name, records holding an ordered map and a map keyed by a reference
-// to them, and a record whose map key codec decodes to a number, a key
-// shape no map entry holds.
+// to them, and a record whose map key is a number's text or a name, the
+// first decoding to a number, a key shape no map entry holds.
 schema refkeys version="0" {
     types {
         codec Name output=String {
@@ -29,7 +29,7 @@ schema refkeys version="0" {
         }
         object Ports {
             field name String
-            field values "map<Port, Ev>"
+            field values "map<union<Port, Name>, Ev>"
         }
     }
     node attr role=declaration type=Attr {

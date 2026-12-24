@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "A field whose fallback is computed may hold nothing, so it may do in place of a reference, and does where one is written",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stderr-golden": "stderr.golden"
+  }
+}

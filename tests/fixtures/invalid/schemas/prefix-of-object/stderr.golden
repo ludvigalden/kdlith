@@ -1,3 +1,4 @@
 error[KDLITH-DLC005]: malformed variant Target.channel: no value fits it: its prefix "#" is part of the text its type Channel reads, and an object is no text
   --> input.kdl:7:13
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -138,7 +138,8 @@ with conditional bounds (minted once per offending rule at compile).
 diagnostic per disagreeing qualifier window); its declaration-time
 misuses reuse `DLC005`.
 `REF007` joins with `referenced` in an identity block: a declaration no
-reference resolves to. A reading that reported an error reports none, as
+reference from outside it resolves to, which `unless=FIELD` excuses where it
+holds something in the field. A reading that reported an error reports none, as
 the reference may stand in a node it refused.
 Three warnings tell of a document or schema that is accepted and likely
 means something else, each a code of its own as nothing is refused:

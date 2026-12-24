@@ -24,7 +24,7 @@ kdlith is a single binary with nine verbs, all implemented:
   properties and children, with their types and rules
 - `list types|nodes|items` — list a definition's types and nodes, or
   a data reading's items
-- `read data` — read one record, optionally from a cached snapshot
+- `read data` — read one record or declaration by name, optionally from a cached snapshot
 - `cache refresh` — cache bound results and context snapshots for a
   state directory
 - `changelog` — print the release notes embedded at build time

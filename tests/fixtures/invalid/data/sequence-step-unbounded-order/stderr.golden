@@ -5,3 +5,4 @@ error[KDLITH-BND002]: row under table, out of order at step 3 (note) of the sequ
 error[KDLITH-BND002]: step 3 (note) of the sequence under table occurs 1 times; expected at least 2
   --> data.kdl:7:1
   help: Adjust the occurrences to the declared cardinality
+kdlith: not checked yet: what 1 node passed over holds

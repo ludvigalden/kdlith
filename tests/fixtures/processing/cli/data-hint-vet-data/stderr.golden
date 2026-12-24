@@ -5,4 +5,5 @@ error[KDLITH-BND001]: unknown node note under the document root
 error[KDLITH-BND002]: the first node of the document root occurs 0 times; expected exactly 1
   --> data.kdl:1:7
   help: Adjust the occurrences to the declared cardinality
+kdlith: not checked yet: what 1 node passed over holds
 hint: without --schema, data.kdl is read as a schema definition; to read it as data, pass the schema it follows as --schema FILE

@@ -1,3 +1,4 @@
 error[KDLITH-SCH020]: node r: field o fed by child o expects Large, but the child binds Large or Small
   --> schema.kdl:22:9
   help: Type the field as the child's bound type, declare a named union for a case-dispatched child, give the child no role, or select the child's parts through nested sources
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

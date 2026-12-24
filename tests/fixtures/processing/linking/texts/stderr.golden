@@ -10,3 +10,4 @@ error[KDLITH-REF001]: reference gone-key in sources held by doc.terms does not r
 error[KDLITH-REF001]: reference gone-chart in sources held by figure.caption does not resolve
   --> data.kdl:16:45
   help: Declare the target or import the document that declares it
+kdlith: not checked yet: which declarations nothing refers to

@@ -13,3 +13,4 @@ error[KDLITH-BND001]: unknown node (name withheld) under password
 error[KDLITH-SYN001]: invalid KDL: a property where a node begins; write it on its node's line, or end the line above with \
   --> data.kdl:8:18
   help: Fix the syntax at the reported span
+kdlith: not checked yet: what a syntax error keeps from being read

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "Under --scope local no reference is followed, so only the constraints of the refused nodes are told to come",
+  "args": [
+    "vet",
+    "data",
+    "--scope",
+    "local",
+    "--schema",
+    "{fx-suite}/invalid/data/checks-to-come/schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

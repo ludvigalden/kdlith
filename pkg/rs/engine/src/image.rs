@@ -28,8 +28,8 @@ use crate::bindings::{
     Condition, ContextPolicy, DependentBinding, DescendantRule, DomainScope, DuplicateKeys, Effect,
     EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl, LayoutDecl,
     LayoutOrder, NodeAnnotation, NodeDecl, NodeDeclId, ParentKey, PathValueBinding,
-    PendingGroupSource, Placement, Role, Scope, ScopeId, SequenceDecl, SequenceStep, SetFrom,
-    Source as FieldSource, WhenBranch,
+    PendingGroupSource, Placement, ReferencedRule, Role, Scope, ScopeId, SequenceDecl,
+    SequenceStep, SetFrom, Source as FieldSource, WhenBranch,
 };
 use crate::definition::{
     AccumulateOp, AnnotationDecl, CheckScope, Definition, DefinitionKind, DocumentRule, ImportDecl,
@@ -782,6 +782,7 @@ structs! {
     SequenceDecl { steps, site }
     SequenceStep { alternatives, min, max, site }
     IdentityDecl { domain, scope, fields, referenced, site }
+    ReferencedRule { severity, unless }
     DependentBinding { target, member, choices, codec, site }
     PathValueBinding { field, site }
     CaseRule { property, equals, ty, fields, children, children_groups, site }

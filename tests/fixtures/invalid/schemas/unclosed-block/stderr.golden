@@ -3,3 +3,4 @@ error[KDLITH-SYN002]: unterminated children block
   note: a } is missing before this: what stands here is not indented as a part of the block (input.kdl:5:9)
   note: no } closes the block this { opens (input.kdl:3:18)
   help: Close the block before the reported span
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

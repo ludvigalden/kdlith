@@ -9,3 +9,4 @@ error[KDLITH-BND001]: unknown node reference under types
   --> input.kdl:10:9
   note: reference goes inside a `schema` block (input.kdl:10:9)
   help: Remove the node or use one the schema binds here
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

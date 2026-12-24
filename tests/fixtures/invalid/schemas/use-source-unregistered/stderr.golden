@@ -1,3 +1,4 @@
 error[KDLITH-LOC003]: location $probe/probe.kdl names unknown source probe: the reading has no named sources
   --> host.kdl:2:5
   help: Register the source (--source NAME=DIR, a manifest of sources with --sources FILE, or a source the host provides), or correct its name
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "The last line counts what an error kept from being read at all: the document of a refused import, the fields a case judges, the raw text of a refused node, and what a node passed over holds; a property given twice ends no reading",
+  "args": [
+    "vet",
+    "data",
+    "--source",
+    "here=.",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

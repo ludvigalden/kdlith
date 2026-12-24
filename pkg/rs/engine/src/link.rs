@@ -13,7 +13,7 @@ use kdlith_model::{
 };
 
 use crate::bind::CONCEALED;
-use crate::bindings::{BindingCodec, DomainScope, NodeDecl};
+use crate::bindings::{BindingCodec, DomainScope, NodeDecl, ReferencedRule};
 use crate::decode::{Decoder, found};
 use crate::definition::{Definition, OpenWorldDecl, Qualification, ReferenceDecl};
 use crate::diag::{COMPARED, near_miss_note, nearest_names, record, screened};
@@ -90,9 +90,9 @@ struct Plan<'d> {
     unlabeled: Arc<[String]>,
     /// The domains whose names reach no further than their document.
     documentary: HashSet<&'d str>,
-    /// The severity a declaration no reference resolves to reports, by
-    /// the domain and the type that demand one; no type is any.
-    referenced: HashMap<(&'d str, Option<Sym>), Severity>,
+    /// The rule a declaration no reference resolves to breaks, by the
+    /// domain and the type that demand one; no type is any.
+    referenced: HashMap<(&'d str, Option<Sym>), ReferencedRule>,
 }
 
 impl<'d> Plan<'d> {
@@ -137,13 +137,13 @@ impl<'d> Plan<'d> {
             if identity.scope == DomainScope::Document {
                 documentary.insert(domain);
             }
-            if let Some(severity) = identity.referenced {
+            if let Some(rule) = identity.referenced {
                 let types = node.bound_types();
                 if types.is_empty() {
-                    referenced.insert((domain, None), severity);
+                    referenced.insert((domain, None), rule);
                 }
                 for ty in types {
-                    referenced.insert((domain, Some(ty)), severity);
+                    referenced.insert((domain, Some(ty)), rule);
                 }
             }
         }
@@ -155,6 +155,13 @@ impl<'d> Plan<'d> {
             compositions,
             unlabeled: Arc::from(Vec::new()),
         }
+    }
+
+    /// The rule that a declaration of a domain and a type is referenced.
+    fn demand(&self, domain: &str, ty: Option<Sym>) -> Option<ReferencedRule> {
+        let demanded = &self.referenced;
+        let rule = demanded.get(&(domain, ty));
+        rule.or_else(|| demanded.get(&(domain, None))).copied()
     }
 
     /// The identity field each segment of a declaration's name came
@@ -188,6 +195,11 @@ struct Holder {
 }
 
 impl<'d> LinkInputs<'d> {
+    /// Whether the definition has a rule that a declaration is referenced.
+    pub fn demands_references(&self) -> bool {
+        !self.plan.referenced.is_empty()
+    }
+
     /// The inputs of one reading under `definition`, before any item.
     pub fn new(definition: &'d Definition) -> Self {
         Self {
@@ -281,6 +293,14 @@ impl<'d> LinkInputs<'d> {
         }
         let kept = &self.plan.kept;
         let documentary = self.documentary(&identity.domain);
+        let ty = self.definition.names.get(&declaration.type_name);
+        let unless = self.plan.demand(&identity.domain, ty);
+        let unless = unless.and_then(|rule| rule.unless);
+        let excused = unless.is_some_and(|field| {
+            let field = self.definition.names.resolve(field);
+            let mut fields = declaration.fields.iter();
+            fields.any(|held| held.name == field && holds(&held.value))
+        });
         self.index.insert(
             documentary,
             IndexedDeclaration {
@@ -290,7 +310,9 @@ impl<'d> LinkInputs<'d> {
                 labels: self.plan.labels(declaration),
                 fields: kept_of(&declaration.fields, kept),
                 site: declaration.site,
-                ty: self.definition.names.get(&declaration.type_name),
+                ty,
+                until: declaration.until,
+                excused,
             },
         );
     }
@@ -345,6 +367,8 @@ impl<'d> LinkInputs<'d> {
                     fields: kept_of(&held.fields, kept),
                     site: Some(held.site),
                     ty: self.definition.names.get(&held.type_name),
+                    until: held.until,
+                    excused: held.excused,
                 },
             );
         }
@@ -535,6 +559,21 @@ pub struct IndexedDeclaration {
     pub site: Option<Location>,
     /// The declaration's type, when the definition names it.
     ty: Option<Sym>,
+    /// The offset its node ends at, its children with it.
+    until: Option<u32>,
+    /// Whether it holds what does in place of a reference to it.
+    excused: bool,
+}
+
+impl IndexedDeclaration {
+    /// Whether a reference is written inside the declaration itself.
+    fn encloses(&self, site: Location) -> bool {
+        self.site.is_some_and(|own| {
+            own.source == site.source
+                && own.span.start.offset <= site.span.start.offset
+                && site.span.end.offset <= self.until.unwrap_or(own.span.end.offset)
+        })
+    }
 }
 
 /// A declaration whose composed identity an earlier one in its domain
@@ -1417,6 +1456,8 @@ struct Linking<'a, 'd> {
     /// Whether some reference reaches each declaration, by its position;
     /// empty when no domain demands one.
     reached: Vec<bool>,
+    /// The declarations a reference written in them reaches, by position.
+    own: BTreeSet<usize>,
 }
 
 impl<'a, 'd> Linking<'a, 'd> {
@@ -1435,6 +1476,7 @@ impl<'a, 'd> Linking<'a, 'd> {
             } else {
                 vec![false; inputs.index.len()]
             },
+            own: BTreeSet::new(),
         }
     }
 
@@ -1480,10 +1522,16 @@ impl<'a, 'd> Linking<'a, 'd> {
                 continue;
             };
             // Every candidate counts, so a reference that fails another
-            // way does not also report its target unreferenced.
+            // way does not also report its target unreferenced. What a
+            // declaration says of itself is no reference to it.
             for candidate in &found.candidates {
-                if let Some(reached) = self.reached.get_mut(*candidate as usize) {
-                    *reached = true;
+                let candidate = *candidate as usize;
+                if let Some(reached) = self.reached.get_mut(candidate) {
+                    if index.declarations[candidate].encloses(bound.reference.site) {
+                        self.own.insert(candidate);
+                    } else {
+                        *reached = true;
+                    }
                 }
             }
             let sibling = self.fills[at].as_ref();
@@ -1598,13 +1646,12 @@ impl<'a, 'd> Linking<'a, 'd> {
             return;
         }
         let declarations = &self.inputs.index.declarations;
-        for (declaration, reached) in declarations.iter().zip(&self.reached) {
+        for (at, (declaration, reached)) in declarations.iter().zip(&self.reached).enumerate() {
             let domain = declaration.identity.domain.as_str();
-            let demanded = &self.inputs.plan.referenced;
-            let severity = demanded
-                .get(&(domain, declaration.ty))
-                .or_else(|| demanded.get(&(domain, None)));
-            let Some(severity) = severity.filter(|_| !reached) else {
+            if *reached || declaration.excused {
+                continue;
+            }
+            let Some(rule) = self.inputs.plan.demand(domain, declaration.ty) else {
                 continue;
             };
             let name = format!("{domain} {}", self.inputs.told(declaration));
@@ -1613,7 +1660,17 @@ impl<'a, 'd> Linking<'a, 'd> {
                 declaration.site,
                 &self.inputs.documents,
             );
-            record.severity = *severity;
+            record.severity = rule.severity;
+            if self.own.contains(&at) {
+                let note = "a reference written in the declaration itself does not count";
+                let documents = &self.inputs.documents;
+                record = noted(record, declaration.site, documents, note.to_owned());
+            }
+            if let Some(field) = rule.unless {
+                let field = self.definition.names.resolve(field);
+                let note = format!("it holds no {field} either, which would excuse it");
+                record = noted(record, declaration.site, &self.inputs.documents, note);
+            }
             diagnostics.push(record);
         }
     }
@@ -2144,6 +2201,17 @@ fn unmet_qualifiers(
         .collect()
 }
 
+/// Whether a value is something: `#null`, and a list or a map without
+/// elements, are not.
+pub(crate) fn holds(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::List(items) => !items.is_empty(),
+        Value::Map(entries) => !entries.is_empty(),
+        _ => true,
+    }
+}
+
 /// A field's text, when the field holds a string or number.
 fn field_text<'f>(fields: &'f [Field], name: &str) -> Option<&'f str> {
     match &fields.iter().find(|field| field.name == name)?.value {
@@ -2314,6 +2382,22 @@ fn duplicate_record(
     }
 }
 
+/// The record with a note at a place of the reading.
+fn noted(
+    record: DiagnosticRecord,
+    at: Option<Location>,
+    documents: &BTreeMap<SourceId, String>,
+    note: String,
+) -> DiagnosticRecord {
+    let Some(at) = at else {
+        return record;
+    };
+    let start = at.span.start;
+    let path = documents.get(&at.source).cloned();
+    let label = Label::new(path, at.span.byte_span(), note).with_position(start.line, start.column);
+    record.with_label(label)
+}
+
 fn link_records(inputs: &LinkInputs<'_>, link: &Link, near: &[String]) -> Vec<DiagnosticRecord> {
     let (documents, refused) = (&inputs.documents, inputs.refused);
     let reference = &link.reference;
@@ -2365,11 +2449,7 @@ fn link_records(inputs: &LinkInputs<'_>, link: &Link, near: &[String]) -> Vec<Di
             let refused = (refused && unknown).then(|| REFUSED_NOTE.to_owned());
             let near = near_miss_note(near).filter(|_| !untold);
             for note in near.into_iter().chain(refused) {
-                let start = reference.site.span.start;
-                let path = documents.get(&reference.site.source).cloned();
-                let label = Label::new(path, reference.site.span.byte_span(), note)
-                    .with_position(start.line, start.column);
-                unresolved = unresolved.with_label(label);
+                unresolved = noted(unresolved, at, documents, note);
             }
             vec![located(unresolved, at, documents)]
         }

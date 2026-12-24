@@ -1077,6 +1077,7 @@ fn node_input(node: NodeDef) -> NodeInput {
             scope: identity.domain.scope.map(|scope| scope.member().to_owned()),
             referenced: identity.referenced.as_ref().map(|rule| ReferencedInput {
                 severity: rule.severity.map(|severity| severity.member().to_owned()),
+                unless: rule.unless.as_ref().map(|field| field.as_str().to_owned()),
             }),
             form: identity.compose.form.member().to_owned(),
             fields: identity

@@ -6,3 +6,4 @@ error[KDLITH-BND005]: property max of children is not bound
   --> schema.kdl:13:24
   note: did you mean max-occurs? (schema.kdl:13:24)
   help: Remove it, or bind it in the schema
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

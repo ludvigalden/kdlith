@@ -7,3 +7,4 @@ error[KDLITH-DLC005]: malformed object Pair: bound b has min 3 above max 1
 error[KDLITH-DLC005]: malformed object Pair: length a names a field that is not a list
   --> input.kdl:9:17
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

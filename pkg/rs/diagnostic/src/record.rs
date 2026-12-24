@@ -91,6 +91,10 @@ pub struct DiagnosticRecord {
     /// form when empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub facts: BTreeMap<String, serde_json::Value>,
+    /// Whether the last checks of a definition raised it, after which none
+    /// is left. Not part of the serialized form.
+    #[serde(skip)]
+    pub last_checks: bool,
 }
 
 impl From<Box<DiagnosticRecord>> for DiagnosticRecord {
@@ -123,6 +127,7 @@ impl DiagnosticRecord {
             correction: definition.correction.to_owned(),
             message: None,
             facts: BTreeMap::new(),
+            last_checks: false,
         })
     }
 

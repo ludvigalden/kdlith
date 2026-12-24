@@ -24,3 +24,4 @@ warning[KDLITH-BND012]: web-4 in a withheld sensitive value listens on 81
   --> data.kdl:9:15
 warning[KDLITH-BND012]: web-5 in north listens on 81
   --> data.kdl:12:26
+kdlith: not checked yet: the constraints of 4 refused nodes

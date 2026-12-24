@@ -6,3 +6,4 @@ error[KDLITH-SCH006]: field sise of type Host is not declared
   --> input.kdl:11:9
   note: did you mean size? (input.kdl:11:9)
   help: Declare it in a contributing document, or fix the reference
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

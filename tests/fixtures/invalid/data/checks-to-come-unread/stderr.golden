@@ -1,0 +1,48 @@
+error[KDLITH-BND003]: import.n expects U64, found string "x"
+  --> data.kdl:4:19
+  help: Supply a value of the declared type
+error[KDLITH-BND005]: property extra of service is not bound
+  --> data.kdl:5:20
+  help: Remove it, or bind it in the schema
+error[KDLITH-BND003]: service.port expects U64, found string "x"
+  --> data.kdl:6:19
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: flow.n expects U64, found string "x"
+  --> data.kdl:7:8
+  help: Supply a value of the declared type
+error[KDLITH-BND001]: unknown node servce under the document root
+  --> data.kdl:10:1
+  note: did you mean service? (data.kdl:10:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node box under the document root
+  --> data.kdl:11:1
+  note: the nodes admitted here are flow, import, service (data.kdl:11:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node bare under the document root
+  --> data.kdl:14:1
+  note: the nodes admitted here are flow, import, service (data.kdl:14:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node bogus under the document root
+  --> data.kdl:15:1
+  note: the nodes admitted here are flow, import, service (data.kdl:15:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node bogus under the document root
+  --> data.kdl:16:1
+  note: the nodes admitted here are flow, import, service (data.kdl:16:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node bogus under the document root
+  --> data.kdl:17:1
+  note: the nodes admitted here are flow, import, service (data.kdl:17:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node bogus under the document root
+  --> data.kdl:18:1
+  note: the nodes admitted here are flow, import, service (data.kdl:18:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-BND001]: unknown node bogus under the document root
+  --> data.kdl:20:1
+  note: the nodes admitted here are flow, import, service (data.kdl:20:1)
+  help: Remove the node or use one the schema binds here
+error[KDLITH-SYN003]: property port given more than once
+  --> data.kdl:21:26
+  help: Keep one occurrence of the property
+kdlith: not checked yet: the case of 1 refused node and the raw text of 1; what 2 nodes passed over hold; what 1 refused import names

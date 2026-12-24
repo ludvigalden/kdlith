@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "The field a referenced rule's unless names is one the node or its type declares, and one that may hold nothing: not a required one, nor one with a fallback, while a list may be empty; two nodes of one type name the same one",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

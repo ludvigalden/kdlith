@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node tells how a declaration is named and how far its name reaches, and that something must reference it, what excuses it, and that it is a warning",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "{fx-suite}/processing/inspect/node-parts/schema.kdl",
+    "shelf"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

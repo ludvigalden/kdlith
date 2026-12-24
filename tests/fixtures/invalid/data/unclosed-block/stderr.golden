@@ -6,3 +6,4 @@ error[KDLITH-SYN002]: unterminated children block
   note: a } is missing before this: what stands here is not indented as a part of the block (data.kdl:10:1)
   note: no } closes the block this { opens (data.kdl:7:8)
   help: Close the block before the reported span
+kdlith: not checked yet: what a syntax error keeps from being read

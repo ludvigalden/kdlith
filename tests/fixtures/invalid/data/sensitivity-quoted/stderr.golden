@@ -19,3 +19,4 @@ error[KDLITH-BND003]: rec.pair expects Pair, found a withheld sensitive value
   note: the codec's match is (?<user>[a-z]+):(?<token>[a-z-]+), which must match the whole value (data.kdl:6:11)
   note: it is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:6:11)
   help: Supply a value of the declared type
+kdlith: not checked yet: the case of 1 refused node and the constraints of 1

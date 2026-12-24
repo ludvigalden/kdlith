@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use crate::bindings::{BindingCatalog, FieldBinding, NodeDecl, Role, Source};
 use crate::compile::Cx;
 use crate::compile::link::foreign_kind;
+use crate::compile::uses::expressions;
 use crate::diag::{INVALID_FIELD_CHILD_BINDING, MALFORMED, Site};
 use crate::names::Sym;
 use crate::types::{Builtin, CodecDecl, FieldDef, ObjectType, TypeExpr, TypeKind};
@@ -25,6 +26,17 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
         if let (TypeKind::Codec(codec), Some(site)) = (&decl.kind, decl.site) {
             decoded(cx, cx.names.resolve(decl.name), codec, site, &mut found);
         }
+        if let (TypeKind::Map(map), Some(site)) = (&decl.kind, decl.site) {
+            let label = format!("map {}", cx.names.resolve(decl.name));
+            found.extend(keyed(cx, &map.key).map(|why| (MALFORMED, site, malformed(&label, &why))));
+        }
+    }
+    for (site, ty, _) in expressions(cx, bindings) {
+        for map in maps(&ty) {
+            let key = entries(cx, map).and_then(|(key, _)| keyed(cx, key));
+            let label = map.render(&cx.names);
+            found.extend(key.map(|why| (MALFORMED, site, malformed(&label, &why))));
+        }
     }
     // Two ways to one mistake say it in the same words: once is enough.
     let mut told = HashSet::new();
@@ -36,6 +48,83 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
 }
 
 type Found = Vec<(&'static str, Site, String)>;
+
+fn malformed(label: &str, why: &str) -> String {
+    format!("malformed {label}: {why}")
+}
+
+/// The maps a type expression writes.
+fn maps(ty: &TypeExpr) -> Vec<&TypeExpr> {
+    let mut found = Vec::new();
+    let mut open = vec![ty];
+    while let Some(ty) = open.pop() {
+        match ty {
+            TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) | TypeExpr::List(inner) => {
+                open.push(inner);
+            }
+            TypeExpr::Map(key, value) | TypeExpr::OrderedMap(key, value) => {
+                found.push(ty);
+                open.extend([key.as_ref(), value.as_ref()]);
+            }
+            TypeExpr::Union(members) | TypeExpr::Instantiation(_, members) => open.extend(members),
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Why no map has a key of the type: a key is text, and stays text once a
+/// codec has read it.
+fn keyed(cx: &Cx<'_>, key: &TypeExpr) -> Option<String> {
+    let held = match present(key) {
+        TypeExpr::Foreign(namespace, name) => foreign_shape(cx, *namespace, *name),
+        key => shapes(cx, key, true, &mut Vec::new()),
+    }?;
+    let read = held & !DECODED;
+    if read == 0 || held & (TEXT | REFERENCE) != 0 {
+        return None;
+    }
+    let key = key.render(&cx.names);
+    let write = match read {
+        NUMBER => "String, or by a string type whose pattern admits digits",
+        _ => "String, a string type or an enum",
+    };
+    Some(format!(
+        "a key is text, which no {key} is, so no document holds one: key it by {write}"
+    ))
+}
+
+/// The shape of a used schema's type where it is one alone: what a union's
+/// members have is not asked.
+fn foreign_shape(cx: &Cx<'_>, namespace: Sym, name: Sym) -> Option<u16> {
+    let used = cx.uses.iter().find(|decl| decl.namespace == namespace)?;
+    let used = &used.resolved.as_ref()?.definition;
+    let kind = |ty: &TypeExpr| match present(ty) {
+        TypeExpr::Named(name) => Some(&used.types.get(used.types.lookup(*name)?)?.kind),
+        _ => None,
+    };
+    let shape = |kind: &TypeKind| match kind {
+        TypeKind::String(_) | TypeKind::Enum(_) => Some(TEXT),
+        TypeKind::Builtin(builtin) => Some(written(*builtin)),
+        TypeKind::Object(_) => Some(OBJECT),
+        TypeKind::Map(_) => Some(MAP),
+        _ => None,
+    };
+    match foreign_kind(cx, namespace, name)? {
+        TypeKind::Codec(codec) => Some(DECODED | shape(kind(&codec.output)?)?),
+        own => shape(own),
+    }
+}
+
+/// The shapes a value of a built-in type has.
+fn written(builtin: Builtin) -> u16 {
+    match builtin {
+        Builtin::String => TEXT,
+        Builtin::Integer | Builtin::Decimal | Builtin::U64 => NUMBER,
+        Builtin::Bool => BOOL,
+        Builtin::ValueExpr => TEXT | NUMBER | BOOL,
+    }
+}
 
 /// What the sources of a field gather its values into.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -407,12 +496,7 @@ fn shapes(cx: &Cx<'_>, ty: &TypeExpr, codecs: bool, seen: &mut Vec<Sym>) -> Opti
         }
         TypeExpr::Named(name) => match kind(cx, *name) {
             Some(TypeKind::String(_) | TypeKind::Enum(_)) => Some(TEXT),
-            Some(TypeKind::Builtin(builtin)) => Some(match builtin {
-                Builtin::String => TEXT,
-                Builtin::Integer | Builtin::Decimal | Builtin::U64 => NUMBER,
-                Builtin::Bool => BOOL,
-                Builtin::ValueExpr => TEXT | NUMBER | BOOL,
-            }),
+            Some(TypeKind::Builtin(builtin)) => Some(written(*builtin)),
             Some(TypeKind::Object(_)) => Some(OBJECT),
             Some(TypeKind::Map(_)) => Some(MAP),
             Some(TypeKind::Asset(_)) => Some(ASSET),

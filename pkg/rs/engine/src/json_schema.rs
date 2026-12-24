@@ -687,16 +687,8 @@ fn nullable(schema: Json) -> Json {
 }
 
 /// What a map's keys must spell, when the key schema says more than "a
-/// string": a numeric key is the digits of the number.
+/// string".
 fn property_names(key: Json) -> Option<Json> {
-    if key.get("type") == Some(&json!("integer")) {
-        let pattern = if key.get("minimum").is_some() {
-            "^[0-9]+$"
-        } else {
-            "^-?[0-9]+$"
-        };
-        return Some(json!({"type": "string", "pattern": pattern}));
-    }
     let constrained = key.get("$ref").is_some()
         || (key.get("type") == Some(&json!("string"))
             && ["pattern", "enum", "format"]

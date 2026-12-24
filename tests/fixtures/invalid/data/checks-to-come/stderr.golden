@@ -1,0 +1,24 @@
+error[KDLITH-BND012]: service violates bound port max 9000 of Service: port holds 9999, outside the bound
+  --> data.kdl:4:13
+  help: Write a value within the bound, or widen the bound
+error[KDLITH-BND003]: service.port expects U64, found string "x"
+  --> data.kdl:5:12
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: service.port expects U64, found string "80"
+  --> data.kdl:7:15
+  note: a number is written without quotes: 80 (data.kdl:7:15)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.line expects U64, found string "one"
+  --> data.kdl:8:7
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: entry.line expects U64, found string "two"
+  --> data.kdl:9:7
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: note.line expects U64, found string "three"
+  --> data.kdl:10:11
+  help: Supply a value of the declared type
+error[KDLITH-REF001]: reference nowhere in services held by service.needs does not resolve
+  --> data.kdl:6:15
+  note: another error may have kept the declaration out of the reading: mend that first (data.kdl:6:15)
+  help: Declare the target or import the document that declares it
+kdlith: not checked yet: the constraints of 2 refused nodes and the references of 2

@@ -1,0 +1,44 @@
+// A service is held to a bound and may name another; a note is held to
+// nothing and names nothing.
+schema services version="1" {
+    types {
+        object Service {
+            field id String
+            field port "optional<U64>"
+            field needs "optional<ServiceRef>"
+            constraints {
+                bound port max=9000
+            }
+        }
+        object Note {
+            field text String
+            field line "optional<U64>"
+        }
+        object Entry {
+            field line "optional<U64>"
+            field about "optional<ServiceRef>"
+        }
+        codec Name output=String {
+            match "(?<id>[a-z]+)"
+            capture id String
+        }
+    }
+    reference ServiceRef target=Service codec=Name lookup=services qualification=explicit
+    node service role=declaration type=Service {
+        field id arg=0
+        field port property=port
+        field needs property=needs
+        identity {
+            domain services
+            compose qualified-name id
+        }
+    }
+    node note role=record type=Note {
+        field text arg=0
+        field line property=line
+    }
+    node entry role=record type=Entry {
+        field line property=line
+        field about property=about
+    }
+}

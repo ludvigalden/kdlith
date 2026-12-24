@@ -12,8 +12,8 @@ use crate::bindings::{
     BindingCatalog, BindingCodec, CaseRule, ChildGroup, ChildRule, Collision, Condition,
     ContextPolicy, DependentBinding, DescendantRule, DomainScope, DuplicateKeys, Effect,
     EffectGroup, EffectTarget, FieldBinding, GroupKind, GroupSourceKind, IdentityDecl,
-    NodeAnnotation, NodeDecl, PathValueBinding, PendingGroupSource, Placement, Role, SequenceDecl,
-    SequenceStep, SetFrom, Source, WhenBranch,
+    NodeAnnotation, NodeDecl, PathValueBinding, PendingGroupSource, Placement, ReferencedRule,
+    Role, SequenceDecl, SequenceStep, SetFrom, Source, WhenBranch,
 };
 use crate::compile::Cx;
 use crate::compile::conditions;
@@ -757,13 +757,13 @@ fn node(cx: &mut Cx<'_>, site: Site, input: &NodeInput) {
                 }
             },
         };
-        let referenced = identity
-            .referenced
-            .as_ref()
-            .map(|rule| match rule.severity.as_deref() {
+        let referenced = identity.referenced.as_ref().map(|rule| ReferencedRule {
+            severity: match rule.severity.as_deref() {
                 Some("warning") => Severity::Warning,
                 _ => Severity::Error,
-            });
+            },
+            unless: rule.unless.as_deref().map(|field| cx.names.intern(field)),
+        });
         Some(IdentityDecl {
             domain,
             scope,
@@ -2337,14 +2337,50 @@ fn objects_of<'c>(cx: &'c Cx<'_>, node: &NodeDecl) -> Vec<&'c ObjectType> {
 /// nor a type it binds as declares, so that no document gives it.
 fn unknown_part(cx: &Cx<'_>, node: &NodeDecl) -> Option<Sym> {
     let identity = node.identity.as_ref()?;
+    let mut parts = identity.fields.iter().copied();
+    parts.find(|part| !names_field(cx, node, *part))
+}
+
+/// Whether the node, or a type it binds as, declares a field.
+fn names_field(cx: &Cx<'_>, node: &NodeDecl, name: Sym) -> bool {
+    let cased = node.cases.iter().flat_map(|case| &case.fields);
+    let mut bound = node.fields.iter().chain(cased);
     let objects = objects_of(cx, node);
-    let known = |part: Sym| {
-        let cased = node.cases.iter().flat_map(|case| &case.fields);
-        let mut bound = node.fields.iter().chain(cased);
-        let mut declared = objects.iter().flat_map(|object| &object.fields);
-        bound.any(|field| field.name == part) || declared.any(|field| field.name == part)
-    };
-    identity.fields.iter().copied().find(|part| !known(*part))
+    let mut declared = objects.iter().flat_map(|object| &object.fields);
+    bound.any(|field| field.name == name) || declared.any(|field| field.name == name)
+}
+
+/// Whether every type the node binds as requires a field, or gives it a
+/// value where none is written. A list or a map may be empty, and one may
+/// be what a codec makes.
+fn always_held(cx: &Cx<'_>, node: &NodeDecl, name: Sym) -> bool {
+    let objects = objects_of(cx, node);
+    !objects.is_empty()
+        && objects.iter().all(|object| {
+            let mut fields = object.fields.iter();
+            fields.any(|field| {
+                let mut ty = &field.ty;
+                let mut optional = false;
+                let mut nullable = false;
+                while let TypeExpr::Optional(inner) | TypeExpr::Nullable(inner) = ty {
+                    optional |= matches!(ty, TypeExpr::Optional(_));
+                    nullable |= matches!(ty, TypeExpr::Nullable(_));
+                    ty = inner;
+                }
+                // One computed from other fields may hold nothing yet.
+                let literal = field.fallback.as_ref().and_then(|held| held.literal());
+                let whole = match ty {
+                    TypeExpr::Named(name) => {
+                        let decl = cx.types.lookup(*name).and_then(|id| cx.types.get(id));
+                        let kind = decl.map(|decl| &decl.kind);
+                        !matches!(kind, Some(TypeKind::Map(_) | TypeKind::Codec(_)))
+                    }
+                    TypeExpr::Ref(_) => true,
+                    _ => false,
+                };
+                field.name == name && whole && !nullable && (!optional || literal.is_some())
+            })
+        })
 }
 
 /// The first field a node's identity is composed of that its type, or a
@@ -2368,7 +2404,7 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     // A type is known to its last field once its includes are read.
     let whole = cx.scope == CheckScope::Complete && !cx.diags.has_errors();
     let mut held: BTreeMap<Sym, (&IdentityDecl, Sym)> = BTreeMap::new();
-    let mut demands: Vec<(Sym, Vec<Sym>, Option<Severity>, Sym)> = Vec::new();
+    let mut demands: Vec<(Sym, Vec<Sym>, Option<ReferencedRule>, Sym)> = Vec::new();
     for (_, node) in bindings.iter() {
         let Some(identity) = &node.identity else {
             continue;
@@ -2391,6 +2427,23 @@ pub(crate) fn identity_rules(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             );
             cx.malformed(identity.site, &label, &reason);
             continue;
+        }
+        if whole && let Some(field) = identity.referenced.and_then(|rule| rule.unless) {
+            let named = cx.names.resolve(field).to_owned();
+            if !names_field(cx, node, field) {
+                let near = super::link::near_fields(cx, node, field);
+                let part = format!("{named} of the referenced rule of {label}");
+                super::link::unresolved_near(cx, identity.site, "field", &part, &near);
+                continue;
+            }
+            if always_held(cx, node, field) {
+                let reason = format!(
+                    "says referenced unless={named}, a field that always holds something, so \
+                     the rule never applies"
+                );
+                cx.malformed(identity.site, &label, &reason);
+                continue;
+            }
         }
         // The name of an item, and the one it carries for a node within
         // it, is printed, so none is made of what may not be.

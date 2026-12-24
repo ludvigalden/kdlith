@@ -1,0 +1,2 @@
+import "one.kdl" as=a
+import "two.kdl" as=b

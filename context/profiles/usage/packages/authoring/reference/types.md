@@ -9,7 +9,10 @@ Inside a `types` container: `string`, `enum`, `object`, `union`,
 `map`, `codec`, and `asset` declarations. Type expressions are quoted strings
 (`"optional<list<String>>"`) checked by a registered grammar, not
 evaluated. Constructors: `optional`, `nullable`, `list`, `map`,
-`ordered-map`, `union`, `ref`. Fields are required unless optional;
+`ordered-map`, `union`, `ref`. A map's key is text, so its key type is
+`String`, a string type, an enum or a reference: `map<U64, T>` is
+`KDLITH-DLC005`, and a string type with `pattern "[0-9]+"` keys a map by
+numbers. Fields are required unless optional;
 absence, null, and an empty list are distinct states. A list or map field
 fed by children, arguments or entries holds an empty one where none is
 written, so requiring it asks for nothing: bound the children

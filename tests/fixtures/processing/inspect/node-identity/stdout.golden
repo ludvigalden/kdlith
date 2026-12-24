@@ -1,0 +1,10 @@
+shelf in store, read as Shelf (declaration)
+  arguments:
+    0: Id, the id, required
+  properties:
+    room: Id
+  rules:
+    named in shelves by id, unique in the reading, and referenced somewhere unless it holds room (a warning)
+
+types:
+  Id: a text of the format kebab-case

@@ -68,10 +68,8 @@ a property, a child) never show; only the type does.
   `maximum: 18446744073709551615`. `Integer` accepts `1.0` in 2020-12, a
   known limit.
 - **Map keys.** `propertyNames` is the key type's `$ref` for an enum,
-  pattern, or other string type, and a digits pattern for `Integer`
-  (signed) and `U64`. The engine never binds a map with such keys
-  (`BND003`: expected U64, found a string), so the projection states
-  the key type only.
+  pattern, or other string type. `vet schema` refuses a key type no text
+  is (`compile/agree.rs`), so no other reaches the projection.
 - **Patterns.** A string or codec pattern is wrapped `^(?:…)$`, as the
   engine matches it, so the JSON Schema's unanchored search agrees.
   The case formats and zero-padded width become the pattern that

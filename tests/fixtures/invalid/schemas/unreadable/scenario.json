@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "A schema that can not be read has no rules to come, so no line promises any",
+  "args": [
+    "vet",
+    "schema",
+    "nowhere.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

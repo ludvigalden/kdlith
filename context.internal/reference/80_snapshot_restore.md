@@ -28,7 +28,8 @@ that store instead of replaying the read document:
 - **Fallback.** No `--state`, an absent directory, a changed read
   document (its revision keys no snapshot), or a store indexing no
   such record replays the documents as `read data` always does. A
-  record an import reached is not restored and replays.
+  record an import reached, and a declaration, is not restored and
+  replays.
 - **Mismatch.** A snapshot captured under another schema, or under
   another entry chain (the read document read without the `--entry`
   it was scanned after, for example), is rejected before anything

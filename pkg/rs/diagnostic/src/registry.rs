@@ -1217,7 +1217,7 @@ pub const CODES: &[CodeDefinition] = &[
         label: "unreferenced-declaration",
         severity: Severity::Error,
         exit_class: 1,
-        trigger: "no reference of the reading resolves to a declaration of a domain whose identity block says `referenced`",
+        trigger: "no reference of the reading, from outside it, resolves to a declaration of a domain whose identity block says `referenced`",
         message_template: "no reference resolves to <symbol>",
         correction: "Reference the declaration, or remove it",
         retired: false,

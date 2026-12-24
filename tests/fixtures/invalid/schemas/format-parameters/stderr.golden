@@ -16,3 +16,4 @@ error[KDLITH-DLC005]: malformed string E: schemes names no scheme
 error[KDLITH-DLC005]: malformed string G: format date takes no width
   --> input.kdl:18:9
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

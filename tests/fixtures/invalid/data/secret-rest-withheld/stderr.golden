@@ -125,3 +125,4 @@ error[KDLITH-BND005]: property (name withheld) of login is not bound
 error[KDLITH-SYN001]: invalid KDL: newline in single-line string
   --> data.kdl:23:24
   help: Fix the syntax at the reported span
+kdlith: not checked yet: what a syntax error keeps from being read

@@ -28,7 +28,7 @@ diagnostic beside the dependent's.
 | `KDLITH-REF004` | the one candidate fails a required qualifier                                                                               |
 | `KDLITH-REF005` | a pending payload does not fit the declaration its reference resolved to                                                   |
 | `KDLITH-REF006` | a spelling pins an identity segment a resolved sibling qualifier supplies otherwise (one per disagreeing window)           |
-| `KDLITH-REF007` | nothing references a declaration whose identity block says `referenced`; a warning under `referenced severity=warning` |
+| `KDLITH-REF007` | nothing outside a declaration references it, where its identity block says `referenced`; a warning under `severity=warning` |
 
 Aliased imports gate visibility: a document imported `as=NAME`
 resolves its own declarations unqualified, while every other document

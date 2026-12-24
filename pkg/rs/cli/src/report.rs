@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use kdlith_diagnostic::{DiagnosticRecord, ExitStatus, Severity};
+use kdlith_model::Unjudged;
 
 /// `println!`, save that a reader that closed standard output ends no
 /// command: what it asked for it has.
@@ -147,6 +148,80 @@ pub(crate) fn tell_rest() {
         "kdlith: {count} more {what} not shown: {} (--max-diagnostics all shows {them})",
         codes.join(", ")
     );
+}
+
+/// Say, at the end, what an error left for the next run of `vet data`. A
+/// node is held to its type's constraints and to what its case asks, and its
+/// references are followed where they are `linked`, once its values are
+/// read; that every declaration is referred to is judged of a reading
+/// without an error, where the schema `asks` it; what a node passed over
+/// holds, what a refused import names and what follows an error in the
+/// syntax are not read.
+pub(crate) fn tell_unjudged(
+    unjudged: Unjudged,
+    records: &[DiagnosticRecord],
+    linked: bool,
+    asks: bool,
+) {
+    let errors = || records.iter().filter(|r| r.severity == Severity::Error);
+    let any = |codes: &[&str]| errors().any(|r| codes.contains(&r.code.as_str()));
+    let mut left = Vec::new();
+    let of_nodes = [
+        ("the case", unjudged.cased),
+        ("the constraints", unjudged.ruled),
+        (
+            "the references",
+            if linked { unjudged.referring } else { 0 },
+        ),
+        ("the raw text", unjudged.raw),
+    ];
+    let mut told = String::new();
+    let mut held = of_nodes.iter().filter(|(_, count)| *count > 0).peekable();
+    while let Some((what, count)) = held.next() {
+        if told.is_empty() {
+            let nodes = if *count == 1 { "node" } else { "nodes" };
+            told = format!("{what} of {count} refused {nodes}");
+        } else {
+            let and = if held.peek().is_some() { "," } else { " and" };
+            told.push_str(&format!("{and} {what} of {count}"));
+        }
+    }
+    if !told.is_empty() {
+        left.push(told);
+    }
+    match unjudged.passed {
+        0 => {}
+        1 => left.push("what 1 node passed over holds".to_owned()),
+        count => left.push(format!("what {count} nodes passed over hold")),
+    }
+    match unjudged.imports {
+        0 => {}
+        1 => left.push("what 1 refused import names".to_owned()),
+        count => left.push(format!("what {count} refused imports name")),
+    }
+    if linked && asks && errors().next().is_some() && !any(&["KDLITH-REF007"]) {
+        left.push("which declarations nothing refers to".to_owned());
+    }
+    if any(&["KDLITH-SYN001", "KDLITH-SYN002"]) {
+        left.push("what a syntax error keeps from being read".to_owned());
+    }
+    if !left.is_empty() {
+        eprintln!("kdlith: not checked yet: {}", left.join("; "));
+    }
+}
+
+/// Say, at the end, that a definition that could not be read has checks to
+/// come: each stage judges what the one before found no error in.
+pub(crate) fn tell_undeclared(records: &[DiagnosticRecord]) {
+    // A file that was not read has no rules to come.
+    let mut errors = records.iter().filter(|r| r.severity == Severity::Error);
+    let errors = errors.any(|r| r.code != "KDLITH-SRC001");
+    if errors && !records.iter().any(|record| record.last_checks) {
+        eprintln!(
+            "kdlith: not checked yet: the rest of the schema's rules, which wait until it has \
+             none of these errors"
+        );
+    }
 }
 
 /// Set whether a warning fails the run this command decides.

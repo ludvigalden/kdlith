@@ -5,3 +5,4 @@ error[KDLITH-BND001]: unknown node (name withheld) under the document root
   --> data.kdl:2:16
   note: the nodes admitted here are check, door (data.kdl:2:16)
   help: Remove the node or use one the schema binds here
+kdlith: not checked yet: what 1 node passed over holds

@@ -10,3 +10,4 @@ warning[KDLITH-BND011]: slot runs as web in a withheld sensitive value, on no ho
   --> data.kdl:10:1
 warning[KDLITH-BND011]: a withheld sensitive value runs as a withheld sensitive value in a withheld sensitive value, on no host
   --> data.kdl:13:1
+kdlith: not checked yet: the constraints of 2 refused nodes

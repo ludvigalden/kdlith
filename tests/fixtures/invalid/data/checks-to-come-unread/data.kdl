@@ -1,0 +1,21 @@
+// What each node below leaves unchecked is counted on the last line: a
+// document not read, a case not judged, raw text, and nodes passed over.
+// A property given twice stops nothing, nor does a node that holds nothing.
+import "more.kdl" n=x
+service a kind=web extra=1
+service b kind=db port=x
+flow c n=x {
+    p bad
+}
+servce d kind=web
+box {
+    service e
+}
+bare
+bogus /* c */
+bogus{}
+bogus /-1
+bogus {
+}
+bogus { /-child; }
+service f kind=db port=1 port=2

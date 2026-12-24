@@ -9,3 +9,4 @@ error[KDLITH-SYN002]: unterminated children block
   --> data.kdl:6:9
   note: a } is missing before this: what stands here is not indented as a part of the block (data.kdl:8:1)
   help: Close the construct opened at the reported span
+kdlith: not checked yet: what a syntax error keeps from being read

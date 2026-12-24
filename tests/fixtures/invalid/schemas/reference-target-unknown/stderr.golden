@@ -2,3 +2,4 @@ error[KDLITH-SCH001]: unknown type Tema
   --> input.kdl:14:5
   note: did you mean Team? (input.kdl:14:5)
   help: Declare the type or import the schema that declares it
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

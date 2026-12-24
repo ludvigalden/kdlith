@@ -511,7 +511,10 @@ async function typedCase(run: Run): Promise<void> {
 		run.golden(form, out.lines);
 		const rendered = run.s.expect?.rendered;
 		if (rendered !== undefined) {
-			const want = fs.readFileSync(`${run.lane.suite}/${rendered}`, "utf8");
+			// What the command says of itself, a line that begins `kdlith:`, is
+			// no diagnostic.
+			const printed = fs.readFileSync(`${run.lane.suite}/${rendered}`, "utf8");
+			const want = printed.replace(/^kdlith: .*\n/gm, "");
 			const got = out.diagnostics.map((diagnostic) => `${k.renderDiagnostic(diagnostic)}\n`).join("");
 			if (got !== want) throw new Error(`${form}: the diagnostics do not render as ${rendered}:\n${got}`);
 		}

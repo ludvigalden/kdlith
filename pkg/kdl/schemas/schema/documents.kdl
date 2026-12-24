@@ -279,9 +279,11 @@ schema schema version="0" {
         }
 
         // The rule that some reference resolves to every declaration of
-        // the domain; a declaration none resolves to breaks it.
+        // the domain; a declaration none resolves to breaks it, unless it
+        // holds something in the field `unless` names.
         object ReferencedRule {
             field severity "optional<RuleSeverity>"
+            field unless "optional<FieldName>"
         }
 
         // How a qualified name composes. The only defined form lists the
@@ -659,6 +661,7 @@ schema schema version="0" {
 
     node referenced type=ReferencedRule parent=identity {
         field severity property=severity
+        field unless property=unless
     }
 
     node domain type=DomainDecl parent=identity {

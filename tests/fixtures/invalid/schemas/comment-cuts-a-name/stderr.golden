@@ -4,3 +4,4 @@ warning[KDLITH-SYN004]: // right after a word begins a comment, which cuts the v
 error[KDLITH-SCH005]: node note: field title has no source
   --> input.kdl:8:9
   help: Bind every argument, property, and child exactly once and consistently
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

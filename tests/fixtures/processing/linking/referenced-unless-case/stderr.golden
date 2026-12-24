@@ -1,0 +1,4 @@
+warning[KDLITH-REF007]: no reference resolves to ks a
+  --> data.kdl:2:5
+  note: it holds no f either, which would excuse it (data.kdl:2:5)
+  help: Reference the declaration, or remove it

@@ -10,3 +10,4 @@ error[KDLITH-SCH001]: unknown type U65
   --> input.kdl:13:13
   note: did you mean U64? (input.kdl:13:13)
   help: Declare the type or import the schema that declares it
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -43,3 +43,4 @@ error[KDLITH-SCH005]: node exactly-one-arm: exactly-one names leaf, which is not
 error[KDLITH-SCH005]: node exactly-one-arm: exactly-one names other, which is not a permitted child
   --> input.kdl:68:5
   help: Bind every argument, property, and child exactly once and consistently
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

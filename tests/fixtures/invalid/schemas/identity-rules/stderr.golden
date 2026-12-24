@@ -22,3 +22,4 @@ error[KDLITH-DLC005]: malformed string Broken: the match of NamedRef is no patte
 error[KDLITH-DLC005]: malformed string Empty: the match of NamedRef admits an empty text
   --> input.kdl:20:9
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

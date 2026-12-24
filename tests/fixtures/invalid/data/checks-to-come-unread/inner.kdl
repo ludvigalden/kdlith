@@ -1,0 +1,6 @@
+schema inner version="0" {
+    types {
+        object P { field n U64 }
+    }
+    node p role=record type=P { field n arg=0 }
+}

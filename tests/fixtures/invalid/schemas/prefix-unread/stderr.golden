@@ -4,3 +4,4 @@ error[KDLITH-DLC005]: malformed variant Target.bad: no value fits it: its prefix
 error[KDLITH-DLC005]: malformed variant Target.place: no value fits it: its prefix "at:" is part of the text its type Address reads, and the pattern [a-z.]+ matches no text that begins with it
   --> input.kdl:17:13
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

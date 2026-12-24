@@ -12,3 +12,4 @@ error[KDLITH-SCH001]: unknown type Par
   --> input.kdl:17:13
   note: did you mean Pair? (input.kdl:17:13)
   help: Declare the type or import the schema that declares it
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

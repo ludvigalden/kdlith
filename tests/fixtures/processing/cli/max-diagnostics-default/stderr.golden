@@ -298,4 +298,5 @@ error[KDLITH-BND005]: property page of source is not bound
 error[KDLITH-BND005]: property page of source is not bound
   --> data.kdl:101:34
   help: Remove it, or bind it in the schema
+kdlith: not checked yet: the constraints of 104 refused nodes; which declarations nothing refers to
 kdlith: 4 more diagnostics are not shown: 4 KDLITH-BND005 (--max-diagnostics all shows them)

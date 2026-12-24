@@ -1,3 +1,4 @@
 error[KDLITH-SCH001]: GroupRef is a declared reference type; ref takes a declared type name
   --> input.kdl:11:13
   help: Declare the type or import the schema that declares it
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

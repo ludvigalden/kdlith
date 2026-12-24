@@ -10,3 +10,4 @@ error[KDLITH-BND001]: unknown node owner under login
   --> data.kdl:3:18
   note: owner goes inside a `group` block (data.kdl:3:18)
   help: Remove the node or use one the schema binds here
+kdlith: not checked yet: what 2 nodes passed over hold

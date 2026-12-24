@@ -77,3 +77,4 @@ error[KDLITH-REF001]: reference prod-eux in services held by service.to does not
   note: did you mean prod-eu? (data.kdl:34:11)
   note: another error may have kept the declaration out of the reading: mend that first (data.kdl:34:11)
   help: Declare the target or import the document that declares it
+kdlith: not checked yet: what a syntax error keeps from being read

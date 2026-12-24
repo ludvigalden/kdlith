@@ -6,3 +6,4 @@ error[KDLITH-REF002]: notes outer declared more than once
   --> data.kdl:5:13
   note: first declared here (data.kdl:3:5)
   help: Rename or remove one declaration
+kdlith: not checked yet: which declarations nothing refers to

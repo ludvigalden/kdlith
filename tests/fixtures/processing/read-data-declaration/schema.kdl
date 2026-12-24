@@ -1,0 +1,36 @@
+schema example version="1" {
+    types {
+        object Service {
+            field name String
+            field port "optional<U64>"
+        }
+        object Ingress {
+            field name String
+        }
+        object Address {
+            field net String
+            field name String
+        }
+        object Job {
+            field id String
+        }
+    }
+    node service role=declaration type=Service root=#true {
+        field name arg=0
+        field port property=port
+    }
+    node ingress role=declaration type=Ingress root=#true {
+        field name arg=0
+    }
+    node address role=declaration type=Address root=#true {
+        field net arg=0
+        field name arg=1
+        identity {
+            domain addresses
+            compose qualified-name net name
+        }
+    }
+    node job role=record type=Job root=#true {
+        field id arg=0
+    }
+}

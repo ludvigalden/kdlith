@@ -2,3 +2,4 @@ error[KDLITH-BND003]: use.path expects UsePath, found string "probe.kdl"
   --> host.kdl:2:9
   note: a use is found by a source or a module path, never relative to the file: write $NAME/PATH and pass --source NAME=DIR, or write HOST/OWNER/REPO/PATH (host.kdl:2:9)
   help: Supply a value of the declared type
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

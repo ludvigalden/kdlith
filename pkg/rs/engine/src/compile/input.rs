@@ -669,10 +669,12 @@ pub struct StepInput {
     pub unbounded: bool,
 }
 
-/// A `referenced` rule, as declared: the `RuleSeverity` member it names.
+/// A `referenced` rule, as declared: the `RuleSeverity` member it names,
+/// and the field that does in place of a reference.
 #[derive(Clone, Debug, Default)]
 pub struct ReferencedInput {
     pub severity: Option<String>,
+    pub unless: Option<String>,
 }
 
 /// A reference written inside a string type's text, as declared.

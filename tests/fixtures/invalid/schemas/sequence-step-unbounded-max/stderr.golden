@@ -1,3 +1,4 @@
 error[KDLITH-SCH005]: node table: a sequence step gives both max-occurs and unbounded=#true
   --> input.kdl:10:5
   help: Bind every argument, property, and child exactly once and consistently
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

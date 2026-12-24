@@ -28,3 +28,4 @@ error[KDLITH-BND011]: cron: give user, token and pin together, not a withheld se
   --> data.kdl:17:1
 error[KDLITH-BND012]: cron: the pin a withheld sensitive value is over four digits
   --> data.kdl:17:48
+kdlith: not checked yet: the constraints of 4 refused nodes

@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "referenced unless=FIELD tells only of a declaration that nothing references and that holds nothing in the field: a port, or a secret list with elements, does in place of a reference; a declaration that references itself, in its line or its children, is referenced by nothing else",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stderr-golden": "stderr.golden"
+  }
+}

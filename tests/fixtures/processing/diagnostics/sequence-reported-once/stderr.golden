@@ -2,3 +2,4 @@ error[KDLITH-BND002]: thing under box, out of order at step 1 (mid) of the seque
   --> data.kdl:2:5
   note: the sequence is mid (1 to 2), then thing (1 to 5) (data.kdl:2:5)
   help: Adjust the occurrences to the declared cardinality
+kdlith: not checked yet: what 1 node passed over holds

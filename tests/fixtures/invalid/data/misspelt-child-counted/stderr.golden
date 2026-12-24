@@ -16,3 +16,4 @@ error[KDLITH-BND001]: unknown node ntoe under plan
   --> data.kdl:13:5
   note: did you mean one of note, stop? (data.kdl:13:5)
   help: Remove the node or use one the schema binds here
+kdlith: not checked yet: what 2 nodes passed over hold

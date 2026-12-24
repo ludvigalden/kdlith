@@ -1,3 +1,4 @@
 error[KDLITH-DLC005]: malformed type Slug: pattern does not compile: unclosed character class, at [a-
   --> input.kdl:5:13
   help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

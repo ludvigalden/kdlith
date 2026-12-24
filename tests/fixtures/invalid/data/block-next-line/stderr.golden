@@ -1,3 +1,4 @@
 error[KDLITH-SYN001]: invalid KDL: unexpected character '{' where a node begins; a node's block opens once, on the line of its name
   --> data.kdl:2:1
   help: Fix the syntax at the reported span
+kdlith: not checked yet: what a syntax error keeps from being read
