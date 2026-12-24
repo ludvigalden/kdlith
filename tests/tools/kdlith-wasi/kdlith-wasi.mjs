@@ -33,6 +33,12 @@ try {
 	process.stderr.write(`kdlith-wasi: cannot load ${path}: ${error?.message ?? error}\n`);
 	process.exit(2);
 }
+// Node leaves a pipe non-blocking, and the module's write to a full one
+// fails where a native build's would wait: a slow reader of a long
+// standard error would end the run in a trap.
+for (const stream of [process.stdout, process.stderr]) {
+	stream._handle?.setBlocking?.(true);
+}
 try {
 	process.exitCode = wasi.start(instance);
 } catch (error) {
