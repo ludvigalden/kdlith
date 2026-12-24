@@ -1,0 +1,278 @@
+{
+  "artifacts": [
+    "kdlith-core"
+  ],
+  "bump": "minor",
+  "changes": [
+    {
+      "commits": [
+        "548f86b577af3ee6e85dda16323de9e37499cd43"
+      ],
+      "id": "author-message",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "580247bdf3a2ef6e5bd79c87953a58a4303d7713"
+      ],
+      "id": "brace-spot",
+      "via": [
+        "pkg/rs/parse",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "3e71b44c921a1db47eaf53f11826f7691d593beb"
+      ],
+      "id": "case-fields-warned",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "c4aa4533e99b5ae743fa872e32f529d08da22254"
+      ],
+      "id": "checks-to-come",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+      ],
+      "id": "children-severity",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+      ],
+      "id": "export-plain",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "29ba3385dd5558d9baa54a69a86ec725ec89499d"
+      ],
+      "id": "inspect-node",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "f4f7f7f3c16ece8df6e220217056d962a7db20ef"
+      ],
+      "id": "item-parent",
+      "via": [
+        "pkg/rs/model",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "c4aa4533e99b5ae743fa872e32f529d08da22254"
+      ],
+      "id": "map-key-text",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+      ],
+      "id": "number-bounds",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "513f32bf9ded7ac971309cbba6e621de03189489",
+        "57159b859bda10b9bf27bef2d3bc55f05032098e",
+        "ccdfade1b2152d9fad017df6c23a5b95ca9b5187"
+      ],
+      "id": "one-error-with-the-fix",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "548f86b577af3ee6e85dda16323de9e37499cd43"
+      ],
+      "id": "pattern-read-whole",
+      "via": [
+        "pkg/rs/schema-kdl",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+      ],
+      "id": "quantity-spelling",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "c4aa4533e99b5ae743fa872e32f529d08da22254"
+      ],
+      "id": "read-declaration",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "c4aa4533e99b5ae743fa872e32f529d08da22254"
+      ],
+      "id": "referenced-unless",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "8c00d9894a3680a97ebd6b4c02673e8e2d064905"
+      ],
+      "id": "restore-reads-around",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "6b0197248ff9a1e1d13d6ab61e805b8dcc99db2d",
+        "7970e738f6a2b9b85e71cd15f0b01587c4514c97",
+        "b009854477f5e75e98388f427b80b6c1a0a409e4"
+      ],
+      "id": "secret-rest-withheld",
+      "via": [
+        "pkg/rs/engine",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+      ],
+      "id": "text-constraints",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-libkdlith",
+  "evidence": "blake3:d4cbda67b24cbdf4fb058208d3b3a2ee5ed218999e0744ec8b921fa21d09a455",
+  "heads": [
+    "15e3c4bf35050f733e5d6e03c2befa07a8d05145"
+  ],
+  "id": "libkdlith",
+  "identity": "blake3:89cd0df888cffaddd3fcd760b97828b434c789a5e7ed0ebf98666ccc369de737",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/libkdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "15e3c4bf35050f733e5d6e03c2befa07a8d05145",
+  "release": "changelog/releases/2026/12/24/kdlith-0.13.0.kdl",
+  "schema": 2,
+  "version": "0.13.0"
+}

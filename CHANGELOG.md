@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.13.0 (2026-12-24)
+
+Schemas declare more rules, errors read shorter
+
+Schemas carry their own messages and judge text, numbers and counts that code
+checked before. Standard error is shorter and shows 100 diagnostics, inspect
+node shows how a node is written, and read data reads declarations.
+
+### Breaking
+
+- The Go and TypeScript readers print diagnostics as the CLI does
+
+### Added
+
+- A constraint, a child group and a pattern take a message of your own
+- A run says which checks an error left for the next one
+- A children rule can warn and carry its own message
+- export --plain writes plain JSON objects
+- inspect node NAME shows how a node is written
+- The JSON of an item names the item it is written in
+- duration and byte-size read what people write
+- read data reads a declaration by its name
+- Constraints and string types can judge a text
+- vet schema warns of a field some cases of a type leave out
+- An error says how to write the value, and one mistake gives one error
+
+### Changed
+
+- vet schema refuses a map keyed by a type no text is
+- Standard error shows 100 diagnostics and counts the rest
+- bound takes any number, and above and below leave out the end
+- inspect schema gives a string type's pattern as an object
+- referenced takes unless=, and self-references no longer count
+
+### Fixed
+
+- read data --state gives the record that the whole document gives
+- A missing or extra brace is reported at the likely spot
+
+### Security
+
+- What follows an unquoted secret is withheld from every message
+
+### Migration
+
+- Key the map with String, a string type (pattern "[0-9]+" for numbers), an enum
+  or a reference.
+- Pass --max-diagnostics all where a script reads every diagnostic from standard
+  error.
+- Read the min and max of a bound from inspect schema as decimal strings.
+- Read pattern.regex where a script read pattern from inspect schema.
+- Under referenced, a declaration that only itself refers to is now reported:
+  refer to it from outside, or take referenced off its identity.
+- In Go, SeverityInfo is SeverityNote. In TypeScript, the severity "info" is
+  "note". Nothing kdlith writes has ever carried the old name.
+
 ## 0.12.0 (2026-12-22)
 
 A case decides which fallback fills a field
@@ -60,28 +116,8 @@ binds as it says; before, a value could be refused or lost.
 
 Readers keep secrets apart and check references
 
-Generated readers give a secret a type that prints as [redacted], and the Go and
-TypeScript readers check references by default. No message or link quotes a
-secret. Schemas that would show one, or whose rules can never hold, are refused.
-
-### Breaking
-
 - Readers give a secret its own type and check references
 - A schema that would show a secret or cannot resolve is refused
-
-### Migration
-
-- Regenerate, and update the Go or TypeScript package and the core together: an
-  older core withholds every secret. Remove Complete: true (complete: true),
-  which is now the default; set Local: true (local: true) to read a file whose
-  references are declared elsewhere. Read a secret with Secrets: true (secrets:
-  true) and Value() (value). Bytes() (bytes()) gives the bytes of an item's
-  Payload (payload). inspect schema names the second field of a requires
-  constraint other-field, not required.
-- Run kdlith vet schema: each refusal names the field. Give a field that takes a
-  secret sensitivity=secret too; name items by a field that is not secret; type
-  a secret reference as text; declare the domain a reference names; and type a
-  list that may be absent as optional<list<T>>.
 
 ## 0.9.1 (2026-12-22)
 
@@ -154,16 +190,9 @@ serde pinned to 1.0.230, not the yanked 1.0.229
 
 - Pin serde 1.0.230, as 1.0.229 is yanked
 
-## 0.6.0 (2026-12-09)
-
-Uses rooted at their directory, commit in version
-
-- List an enum's members when an unknown value is near none of them
-- A module-path use is rooted at the directory before its file
-- Name the git commit a kdlith build was made from in --version
-
 ## Older releases
 
+- 0.6.0 (2026-12-09): Uses rooted at their directory, commit in version
 - 0.5.0 (2026-12-08): Schema uses, raw subtrees, extern crates
 - 0.4.0 (2026-12-08): Sources through host filesystems, stdin and WASI
 - 0.3.2 (2026-11-13): Schemas can no longer take the meta-schema's name
