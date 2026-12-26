@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Lists a distinct constraint refuses, KDLITH-BND018, each repeated value once and where it stands a second time: texts, numbers of one value spelled in different ways, booleans and nulls, enum members, and references, of which another spelling of one name is not the same and one name in two domains differs; a value only alike is not the same, a rule under a condition applies while it holds, a warning lets the node bind, and a secret is withheld",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

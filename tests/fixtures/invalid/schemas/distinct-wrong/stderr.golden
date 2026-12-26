@@ -1,0 +1,10 @@
+error[KDLITH-DLC005]: malformed object Shelf: constraint names undeclared field tag: did you mean tags?
+  --> schema.kdl:11:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Shelf: distinct name names a field that is not a list
+  --> schema.kdl:12:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Shelf: the message of distinct names undeclared field book: did you mean books?
+  --> schema.kdl:13:17
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

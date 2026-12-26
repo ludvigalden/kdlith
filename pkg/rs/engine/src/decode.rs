@@ -13,6 +13,7 @@ use regex::Regex;
 
 use crate::bind::CONCEALED;
 use crate::definition::{Definition, Qualification, ReferenceDecl};
+use crate::distinct;
 use crate::extensions::TYPE_EXPRESSION_VALIDATOR;
 use crate::message;
 use crate::names::{Names, Sym};
@@ -204,10 +205,7 @@ impl Decoder {
                 }
             }
             let pattern = match &decl.kind {
-                TypeKind::String(StringType {
-                    pattern: Some(pattern),
-                    ..
-                }) => Some(pattern),
+                TypeKind::String(string) => string.pattern.as_ref(),
                 TypeKind::Codec(codec) => Some(&codec.pattern),
                 _ => None,
             };
@@ -1404,7 +1402,8 @@ pub(crate) enum Mismatch {
     /// breaks. The value is still not of the type: the code is the one
     /// every format uses, and the rule is its note.
     Format { reason: String },
-    /// A string a pattern rejects, in the words of the pattern's author.
+    /// A string a format, a pattern or a length rejects, in the words of the
+    /// rule's author.
     Told { message: String },
 }
 
@@ -1446,50 +1445,19 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
             let ty = names.resolve(*name);
             Mismatch::Member { ty: ty.to_owned() }
         }
-        TypeKind::String(string)
-            if string
+        TypeKind::String(string) => {
+            let parsed = string
                 .validator
                 .as_ref()
-                .is_some_and(|v| v.name == TYPE_EXPRESSION_VALIDATOR) =>
-        {
-            match type_expr::parse(text, &mut Names::default()) {
-                Ok(_) => Mismatch::Value,
-                Err(ExprError::Syntax(reason)) => Mismatch::TypeExpression { reason },
+                .is_some_and(|v| v.name == TYPE_EXPRESSION_VALIDATOR);
+            if parsed
+                && let Err(ExprError::Syntax(reason)) =
+                    type_expr::parse(text, &mut Names::default())
+            {
+                return Mismatch::TypeExpression { reason };
             }
+            broken(names.resolve(*name), string, text)
         }
-        TypeKind::String(string)
-            if string.pattern_message.is_some()
-                && (string.format.as_ref()).is_none_or(|rule| rule.violation(text).is_none())
-                && misses(string.pattern.as_deref().unwrap_or_default(), text) =>
-        {
-            let message = string.pattern_message.as_deref().unwrap_or_default();
-            Mismatch::Told {
-                message: refusing(message, Some(text)),
-            }
-        }
-        TypeKind::String(string) => string
-            .format
-            .as_ref()
-            .and_then(|rule| rule.violation(text))
-            .or_else(|| {
-                unmatched(
-                    "the pattern",
-                    names.resolve(*name),
-                    string.pattern.as_ref()?,
-                    text,
-                )
-            })
-            .or_else(|| {
-                let min = string.min_length?;
-                let short = (text.chars().count() as u64) < min;
-                short.then(|| format!("it holds fewer than {min} characters"))
-            })
-            .or_else(|| {
-                let max = string.max_length?;
-                let count = text.chars().count() as u64;
-                (count > max).then(|| format!("it holds {count} characters; {max} is the most"))
-            })
-            .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         TypeKind::Codec(codec) => unmatched(
             "the codec's match",
             names.resolve(*name),
@@ -1515,6 +1483,40 @@ pub(crate) fn mismatch(def: &Definition, ty: &TypeExpr, value: &Value) -> Mismat
         TypeKind::Union(union) => unread(def, union, value, text)
             .map_or(Mismatch::Value, |reason| Mismatch::Format { reason }),
         _ => Mismatch::Value,
+    }
+}
+
+/// The rule of the string type `ty` that refuses `text`, the first in the
+/// order its value is judged by, in the words of its author where it has
+/// any.
+fn broken(ty: &str, string: &StringType, text: &str) -> Mismatch {
+    let format = || {
+        Some((
+            string.format.as_ref()?.violation(text)?,
+            &string.format_message,
+        ))
+    };
+    let pattern = || {
+        let reason = unmatched("the pattern", ty, string.pattern.as_ref()?, text)?;
+        Some((reason, &string.pattern_message))
+    };
+    let count = text.chars().count() as u64;
+    let short = || {
+        let min = string.min_length.filter(|min| count < *min)?;
+        let reason = format!("it holds fewer than {min} characters");
+        Some((reason, &string.min_length_message))
+    };
+    let long = || {
+        let max = string.max_length.filter(|max| count > *max)?;
+        let reason = format!("it holds {count} characters; {max} is the most");
+        Some((reason, &string.max_length_message))
+    };
+    match format().or_else(pattern).or_else(short).or_else(long) {
+        None => Mismatch::Value,
+        Some((_, Some(message))) => Mismatch::Told {
+            message: refusing(message, Some(text)),
+        },
+        Some((reason, None)) => Mismatch::Format { reason },
     }
 }
 
@@ -1727,6 +1729,10 @@ pub(crate) fn kept<'v>(constraint: &Constraint, held: &dyn Fn(Sym) -> Option<&'v
             }
             _ => true,
         },
+        Constraint::Distinct { field } => match held(*field) {
+            Some(Value::List(items)) => distinct::repeated(items).is_empty(),
+            _ => true,
+        },
         Constraint::Warning(inner)
         | Constraint::Told {
             constraint: inner, ..
@@ -1760,6 +1766,15 @@ pub(crate) fn asked(def: &Definition, ty: &TypeExpr) -> Option<String> {
         TypeKind::Builtin(Builtin::String) => Some(format!("a text is wanted, {quoted}")),
         TypeKind::String(string) => {
             let mut rules = vec![format!("a text is wanted, {quoted}")];
+            // Which rule it breaks is not told, and a message says that one
+            // is: the format's stands where no other rule may be the broken
+            // one, and a length is told as what it asks.
+            let others = string.pattern.is_some()
+                || string.validator.is_some()
+                || string.min_length.or(string.max_length).is_some();
+            if let Some(message) = string.format_message.as_ref().filter(|_| !others) {
+                rules.push(refusing(message, None));
+            }
             if let Some(message) = &string.pattern_message {
                 rules.push(refusing(message, None));
             } else if let Some(pattern) = string.pattern.as_ref().filter(short) {
@@ -1823,10 +1838,13 @@ pub(crate) fn respelt(def: &Definition, ty: &TypeExpr, value: &Value) -> Option<
 /// The longest pattern a note quotes.
 pub(crate) const QUOTED_PATTERN: usize = 120;
 
-/// A pattern's own message for the text it refuses, `None` for one that
-/// is withheld.
+/// The own message of a string type's rule for the text it refuses, `None`
+/// for one that is withheld.
 fn refusing(message: &str, text: Option<&str>) -> String {
-    message::filled(message, |_| {
+    message::filled(message, |slot| {
+        if let (true, Some(text)) = (slot.count, text) {
+            return text.chars().count().to_string();
+        }
         let shown = text.and_then(|text| message::shown(&Value::String(text.to_owned())));
         shown.unwrap_or_else(|| CONCEALED.to_owned())
     })

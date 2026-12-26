@@ -283,6 +283,35 @@ node source type=Source parent=brief {
 }
 ```
 
+`acyclic` in a reference type says that its references lead no declaration
+back to itself: a job that waits for a job that waits for it is
+`KDLITH-REF008`, a warning under `acyclic severity=warning`.
+
+```kdl
+reference JobRef target=Job codec=JobName lookup=jobs qualification=explicit {
+    acyclic
+}
+```
+
+```text
+error[KDLITH-REF008]: reference cycle through jobs build: build -> test -> build
+  --> jobs.kdl:1:11
+  note: test names build here (jobs.kdl:2:10)
+  help: Remove or change one of the references
+```
+
+A reference leads from the innermost declaration of the type's targets it
+is written in, by whatever field, list or text, so a step inside a job
+leads from the job. Declarations that all lead to one another are reported
+once, by a shortest way round through the one written first; what leads
+into them is not. Where several ways round share a declaration, the next is
+told when the first is gone. Each reference type is judged alone: a way
+round that needs references of two types is not seen, so give such fields
+one type. The rule is checked where links are, under complete scope, over
+all documents of the reading, and in a reading with errors too, for the
+references that resolved. The references a contribution holds are not
+followed.
+
 A secret field withholds all it holds: the nodes within it give no
 identity a reference can reach, and no reference in it is linked, so one
 that names nothing is not reported. A secret field typed as a reference

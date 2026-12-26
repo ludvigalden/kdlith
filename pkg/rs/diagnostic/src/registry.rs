@@ -1102,6 +1102,16 @@ pub const CODES: &[CodeDefinition] = &[
         retired: false,
     },
     CodeDefinition {
+        code: "KDLITH-BND018",
+        label: "repeated-element",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "a bound node's list field holds an element twice that a distinct constraint of a type it binds as names; each repeated value is reported once, where it is held a second time, numbers compare by value, and references as they are written",
+        message_template: "<node> violates <constraint>: <field> holds <found> more than once",
+        correction: "Keep it once",
+        retired: false,
+    },
+    CodeDefinition {
         code: "KDLITH-CTX001",
         label: "context-unavailable",
         severity: Severity::Error,
@@ -1230,6 +1240,16 @@ pub const CODES: &[CodeDefinition] = &[
         trigger: "no reference of the reading, from outside it, resolves to a declaration of a domain whose identity block says `referenced`",
         message_template: "no reference resolves to <symbol>",
         correction: "Reference the declaration, or remove it",
+        retired: false,
+    },
+    CodeDefinition {
+        code: "KDLITH-REF008",
+        label: "reference-cycle",
+        severity: Severity::Error,
+        exit_class: 1,
+        trigger: "references of a type that says `acyclic` lead a declaration back to itself, each from the innermost declaration of a target type it is written in to the one it resolves to; declarations that reach one another are reported once, by one shortest cycle",
+        message_template: "reference cycle through <name>: <path>",
+        correction: "Remove or change one of the references",
         retired: false,
     },
     // GEN

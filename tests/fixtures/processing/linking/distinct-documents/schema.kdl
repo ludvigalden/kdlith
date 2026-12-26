@@ -1,0 +1,59 @@
+schema lib version="1" {
+    types {
+        codec Name output=String {
+            match "((?<l>[a-z]+)[.])?(?<name>[a-z]+)"
+            capture l "optional<String>"
+            capture name String
+        }
+        object Book {
+            field name String
+        }
+        object Take {
+            field books "list<BookRef>"
+        }
+        object Shelf {
+            field books "optional<list<BookRef>>"
+            constraints {
+                distinct books
+            }
+        }
+    }
+    context {
+        slot books "list<BookRef>" {
+            accumulate append
+        }
+    }
+    reference BookRef target=Book codec=Name lookup=books qualification=explicit
+    node book role=declaration type=Book root=#true {
+        field name arg=0
+        identity {
+            domain books scope=document
+            compose qualified-name name
+        }
+    }
+    node take role=context-control type=Take root=#true {
+        field books {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            set books field=books
+        }
+    }
+    node shelf role=record type=Shelf root=#true {
+        field books context=books
+    }
+    node import role=source-import root=#true {
+        field path String arg=0
+        field namespace "optional<String>" property=as
+        field project "optional<list<String>>" {
+            from {
+                child project {
+                    args
+                }
+            }
+        }
+        children project max-occurs=1
+    }
+}

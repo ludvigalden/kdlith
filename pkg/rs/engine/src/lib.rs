@@ -8,12 +8,14 @@ mod bind;
 mod bindings;
 mod cache;
 mod compile;
+mod cycles;
 mod data;
 mod decode;
 mod definition;
 mod demand;
 mod diag;
 mod digest;
+mod distinct;
 mod documents;
 mod export;
 mod extensions;
@@ -62,14 +64,15 @@ pub use bindings::{
 };
 pub use cache::{DerivedState, derive_state};
 pub use compile::input::{
-    AnnotationInput, CaptureInput, CaseInput, ChildGroupInput, ChildRuleInput, ConditionInput,
-    ConstraintInput, Construct, DefaultInput, DefinitionInput, DependentInput, DescendantRuleInput,
-    DocumentInput, DocumentRuleInput, EffectGroupInput, EffectInput, FieldBindingInput, FieldInput,
-    FormatInput, GroupInput, IdentityInput, ImportInput, LayoutInput, Located, LocationsInput,
-    MatchRuleInput, MemberInput, NodeAnnotationInput, NodeInput, OpenWorldInput, PathValueInput,
-    ProfileInput, ProviderInput, QualifierInput, ReferenceInput, ReferencedInput, ResolutionInput,
-    SequenceInput, SlotInput, SourceContextInput, SourceFieldInput, SourceInput, StepInput,
-    TextReferenceInput, TypeInput, UseInput, ValidatorInput, VariantInput,
+    AcyclicInput, AnnotationInput, CaptureInput, CaseInput, ChildGroupInput, ChildRuleInput,
+    ConditionInput, ConstraintInput, Construct, DefaultInput, DefinitionInput, DependentInput,
+    DescendantRuleInput, DocumentInput, DocumentRuleInput, EffectGroupInput, EffectInput,
+    FieldBindingInput, FieldInput, FormatInput, GroupInput, IdentityInput, ImportInput,
+    LayoutInput, Located, LocationsInput, MatchRuleInput, MemberInput, NodeAnnotationInput,
+    NodeInput, OpenWorldInput, PathValueInput, ProfileInput, ProviderInput, QualifierInput,
+    ReferenceInput, ReferencedInput, ResolutionInput, SequenceInput, SlotInput, SourceContextInput,
+    SourceFieldInput, SourceInput, StepInput, TextReferenceInput, TypeInput, UseInput,
+    ValidatorInput, VariantInput,
 };
 pub use compile::{
     META_SCHEMA_VERSION, check_reserved_name, check_reserved_name_with, compile_meta_schema,

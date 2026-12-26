@@ -90,6 +90,9 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("open-world")
         .under(&["reference"])
         .ty("OpenWorldDef"),
+    NodeShape::new("acyclic")
+        .under(&["reference"])
+        .ty("AcyclicRule"),
     NodeShape::new("resolution")
         .under(&["schema"])
         .declaration()

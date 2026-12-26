@@ -63,7 +63,7 @@ a property, a child) never show; only the type does.
   an existing pattern through `allOf`.
 - **Constraints.** `bound` is `minimum`/`maximum` on the field (on
   `items` for a list), merged with a built-in's own range;
-  `requires` and `all-or-none` are `dependentRequired`, without the fields that have a fallback; a bound on a nullable list reaches `items` inside its `anyOf`; `length` is `minItems`/`maxItems` on the array; a constraint of `severity=warning` projects to nothing, since a JSON Schema can only refuse; `exactly-one-field`,
+  `requires` and `all-or-none` are `dependentRequired`, without the fields that have a fallback; a bound on a nullable list reaches `items` inside its `anyOf`; `length` is `minItems`/`maxItems` on the array, and `distinct` `uniqueItems`; a constraint of `severity=warning` projects to nothing, since a JSON Schema can only refuse; `exactly-one-field`,
   `at-least-one-field` (an `anyOf`) and `at-most-one` are `allOf` entries over `required`. `U64` has
   `maximum: 18446744073709551615`. `Integer` accepts `1.0` in 2020-12, a
   known limit.

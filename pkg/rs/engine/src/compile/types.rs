@@ -190,7 +190,7 @@ fn string(cx: &mut Cx<'_>, doc: usize, node: &SyntaxNode) -> Option<(String, Vec
         }
     }
     check_parameters(cx, Site::new(doc, node.span), &label, &parameters);
-    Some((name, parameters, TypeKind::String(ty)))
+    Some((name, parameters, TypeKind::String(Box::new(ty))))
 }
 
 /// Parameters are unique; a repeated one is a repeated key of the
@@ -1055,7 +1055,12 @@ fn check_constraints(
                 continue;
             }
             Constraint::Length { field, min, max } => {
-                check_length(cx, site, label, fields, *field, (*min, *max));
+                check_ends(cx, site, label, ("length", *field), (*min, *max));
+                check_list(cx, site, label, fields, ("length", *field));
+                continue;
+            }
+            Constraint::Distinct { field } => {
+                check_list(cx, site, label, fields, ("distinct", *field));
                 continue;
             }
             Constraint::TextLength {
@@ -1199,18 +1204,16 @@ fn check_bound(
     }
 }
 
-/// A `length` bounds the elements of a list field: it declares an end,
-/// the ends do not cross, and the field is declared as a list.
-fn check_length(
+/// A rule over the elements of a list names a field that is one, optional
+/// or nullable.
+fn check_list(
     cx: &mut Cx<'_>,
     site: Site,
     label: &str,
     fields: &[FieldDef],
-    field: Sym,
-    ends: (Option<u64>, Option<u64>),
+    (kind, field): (&str, Sym),
 ) {
     let spelled = cx.names.resolve(field).to_owned();
-    check_ends(cx, site, label, ("length", field), ends);
     let Some(def) = fields.iter().find(|f| f.name == field) else {
         return;
     };
@@ -1219,7 +1222,7 @@ fn check_length(
         ty = inner;
     }
     if !matches!(ty, TypeExpr::List(_)) {
-        let reason = format!("length {spelled} names a field that is not a list");
+        let reason = format!("{kind} {spelled} names a field that is not a list");
         cx.malformed(site, label, &reason);
     }
 }

@@ -44,6 +44,7 @@ use crate::diag::{
     UNBOUND_ENTRY, UNKNOWN_MEMBER, UNKNOWN_NODE, UNRESOLVED_PATH_VALUE, VALUE_TYPE, near_miss_note,
     nearest_names, sibling_note,
 };
+use crate::distinct;
 use crate::link::CHOICES;
 use crate::message;
 use crate::names::{Names, Sym};
@@ -82,6 +83,7 @@ const OUT_OF_BOUND: &str = "KDLITH-BND012";
 const STAND_IN: &str = "KDLITH-BND016";
 const EXCLUSIVITY_VIOLATED: &str = "KDLITH-BND013";
 const TEXT_REFUSED: &str = "KDLITH-BND017";
+const REPEATED: &str = "KDLITH-BND018";
 const OFF_TYPE_FIELD: &str = "KDLITH-BND014";
 
 const DOCUMENT_ROOT: &str = "the document root";
@@ -3918,6 +3920,10 @@ impl<'d, 's> Binder<'d, 's> {
                     self.length(cx, frame, values, of, *field, (*min, *max));
                     continue;
                 }
+                if let Constraint::Distinct { field } = constraint {
+                    self.distinct(cx, frame, values, of, *field);
+                    continue;
+                }
                 if let Constraint::AtMostOne(fields)
                 | Constraint::ExactlyOneField(fields)
                 | Constraint::AtLeastOneField(fields) = constraint
@@ -4140,6 +4146,53 @@ impl<'d, 's> Binder<'d, 's> {
         let told = self.told(frame, values, of, None);
         let values = [node, constraint.as_str(), field_name, found.as_str()];
         self.breach(cx, (OUT_OF_BOUND, severity, told), span, &values);
+    }
+
+    /// Report each value a list field holds more than once, where it is
+    /// held a second time (`KDLITH-BND018`).
+    fn distinct(
+        &mut self,
+        cx: &mut Cx<'_>,
+        frame: &BindFrame,
+        values: Held<'_>,
+        of: RuleOf<'_, 'd>,
+        field: Sym,
+    ) {
+        let RuleOf { ty, severity, .. } = of;
+        let field_name = ty.name(field);
+        let Some(Value::List(items)) = self.valued(frame, values, field_name) else {
+            return;
+        };
+        let repeated = distinct::repeated(items);
+        if repeated.is_empty() {
+            return;
+        }
+        let written = self.written_of(frame, field_name, items.len());
+        let constraint = of.named(&format!("distinct {field_name}"));
+        let node = self.name(frame.name);
+        let conceal = self.unshown(frame, ty, field_name);
+        for (first, second) in repeated {
+            let item = &items[second];
+            let text = message::shown(item).unwrap_or_default();
+            let refused = Refused {
+                of: field_name,
+                text: &text,
+                count: None,
+            };
+            let told = self.told(frame, values, of, Some(refused));
+            let found = match conceal {
+                true => CONCEALED.to_owned(),
+                false => decode::found(item),
+            };
+            let place = |at: usize| written.get(at).copied().flatten();
+            let span = place(second).unwrap_or(frame.span);
+            let first = place(first).filter(|first| *first != span);
+            let notes =
+                first.map(|first| self.rule_label(first, Some("first held here".to_owned())));
+            let values = [node, constraint.as_str(), field_name, found.as_str()];
+            let rule = (REPEATED, severity, told);
+            self.report(cx, rule, span, &values, notes.unwrap_or_default());
+        }
     }
 
     /// Report an exclusivity list whose held fields number more than one

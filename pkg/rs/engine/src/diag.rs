@@ -165,6 +165,18 @@ impl<'d> Diagnostics<'d> {
         }
     }
 
+    /// The one child `kind` of the declaration of the type `name` at
+    /// `site`; the declaration where it holds none, or several.
+    pub(crate) fn type_rule(&self, site: Site, name: &str, kind: &str) -> Site {
+        let node = self.written(site).filter(|node| node.names(name));
+        let children = node.iter().flat_map(|node| &node.children);
+        let mut held = children.filter(|child| child.name == kind);
+        match (held.next(), held.next()) {
+            (Some(rule), None) => Site::new(site.document, rule.span),
+            _ => site,
+        }
+    }
+
     /// The value that names `parent` as a parent of the node declaration
     /// at `site`.
     pub(crate) fn placed(&self, site: Site, parent: &str) -> Site {
@@ -449,6 +461,11 @@ pub(crate) fn screened(
         record.message = Some(shown.concat());
     }
     record
+}
+
+/// Whether a word of `text` is one a message may not tell.
+pub(crate) fn telling(text: &str, untold: &Untold, names: &Names) -> bool {
+    words(text).any(|word| tells(word, untold, names))
 }
 
 /// Whether `word` of a message tells of what may not be told. A name the

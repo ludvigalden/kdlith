@@ -295,12 +295,21 @@ object_type! {
         "qualify-from" => qualify_from: Option<SlotName>,
         "qualifiers" => qualifiers: Vec<QualifierRule>,
         "open-world" => open_world: Option<OpenWorldDef>,
+        "acyclic" => acyclic: Option<AcyclicRule>,
     }
 }
 
 impl ReferenceDef {
     /// The identity domain its declarations register in.
     pub const DOMAIN: &str = "ReferenceDef";
+}
+
+object_type! {
+    /// The rule that no declaration reaches itself through references of
+    /// the type.
+    pub struct AcyclicRule {
+        "severity" => severity: Option<RuleSeverity>,
+    }
 }
 
 object_type! {
@@ -449,6 +458,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     ComposeRule::SHAPE,
     ComposeForm::SHAPE,
     ReferenceDef::SHAPE,
+    AcyclicRule::SHAPE,
     OpenWorldDef::SHAPE,
     Qualification::SHAPE,
     QualifierRule::SHAPE,

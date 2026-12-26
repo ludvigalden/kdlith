@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shelf",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string"
+    },
+    "texts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "numbers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "uniqueItems": true
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "colors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Color"
+      }
+    },
+    "books": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "A reference to a Book declaration.",
+        "pattern": "^(?:(([a-z]+)\\.)?([a-z]+))$"
+      },
+      "uniqueItems": true
+    },
+    "loans": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "A reference to a Book declaration.",
+        "pattern": "^(?:(([a-z]+)\\.)?([a-z]+))$"
+      },
+      "uniqueItems": true
+    },
+    "marks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Any"
+      },
+      "uniqueItems": true
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Any": {
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "A reference to a Mark declaration.",
+          "pattern": "^(?:label:([a-z]+))$",
+          "allOf": [
+            {
+              "pattern": "^label:"
+            }
+          ],
+          "title": "label"
+        },
+        {
+          "type": "string",
+          "description": "A reference to a Mark declaration.",
+          "pattern": "^(?:stamp:([a-z]+))$",
+          "allOf": [
+            {
+              "pattern": "^stamp:"
+            }
+          ],
+          "title": "stamp"
+        }
+      ]
+    },
+    "Color": {
+      "type": "string",
+      "enum": [
+        "red",
+        "blue"
+      ]
+    }
+  }
+}

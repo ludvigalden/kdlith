@@ -1,0 +1,42 @@
+error[KDLITH-BND003]: ab is short: 2 of 3 characters
+  --> data.kdl:2:8
+error[KDLITH-BND003]: a1 is no word
+  --> data.kdl:2:11
+error[KDLITH-BND003]: abcdef is long: {6} characters
+  --> data.kdl:2:16
+error[KDLITH-BND003]: åäöåäö is no word
+  --> data.kdl:2:23
+error[KDLITH-BND003]: 64 parsecs is no size: write a number and a unit, as in 64 MiB
+  --> data.kdl:2:32
+error[KDLITH-BND003]: limits.plain expects Plain, found string "ab"
+  --> data.kdl:3:8
+  note: it holds fewer than 3 characters (data.kdl:3:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: A B is no tag
+  --> data.kdl:3:17
+error[KDLITH-BND003]: abcdef is long
+  --> data.kdl:4:8
+error[KDLITH-BND003]: limits.limit expects Limit, found string "+much"
+  --> data.kdl:5:8
+  note: its prefix makes it the variant size: +much is no size: write a number and a unit, as in 64 MiB (data.kdl:5:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: limits.pair expects Pair, found string "ab/abc"
+  --> data.kdl:6:8
+  note: its part left is "ab", which is no Word: ab is short: 2 of 3 characters (data.kdl:6:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: limits.pin expects Word, found a withheld sensitive value
+  --> data.kdl:7:8
+  note: a text is wanted, written in quotes unless it is a plain word; a withheld sensitive value is no word; it holds at least 3 characters; it holds at most 5 characters (data.kdl:7:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: limits.pin expects Word, found a withheld sensitive value
+  --> data.kdl:8:8
+  note: a text is wanted, written in quotes unless it is a plain word; a withheld sensitive value is no word; it holds at least 3 characters; it holds at most 5 characters (data.kdl:8:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: limits.pin expects Word, found a withheld sensitive value
+  --> data.kdl:9:8
+  note: a text is wanted, written in quotes unless it is a plain word; a withheld sensitive value is no word; it holds at least 3 characters; it holds at most 5 characters (data.kdl:9:8)
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: limits.key expects Size, found a withheld sensitive value
+  --> data.kdl:10:8
+  note: a text is wanted, written in quotes unless it is a plain word; a withheld sensitive value is no size: write a number and a unit, as in 64 MiB (data.kdl:10:8)
+  help: Supply a value of the declared type

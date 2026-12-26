@@ -1,0 +1,10 @@
+limits abc abcde size="1.5 GiB" plain=four tag=a-b pin=open key="1 kB"
+limits ab "a1" abcdef "åäöåäö" size="64 parsecs"
+limits plain=ab tag="A B"
+limits plain=abcdef
+limits limit="+much"
+limits pair="ab/abc"
+limits pin=hunter2
+limits pin=hunters
+limits pin=hu
+limits key="hunter2"

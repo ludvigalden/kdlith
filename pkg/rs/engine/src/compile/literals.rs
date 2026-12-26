@@ -15,7 +15,7 @@ use crate::definition::DefinitionKind;
 use crate::diag::{MALFORMED, META_SCHEMA_LITERAL, SCHEMA_LITERAL, Site};
 use crate::names::Sym;
 use crate::summary;
-use crate::types::{Constraint, StringType, TypeExpr, TypeKind};
+use crate::types::{Constraint, TypeExpr, TypeKind};
 
 pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
     let (decoder, bad) = Decoder::new(&cx.types);
@@ -27,10 +27,10 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
             continue;
         };
         let site = match &decl.kind {
-            TypeKind::String(StringType {
-                pattern: Some(text),
-                ..
-            }) => cx.diags.type_part(site, &name, "pattern", text),
+            TypeKind::String(string) => match &string.pattern {
+                Some(text) => cx.diags.type_part(site, &name, "pattern", text),
+                None => site,
+            },
             TypeKind::Codec(codec) => cx.diags.type_part(site, &name, "match", &codec.pattern),
             _ => site,
         };
@@ -94,7 +94,8 @@ pub(crate) fn run(cx: &mut Cx<'_>, bindings: &BindingCatalog) {
                         | Constraint::Length { field: of, .. }
                         | Constraint::TextLength { field: of, .. }
                         | Constraint::Matches { field: of, .. }
-                        | Constraint::Excludes { field: of, .. } if *of == field.name);
+                        | Constraint::Excludes { field: of, .. }
+                        | Constraint::Distinct { field: of } if *of == field.name);
                     filled && own && !decode::kept(constraint, &held)
                 });
                 if let Some(rule) = rule {

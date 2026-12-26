@@ -1,0 +1,4 @@
+room pantry
+room cellar {
+    far pantry hall
+}

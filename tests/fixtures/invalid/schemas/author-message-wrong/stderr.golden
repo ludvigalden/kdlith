@@ -1,8 +1,8 @@
 error[KDLITH-DLC005]: malformed string Id: the message of the pattern names {id}, where a pattern's message knows {value} alone, the text it refuses
-  --> schema.kdl:3:9
+  --> schema.kdl:4:13
   help: Change the construct as the message says
 error[KDLITH-DLC005]: malformed string Name: the message of the pattern says nothing
-  --> schema.kdl:6:9
+  --> schema.kdl:7:13
   help: Change the construct as the message says
 error[KDLITH-SCH005]: node service: field zone has no source
   --> schema.kdl:37:9

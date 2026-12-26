@@ -1,0 +1,3 @@
+warning[KDLITH-BND018]: build is tagged fast twice
+  --> data.kdl:2:22
+  note: first held here (data.kdl:2:10)

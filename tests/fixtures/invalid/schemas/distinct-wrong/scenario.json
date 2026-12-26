@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A distinct constraint over a field the object does not declare, over one that is no list, and one whose message names no field, each its own error",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

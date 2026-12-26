@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "Two references of a distinct list whose segments and qualifier read alike, where the first segment of each is an import's alias: they name two declarations, so the list holds nothing twice",
+  "args": [
+    "inspect",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--view",
+    "references",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

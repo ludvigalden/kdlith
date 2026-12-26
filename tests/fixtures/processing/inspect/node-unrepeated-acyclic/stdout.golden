@@ -1,0 +1,28 @@
+job at the root, read as Job (declaration)
+  arguments:
+    0: Name, the name, required
+  properties:
+    wait: Wait
+    after: JobRef
+  children:
+    needs: at most one
+      arguments:
+        the rest: any number, each JobRef
+    tags: at most one
+      arguments:
+        the rest: any number, each String
+    ports: at most one
+      arguments:
+        the rest: any number, each Decimal
+    step: any number
+  rules:
+    needs: none of them twice
+    tags: none of them twice (a warning)
+    ports: none of them twice
+    named in jobs by name, unique in the reading
+
+types:
+  JobRef: the name of a Job, written as NameSpelling; none leads back to itself
+  Name: a text of at least 2 characters, of at most 12 characters
+  NameSpelling: a text matching (?<name>.+)
+  Wait: a text of the format duration, spelled freely

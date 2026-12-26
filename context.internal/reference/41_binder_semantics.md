@@ -72,11 +72,36 @@ after binding and are outside the lists' reach. A node that breaks a
 constraint, misses a selected type's required field, or holds a field
 the selected type does not declare is not emitted.
 
+`distinct` (`distinct.rs`) hashes each element of a list to a key once, so a
+list costs its length: a number's exact value (one of base 2, 8 or 16 past
+2048 characters is compared as written), a text, or all of a reference
+that linking resolves it by: its text, the name and qualifiers its codec
+reads there, its domain, document and context; an asset as written with its
+type and document. So two references that are the same resolve alike, but
+where union fields qualify from each other as siblings, a cycle linking
+breaks at the last of them; that two spellings name one declaration only linking
+can tell, which the binder does not foresee. Each value
+held more than once is one `KDLITH-BND018` at its second place.
+
+## Cycles of references
+
+A reference type's `acyclic` is judged when the reading's links are known
+(`link.rs`, `cycles.rs`). Each resolved reference is an edge from the
+innermost declaration of a target type whose extent holds its site, found in
+one sweep over the declarations by position. The strongly connected
+components of those edges are found without recursion, and for each one a
+breadth-first search from its first-written declaration gives one shortest
+cycle. Beside the sorting, all of it is linear in declarations and references
+for each acyclic type, and one component is one `KDLITH-REF008`, of which the message names nine declarations at most.
+A way round that passes a declaration or a spelling the reading may not show,
+or a name that may be the rest of a secret, is withheld whole.
+
 ## The author's messages
 
 `message="…"` on a constraint, a children rule, a child group or a string
-type's `pattern` (`Constraint::Told`, `Judged::message`,
-`ChildGroup::message`, `StringType::pattern_message`)
+type's `pattern`, `format`, `min-length` or `max-length` (`Constraint::Told`,
+`Judged::message`, `ChildGroup::message`, `StringType::pattern_message` and
+its siblings)
 replaces the text of the breach and its registered correction, never its
 code, severity or span. `message.rs` reads it: whitespace folded, `{FIELD}`,
 `{FIELD.count}` and doubled braces; `vet schema` refuses the rest
@@ -90,15 +115,20 @@ counts is judged when the block ends, once, with the count there is.
 Names are checked as the rule is collected; what a value's type can show is
 checked in `compile/messages.rs`, once used schemas are resolved. A
 placeholder of a withheld field is `a withheld sensitive value`.
-In a `bound`, a `text-length` or a `matches` the judged field's own
+In a `bound`, a `text-length`, a `matches` or a `distinct` the judged field's own
 placeholder is the value refused, in an `excludes` the part found, and
-`all-or-none` is told once. A pattern of a union's variant, a codec's
+`all-or-none` is told once. A rule of a string type knows `{value}`, one of
+a length `{value.count}` too, and the first rule a text breaks is told
+(`decode.rs`, `broken`). Of a withheld value naming the one it broke would
+tell of the value: it is told what the type asks for, a length in kdlith's
+words, a pattern in its author's, and the format's message only where the
+type has no other rule. A pattern of a union's variant, a codec's
 capture and the constraints of what a codec reads carry theirs in the note.
 
 ## Rules that only warn
 
-A constraint, a child group, a children rule and an identity's `referenced`
-take `severity=warning`. A children rule that refuses stops at the first
+A constraint, a child group, a children rule, an identity's `referenced` and
+a reference type's `acyclic` take `severity=warning`. A children rule that refuses stops at the first
 child too many; one that warns counts it, since the node binds, and is
 judged once the scope completes (`ScopeRules::judged`), a when branch's
 bounds as the rule itself, a case's by its own rule. A `child` binding holds

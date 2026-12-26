@@ -1,0 +1,195 @@
+schema shelf version="1" {
+    types {
+        enum Color {
+            member red
+            member blue
+        }
+        codec Spelling output=Named {
+            match #"((?<namespace>[a-z]+)\.)?(?<name>[a-z]+)"#
+            capture namespace "optional<String>"
+            capture name String
+        }
+        object Named {
+            field namespace "optional<String>"
+            field name String
+        }
+        codec Label output=String {
+            match "label:(?<name>[a-z]+)"
+            capture name String
+        }
+        codec Stamp output=String {
+            match "stamp:(?<name>[a-z]+)"
+            capture name String
+        }
+        object Mark {
+            field name String
+        }
+        union Any {
+            variant label LabelRef prefix="label:"
+            variant stamp StampRef prefix="stamp:"
+        }
+        object Book {
+            field namespace String
+            field name String
+        }
+        object Shelf {
+            field kind String
+            field texts "optional<list<String>>"
+            field numbers "optional<list<Decimal>>"
+            field flags "optional<list<nullable<Bool>>>"
+            field colors "optional<list<Color>>"
+            field books "optional<list<BookRef>>"
+            field loans "optional<list<LoanRef>>"
+            field marks "optional<list<Any>>"
+            field notes "optional<list<String>>"
+            constraints {
+                distinct texts
+                distinct numbers message="{numbers} stands twice on the {kind} shelf"
+                distinct flags
+                distinct colors severity=warning
+                distinct books
+                distinct loans
+                distinct marks
+                distinct notes {
+                    when field=kind equals=strict
+                }
+            }
+        }
+        object Vault {
+            field codes "optional<list<String>>" sensitivity=secret
+            field pins "optional<list<U64>>" sensitivity=secret
+            field tags "optional<list<String>>"
+            constraints {
+                distinct codes message="{codes} stands twice"
+                distinct pins
+                distinct tags
+            }
+        }
+    }
+    context {
+        slot namespace String
+    }
+    reference BookRef target=Book codec=Spelling lookup=books qualification=explicit-or-context
+    reference LoanRef target=Book codec=Spelling lookup=books qualification=explicit-or-context {
+        qualifier namespace String required=#false
+    }
+    reference LabelRef target=Mark codec=Label lookup=labels qualification=explicit
+    reference StampRef target=Mark codec=Stamp lookup=stamps qualification=explicit
+    node label role=declaration type=Mark root=#true {
+        field name arg=0
+        identity {
+            domain labels
+            compose qualified-name name
+        }
+    }
+    node stamp role=declaration type=Mark root=#true {
+        field name arg=0
+        identity {
+            domain stamps
+            compose qualified-name name
+        }
+    }
+    node within role=context-control root=#true {
+        field value String arg=0
+        effects target=children {
+            set namespace field=value
+        }
+        children book
+        children shelf
+        children vault
+    }
+    node book role=declaration type=Book parent=within {
+        field namespace {
+            from {
+                context namespace policy=fixed
+            }
+        }
+        field name arg=0
+        identity {
+            domain books
+            compose qualified-name namespace name
+        }
+    }
+    node shelf role=record type=Shelf parent=within {
+        field kind arg=0
+        field texts {
+            from {
+                child texts {
+                    args
+                }
+            }
+        }
+        field numbers {
+            from {
+                child numbers {
+                    args
+                }
+            }
+        }
+        field flags {
+            from {
+                child flags {
+                    args
+                }
+            }
+        }
+        field colors {
+            from {
+                child colors {
+                    args
+                }
+            }
+        }
+        field books {
+            from {
+                child books {
+                    args
+                }
+            }
+        }
+        field loans {
+            from {
+                child loans {
+                    args
+                }
+            }
+        }
+        field marks {
+            from {
+                child marks {
+                    args
+                }
+            }
+        }
+        field notes {
+            from {
+                child notes {
+                    args
+                }
+            }
+        }
+    }
+    node vault role=record type=Vault parent=within {
+        field codes {
+            from {
+                child codes {
+                    args
+                }
+            }
+        }
+        field pins {
+            from {
+                child pins {
+                    args
+                }
+            }
+        }
+        field tags {
+            from {
+                child tags {
+                    args
+                }
+            }
+        }
+    }
+}

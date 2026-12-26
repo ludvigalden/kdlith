@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "The JSON Schema of a distinct constraint: uniqueItems on a list of texts, numbers, nullable flags and references; a rule that only warns or that waits for a condition leaves it out",
+  "args": [
+    "export",
+    "schema",
+    "--schema",
+    "{fx-suite}/invalid/data/distinct/schema.kdl",
+    "--type",
+    "Shelf"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

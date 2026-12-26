@@ -1,0 +1,23 @@
+error[KDLITH-BND005]: argument 1 of room is not bound
+  --> data.kdl:1:18
+  note: a text of several words is written in double quotes (data.kdl:1:18)
+  help: Remove it or correct it; to allow it here, the schema must bind it
+error[KDLITH-BND005]: argument 1 of room is not bound
+  --> data.kdl:6:18
+  note: a text of several words is written in double quotes (data.kdl:6:18)
+  help: Remove it or correct it; to allow it here, the schema must bind it
+warning[KDLITH-REF008]: reference cycle through rooms a withheld sensitive value: a withheld sensitive value
+  --> data.kdl:2:14
+  note: and on from here (data.kdl:3:12)
+  help: Remove or change one of the references
+warning[KDLITH-REF008]: reference cycle through rooms attic: attic -> loft -> attic
+  --> data.kdl:4:12
+  note: loft names attic here (data.kdl:5:11)
+  help: Remove or change one of the references
+warning[KDLITH-REF008]: reference cycle through rooms a withheld sensitive value: a withheld sensitive value
+  --> data.kdl:7:13
+  help: Remove or change one of the references
+warning[KDLITH-REF008]: reference cycle through rooms a withheld sensitive value: a withheld sensitive value
+  --> data.kdl:8:20
+  note: and on from here (data.kdl:9:13)
+  help: Remove or change one of the references

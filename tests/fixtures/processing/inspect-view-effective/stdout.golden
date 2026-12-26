@@ -1,5 +1,6 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"AccumulateOp","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AccumulationPolicy","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"AcyclicRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AllOrNone","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AlternativesRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"AnnotationDef","parameters":[],"kind":"object"}}}
@@ -40,6 +41,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"DependentBinding","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DependentTarget","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DescendantRule","parameters":[],"kind":"object"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"Distinct","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DocumentRule","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DomainDecl","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"DomainName","parameters":[],"kind":"string"}}}
@@ -136,6 +138,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"SourceContextMode","parameters":[],"kind":"enum"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"SourceFieldDef","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"StringFormat","parameters":[],"kind":"enum"}}}
+{"item":"effective","data":{"section":"type","entry":{"name":"StringLength","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"StringPattern","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"StringType","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"TextLayout","parameters":[],"kind":"enum"}}}
@@ -153,6 +156,7 @@
 {"item":"effective","data":{"section":"type","entry":{"name":"ValidatorName","parameters":[],"kind":"string"}}}
 {"item":"effective","data":{"section":"type","entry":{"name":"Variant","parameters":[],"kind":"object"}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"accumulate","parents":["slot"],"role":null,"type":"AccumulationPolicy","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"acyclic","parents":["reference"],"role":null,"type":"AcyclicRule","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"against","parents":["value"],"role":null,"type":"DependentTarget","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"all-or-none","parents":["constraints"],"role":null,"type":"AllOrNone","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"alternatives","parents":["step"],"role":null,"type":"AlternativesRule","profile":null}}}
@@ -181,6 +185,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"context","parents":["from"],"role":null,"type":"ContextSource","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"context","parents":["schema"],"role":"container","type":null,"profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"descendants","parents":["node"],"role":null,"type":"DescendantRule","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"distinct","parents":["constraints"],"role":null,"type":"Distinct","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"document","parents":["schema"],"role":"record","type":"DocumentRule","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"domain","parents":["identity"],"role":null,"type":"DomainDecl","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"effects","parents":["node"],"role":null,"type":"EffectGroup","profile":null}}}
@@ -209,7 +214,9 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"map","parents":["types"],"role":"declaration","type":"MapType","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"match","parents":["profile"],"role":null,"type":"ProfileMatch","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"matches","parents":["constraints"],"role":null,"type":"TextPattern","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"max-length","parents":["string"],"role":null,"type":"StringLength","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"member","parents":["enum"],"role":null,"type":"EnumMember","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"min-length","parents":["string"],"role":null,"type":"StringLength","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"node","parents":["schema"],"role":"declaration","type":"NodeDef","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"object","parents":["types"],"role":"declaration","type":"ObjectType","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"open-world","parents":["reference"],"role":null,"type":"OpenWorldDef","profile":null}}}
@@ -248,7 +255,7 @@
 {"item":"effective","data":{"section":"node","entry":{"name":"value","parents":["node"],"role":null,"type":"DependentBinding","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"value-from-path","parents":["node"],"role":null,"type":"PathValueBinding","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"variant","parents":["union"],"role":null,"type":"Variant","profile":null}}}
-{"item":"effective","data":{"section":"node","entry":{"name":"when","parents":["all-or-none","at-least-one-field","at-most-one","bound","exactly-one-field","excludes","length","matches","requires","text-length"],"role":null,"type":"FieldCondition","profile":null}}}
+{"item":"effective","data":{"section":"node","entry":{"name":"when","parents":["all-or-none","at-least-one-field","at-most-one","bound","distinct","exactly-one-field","excludes","length","matches","requires","text-length"],"role":null,"type":"FieldCondition","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"when","parents":["children","children-group"],"role":null,"type":"PropertyCondition","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"when","parents":["when-all","when-any"],"role":null,"type":"PropertyCondition","profile":null}}}
 {"item":"effective","data":{"section":"node","entry":{"name":"when-all","parents":["children","children-group"],"role":null,"type":"ConditionGroup","profile":null}}}

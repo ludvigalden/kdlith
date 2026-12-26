@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A child that several fields are read from is told with all it takes: the argument of one and the properties of the others",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "schema.kdl",
+    "limit"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

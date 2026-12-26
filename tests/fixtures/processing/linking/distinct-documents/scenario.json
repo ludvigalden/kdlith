@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "One spelling twice in a distinct list that a slot gathers from two documents, whose names reach no further than each: two declarations, so the list holds nothing twice",
+  "args": [
+    "inspect",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--view",
+    "references",
+    "main.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

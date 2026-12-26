@@ -25,6 +25,7 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
                     | Constraint::TextLength { .. }
                     | Constraint::Matches { .. }
                     | Constraint::Excludes { .. }
+                    | Constraint::Distinct { .. }
             ) {
                 continue;
             }

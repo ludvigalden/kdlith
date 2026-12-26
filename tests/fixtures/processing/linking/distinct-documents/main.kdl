@@ -1,0 +1,5 @@
+book emma
+take emma
+import "part.kdl" {
+    project books
+}

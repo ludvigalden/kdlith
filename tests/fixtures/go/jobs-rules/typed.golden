@@ -1,0 +1,10 @@
+diagnostic KDLITH-BND003
+diagnostic KDLITH-BND003
+diagnostic KDLITH-BND003
+diagnostic KDLITH-BND003
+declaration job Job {"name":"test","needs":["build"],"after":"deploy"}
+diagnostic KDLITH-BND018
+diagnostic KDLITH-BND018
+declaration job Job {"name":"stage","after":"cut","tags":["slow","slow"]}
+declaration job Job {"name":"cut","after":"stage"}
+diagnostic KDLITH-REF008

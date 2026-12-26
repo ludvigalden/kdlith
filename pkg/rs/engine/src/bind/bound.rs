@@ -52,6 +52,19 @@ pub(crate) fn compare(left: &str, right: &str) -> Option<Ordering> {
     Some(if left.negative { size.reverse() } else { size })
 }
 
+/// One spelling for every number of a value: `None` where the spelling has
+/// no finite value, or one too long to work out.
+pub(crate) fn one_spelling(text: &str) -> Option<String> {
+    let of = exact(text).filter(|of| of.point != i64::MAX)?;
+    let sign = if of.negative && !of.digits.is_empty() {
+        "-"
+    } else {
+        ""
+    };
+    let point = if of.digits.is_empty() { 0 } else { of.point };
+    Some(format!("{sign}{}e{point}", of.digits))
+}
+
 fn exact(text: &str) -> Option<Exact> {
     let (negative, unsigned) = match text.strip_prefix('-') {
         Some(rest) => (true, rest),

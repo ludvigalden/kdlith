@@ -794,6 +794,14 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             &excludes.message,
             &excludes.conditions,
         ),
+        Constraint::Distinct(distinct) => (
+            ConstraintInput::Distinct {
+                field: distinct.field.as_str().to_owned(),
+            },
+            distinct.severity,
+            &distinct.message,
+            &distinct.conditions,
+        ),
         Constraint::AtMostOne(at_most_one) => (
             ConstraintInput::AtMostOne {
                 fields: at_most_one

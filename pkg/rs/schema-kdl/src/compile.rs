@@ -7,17 +7,18 @@ use std::path::Path;
 
 use kdlith_diagnostic::{ByteSpan, DiagnosticRecord, Severity};
 use kdlith_engine::{
-    AnnotationInput, CaptureInput, CaseInput, CheckScope, ChildGroupInput, ChildRuleInput,
-    ConditionInput, ConstraintInput, Construct, DefaultInput, Definition, DefinitionInput,
-    DependentInput, DescendantRuleInput, DocumentInput, DocumentRuleInput, EffectGroupInput,
-    EffectInput, Extensions, FieldBindingInput, FieldInput, FormatInput, GroupInput, GroupKind,
-    IdentityInput, ImportInput, LayoutInput, Located, LocationsInput, MatchRuleInput, MemberInput,
-    NodeAnnotationInput, NodeInput, OpenWorldInput, ParsedDocument, PathValueInput, ProfileInput,
-    ProviderInput, QualifierInput, ReadOptions, ReferenceInput, ReferencedInput, ResolutionInput,
-    SchemaUses, SequenceInput, SlotInput, SourceContextInput, SourceFieldInput, SourceInput,
-    StepInput, TextReferenceInput, TypeInput, TypedItem, UseEntry, UseInput, UseMode, UseRequest,
-    UseResolver, ValidatorInput, VariantInput, check_reserved_name_with, compile_meta_schema,
-    compile_meta_schema_input, compile_schema_input_with_uses, root_identity,
+    AcyclicInput, AnnotationInput, CaptureInput, CaseInput, CheckScope, ChildGroupInput,
+    ChildRuleInput, ConditionInput, ConstraintInput, Construct, DefaultInput, Definition,
+    DefinitionInput, DependentInput, DescendantRuleInput, DocumentInput, DocumentRuleInput,
+    EffectGroupInput, EffectInput, Extensions, FieldBindingInput, FieldInput, FormatInput,
+    GroupInput, GroupKind, IdentityInput, ImportInput, LayoutInput, Located, LocationsInput,
+    MatchRuleInput, MemberInput, NodeAnnotationInput, NodeInput, OpenWorldInput, ParsedDocument,
+    PathValueInput, ProfileInput, ProviderInput, QualifierInput, ReadOptions, ReferenceInput,
+    ReferencedInput, ResolutionInput, SchemaUses, SequenceInput, SlotInput, SourceContextInput,
+    SourceFieldInput, SourceInput, StepInput, TextReferenceInput, TypeInput, TypedItem, UseEntry,
+    UseInput, UseMode, UseRequest, UseResolver, ValidatorInput, VariantInput,
+    check_reserved_name_with, compile_meta_schema, compile_meta_schema_input,
+    compile_schema_input_with_uses, root_identity,
 };
 use kdlith_runtime::Repeated;
 
@@ -518,6 +519,7 @@ fn declaration(value: Item) -> Option<Construct> {
             schemes,
             spelling,
             least,
+            format_message,
             references,
             pattern,
             validator,
@@ -542,14 +544,17 @@ fn declaration(value: Item) -> Option<Construct> {
                     least,
                 })
             }),
+            format_message,
             pattern: pattern.as_ref().map(|rule| rule.regex.clone()),
             pattern_message: pattern.and_then(|rule| rule.message),
             validator: validator.map(|validator| ValidatorInput {
                 name: validator.as_str().to_owned(),
                 version: validator_version,
             }),
-            min_length,
-            max_length,
+            min_length: min_length.as_ref().map(|rule| rule.characters),
+            min_length_message: min_length.and_then(|rule| rule.message),
+            max_length: max_length.as_ref().map(|rule| rule.characters),
+            max_length_message: max_length.and_then(|rule| rule.message),
             layout: layout.map(|layout| layout.member().to_owned()),
             references: references
                 .iter()
@@ -763,6 +768,7 @@ fn declaration(value: Item) -> Option<Construct> {
             qualify_from,
             qualifiers,
             open_world,
+            acyclic,
         }) => Construct::Reference(ReferenceInput {
             name: name.as_str().to_owned(),
             target: target.as_str().to_owned(),
@@ -788,6 +794,9 @@ fn declaration(value: Item) -> Option<Construct> {
             open_world: open_world.as_ref().map(|arm| OpenWorldInput {
                 system_member: arm.system_member.as_str().to_owned(),
                 values: arm.values.as_str().to_owned(),
+            }),
+            acyclic: acyclic.map(|rule| AcyclicInput {
+                severity: rule.severity.map(|severity| severity.member().to_owned()),
             }),
         }),
         Item::ResolutionPolicyDef(ResolutionPolicyDef {
@@ -910,6 +919,14 @@ fn constraint(constraint: &Constraint) -> ConstraintInput {
             excludes.severity,
             &excludes.message,
             &excludes.conditions,
+        ),
+        Constraint::Distinct(distinct) => (
+            ConstraintInput::Distinct {
+                field: distinct.field.as_str().to_owned(),
+            },
+            distinct.severity,
+            &distinct.message,
+            &distinct.conditions,
         ),
         Constraint::AtMostOne(at_most_one) => (
             ConstraintInput::AtMostOne {

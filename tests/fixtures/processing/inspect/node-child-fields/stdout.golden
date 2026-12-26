@@ -1,0 +1,8 @@
+limit at the root, read as Limit (record)
+  children:
+    size: at most one, for least, for unit, for note
+      arguments:
+        0: U64
+      properties:
+        unit: String
+        note: String

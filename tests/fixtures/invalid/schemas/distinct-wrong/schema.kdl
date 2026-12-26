@@ -1,0 +1,17 @@
+schema shelf version="1" {
+    types {
+        object Book {
+            field title String
+        }
+        object Shelf {
+            field name String
+            field books "list<Book>"
+            field tags "optional<list<String>>"
+            constraints {
+                distinct tag
+                distinct name
+                distinct tags message="{tags} and {book}"
+            }
+        }
+    }
+}

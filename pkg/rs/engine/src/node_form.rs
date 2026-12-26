@@ -2,6 +2,7 @@
 //! declarations of one name take, with their types and rules, told to an
 //! author writing a document against the schema.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt::Write as _;
 
@@ -63,6 +64,7 @@ pub fn near_nodes(def: &Definition, name: &str) -> Vec<String> {
 }
 
 /// A place a value is written, with what is said of it.
+#[derive(Clone)]
 struct Slot {
     /// `0`, `1...`, or the name as a document writes it.
     spelled: String,
@@ -70,7 +72,7 @@ struct Slot {
 }
 
 /// What a node, or a child that needs no declaration, takes.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Taken {
     arguments: Vec<(u64, Slot)>,
     rest: Option<Slot>,
@@ -80,6 +82,7 @@ struct Taken {
     others: Vec<String>,
 }
 
+#[derive(Clone)]
 struct Child {
     name: Sym,
     /// A property may spell it.
@@ -90,6 +93,38 @@ struct Child {
     said: String,
     /// What it takes, where it has no declaration of its own.
     taken: Option<Taken>,
+}
+
+/// What a child takes that several fields are read from, each its part.
+fn together<'t>(mut parts: impl Iterator<Item = &'t Taken>) -> Option<Cow<'t, Taken>> {
+    let mut all = Cow::Borrowed(parts.next()?);
+    for part in parts {
+        let all = all.to_mut();
+        for (at, slot) in &part.arguments {
+            if !all.arguments.iter().any(|(held, _)| held == at) {
+                all.arguments.push((*at, slot.clone()));
+            }
+        }
+        all.arguments.sort_by_key(|(at, _)| *at);
+        all.rest = all.rest.take().or_else(|| part.rest.clone());
+        for slot in &part.properties {
+            if !all
+                .properties
+                .iter()
+                .any(|held| held.spelled == slot.spelled)
+            {
+                all.properties.push(slot.clone());
+            }
+        }
+        // Children of one name are told together in turn.
+        all.children.extend(part.children.iter().cloned());
+        for other in &part.others {
+            if !all.others.contains(other) {
+                all.others.push(other.clone());
+            }
+        }
+    }
+    Some(all)
 }
 
 /// The case whose lines are told, and which of the node's it is.
@@ -485,13 +520,13 @@ impl<'d> Form<'d> {
             if let Some(child) = fills.iter().find(|child| child.compact) {
                 let _ = write!(line, "; also written {}=VALUE", self.name(child.name));
             }
-            let nested = fills.iter().find_map(|child| child.taken.as_ref());
+            let nested = together(fills.iter().filter_map(|child| child.taken.as_ref()));
             self.put(depth + 1, &format!("{}: {line}", self.name(name)));
             match (plan, nested) {
                 (ChildPlan::Nested(inner), Some(nested)) => {
-                    self.block(depth + 2, nested, Some(*inner), None);
+                    self.block(depth + 2, &nested, Some(*inner), None);
                 }
-                (ChildPlan::Scalar, Some(nested)) => self.block(depth + 2, nested, None, None),
+                (ChildPlan::Scalar, Some(nested)) => self.block(depth + 2, &nested, None, None),
                 _ => {}
             }
         }
@@ -666,6 +701,7 @@ impl<'d> Form<'d> {
             Constraint::Length { field, min, max } => {
                 format!("{}: {} of them", self.name(*field), ends(min, max))
             }
+            Constraint::Distinct { field } => format!("{}: none of them twice", self.name(*field)),
             Constraint::AtMostOne(fields) => format!("at most one of {}", self.list(fields)),
             Constraint::ExactlyOneField(fields) => format!("exactly one of {}", self.list(fields)),
             Constraint::AtLeastOneField(fields) => format!("at least one of {}", self.list(fields)),
@@ -1045,6 +1081,9 @@ impl<'d> Types<'d> {
         }
         if decl.open_world.is_some() {
             told.push_str("; one the documents do not declare may be named too");
+        }
+        if let Some(severity) = decl.acyclic {
+            let _ = write!(told, "; none leads back to itself{}", warns(severity));
         }
         Some(told)
     }

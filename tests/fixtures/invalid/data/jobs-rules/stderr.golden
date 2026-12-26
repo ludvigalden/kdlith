@@ -1,0 +1,19 @@
+error[KDLITH-BND003]: 90 s is no duration: write one as 90s or 10m
+  --> data.kdl:1:11
+error[KDLITH-BND003]: b has 1 character: a job's name has 2 or more
+  --> data.kdl:2:5
+error[KDLITH-BND003]: release-candidate has 17 characters, and a list shows 12
+  --> data.kdl:3:5
+error[KDLITH-BND003]: soon is no duration: write one as 90s or 10m
+  --> data.kdl:4:10
+error[KDLITH-BND018]: deploy needs test twice
+  --> data.kdl:9:16
+  note: first held here (data.kdl:9:11)
+warning[KDLITH-BND018]: stage is tagged slow twice
+  --> data.kdl:12:15
+  note: first held here (data.kdl:12:10)
+error[KDLITH-REF008]: reference cycle through jobs stage: stage -> cut -> stage
+  --> data.kdl:11:11
+  note: cut names stage here (data.kdl:14:9)
+  help: Remove or change one of the references
+kdlith: not checked yet: the constraints of 4 refused nodes and the references of 1

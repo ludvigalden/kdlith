@@ -120,9 +120,13 @@ impl Definition {
                     )
                 })
                 .collect();
+            // Written only when declared, as every later rule is.
+            let acyclic = (reference.acyclic)
+                .map(|severity| format!(" acyclic={severity:?}"))
+                .unwrap_or_default();
             let _ = writeln!(
                 out,
-                "reference {} target={} codec={codec} lookup={lookup} qualification={} qualifiers [{}]",
+                "reference {} target={} codec={codec} lookup={lookup} qualification={} qualifiers [{}]{acyclic}",
                 n.resolve(reference.name),
                 n.resolve(reference.target),
                 reference.qualification.name(),
@@ -250,6 +254,15 @@ fn kind(n: &Names, kind: &TypeKind) -> String {
             }
             if let Some(message) = &string.pattern_message {
                 let _ = write!(line, " pattern-message={message:?}");
+            }
+            for (key, message) in [
+                ("format-message", &string.format_message),
+                ("min-length-message", &string.min_length_message),
+                ("max-length-message", &string.max_length_message),
+            ] {
+                if let Some(message) = message {
+                    let _ = write!(line, " {key}={message:?}");
+                }
             }
             if let Some(rule) = &string.format {
                 if let Some(precision) = rule.precision {
@@ -413,6 +426,7 @@ pub(crate) fn constraint(n: &Names, held: &Constraint) -> String {
         Constraint::Excludes { field, pattern } => {
             format!("excludes {} {:?}", n.resolve(*field), pattern.as_str())
         }
+        Constraint::Distinct { field } => format!("distinct {}", n.resolve(*field)),
         Constraint::When {
             constraint: inner, ..
         } => {

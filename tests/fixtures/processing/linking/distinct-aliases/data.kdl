@@ -1,0 +1,3 @@
+import "l1.kdl" as=l
+import "l2.kdl" as=b
+shelf "l.b.a" "l=b.a"

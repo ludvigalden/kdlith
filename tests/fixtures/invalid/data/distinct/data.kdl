@@ -1,0 +1,30 @@
+label red
+stamp red
+within home {
+    book emma
+    book ulysses
+    shelf open {
+        texts a A "a " "1"
+        numbers 1 -1 10 0.1
+        flags #true #false #null
+        books emma home.ulysses
+        loans emma home.ulysses
+        marks "label:red" "stamp:red"
+        notes x x
+    }
+    shelf strict {
+        texts a b a b a
+        numbers 16 1e1 0x10 10.0 0 -0.0
+        flags #null #true #null #true
+        colors red blue red
+        books emma home.emma emma
+        loans home.emma emma home.emma
+        marks "label:red" "stamp:red" "label:red"
+        notes x x
+    }
+    vault {
+        codes "hunter2" "other" "hunter2"
+        pins 4711 0x1267
+        tags near far near
+    }
+}

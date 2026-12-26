@@ -16,7 +16,8 @@ declined value resolution; `BND010` a map key of unusable type;
 exclusivity, and case-selected shapes; `BND015` a path-typed payload with
 no field to type it; `BND016` (warning) a secret written as `[redacted]`,
 the text a withheld value is shown as; `BND017` a text a `text-length`,
-`matches` or `excludes` constraint judges.
+`matches` or `excludes` constraint judges; `BND018` a value a list
+holds twice against a `distinct` constraint.
 
 ## SCH and DLC — schema and meta-schema compile
 
@@ -76,12 +77,13 @@ alias namespace when gating hid the match); `REF002` duplicate
 identity; `REF003` ambiguous; `REF004`
 unmet required qualifier; `REF005` a pending payload that does not
 fit its declaration; `REF007` a declaration nothing references where its
-identity block says `referenced`.
+identity block says `referenced`; `REF008` references of an `acyclic`
+type that lead a declaration back to itself.
 
 A schema may set `severity=warning` on an object constraint
-(`BND011`-`BND013`, `BND017`), on a `children` rule, `exactly-one` and `at-least-one` (`BND002`) and
-on `referenced` (`REF007`): the code stays, the run passes. A constraint,
-such a rule or group and a string type's `pattern` may also carry the author's own
+(`BND011`-`BND013`, `BND017`, `BND018`), on a `children` rule, `exactly-one` and `at-least-one` (`BND002`) and
+on `referenced` (`REF007`) and `acyclic` (`REF008`): the code stays, the run passes. A constraint,
+such a rule or group and a string type's `pattern`, `format` and lengths may also carry the author's own
 `message`, which stands in place of the code's usual text and correction.
 
 ## CTX, SRC, CAC, GEN, CLI, SYN, EXP, CHG, FMT, WIR — the rest

@@ -1,0 +1,26 @@
+error[KDLITH-REF008]: reference cycle through jobs self: self -> self
+  --> data.kdl:1:10
+  help: Remove or change one of the references
+error[KDLITH-REF008]: reference cycle through jobs ping: ping -> pong -> ping
+  --> data.kdl:2:10
+  note: pong names ping here (data.kdl:3:10)
+  help: Remove or change one of the references
+error[KDLITH-REF008]: reference cycle through jobs build: build -> fetch -> lint -> build
+  --> data.kdl:5:21
+  note: fetch names lint here (data.kdl:8:11)
+  note: lint names build here (data.kdl:10:10)
+  help: Remove or change one of the references
+error[KDLITH-REF008]: reference cycle through jobs many: many -> more -> many
+  --> data.kdl:13:16
+  note: more names many here (data.kdl:16:10)
+  help: Remove or change one of the references
+error[KDLITH-REF008]: reference cycle through jobs a0: a0 -> a1 -> a2 -> a3 -> a4 -> a5 -> a6 -> a7 -> a8 -> (1 more) -> a0
+  --> data.kdl:17:8
+  note: a1 names a2 here (data.kdl:18:8)
+  note: a2 names a3 here (data.kdl:19:8)
+  note: a3 names a4 here (data.kdl:20:8)
+  note: a4 names a5 here (data.kdl:21:8)
+  note: a5 names a6 here (data.kdl:22:8)
+  note: a6 names a7 here (data.kdl:23:8)
+  note: a7 names a8 here (data.kdl:24:8)
+  help: Remove or change one of the references

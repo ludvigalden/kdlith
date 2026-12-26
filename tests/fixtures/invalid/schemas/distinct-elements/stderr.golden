@@ -1,0 +1,12 @@
+error[KDLITH-DLC005]: malformed object Shelf: distinct books names a list of Book, which has no text of its own to compare
+  --> schema.kdl:33:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Shelf: distinct rows names a list of list<String>, which has no text of its own to compare
+  --> schema.kdl:34:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Shelf: distinct prices names a list of Prices, which has no text of its own to compare
+  --> schema.kdl:35:17
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed object Shelf: distinct marks names a list of Mark, which has no text of its own to compare
+  --> schema.kdl:36:17
+  help: Change the construct as the message says

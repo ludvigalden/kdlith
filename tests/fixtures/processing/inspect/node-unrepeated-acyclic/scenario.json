@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "inspect node tells the list that holds nothing twice, one that only warns, and the reference type that leads no declaration back to itself",
+  "args": [
+    "inspect",
+    "node",
+    "--schema",
+    "{fx-suite}/processing/linking/jobs.kdl",
+    "job"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden"
+  }
+}

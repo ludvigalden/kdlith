@@ -1,0 +1,60 @@
+schema shelf version="1" {
+    types {
+        object Book {
+            field title String
+        }
+        map Prices {
+            key-type String
+            value-type U64
+        }
+        union Mark {
+            variant word String
+            variant book Book
+        }
+        union Size {
+            variant count U64
+            variant word String
+        }
+        codec Bare output=String {
+            match "#(?<name>.*)"
+            capture name String
+        }
+        object Shelf {
+            field name String
+            field books "list<Book>"
+            field rows "list<list<String>>"
+            field prices "list<Prices>"
+            field marks "list<Mark>"
+            field sizes "list<Size>"
+            field days "list<nullable<U64>>"
+            field labels "optional<list<Bare>>"
+            field near "list<ShelfRef>"
+            constraints {
+                distinct books
+                distinct rows
+                distinct prices
+                distinct marks
+                distinct sizes
+                distinct days
+                distinct labels
+                distinct near
+            }
+        }
+    }
+    reference ShelfRef target=Shelf codec=Bare lookup=shelves qualification=explicit
+    node shelf role=declaration type=Shelf root=#true {
+        field name arg=0
+        field books child=books
+        field rows child=rows
+        field prices child=prices
+        field marks child=marks
+        field sizes child=sizes
+        field days child=days
+        field labels child=labels
+        field near child=near
+        identity {
+            domain shelves
+            compose qualified-name name
+        }
+    }
+}

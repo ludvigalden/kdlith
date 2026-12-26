@@ -1,14 +1,14 @@
 //! The author's own message of a rule, written `message="…"` on a
-//! constraint, a child group or a pattern. It is the whole text a breach
-//! reports, in which `{FIELD}` stands for what the node holds in a field
-//! and `{FIELD.count}` for how many elements a list holds. A brace of the
+//! constraint, a child group or a rule of a string type. It is the whole
+//! text a breach reports, in which `{FIELD}` stands for what the node holds
+//! in a field and `{FIELD.count}` for how many elements a list holds. A brace of the
 //! text itself is written twice.
 
 use kdlith_model::Value;
 
 use crate::decode;
 
-/// The one placeholder a pattern's message has: the refused text.
+/// The one field the message of a string type's rule has: the refused text.
 pub(crate) const REFUSED: &str = "value";
 
 /// The longest text a message shows of a value.
@@ -77,6 +77,13 @@ pub(crate) fn shown(value: &Value) -> Option<String> {
     let mut out = Shown::default();
     out.value(value)?;
     Some(out.text)
+}
+
+/// A name as a message shows it, cut where it is long.
+pub(crate) fn cut(name: &str) -> String {
+    let mut out = Shown::default();
+    out.push(name);
+    out.text
 }
 
 /// What a message says of what a field holds: `(no FIELD)` for a list

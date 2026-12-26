@@ -51,6 +51,7 @@ pub(crate) fn type_doc(name: &str) -> Option<&'static [&'static str]> {
             "An inclusive bound on how many elements a list field holds; either",
             "end may be absent.",
         ],
+        "Distinct" => &["A list field holds no element twice."],
         "Role" => &["What the processing session does with a node's bound result."],
         "DependentBinding" => &[
             "A dependent payload binding: how a node's remaining payload binds",
@@ -176,6 +177,10 @@ pub(crate) fn type_doc(name: &str) -> Option<&'static [&'static str]> {
             "declaration its outermost identity segment names, and the",
             "values that mark that declaration defined upstream,",
             "whitespace-separated in one string.",
+        ],
+        "AcyclicRule" => &[
+            "The rule that no declaration reaches itself through references of",
+            "the type.",
         ],
         "ResolutionPolicyDef" => &[
             "The contribution-resolution policy: the registered resolver and",
@@ -473,7 +478,12 @@ pub(crate) fn glue(name: &str) -> Option<Glue> {
         "ReferenceDef" => Glue {
             arm: REFERENCE_DEF_ARM,
             record_arm: None,
-            engine_inputs: &["ReferenceInput", "QualifierInput", "OpenWorldInput"],
+            engine_inputs: &[
+                "ReferenceInput",
+                "QualifierInput",
+                "OpenWorldInput",
+                "AcyclicInput",
+            ],
             types: &["ReferenceDef"],
         },
         "ResolutionPolicyDef" => Glue {
@@ -520,6 +530,7 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
             schemes,
             spelling,
             least,
+            format_message,
             references,
             pattern,
             validator,
@@ -544,14 +555,17 @@ const STRING_TYPE_ARM: &str = r##"        Item::StringType(StringType {
                     least,
                 })
             }),
+            format_message,
             pattern: pattern.as_ref().map(|rule| rule.regex.clone()),
             pattern_message: pattern.and_then(|rule| rule.message),
             validator: validator.map(|validator| ValidatorInput {
                 name: validator.as_str().to_owned(),
                 version: validator_version,
             }),
-            min_length,
-            max_length,
+            min_length: min_length.as_ref().map(|rule| rule.characters),
+            min_length_message: min_length.and_then(|rule| rule.message),
+            max_length: max_length.as_ref().map(|rule| rule.characters),
+            max_length_message: max_length.and_then(|rule| rule.message),
             layout: layout.map(|layout| layout.member().to_owned()),
             references: references
                 .iter()
@@ -789,6 +803,7 @@ const REFERENCE_DEF_ARM: &str = r##"        Item::ReferenceDef(ReferenceDef {
             qualify_from,
             qualifiers,
             open_world,
+            acyclic,
         }) => Construct::Reference(ReferenceInput {
             name: name.as_str().to_owned(),
             target: target.as_str().to_owned(),
@@ -814,6 +829,9 @@ const REFERENCE_DEF_ARM: &str = r##"        Item::ReferenceDef(ReferenceDef {
             open_world: open_world.as_ref().map(|arm| OpenWorldInput {
                 system_member: arm.system_member.as_str().to_owned(),
                 values: arm.values.as_str().to_owned(),
+            }),
+            acyclic: acyclic.map(|rule| AcyclicInput {
+                severity: rule.severity.map(|severity| severity.member().to_owned()),
             }),
         }),
 "##;

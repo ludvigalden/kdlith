@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "One text twice in a distinct list that a slot gathers from two reference types, whose codecs read it in opposite orders: home.emma and emma.home are two declarations, so the list holds nothing twice",
+  "args": [
+    "inspect",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--view",
+    "references",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

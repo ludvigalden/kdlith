@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "One spelling twice in a distinct list that a slot gathers from two asset types, one relative to its document and one to its source: part/cover.txt and cover.txt are two files, so the list holds nothing twice",
+  "args": [
+    "inspect",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--view",
+    "bound",
+    "part/data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}
