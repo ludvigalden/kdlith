@@ -1,6 +1,6 @@
 error[KDLITH-BND005]: property nope of c is not bound
   --> data.kdl:3:9
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND001]: unknown node c under c
   --> data.kdl:7:9
   note: c goes inside a `b` block (data.kdl:7:9)

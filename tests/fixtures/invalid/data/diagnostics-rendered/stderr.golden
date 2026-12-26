@@ -1,10 +1,10 @@
 error[KDLITH-BND005]: property dya of note is not bound
   --> data.kdl:1:12
   note: did you mean day? (data.kdl:1:12)
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND005]: argument 1 of para is not bound
   --> data.kdl:4:25
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 warning[KDLITH-BND013]: source violates at-least-one-field publisher url of Source: fields holding a value: none
   --> data.kdl:6:5
   help: Give a value to as many of the listed fields as the constraint asks for

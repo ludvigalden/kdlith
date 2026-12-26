@@ -75,7 +75,7 @@ error[KDLITH-BND004]: key is missing required token
 error[KDLITH-BND005]: argument 1 of key is not bound
   --> data.kdl:18:8
   note: a text of several words is written in double quotes (data.kdl:18:8)
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND004]: key is missing required token
   --> data.kdl:19:1
   help: Add the required field
