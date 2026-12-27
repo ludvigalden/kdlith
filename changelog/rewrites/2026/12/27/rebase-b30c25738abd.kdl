@@ -1,0 +1,7 @@
+rewrite rebase-b30c25738abd mode=hook {
+    reason "rewritten by git rebase"
+    replace from="1ce171855b57312a9ecbc40bfc0b02e28b0ef704" \
+            to="b30c25738abdfdb3e2f563c74107bbd724141a89" committed="2026-12-27T00:48:49Z"
+    replace from="5726936a25395b93ee360f0c580c23404f504170" \
+            to="0554cb795083138e7cef074c343884c40762690f" committed="2026-12-26T23:32:47Z"
+}
