@@ -3,7 +3,7 @@ error[KDLITH-BND003]: import.n expects U64, found string "x"
   help: Supply a value of the declared type
 error[KDLITH-BND005]: property extra of service is not bound
   --> data.kdl:5:20
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND003]: service.port expects U64, found string "x"
   --> data.kdl:6:19
   help: Supply a value of the declared type

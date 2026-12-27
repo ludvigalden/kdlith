@@ -14,9 +14,11 @@ use kdlith_model::{
 
 use crate::bind::CONCEALED;
 use crate::bindings::{BindingCodec, DomainScope, NodeDecl, ReferencedRule};
+use crate::cycles::{self, Edge};
 use crate::decode::{Decoder, found};
 use crate::definition::{Definition, OpenWorldDecl, Qualification, ReferenceDecl};
-use crate::diag::{COMPARED, near_miss_note, nearest_names, record, screened};
+use crate::diag::{COMPARED, near_miss_note, nearest_names, record, screened, telling};
+use crate::message;
 use crate::names::Sym;
 use crate::summary;
 use crate::types::{Builtin, ObjectType, TypeExpr, TypeKind};
@@ -28,6 +30,10 @@ const UNMET_QUALIFIER: &str = "KDLITH-REF004";
 const PAYLOAD_TYPE: &str = "KDLITH-REF005";
 const SIBLING_DISAGREEMENT: &str = "KDLITH-REF006";
 const UNREFERENCED: &str = "KDLITH-REF007";
+const CYCLE: &str = "KDLITH-REF008";
+
+/// The most steps of a cycle a message tells.
+const STEPS: usize = 8;
 
 /// What to say of an unresolved reference in a reading with errors.
 const REFUSED_NOTE: &str =
@@ -56,6 +62,9 @@ pub struct LinkInputs<'d> {
     references: Vec<BoundReference>,
     /// Each record or declaration holding a bound reference in a field.
     holders: Vec<Holder>,
+    /// Each bound reference of an acyclic type that an item holds, by its
+    /// position, with the place that tells which declaration it leads from.
+    leads: Vec<(u32, Location)>,
     pending: Vec<PendingBinding>,
     /// Whether the reading reported an error: a node it refused may have
     /// held references nobody sees.
@@ -208,6 +217,7 @@ impl<'d> LinkInputs<'d> {
             index: IdentityIndex::default(),
             references: Vec::new(),
             holders: Vec::new(),
+            leads: Vec::new(),
             pending: Vec::new(),
             refused: false,
             untold: Vec::new(),
@@ -253,17 +263,17 @@ impl<'d> LinkInputs<'d> {
                 self.declare(declaration);
                 self.hold(declaration.node, declaration.within.as_deref());
                 self.bind(item);
-                self.bind_texts(declaration.within.as_deref());
+                self.bind_texts(declaration.within.as_deref(), declaration.site);
             }
             Item::Record(record) => {
                 self.hold(record.node, record.within.as_deref());
                 self.bind(item);
-                self.bind_texts(record.within.as_deref());
+                self.bind_texts(record.within.as_deref(), record.site);
             }
             Item::Contribution(contribution) => {
                 self.hold(contribution.node, contribution.within.as_deref());
                 self.bind(item);
-                self.bind_texts(contribution.within.as_deref());
+                self.bind_texts(contribution.within.as_deref(), None);
             }
             Item::PendingBinding(pending) => self.pending.push(pending.clone()),
             Item::Diagnostic(record) => self.refused |= record.severity == Severity::Error,
@@ -376,7 +386,7 @@ impl<'d> LinkInputs<'d> {
 
     /// Bind each reference an item's texts hold with the reference type
     /// its string type names.
-    fn bind_texts(&mut self, within: Option<&Within>) {
+    fn bind_texts(&mut self, within: Option<&Within>, site: Option<Location>) {
         for held in within.into_iter().flat_map(|within| &within.references) {
             let declared = self
                 .definition
@@ -389,6 +399,7 @@ impl<'d> LinkInputs<'d> {
             };
             let node = Some(self.spelling(&held.node));
             let field = Some(self.spelling(&held.field));
+            self.lead(declared, &held.reference, site);
             self.references.push(BoundReference {
                 reference: held.reference.clone(),
                 node,
@@ -409,6 +420,12 @@ impl<'d> LinkInputs<'d> {
             return;
         }
         let definition = self.definition;
+        let site = match item {
+            Item::Record(record) => record.site,
+            Item::Declaration(declaration) => declaration.site,
+            // What it adds to its target, only its resolution tells.
+            _ => None,
+        };
         let ty = item_type(definition, item);
         let object = ty.and_then(|ty| object_of(definition, ty));
         let first = self.references.len();
@@ -428,6 +445,7 @@ impl<'d> LinkInputs<'d> {
             fielded |= held.field.is_some();
             let node = held.node.map(|node| self.spelling(node));
             let field = held.field.map(|field| self.spelling(field));
+            self.lead(declared, reference, site);
             self.references.push(BoundReference {
                 reference: reference.clone(),
                 node,
@@ -451,6 +469,21 @@ impl<'d> LinkInputs<'d> {
                 end: position(end),
             });
         }
+    }
+
+    /// Note the reference bound next where its type is acyclic: it leads
+    /// from the declaration it is written in, or, taken from a context
+    /// written before the item at `site`, from the one the item is in.
+    fn lead(&mut self, declared: usize, reference: &Reference, site: Option<Location>) {
+        let declared = &self.definition.symbols.references()[declared];
+        let (Some(_), Some(item)) = (declared.acyclic, site) else {
+            return;
+        };
+        let written = reference.site;
+        let within =
+            written.source == item.source && written.span.start.offset >= item.span.start.offset;
+        let place = if within { written } else { item };
+        self.leads.push((position(self.references.len()), place));
     }
 
     /// One node or field name, allocated the first time it is seen.
@@ -1179,7 +1212,8 @@ pub struct LinkReport {
     pub types: Vec<ReferenceLinks>,
     pub duplicates: Vec<DuplicateDeclaration>,
     /// The duplicates' diagnostics, then each failed link's, in stream
-    /// order, then each pending payload's that fails its member type,
+    /// order, then each cycle's of an acyclic reference type, then each
+    /// pending payload's that fails its member type,
     /// then each declaration left unreferenced where its domain demands a
     /// reference.
     pub diagnostics: Vec<DiagnosticRecord>,
@@ -1458,6 +1492,9 @@ struct Linking<'a, 'd> {
     reached: Vec<bool>,
     /// The declarations a reference written in them reaches, by position.
     own: BTreeSet<usize>,
+    /// The declaration each reference of an acyclic type resolves to, by
+    /// their positions, in the order bound.
+    led: Vec<(u32, u32)>,
 }
 
 impl<'a, 'd> Linking<'a, 'd> {
@@ -1477,6 +1514,7 @@ impl<'a, 'd> Linking<'a, 'd> {
                 vec![false; inputs.index.len()]
             },
             own: BTreeSet::new(),
+            led: Vec::new(),
         }
     }
 
@@ -1552,6 +1590,11 @@ impl<'a, 'd> Linking<'a, 'd> {
                 }
                 _ => LinkOutcome::Ambiguous,
             };
+            if let (Some(_), LinkOutcome::Resolved, [target]) =
+                (declared.acyclic, &outcome, found.candidates.as_slice())
+            {
+                self.led.push((position(at), *target));
+            }
             if let Some(waiting) = awaited.get(&bound.reference.site) {
                 let target = match (&outcome, found.candidates.as_slice()) {
                     (LinkOutcome::Resolved, [target]) => Some(*target),
@@ -1599,6 +1642,7 @@ impl<'a, 'd> Linking<'a, 'd> {
             }
         }
         diagnostics.append(&mut self.disagreements);
+        self.cycles(&mut diagnostics);
         self.validate_pending(&settled, &mut diagnostics);
         self.unreferenced(&mut diagnostics);
         LinkReport {
@@ -1635,6 +1679,111 @@ impl<'a, 'd> Linking<'a, 'd> {
             .collect();
         let given = spelled(None, &reference.name);
         nearest_names(&given, names.iter().map(String::as_str))
+    }
+
+    /// Report the declarations that lead back to themselves through the
+    /// references of each acyclic type: those that reach one another once,
+    /// by a shortest cycle through the one written first.
+    fn cycles(&self, diagnostics: &mut Vec<DiagnosticRecord>) {
+        if self.led.is_empty() {
+            return;
+        }
+        let inputs = self.inputs;
+        let declarations = &inputs.index.declarations;
+        let written = |at: u32| {
+            let site = declarations[at as usize].site;
+            (site.map(|site| (site.source, site.span.start.offset)), at)
+        };
+        let places: HashMap<u32, Location> = inputs.leads.iter().copied().collect();
+        for (declared, decl) in self.definition.symbols.references().iter().enumerate() {
+            let Some(severity) = decl.acyclic else {
+                continue;
+            };
+            let led: Vec<(u32, u32, Location)> = (self.led.iter())
+                .filter(|(at, _)| inputs.references[*at as usize].declared == declared)
+                .filter_map(|(at, target)| Some((*at, *target, *places.get(at)?)))
+                .collect();
+            if led.is_empty() {
+                continue;
+            }
+            let targets = |ty: Sym| ty == decl.target || decl.also_targets.contains(&ty);
+            let extents = declarations.iter().enumerate().filter_map(|(at, held)| {
+                let site = held.site.filter(|_| held.ty.is_some_and(targets))?;
+                let end = held.until.unwrap_or(site.span.end.offset);
+                Some((site.source, site.span.start.offset, end, position(at)))
+            });
+            let at: Vec<_> = (led.iter())
+                .map(|(_, _, place)| (place.source, place.span.start.offset))
+                .collect();
+            let holders = cycles::holders(extents.collect(), &at);
+            let edges = led
+                .iter()
+                .zip(holders)
+                .filter_map(|((reference, to, _), from)| {
+                    Some(Edge {
+                        from: from?,
+                        to: *to,
+                        reference: *reference,
+                    })
+                });
+            for cycle in cycles::cycles(edges.collect(), declarations.len(), written) {
+                diagnostics.push(self.cycle(&cycle, severity));
+            }
+        }
+    }
+
+    /// The diagnostic of one cycle, at its first reference, with a note at
+    /// each of those after it.
+    fn cycle(&self, cycle: &[Edge], severity: Severity) -> DiagnosticRecord {
+        let inputs = self.inputs;
+        let held = |at: u32| inputs.index.declarations[at as usize].as_ref();
+        let site = |edge: &Edge| inputs.references[edge.reference as usize].reference.site;
+        let names = &inputs.definition.names;
+        let tells = |name: &str| (inputs.untold.iter()).any(|untold| telling(name, untold, names));
+        // One name withheld is told by those around it. Each is judged
+        // whole, before it is cut.
+        let hidden = cycle.iter().any(|edge| {
+            inputs.untold(site(edge))
+                || held(edge.to).site.is_some_and(|at| inputs.untold(at))
+                || tells(&inputs.told(held(edge.to)))
+        });
+        let named = |at: u32| match hidden {
+            true => CONCEALED.to_owned(),
+            false => message::cut(&inputs.told(held(at))),
+        };
+        let first = cycle[0].from;
+        let path = if hidden {
+            CONCEALED.to_owned()
+        } else {
+            let mut steps = vec![named(first)];
+            steps.extend(cycle.iter().take(STEPS).map(|edge| named(edge.to)));
+            if cycle.len() > STEPS {
+                // The last of them is the first again.
+                if let more @ 1.. = cycle.len() - STEPS - 1 {
+                    steps.push(format!("({more} more)"));
+                }
+                steps.push(named(first));
+            }
+            steps.join(" -> ")
+        };
+        let name = format!("{} {}", held(first).identity.domain, named(first));
+        let mut record = located(
+            record(CYCLE, &[&name, &path], ORIGIN),
+            Some(site(&cycle[0])),
+            &inputs.documents,
+        );
+        record.severity = severity;
+        cycle
+            .iter()
+            .take(STEPS)
+            .skip(1)
+            .fold(record, |record, edge| {
+                let note = match hidden {
+                    true => "and on from here".to_owned(),
+                    false => format!("{} names {} here", named(edge.from), named(edge.to)),
+                };
+                noted(record, Some(site(edge)), &inputs.documents, note)
+            })
     }
 
     /// Report each declaration no reference reaches, of the domains that

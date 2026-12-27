@@ -1,0 +1,3 @@
+room hall near=kitchen
+room kitchen text="see [pantry] and [cellar]"
+room attic text="this is the [attic]"

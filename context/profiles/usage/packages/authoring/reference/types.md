@@ -31,14 +31,29 @@ field's type).
 
 ## Patterned strings and codecs
 
-A `string` type may carry `pattern` (whole-string match, with its own
-`message`: `pattern "g|ml" message="{value} is no unit: write g or ml"`),
+A `string` type may carry `pattern` (whole-string match),
 `min-length`, `max-length`, a built-in `format` (`kebab-case`, `camel-case`,
 `lower-snake`, `upper-snake`, `uuid`, `zero-padded` with `width`, or a
 semantic format below), `references` to declarations written inside
 its text (see `documents.md`, Identity and references), or a registered `validator` with a version, and a `layout` of `prose`
 (paragraphs whose line breaks read as spaces) or `verbatim` (never
 wrapped); `reference/layout.md` describes both.
+
+A pattern, a format and a length may each say in your words what is wrong
+with a text it refuses (Messages of your own, below):
+
+```kdl
+string Limit {
+    format byte-size spelling=free message="{value} is no size: write one as 64 MiB"
+}
+string Tag {
+    pattern "[a-z-]+" message="{value} is no tag: write small letters and -"
+    max-length 20 message="{value} has {value.count} characters: a tag shows 20"
+}
+```
+
+A text that breaks several is told of the first, in the order format,
+pattern, `min-length`, `max-length`.
 
 ## Semantic string formats
 
@@ -317,6 +332,7 @@ binder (`KDLITH-BND011`, `KDLITH-BND013`). The others judge what one field holds
 | --- | --- | --- |
 | `bound F min=N max=N` | that a number is in the range; `above=N` and `below=N` leave out the end itself. An end is any number, below zero or with a fraction too, and they are compared on the exact value: `0x1388`, `5000` and `5e3` are one | `KDLITH-BND012` |
 | `length F min=N max=N` | that a list has as many elements, whether it came from arguments, children or a property | `KDLITH-BND012` |
+| `distinct F` | that a list holds nothing twice; see below | `KDLITH-BND018` |
 | `text-length F min=N max=N` | that a text is as long, in characters, or with `unit=words` in words between whitespace | `KDLITH-BND017` |
 | `matches F "RE"` | that the pattern matches the whole text | `KDLITH-BND017` |
 | `excludes F "RE"` | that the pattern is found nowhere in the text | `KDLITH-BND017` |
@@ -327,11 +343,27 @@ cross, one whose field is of another kind, a pattern that does not compile
 and an `excludes` found in every text are `KDLITH-DLC005`. No more is
 checked: a `matches` that no text of the field's type meets is accepted.
 
+`distinct` reports each repeated value once, where it stands a second
+time, with a note at the first; of a list a context slot fills, at the node. Values are compared by what they are:
+numbers by their value (`0x10` is `16`, `10.0` is `10`), texts letter for
+letter, and references and assets as they are written, in one document and,
+of references, one context.
+What is told as the same always is. Two spellings of one declaration, as
+`emma` and `home.emma` in the namespace `home`, are not told: which one a
+reference names is only known once the whole reading is linked. Which variant of a union read a value is not
+compared: `#a` that a codec reads as `a` is the same as the text `a`. A list
+merged of contributions is not judged as a whole, as by no constraint. A
+list of objects, maps or lists has nothing to compare by and is
+`KDLITH-DLC005`; that nodes differ is said by an identity in a
+`scope=document` domain, or one that composes the parent's name
+(`documents.md`).
+
 A string type can say `pattern`, `min-length` and `max-length` too. The
 type refuses the value wherever it is used, so it never binds; a constraint
-belongs to one object, and may only warn, have a message or apply at
-times. Use the type for what the text is, the constraint for what you
-think of it.
+belongs to one object, and may only warn or apply at times. Both may have a
+message. A string type takes no `severity=`: put what should only warn in a
+`text-length`, a `matches` or an `excludes`. Use the type for what the text
+is, the constraint for what you think of it.
 
 Each constraint may carry
 `severity=warning`: a breach is then reported under the same code as a
@@ -364,10 +396,12 @@ breach would tell its value.
 ### Messages of your own
 
 Each constraint, a `children` rule, the groups `exactly-one` and `at-least-one`
-of a node, and a string type's `pattern` take `message="…"`. It replaces the
+of a node, and a string type's `pattern`, `format`, `min-length` and
+`max-length` take `message="…"`. It replaces the
 text of the error and nothing else: the code, the severity and the place
 stay, and the correction kdlith would print is left out, since yours says
-what to do. Where a codec reads the object, or a prefix picks the variant of
+what to do; of a string type, so is the note of the rule the text broke.
+Where a codec reads the object, or a prefix picks the variant of
 a union, the error stays kdlith's and yours is its note. Say what is wrong and how to put it right:
 
 ```kdl
@@ -385,12 +419,13 @@ author=` for the source `s`.
 | `{FIELD.count}` | how many elements a list field holds; in a `text-length`, of the field it judges, how long the text is |
 | `{CHILD.count}` | in the message of `children CHILD`, how many there are: such a rule is judged once, at the node that holds them, not at each child past the limit, save where the child fills a field that takes one: a second is refused where it stands |
 | `{child}`, `{child.count}` | in the message of `children-group GROUP`, which rules each member in turn, the member at hand and how many of it there are |
-| `{value}` | in a pattern's message, the refused text |
+| `{value}` | in the message of a string type's rule, the refused text |
+| `{value.count}` | in the message of a `min-length` or `max-length`, how many characters the refused text has |
 | `{{`, `}}` | a brace |
 
 - A constraint's message names any field of its object, so a message names
-  its node by the field that holds its name. In a `bound`, a `text-length`
-  or a `matches`, the field it judges stands for the value refused, not for
+  its node by the field that holds its name. In a `bound`, a `text-length`,
+  a `matches` or a `distinct`, the field it judges stands for the value refused, not for
   the whole list, and in an `excludes` for the part the pattern found.
 - The message of a group or a `children` rule names only fields read from
   arguments and properties alone, and in every case, since it is judged
@@ -406,7 +441,9 @@ author=` for the source `s`.
 - A value longer than 120 characters is cut, and a list is its elements
   with commas between; one without elements reads `(no FIELD)`. A secret
   field, or one that takes its value from a secret, reads `a withheld
-  sensitive value`.
+  sensitive value`. Which rule of a string type a secret breaks is not told,
+  so its lengths are then told as what they ask, not in your words, and the
+  message of its format only where the type has no other rule.
 - `all-or-none` with a message is one error, not one for each field the
   node lacks.
 - Line breaks and runs of spaces in a message read as one space.
@@ -414,7 +451,8 @@ author=` for the source `s`.
   closes nothing, or names a field it can't have or whose value has no text
   to show: an object, a map or a union with one of them (`KDLITH-DLC005`).
 
-`format`, `min-length`, `max-length` and a codec's `match` take no message.
+A string type's `validator`, a codec's `match` and a reference type's
+`acyclic` take no message.
 
 A logical field may carry `sensitivity=secret` or
 `sensitivity=reference`: `secret` marks a resolved sensitive value,

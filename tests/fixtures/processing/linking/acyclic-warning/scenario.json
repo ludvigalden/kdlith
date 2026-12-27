@@ -1,0 +1,17 @@
+{
+  "binary": "kdlith",
+  "description": "An acyclic reference type of severity=warning: a cycle over two files, through a property, a list and the marks in a text, and a text that names its own room, are warnings, and the run passes",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/rooms.kdl",
+    "one.kdl",
+    "two.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

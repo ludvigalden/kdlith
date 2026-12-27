@@ -20,6 +20,7 @@ on every reading path: when a processor binds it (the item stream
 | A node breaking a `requires` or `all-or-none` constraint of a type it binds as                      | `KDLITH-BND011` |
 | A number outside the range of a `bound`, or a list outside its `length`                                                | `KDLITH-BND012` |
 | A text a `text-length`, `matches` or `excludes` constraint does not take                            | `KDLITH-BND017` |
+| A value a list holds twice against a `distinct` constraint                                          | `KDLITH-BND018` |
 | A node breaking an `at-most-one`, `exactly-one-field` or `at-least-one-field` list                                     | `KDLITH-BND013` |
 | A node holding a field the object type its case selects does not declare                            | `KDLITH-BND014` |
 | A type expression that breaks the type-expression grammar                                           | `KDLITH-DLC007` |
@@ -134,7 +135,7 @@ list is `SCH006`, or `DLC008` in the meta-schema). `BND009`
 joins with the value-resolution hook; `BND010` with reference-keyed
 maps (its link failure names the map field); `BND011`–`BND014` with
 constraints, bounds, exclusivity, and case shapes, and `BND017` with
-constraints on text; `SCH016`–`SCH019`
+constraints on text and `BND018` with `distinct`; `SCH016`–`SCH019`
 with conditional bounds (minted once per offending rule at compile).
 `REF006` joins with the sibling-field reference qualifier (one
 diagnostic per disagreeing qualifier window); its declaration-time
@@ -143,6 +144,10 @@ misuses reuse `DLC005`.
 reference from outside it resolves to, which `unless=FIELD` excuses where it
 holds something in the field. A reading that reported an error reports none, as
 the reference may stand in a node it refused.
+`REF008` joins with `acyclic` in a reference type: declarations its resolved
+references lead round, one diagnostic for all that reach one another. A
+reading with errors reports it too: a reference missing hides a cycle and
+never makes one.
 Three warnings tell of a document or schema that is accepted and likely
 means something else, each a code of its own as nothing is refused:
 `SYN004` a comment that cuts a word, `BND016` a secret written as the text
@@ -151,8 +156,8 @@ cases binding the type do not bind.
 
 A code's severity is what its breach reports unless the schema says
 otherwise: `severity=warning` on an object constraint (`BND011` to
-`BND013`), on `exactly-one` and `at-least-one` (`BND002`), and on
-`referenced` (`REF007`) reports the same code as a warning. The code
+`BND013`, `BND017`, `BND018`), on `exactly-one` and `at-least-one` (`BND002`), and on
+`referenced` (`REF007`) and `acyclic` (`REF008`) reports the same code as a warning. The code
 names the rule broken, which is the same rule either way; a second code
 per rule would say nothing the severity does not. Whatever no schema
 sets keeps the severity the registry gives it.

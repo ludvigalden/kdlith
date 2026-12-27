@@ -11,6 +11,12 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("pattern")
         .under(&["string"])
         .ty("StringPattern"),
+    NodeShape::new("min-length")
+        .under(&["string"])
+        .ty("StringLength"),
+    NodeShape::new("max-length")
+        .under(&["string"])
+        .ty("StringLength"),
     NodeShape::new("references")
         .under(&["string"])
         .ty("TextReference"),
@@ -54,6 +60,9 @@ pub(crate) const NODES: &[NodeShape] = &[
     NodeShape::new("excludes")
         .under(&["constraints"])
         .ty("TextPattern"),
+    NodeShape::new("distinct")
+        .under(&["constraints"])
+        .ty("Distinct"),
     NodeShape::new("when")
         .under(&[
             "all-or-none",
@@ -66,6 +75,7 @@ pub(crate) const NODES: &[NodeShape] = &[
             "text-length",
             "matches",
             "excludes",
+            "distinct",
         ])
         .ty("FieldCondition"),
     NodeShape::new("union")

@@ -1,0 +1,16 @@
+error[KDLITH-DLC005]: malformed string Named: the message of min-length names {name}, where a length's message knows {value}, the text it refuses, and {value.count}, its number of characters, alone
+  --> schema.kdl:4:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string Counted: the message of the format names {value.count}, where a format's message knows {value} alone, the text it refuses
+  --> schema.kdl:7:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string Open: the message of max-length has a { that nothing closes: write {{ for a brace
+  --> schema.kdl:10:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string Silent: the message of max-length says nothing
+  --> schema.kdl:13:13
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed string Unruled: its format names none, and only tells of one: write which it is
+  --> schema.kdl:16:13
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -110,8 +110,9 @@ its items). What ends a reading otherwise is thrown as a
 **What a reading checks.** All that `kdlith vet data` checks: `read`
 binds and checks each item, and links the reading's references once the
 last document is read. A reference that finds nothing (`KDLITH-REF001`),
-a name declared twice (`KDLITH-REF002`) and a declaration nothing
-references (`KDLITH-REF007`) follow the items as diagnostics, and an
+a name declared twice (`KDLITH-REF002`), a declaration nothing
+references (`KDLITH-REF007`) and a way round of `acyclic` references
+(`KDLITH-REF008`) follow the items as diagnostics, and an
 error among them makes the reading a failed one: take what the callback
 gathered only once `read` has returned. `withOptions({ local: true })`
 leaves references unchecked, as `--scope local` does: for one file of a

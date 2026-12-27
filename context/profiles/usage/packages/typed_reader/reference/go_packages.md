@@ -121,8 +121,9 @@ returns it (`kdlith.ErrStop` to stop quietly).
 **What a reading checks.** All that `kdlith vet data` checks: `Read`
 binds and checks each item, and links the reading's references once the
 last document is read. A reference that finds nothing (`KDLITH-REF001`),
-a name declared twice (`KDLITH-REF002`) and a declaration nothing
-references (`KDLITH-REF007`) follow the items as diagnostics, and an
+a name declared twice (`KDLITH-REF002`), a declaration nothing
+references (`KDLITH-REF007`) and a way round of `acyclic` references
+(`KDLITH-REF008`) follow the items as diagnostics, and an
 error among them makes the reading a failed one: take what the callback
 gathered only once `Read` has returned.
 `WithOptions(kdlith.ReadOptions{Local: true})` leaves references

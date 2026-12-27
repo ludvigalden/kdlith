@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A string type's messages that are written wrong, each its own error: one that names a field, a format's that counts, one with an open brace, one that says nothing, and one of a format that is not there",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

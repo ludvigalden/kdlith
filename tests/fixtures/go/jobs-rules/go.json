@@ -1,0 +1,14 @@
+{
+  "description": "A string type's own messages, a distinct list and an acyclic reference, read through the generated Go package in every form: the same records, and each refusal and warning rendered as the command line prints it (invalid/data/jobs-rules)",
+  "case": "typed",
+  "package": "jobs",
+  "dir": "invalid/data/jobs-rules",
+  "entries": [
+    "data.kdl"
+  ],
+  "golden": "go/jobs-rules/typed.golden",
+  "expect": {
+    "failed": true,
+    "rendered": "invalid/data/jobs-rules/stderr.golden"
+  }
+}

@@ -29,6 +29,7 @@ diagnostic beside the dependent's.
 | `KDLITH-REF005` | a pending payload does not fit the declaration its reference resolved to                                                   |
 | `KDLITH-REF006` | a spelling pins an identity segment a resolved sibling qualifier supplies otherwise (one per disagreeing window)           |
 | `KDLITH-REF007` | nothing outside a declaration references it, where its identity block says `referenced`; a warning under `severity=warning` |
+| `KDLITH-REF008` | references of a type that says `acyclic` lead a declaration back to itself, told by one shortest way round; a warning under `severity=warning` |
 
 Aliased imports gate visibility: a document imported `as=NAME`
 resolves its own declarations unqualified, while every other document

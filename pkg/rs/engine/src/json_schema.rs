@@ -895,22 +895,7 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
                 all_of.push(json!({"oneOf": any_of(&open)}));
             }
             Constraint::Length { field, min, max } => {
-                let Some(Json::Object(property)) = schema
-                    .get_mut("properties")
-                    .and_then(Json::as_object_mut)
-                    .and_then(|properties| properties.get_mut(scope.def.names.resolve(*field)))
-                else {
-                    continue;
-                };
-                // A nullable list holds its array in an `anyOf` arm.
-                let target = if property.get("items").is_some() {
-                    property
-                } else if let Some(Json::Array(arms)) = property.get_mut("anyOf")
-                    && let Some(Json::Object(list)) =
-                        arms.iter_mut().find(|arm| arm.get("items").is_some())
-                {
-                    list
-                } else {
+                let Some(target) = array(schema, scope.def.names.resolve(*field)) else {
                     continue;
                 };
                 if let Some(min) = min {
@@ -923,6 +908,11 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
                         .and_then(Json::as_u64)
                         .unwrap_or(u64::MAX);
                     target.insert("maxItems".to_owned(), json!(held.min(*max)));
+                }
+            }
+            Constraint::Distinct { field } => {
+                if let Some(target) = array(schema, scope.def.names.resolve(*field)) {
+                    target.insert("uniqueItems".to_owned(), json!(true));
                 }
             }
             Constraint::AtLeastOneField(_) => {
@@ -987,6 +977,23 @@ fn constrain(scope: Scope<'_>, object: &ObjectType, schema: &mut Map<String, Jso
     if !all_of.is_empty() {
         schema.insert("allOf".to_owned(), Json::Array(all_of));
     }
+}
+
+/// The schema of the list a property holds, where a nullable one has it in
+/// an arm of its `anyOf`.
+fn array<'s>(
+    schema: &'s mut serde_json::Map<String, Json>,
+    name: &str,
+) -> Option<&'s mut serde_json::Map<String, Json>> {
+    let Json::Object(property) = schema.get_mut("properties")?.get_mut(name)? else {
+        return None;
+    };
+    if property.contains_key("items") {
+        return Some(property);
+    }
+    let arms = property.get_mut("anyOf")?.as_array_mut()?;
+    let list = arms.iter_mut().find(|arm| arm.get("items").is_some())?;
+    list.as_object_mut()
 }
 
 /// The schema of what a rule over a property judges: its elements where it

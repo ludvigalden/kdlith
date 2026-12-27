@@ -1,4 +1,10 @@
 shelf {
     book 7
+    book "("
+    book "X"
+    book "Middlemarch"
+    book "Emma" gentry gentry
+    book "Dune" after=Persuade
+    book "Persuade" after=Dune
     magazine "Wired"
 }

@@ -1,0 +1,51 @@
+schema covers version="1" {
+    types {
+        asset Near {
+            kind file
+        }
+        asset Shared {
+            kind file
+            base source
+        }
+        object Take {
+            field covers "list<Near>"
+        }
+        object Pick {
+            field covers "list<Shared>"
+        }
+        object Shelf {
+            field covers "optional<list<Near>>"
+            constraints {
+                distinct covers
+            }
+        }
+    }
+    context {
+        slot covers "list<Near>" {
+            accumulate append
+        }
+    }
+    node take role=context-control type=Take root=#true {
+        field covers {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            set covers field=covers
+        }
+    }
+    node pick role=context-control type=Pick root=#true {
+        field covers {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            set covers field=covers
+        }
+    }
+    node shelf role=record type=Shelf root=#true {
+        field covers context=covers
+    }
+}

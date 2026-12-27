@@ -7,6 +7,8 @@ use kdlith_diagnostic::DiagnosticRecord;
 pub use kdlith_model::{DuplicateTreatment, MissingRequirement, ResolutionSelection};
 use kdlith_runtime::{Repeated, default_host};
 
+use kdlith_diagnostic::Severity;
+
 use crate::bindings::BindingCatalog;
 use crate::diag::Site;
 use crate::names::{Names, Sym};
@@ -782,6 +784,9 @@ pub struct ReferenceDecl {
     pub qualifiers: Vec<QualifierDecl>,
     /// The open-world arm, when the reference type declares one.
     pub open_world: Option<OpenWorldDecl>,
+    /// The rule that no declaration reaches itself through references of
+    /// the type, by the severity its breach reports.
+    pub acyclic: Option<Severity>,
     pub site: Site,
 }
 

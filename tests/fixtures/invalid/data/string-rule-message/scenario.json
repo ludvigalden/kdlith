@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "What a string type's format and its lengths refuse, in the words of the author of each rule: the text and how many characters it has, at a field and at an element of a list; a union's variant and a codec's part tell the same of it, a secret is withheld from its message, and a rule without a message is told as before",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

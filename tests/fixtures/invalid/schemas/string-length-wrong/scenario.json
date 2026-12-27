@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A length of a string type that says no number, with a message or without, one that says two, one that takes a severity, and one whose number or message is of another type",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

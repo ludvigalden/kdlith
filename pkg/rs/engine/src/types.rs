@@ -146,7 +146,7 @@ pub struct TypeDecl {
 #[non_exhaustive]
 pub enum TypeKind {
     Builtin(Builtin),
-    String(StringType),
+    String(Box<StringType>),
     Enum(EnumType),
     Object(ObjectType),
     Union(UnionType),
@@ -261,12 +261,18 @@ pub struct CaptureDef {
 #[non_exhaustive]
 pub struct StringType {
     pub format: Option<FormatRule>,
+    /// What a text the format refuses is reported with.
+    pub format_message: Option<String>,
     pub pattern: Option<String>,
     /// What a text the pattern does not match is reported with.
     pub pattern_message: Option<String>,
     pub validator: Option<ValidatorUse>,
     pub min_length: Option<u64>,
+    /// What a text that is too short is reported with.
+    pub min_length_message: Option<String>,
     pub max_length: Option<u64>,
+    /// What a text that is too long is reported with.
+    pub max_length_message: Option<String>,
     /// How the type's values are read and formatted; absent keeps every
     /// value exactly as written.
     pub layout: Option<TextLayout>,
@@ -955,6 +961,10 @@ pub enum Constraint {
         field: Sym,
         pattern: TextPattern,
     },
+    /// A list field holds no element twice.
+    Distinct {
+        field: Sym,
+    },
     /// A constraint that applies only while one of the conditions holds:
     /// a field, and the value it then has.
     When {
@@ -1084,7 +1094,8 @@ impl Constraint {
             | Constraint::Length { field, .. }
             | Constraint::TextLength { field, .. }
             | Constraint::Matches { field, .. }
-            | Constraint::Excludes { field, .. } => vec![*field],
+            | Constraint::Excludes { field, .. }
+            | Constraint::Distinct { field } => vec![*field],
             Constraint::Warning(inner)
             | Constraint::When {
                 constraint: inner, ..
@@ -1147,6 +1158,7 @@ impl Constraint {
             Constraint::TextLength { .. } => "text-length",
             Constraint::Matches { .. } => "matches",
             Constraint::Excludes { .. } => "excludes",
+            Constraint::Distinct { .. } => "distinct",
             Constraint::Warning(inner)
             | Constraint::When {
                 constraint: inner, ..

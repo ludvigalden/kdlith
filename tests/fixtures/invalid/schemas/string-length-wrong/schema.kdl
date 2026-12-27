@@ -1,0 +1,19 @@
+schema limits version="1" {
+    types {
+        string Bare {
+            min-length
+        }
+        string Told {
+            max-length message="{value} is long"
+        }
+        string Twice {
+            min-length 1 2
+        }
+        string Warned {
+            min-length 1 severity=warning
+        }
+        string Worded {
+            max-length ten message=10
+        }
+    }
+}

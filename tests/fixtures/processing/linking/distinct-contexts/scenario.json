@@ -1,0 +1,18 @@
+{
+  "binary": "kdlith",
+  "description": "One spelling twice in a distinct list that a slot gathers from two contexts names two declarations, home.emma and away.emma, as the references view shows: the list holds nothing twice, also where the names of the declarations it may name differ in length",
+  "args": [
+    "inspect",
+    "data",
+    "--schema",
+    "schema.kdl",
+    "--view",
+    "references",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

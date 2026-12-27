@@ -1,0 +1,57 @@
+error[KDLITH-BND018]: shelf violates distinct texts of Shelf: texts holds string "a" more than once
+  --> data.kdl:16:19
+  note: first held here (data.kdl:16:15)
+  help: Keep it once
+error[KDLITH-BND018]: shelf violates distinct texts of Shelf: texts holds string "b" more than once
+  --> data.kdl:16:21
+  note: first held here (data.kdl:16:17)
+  help: Keep it once
+error[KDLITH-BND018]: 0x10 stands twice on the strict shelf
+  --> data.kdl:17:24
+  note: first held here (data.kdl:17:17)
+error[KDLITH-BND018]: 10.0 stands twice on the strict shelf
+  --> data.kdl:17:29
+  note: first held here (data.kdl:17:20)
+error[KDLITH-BND018]: -0.0 stands twice on the strict shelf
+  --> data.kdl:17:36
+  note: first held here (data.kdl:17:34)
+error[KDLITH-BND018]: shelf violates distinct flags of Shelf: flags holds #null more than once
+  --> data.kdl:18:27
+  note: first held here (data.kdl:18:15)
+  help: Keep it once
+error[KDLITH-BND018]: shelf violates distinct flags of Shelf: flags holds #true more than once
+  --> data.kdl:18:33
+  note: first held here (data.kdl:18:21)
+  help: Keep it once
+warning[KDLITH-BND018]: shelf violates distinct colors of Shelf: colors holds string "red" more than once
+  --> data.kdl:19:25
+  note: first held here (data.kdl:19:16)
+  help: Keep it once
+error[KDLITH-BND018]: shelf violates distinct books of Shelf: books holds reference "emma" more than once
+  --> data.kdl:20:30
+  note: first held here (data.kdl:20:15)
+  help: Keep it once
+error[KDLITH-BND018]: shelf violates distinct loans of Shelf: loans holds reference "home.emma" more than once
+  --> data.kdl:21:30
+  note: first held here (data.kdl:21:15)
+  help: Keep it once
+error[KDLITH-BND018]: shelf violates distinct marks of Shelf: marks holds reference "label:red" more than once
+  --> data.kdl:22:39
+  note: first held here (data.kdl:22:15)
+  help: Keep it once
+error[KDLITH-BND018]: shelf violates distinct notes of Shelf when kind is "strict": notes holds string "x" more than once
+  --> data.kdl:23:17
+  note: first held here (data.kdl:23:15)
+  help: Keep it once
+error[KDLITH-BND018]: a withheld sensitive value stands twice
+  --> data.kdl:26:33
+  note: first held here (data.kdl:26:15)
+error[KDLITH-BND018]: vault violates distinct pins of Vault: pins holds a withheld sensitive value more than once
+  --> data.kdl:27:19
+  note: first held here (data.kdl:27:14)
+  help: Keep it once
+error[KDLITH-BND018]: vault violates distinct tags of Vault: tags holds a withheld sensitive value more than once
+  --> data.kdl:28:23
+  note: first held here (data.kdl:28:14)
+  help: Keep it once
+kdlith: not checked yet: the references of 1 refused node

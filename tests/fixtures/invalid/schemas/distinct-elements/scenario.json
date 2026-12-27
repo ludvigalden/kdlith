@@ -1,0 +1,14 @@
+{
+  "binary": "kdlith",
+  "description": "A distinct constraint over a list whose elements have no text to compare by is refused: objects, lists, a map, and a union that holds an object; a union of scalars, a nullable, a codec that writes one and a reference pass",
+  "args": [
+    "vet",
+    "schema",
+    "schema.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

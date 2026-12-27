@@ -27,5 +27,5 @@ error[KDLITH-BND002]: zone under host occurs 0 times; expected at least 2
 error[KDLITH-BND005]: property knid of host is not bound
   --> data.kdl:17:8
   note: did you mean kind, which host requires? (data.kdl:17:8)
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 kdlith: not checked yet: what 5 nodes passed over hold

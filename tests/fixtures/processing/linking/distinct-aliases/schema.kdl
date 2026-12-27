@@ -1,0 +1,49 @@
+schema lib version="1" {
+    types {
+        codec Name output=String {
+            match "((?<ns>[a-z]+)=)?((?<l>[a-z]+)[.])?((?<m>[a-z]+)[.])?(?<name>[a-z]+)"
+            capture ns "optional<String>"
+            capture l "optional<String>"
+            capture m "optional<String>"
+            capture name String
+        }
+        object Book {
+            field ns String
+            field part String
+            field name String
+        }
+        object Shelf {
+            field books "optional<list<BookRef>>"
+            constraints {
+                distinct books
+            }
+        }
+    }
+    reference BookRef target=Book codec=Name lookup=books qualification=imported-or-context {
+        qualifier ns String required=#false
+    }
+    context {
+        slot namespace String
+    }
+    node book role=declaration type=Book root=#true {
+        field ns arg=0
+        field part arg=1
+        field name arg=2
+        identity {
+            domain books
+            compose qualified-name ns part name
+        }
+    }
+    node shelf role=record type=Shelf root=#true {
+        field books {
+            from {
+                args
+            }
+        }
+    }
+    node import role=source-import root=#true {
+        field path String arg=0
+        field namespace "optional<String>" property=as
+        field repeated "optional<String>" property=repeated
+    }
+}

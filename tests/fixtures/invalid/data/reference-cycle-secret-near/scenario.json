@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "A cycle through a room whose name is what follows an unquoted secret elsewhere: the message withholds every name of the way, since those around one tell it, and shows where each reference stands; so does one through a reference on the line after an unquoted secret; a cycle beside no such name is told whole, and a secret's rest that is a common word (itself) is withheld as any",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/rooms.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

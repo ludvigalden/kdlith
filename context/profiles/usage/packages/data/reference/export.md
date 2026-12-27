@@ -147,13 +147,15 @@ it). A type of a used schema is keyed `ns.Type`.
 | constraint `text-length`              | `minLength` and `maxLength` likewise; nothing for `unit=words`, which a JSON Schema does not count |
 | constraint `matches`, `excludes`      | an `allOf` entry likewise: the anchored `pattern`, or `not` of a string with the `pattern`: where a validator reads a pattern otherwise than kdlith (below), the `not` may refuse what kdlith accepts |
 | constraint `length`                   | `minItems` and `maxItems` on the list field (inside the `anyOf` arm of a nullable list) |
+| constraint `distinct`                 | `uniqueItems` on the list field, which compares references as they are spelled |
 | constraint `requires`, `all-or-none`  | `dependentRequired` |
 | constraint `exactly-one-field`, `at-least-one-field`, `at-most-one` | `allOf` entries: `oneOf` or `anyOf` over `required`, or `not` of `anyOf` over pairs |
 | any of these over a field with a `fallback` | that field counts as given, since reading fills it: the others are required in `allOf`, or refused by `not`; a computed fallback leaves the rule out |
 | a constraint with `severity=warning` or a `when` | nothing: a JSON Schema can only refuse, and refuse always |
 | map key type                          | `propertyNames`: the key type's schema for an enum or pattern |
 
-Not projected: defaults, enum member descriptions, and the folding of
+Not projected: the rules of names and references over a whole reading
+(`acyclic` among them), defaults, enum member descriptions, and the folding of
 a prose string (named in a `description`). A union is an `anyOf`
 because the engine dispatches by first match: a scalar with a prefix
 belongs to that variant alone, and any other scalar to the first

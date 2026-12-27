@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "References of an acyclic type that lead a declaration back to itself, KDLITH-REF008: one that names itself, two that name each other, a longer way through a step nested in its job, one cycle through more declarations than a message tells, and jobs that reach one another in several ways told once by a shortest one; what only leads into a cycle is not reported",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/jobs.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

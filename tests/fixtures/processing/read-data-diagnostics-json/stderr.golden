@@ -1,3 +1,3 @@
 error[KDLITH-BND005]: property suiit of item is not bound
   --> input.kdl:14:46
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it

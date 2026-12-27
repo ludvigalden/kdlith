@@ -759,7 +759,7 @@ structs! {
     MatchRule { kind, text }
     Patterns { star, doublestar, braces }
     LocationsDecl { patterns, allow_empty, site }
-    ReferenceDecl { name, target, also_targets, codec, namespace, lookup, qualification, qualify_from, qualifiers, open_world, site }
+    ReferenceDecl { name, target, also_targets, codec, namespace, lookup, qualification, qualify_from, qualifiers, open_world, acyclic, site }
     OpenWorldDecl { system_field, identity_len, system_member, values, site }
     AnnotationDecl { name, ty, required, site }
     QualifierDecl { name, ty, from_field, required, site }
@@ -773,7 +773,7 @@ structs! {
     CodecDecl { output, pattern, captures, namespace }
     CaptureDef { name, ty }
     Range { min, max, above, below }
-    StringType { format, pattern, pattern_message, validator, min_length, max_length, layout, references }
+    StringType { format, format_message, pattern, pattern_message, validator, min_length, min_length_message, max_length, max_length_message, layout, references }
     TextReference { ty, pattern }
     FormatRule { format, width, precision, schemes, spelling, least }
     ValidatorUse { name, version }
@@ -883,6 +883,7 @@ enums! {
         10 Matches { field, pattern },
         11 Excludes { field, pattern },
         12 When { constraint, any },
+        13 Distinct { field },
     }
     GroupKind { 0 ExactlyOne, 1 AtLeastOne }
     Role { 0 Record, 1 Declaration, 2 Contribution, 3 ContextControl, 4 SourceImport, 5 Container }

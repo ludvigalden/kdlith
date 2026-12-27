@@ -157,6 +157,13 @@ object_type! {
 }
 
 object_type! {
+    pub struct StringLength {
+        "characters" => characters: u64,
+        "message" => message: Option<String>,
+    }
+}
+
+object_type! {
     pub struct StringType {
         "name" => name: TypeName,
         "parameters" => parameters: Option<Vec<TypeName>>,
@@ -166,12 +173,13 @@ object_type! {
         "schemes" => schemes: Option<String>,
         "spelling" => spelling: Option<QuantitySpelling>,
         "least" => least: Option<String>,
+        "format-message" => format_message: Option<String>,
         "references" => references: Option<Vec<TextReference>>,
         "pattern" => pattern: Option<StringPattern>,
         "validator" => validator: Option<ValidatorName>,
         "validator-version" => validator_version: Option<String>,
-        "min-length" => min_length: Option<u64>,
-        "max-length" => max_length: Option<u64>,
+        "min-length" => min_length: Option<StringLength>,
+        "max-length" => max_length: Option<StringLength>,
         "layout" => layout: Option<TextLayout>,
     }
 }
@@ -335,6 +343,7 @@ union_type! {
         "text-length" => TextLength(TextLength),
         "matches" => Matches(TextPattern),
         "excludes" => Excludes(TextPattern),
+        "distinct" => Distinct(Distinct),
     }
 }
 
@@ -455,6 +464,16 @@ object_type! {
     }
 }
 
+object_type! {
+    /// A list field holds no element twice.
+    pub struct Distinct {
+        "field" => field: FieldName,
+        "severity" => severity: Option<RuleSeverity>,
+        "message" => message: Option<String>,
+        "conditions" => conditions: Option<Vec<FieldCondition>>,
+    }
+}
+
 /// The shapes of this document's types, in declaration order.
 pub(crate) const TYPES: &[TypeShape] = &[
     TypeName::SHAPE,
@@ -475,6 +494,7 @@ pub(crate) const TYPES: &[TypeShape] = &[
     TypeDef::SHAPE,
     TextReference::SHAPE,
     StringPattern::SHAPE,
+    StringLength::SHAPE,
     StringType::SHAPE,
     EnumType::SHAPE,
     EnumMember::SHAPE,
@@ -501,4 +521,5 @@ pub(crate) const TYPES: &[TypeShape] = &[
     TextUnit::SHAPE,
     TextLength::SHAPE,
     TextPattern::SHAPE,
+    Distinct::SHAPE,
 ];

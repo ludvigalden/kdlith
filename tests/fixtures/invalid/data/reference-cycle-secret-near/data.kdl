@@ -1,0 +1,9 @@
+room hall key=my hunter2
+room hunter2 near=porch
+room porch near=hunter2
+room attic near=loft
+room loft near=attic
+room door key=my itself
+room itself near=itself
+room cellar key=my near=stairs
+room stairs near=cellar

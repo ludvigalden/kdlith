@@ -1,0 +1,19 @@
+schema limits version="1" {
+    types {
+        string Named {
+            min-length 3 message="{name} is short"
+        }
+        string Counted {
+            format kebab-case message="{value.count} characters"
+        }
+        string Open {
+            max-length 3 message="{value is long"
+        }
+        string Silent {
+            max-length 3 message=""
+        }
+        string Unruled {
+            format message="{value} is no tag"
+        }
+    }
+}

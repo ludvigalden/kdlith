@@ -1,3 +1,4 @@
 shelf {
-    book "Dune"
+    book "Dune" sand spice after=Emma
+    book "Emma"
 }

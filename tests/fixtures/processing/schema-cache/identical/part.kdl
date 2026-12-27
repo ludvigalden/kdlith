@@ -1,10 +1,37 @@
 schema shelf version="1" {
     types {
+        string Title {
+            format regex message="{value} is no title"
+            min-length 2 message="{value} has {value.count} character"
+            max-length 9 message="{value} is long"
+        }
+        codec Spelling output=String {
+            match "(?<title>.+)"
+            capture title String
+        }
         object Book {
-            field title String
+            field title Title
+            field after "optional<BookRef>"
+            field tags "optional<list<String>>"
+            constraints {
+                distinct tags message="{title} is tagged {tags} twice"
+            }
         }
     }
-    node book role=record type=Book parent=shelf {
+    reference BookRef target=Book codec=Spelling lookup=books qualification=explicit {
+        acyclic severity=warning
+    }
+    node book role=declaration type=Book parent=shelf {
         field title arg=0
+        field after property=after
+        field tags {
+            from {
+                args
+            }
+        }
+        identity {
+            domain books
+            compose qualified-name title
+        }
     }
 }

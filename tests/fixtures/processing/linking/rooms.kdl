@@ -1,0 +1,41 @@
+// Rooms that lead to one another by a property, by a list and by the
+// marks inside a text, where a way back to a room is a warning; a room
+// takes a secret, whose rest a message must not show.
+schema rooms version="1" {
+    types {
+        codec Spelling output=String {
+            match "(?<name>.+)"
+            capture name String
+        }
+        string Prose {
+            references RoomRef match=#"\[([^\]]*)\]"#
+        }
+        object Room {
+            field name String
+            field near "optional<RoomRef>"
+            field far "optional<list<RoomRef>>"
+            field text "optional<Prose>"
+            field key "optional<String>" sensitivity=secret
+        }
+    }
+    reference RoomRef target=Room codec=Spelling lookup=rooms qualification=explicit {
+        acyclic severity=warning
+    }
+    node room role=declaration type=Room root=#true {
+        field name arg=0
+        field near property=near
+        field text property=text
+        field key property=key
+        field far {
+            from {
+                child far {
+                    args
+                }
+            }
+        }
+        identity {
+            domain rooms
+            compose qualified-name name
+        }
+    }
+}

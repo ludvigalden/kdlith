@@ -1,0 +1,70 @@
+schema shelves version="1" {
+    types {
+        codec Name output=String {
+            match "((?<ns>[a-z]+)[.])?(?<name>[a-z]+)"
+            capture ns "optional<String>"
+            capture name String
+        }
+        object Book {
+            field ns String
+            field name String
+        }
+        object Atlas {
+            field ns String
+            field part String
+            field name String
+        }
+        object Take {
+            field books "list<BookRef>"
+        }
+        object Shelf {
+            field books "optional<list<BookRef>>"
+            constraints {
+                distinct books
+            }
+        }
+    }
+    context {
+        slot namespace String duplicates=last-wins
+        slot books "list<BookRef>" {
+            accumulate append
+        }
+    }
+    reference BookRef target=Book also-target=Atlas codec=Name lookup=books qualification=explicit-or-context
+    node within role=context-control root=#true {
+        field value String arg=0
+        effects target=following replace=#true {
+            set namespace field=value
+        }
+    }
+    node book role=declaration type=Book root=#true {
+        field ns arg=0
+        field name arg=1
+        identity {
+            domain books
+            compose qualified-name ns name
+        }
+    }
+    node atlas role=declaration type=Atlas root=#true {
+        field ns arg=0
+        field part arg=1
+        field name arg=2
+        identity {
+            domain books
+            compose qualified-name ns part name
+        }
+    }
+    node take role=context-control type=Take root=#true {
+        field books {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            set books field=books
+        }
+    }
+    node shelf role=record type=Shelf root=#true {
+        field books context=books
+    }
+}

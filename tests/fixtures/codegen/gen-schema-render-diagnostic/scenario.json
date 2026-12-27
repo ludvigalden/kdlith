@@ -25,8 +25,8 @@
         "command": ["cargo", "run", "--offline", "--quiet", "--manifest-path", "ws/rs/exercise/Cargo.toml", "--", "inputs/schema.kdl", "inputs/data.kdl"],
         "stdout-contains": [
           "schema ok\n",
-          "typed:\nerror[KDLITH-BND005]: property extra of entry is not bound\n  --> inputs/data.kdl:1:16\n  help: Remove it, or bind it in the schema\n",
-          "cli:\nerror[KDLITH-BND005]: property extra of entry is not bound\n  --> inputs/data.kdl:1:16\n  help: Remove it, or bind it in the schema\n",
+          "typed:\nerror[KDLITH-BND005]: property extra of entry is not bound\n  --> inputs/data.kdl:1:16\n  help: Remove it or correct it; to allow it here, the schema must bind it\n",
+          "cli:\nerror[KDLITH-BND005]: property extra of entry is not bound\n  --> inputs/data.kdl:1:16\n  help: Remove it or correct it; to allow it here, the schema must bind it\n",
           "renderings match\n"
         ]
       }

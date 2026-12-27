@@ -1,0 +1,26 @@
+job self after=self
+job ping after=pong
+job pong after=ping
+job build {
+    step "go build" uses=fetch
+}
+job fetch {
+    needs lint
+}
+job lint after=build
+job into after=build
+job many {
+    needs side more
+}
+job side after=more
+job more after=many
+job a0 after=a1
+job a1 after=a2
+job a2 after=a3
+job a3 after=a4
+job a4 after=a5
+job a5 after=a6
+job a6 after=a7
+job a7 after=a8
+job a8 after=a9
+job a9 after=a0

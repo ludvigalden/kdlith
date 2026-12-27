@@ -7,7 +7,7 @@ use crate::definition::Definition;
 use crate::diag::{Diagnostics, MALFORMED, Site};
 use crate::message;
 use crate::names::Sym;
-use crate::types::{Constraint, DefaultSpec, TypeExpr, TypeKind};
+use crate::types::{Constraint, DefaultSpec, ObjectType, TypeExpr, TypeKind};
 
 pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
     let mut found: Vec<(Site, String, String)> = Vec::new();
@@ -17,6 +17,13 @@ pub(crate) fn run(diags: &mut Diagnostics<'_>, def: &Definition) {
         };
         let total = object.constraints.len();
         for (at, constraint) in object.constraints.iter().enumerate() {
+            if let Constraint::Distinct { field } = constraint.severity().0
+                && let Some(fault) = incomparable(def, object, *field)
+            {
+                let label = format!("object {}", def.names.resolve(decl.name));
+                let site = diags.nth(site, ("constraints", None), (at, total));
+                found.push((site, label, fault));
+            }
             let slots = message::slots(constraint.message().unwrap_or_default());
             let fault = slots.iter().flatten().find_map(|slot| {
                 let sym = def.names.get(slot.field)?;
@@ -141,6 +148,22 @@ fn present(mut ty: &TypeExpr) -> &TypeExpr {
         ty = inner;
     }
     ty
+}
+
+/// Why the elements of a list field are not told apart: only what has a
+/// text of its own is compared.
+fn incomparable(def: &Definition, object: &ObjectType, field: Sym) -> Option<String> {
+    let field = object.fields.iter().find(|held| held.name == field)?;
+    let TypeExpr::List(element) = present(&field.ty) else {
+        return None;
+    };
+    textless(def, present(element), 0).then(|| {
+        format!(
+            "distinct {} names a list of {}, which has no text of its own to compare",
+            def.names.resolve(field.name),
+            crate::summary::expr(&def.names, element)
+        )
+    })
 }
 
 fn textless(def: &Definition, ty: &TypeExpr, depth: usize) -> bool {

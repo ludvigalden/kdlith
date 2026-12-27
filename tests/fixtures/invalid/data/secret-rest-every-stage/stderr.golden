@@ -23,25 +23,25 @@ error[KDLITH-BND005]: property (name withheld) of check is not bound
   --> data.kdl:13:19
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:13:19)
   note: the one property here is code (data.kdl:13:19)
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND005]: property named of check is not bound
   --> data.kdl:14:21
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND001]: the raw text of field flow of node check breaks its schema probe here; the field is secret, so the text is not quoted
   --> data.kdl:16:5
   help: Remove the node or use one the schema binds here
 error[KDLITH-BND005]: property named of check is not bound
   --> data.kdl:18:21
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND005]: property named of check is not bound
   --> data.kdl:19:29
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND005]: property named of check is not bound
   --> data.kdl:20:17
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND005]: property named of check is not bound
   --> data.kdl:21:24
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND001]: unknown node named under the document root
   --> data.kdl:23:5
   note: the one node admitted here is step (data.kdl:23:5)
@@ -54,7 +54,7 @@ error[KDLITH-BND005]: property (name withheld) of check is not bound
   --> data.kdl:28:21
   note: its name is not shown, as it may be a part of a withheld value written without quotes: write such a value in quotes (data.kdl:28:21)
   note: the one property here is code (data.kdl:28:21)
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-LOC001]: location a withheld sensitive value does not resolve
   --> data.kdl:29:19
   help: Point the location at an existing document

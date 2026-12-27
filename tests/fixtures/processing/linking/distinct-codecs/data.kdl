@@ -1,0 +1,5 @@
+book home emma
+book emma home
+take "home/emma"
+pick "home/emma"
+shelf

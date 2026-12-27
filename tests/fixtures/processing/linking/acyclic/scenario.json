@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "Jobs that lead one another nowhere back, two ways to one job among them, a chain, a step whose reference leads from the job it stands in, and lists that hold nothing twice: numbers near one another, a tag held twice a warning in the author's words, and the reading passes",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/jobs.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 0,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

@@ -1,0 +1,57 @@
+schema limits version="1" {
+    types {
+        string Size {
+            format byte-size spelling=free \
+                    message="{value} is no size: write a number and a unit, as in 64 MiB"
+        }
+        string Word {
+            pattern "[a-z]+" message="{value} is no word"
+            min-length 3 message="{value} is short: {value.count} of 3 characters"
+            max-length 5 message="{value} is long: {{{value.count}}} characters"
+        }
+        string Plain {
+            min-length 3
+            max-length 5 message="{value} is long"
+        }
+        string Tagged {
+            format kebab-case message="{value} is no tag"
+        }
+        union Limit {
+            variant size Size prefix="+"
+            variant word Word
+        }
+        codec Pair output=PairOf {
+            match "(?<left>[^/]*)/(?<right>.*)"
+            capture left Word
+            capture right Word
+        }
+        object PairOf {
+            field left Word
+            field right Word
+        }
+        object Limits {
+            field size "optional<Size>"
+            field words "optional<list<Word>>"
+            field plain "optional<Plain>"
+            field tag "optional<Tagged>"
+            field limit "optional<Limit>"
+            field pair "optional<Pair>"
+            field pin "optional<Word>" sensitivity=secret
+            field key "optional<Size>" sensitivity=secret
+        }
+    }
+    node limits role=record type=Limits root=#true {
+        field size property=size
+        field words {
+            from {
+                args
+            }
+        }
+        field plain property=plain
+        field tag property=tag
+        field limit property=limit
+        field pair property=pair
+        field pin property=pin
+        field key property=key
+    }
+}

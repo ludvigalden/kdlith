@@ -1,0 +1,14 @@
+job build wait="90 s"
+job b
+job release-candidate
+job lint wait=soon
+job test after=deploy {
+    needs build
+}
+job deploy after=build {
+    needs test test
+}
+job stage after=cut {
+    tags slow slow
+}
+job cut after=stage

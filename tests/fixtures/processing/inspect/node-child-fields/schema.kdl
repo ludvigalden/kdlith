@@ -1,0 +1,32 @@
+schema limits version="1" {
+    types {
+        object Limit {
+            field least "optional<U64>"
+            field unit "optional<String>"
+            field note "optional<String>"
+        }
+    }
+    node limit role=record type=Limit root=#true {
+        field least {
+            from {
+                child size {
+                    argument 0
+                }
+            }
+        }
+        field unit {
+            from {
+                child size {
+                    property unit
+                }
+            }
+        }
+        field note {
+            from {
+                child size {
+                    property note
+                }
+            }
+        }
+    }
+}

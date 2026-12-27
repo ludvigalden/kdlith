@@ -1,0 +1,8 @@
+warning[KDLITH-REF008]: reference cycle through rooms hall: hall -> kitchen -> cellar -> hall
+  --> one.kdl:1:11
+  note: kitchen names cellar here (one.kdl:2:38)
+  note: cellar names hall here (two.kdl:3:16)
+  help: Remove or change one of the references
+warning[KDLITH-REF008]: reference cycle through rooms attic: attic -> attic
+  --> one.kdl:3:31
+  help: Remove or change one of the references

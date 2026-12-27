@@ -199,6 +199,22 @@ fn main() {
         lines!(constructs_proc, Item, constructs, reader, ["data.kdl"])
     });
 
+    let jobs = load!(jobs_proc, [at("processing/linking/jobs.kdl")], &plain, options());
+    judge("jobs-rules", "invalid/data/jobs-rules", &|| {
+        let reader = jobs_proc::reader(&jobs).unwrap_or_else(|_| std::process::exit(1));
+        let mut lines = lines!(jobs_proc, Item, jobs, reader, ["data.kdl"]);
+        // What linking finds follows the items, as the Go lane reads it.
+        let linking = jobs_proc::reader(&jobs).unwrap_or_else(|_| std::process::exit(1));
+        let linking = linking.link(jobs_proc::CheckScope::Complete);
+        let reading = linking.collect(&[Path::new("data.kdl")]).unwrap_or_else(|error| {
+            eprintln!("go-oracle: read failed: {error}");
+            std::process::exit(1)
+        });
+        let linked = reading.link_report().into_iter().flat_map(|report| &report.diagnostics);
+        lines.extend(linked.map(|record| format!("diagnostic {}", record.code)));
+        lines
+    });
+
     let notes = load!(notes_proc, [at("processing/linking/notes.kdl")], &plain, options());
     judge("notes", "processing/linking/nested-identities", &|| {
         let reader = notes_proc::reader(&notes).unwrap_or_else(|_| std::process::exit(1));

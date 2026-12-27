@@ -189,9 +189,19 @@ schema schema version="0" {
             field message "optional<String>"
         }
 
+        // The fewest or the most characters a string holds, and what one
+        // it refuses is reported with: `{value}` in the message stands
+        // for the string, `{value.count}` for its number of characters.
+        object StringLength {
+            field characters U64
+            field message "optional<String>"
+        }
+
         // A string type: a pattern validates the whole string; a format
         // outside StringFormat, such as a locale tag, uses a registered
-        // validator rather than an approximate pattern.
+        // validator rather than an approximate pattern. A string the
+        // format refuses is reported with the format's message, in which
+        // `{value}` stands for the string.
         object StringType {
             field name TypeName
             field parameters "optional<list<TypeName>>"
@@ -205,13 +215,14 @@ schema schema version="0" {
             // least one admitted, in that spelling.
             field spelling "optional<QuantitySpelling>"
             field least "optional<String>"
+            field format-message "optional<String>"
             // The references a value holds inside its text.
             field references "optional<list<TextReference>>"
             field pattern "optional<StringPattern>"
             field validator "optional<ValidatorName>"
             field validator-version "optional<String>"
-            field min-length "optional<U64>"
-            field max-length "optional<U64>"
+            field min-length "optional<StringLength>"
+            field max-length "optional<StringLength>"
             field layout "optional<TextLayout>"
         }
 
@@ -346,6 +357,7 @@ schema schema version="0" {
             variant text-length TextLength
             variant matches TextPattern
             variant excludes TextPattern
+            variant distinct Distinct
         }
 
         // When a constraint applies: while the object holds `equals` in
@@ -451,6 +463,16 @@ schema schema version="0" {
             field message "optional<String>"
             field conditions "optional<list<FieldCondition>>"
         }
+
+        // A list field holds no element twice: two numbers are the same
+        // when their values are, two references when they are spelled
+        // the same once the context has filled what they leave out.
+        object Distinct {
+            field field FieldName
+            field severity "optional<RuleSeverity>"
+            field message "optional<String>"
+            field conditions "optional<list<FieldCondition>>"
+        }
     }
 
     // How the type declarations above are spelled in a schema definition.
@@ -507,6 +529,13 @@ schema schema version="0" {
                 }
             }
         }
+        field format-message {
+            from {
+                child format {
+                    property message
+                }
+            }
+        }
         field references {
             from {
                 children references
@@ -548,6 +577,16 @@ schema schema version="0" {
 
     node pattern type=StringPattern parent=string {
         field regex arg=0
+        field message property=message
+    }
+
+    node min-length type=StringLength parent=string {
+        field characters arg=0
+        field message property=message
+    }
+
+    node max-length type=StringLength parent=string {
+        field characters arg=0
         field message property=message
     }
 
@@ -604,6 +643,7 @@ schema schema version="0" {
                     children text-length
                     children matches
                     children excludes
+                    children distinct
                 }
             }
         }
@@ -657,6 +697,7 @@ schema schema version="0" {
         children text-length
         children matches
         children excludes
+        children distinct
     }
 
     node all-or-none type=AllOrNone parent=constraints {
@@ -807,9 +848,21 @@ schema schema version="0" {
         children when
     }
 
+    node distinct type=Distinct parent=constraints {
+        field field arg=0
+        field severity property=severity
+        field message property=message
+        field conditions {
+            from {
+                children when
+            }
+        }
+        children when
+    }
+
     node when type=FieldCondition {
         parents all-or-none requires bound at-most-one exactly-one-field \
-                at-least-one-field length text-length matches excludes
+                at-least-one-field length text-length matches excludes distinct
         field field property=field
         field equals property=equals
     }

@@ -78,12 +78,18 @@ pub enum TypeInput {
         name: String,
         parameters: Vec<String>,
         format: Option<Box<FormatInput>>,
+        /// The author's own message for a text the format refuses.
+        format_message: Option<String>,
         pattern: Option<String>,
         /// The author's own message for a text the pattern refuses.
         pattern_message: Option<String>,
         validator: Option<ValidatorInput>,
         min_length: Option<u64>,
+        /// The author's own message for a text that is too short.
+        min_length_message: Option<String>,
         max_length: Option<u64>,
+        /// The author's own message for a text that is too long.
+        max_length_message: Option<String>,
         /// The `TextLayout` member the type's `layout` names.
         layout: Option<String>,
         references: Vec<TextReferenceInput>,
@@ -292,6 +298,9 @@ pub enum ConstraintInput {
     Excludes {
         field: String,
         pattern: String,
+    },
+    Distinct {
+        field: String,
     },
     /// A constraint with `when` children: each a field and the value it
     /// holds where the constraint applies.
@@ -623,6 +632,15 @@ pub struct ReferenceInput {
     pub qualify_from: Option<String>,
     pub qualifiers: Vec<QualifierInput>,
     pub open_world: Option<OpenWorldInput>,
+    /// The rule that no declaration reaches itself through references of
+    /// the type.
+    pub acyclic: Option<AcyclicInput>,
+}
+
+/// An `acyclic` rule, as declared: the `RuleSeverity` member it names.
+#[derive(Clone, Debug, Default)]
+pub struct AcyclicInput {
+    pub severity: Option<String>,
 }
 
 /// The open-world arm a reference type declares, as written.

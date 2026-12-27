@@ -1,0 +1,16 @@
+{
+  "binary": "kdlith",
+  "description": "What a string type's format and lengths, a distinct list and an acyclic reference refuse of one reading, beside a list that only warns: the reading the Go and TypeScript lanes render",
+  "args": [
+    "vet",
+    "data",
+    "--schema",
+    "{fx-suite}/processing/linking/jobs.kdl",
+    "data.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stdout-golden": "stdout.golden",
+    "stderr-golden": "stderr.golden"
+  }
+}

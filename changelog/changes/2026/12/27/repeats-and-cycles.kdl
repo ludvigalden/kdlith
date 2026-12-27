@@ -1,0 +1,18 @@
+change repeats-and-cycles {
+    summary "Schemas can refuse a repeat in a list and a cycle of references"
+    category added
+    impact public
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/schema-kdl" \
+            "tests/tools/kdlith-go" "tests/tools/kdlith-ts"
+    commit "1ce171855b57312a9ecbc40bfc0b02e28b0ef704"
+    detail """
+        The constraint distinct FIELD refuses a value a list holds twice \
+        (KDLITH-BND018), as an error or a warning, under a condition and in the \
+        author's words; a JSON Schema has uniqueItems for it. Numbers are compared by \
+        value, references as written: emma and home.emma pass. acyclic in a reference \
+        type refuses references that lead a declaration back to itself \
+        (KDLITH-REF008), or warns of them, and names the way round. The Go and \
+        TypeScript readers report both as vet data does, with a core of this release.
+        """
+}

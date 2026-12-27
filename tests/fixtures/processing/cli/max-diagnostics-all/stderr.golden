@@ -10,7 +10,7 @@ error[KDLITH-BND003]: source.url expects Link, found string "ftp://c"
   help: Supply a value of the declared type
 error[KDLITH-BND005]: property page of source is not bound
   --> data.kdl:4:32
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 error[KDLITH-BND003]: source.title expects String, found number 4
   --> data.kdl:5:14
   note: a text is written in quotes: "4" (data.kdl:5:14)
@@ -21,5 +21,5 @@ error[KDLITH-BND003]: note.title expects String, found number 2
   help: Supply a value of the declared type
 error[KDLITH-BND005]: property page of source is not bound
   --> data.kdl:8:32
-  help: Remove it, or bind it in the schema
+  help: Remove it or correct it; to allow it here, the schema must bind it
 kdlith: not checked yet: the constraints of 3 refused nodes; which declarations nothing refers to

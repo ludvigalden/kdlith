@@ -186,11 +186,14 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
             name,
             parameters,
             format,
+            format_message,
             pattern,
             pattern_message,
             validator,
             min_length,
+            min_length_message,
             max_length,
+            max_length_message,
             layout,
             references,
         } => {
@@ -200,9 +203,19 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
                 string.format = format_rule(cx, site, &label, rule);
             }
             string.pattern = pattern.clone();
-            string.pattern_message = pattern_message.as_deref().map(crate::message::folded);
-            if let Some(message) = &string.pattern_message {
-                pattern_message_written(cx, site, &label, message);
+            let mut told = |rule: &str, message: &Option<String>, counts| {
+                let message = message.as_deref().map(crate::message::folded)?;
+                let at = cx.diags.type_rule(site, name, rule);
+                text_message_written(cx, at, &label, (rule, &message), counts);
+                Some(message)
+            };
+            string.format_message = told("format", format_message, false);
+            string.pattern_message = told("pattern", pattern_message, false);
+            string.min_length_message = told("min-length", min_length_message, true);
+            string.max_length_message = told("max-length", max_length_message, true);
+            if format.is_none() && format_message.is_some() {
+                let reason = "its format names none, and only tells of one: write which it is";
+                cx.malformed(cx.diags.type_rule(site, name, "format"), &label, reason);
             }
             if let Some(use_) = validator {
                 string.validator =
@@ -230,7 +243,7 @@ fn type_decl(cx: &mut Cx<'_>, site: Site, ty: &TypeInput) {
             (
                 name.clone(),
                 parameter_list(cx, site, &label, parameters),
-                TypeKind::String(string),
+                TypeKind::String(Box::new(string)),
             )
         }
         TypeInput::Enum {
@@ -511,28 +524,43 @@ fn default(cx: &mut Cx<'_>, site: Site, input: &DefaultInput) -> Option<DefaultS
     }
 }
 
-/// A pattern judges one text and knows no field, so its message names the
-/// text alone.
-fn pattern_message_written(cx: &mut Cx<'_>, site: Site, label: &str, message: &str) {
+/// A rule of a string type judges one text and knows no field, so its
+/// message names the text alone, and one of a length how long it is.
+fn text_message_written(
+    cx: &mut Cx<'_>,
+    site: Site,
+    label: &str,
+    (rule, message): (&str, &str),
+    counts: bool,
+) {
     let refused = crate::message::REFUSED;
     let reason = match crate::message::slots(message) {
         Err(reason) => reason,
         Ok(slots) => {
             let other = slots
                 .iter()
-                .find(|slot| slot.field != refused || slot.count);
+                .find(|slot| slot.field != refused || slot.count && !counts);
             let Some(slot) = other else {
                 return;
             };
             let count = if slot.count { ".count" } else { "" };
-            format!(
-                "names {{{}{count}}}, where a pattern's message knows {{{refused}}} alone, \
-                 the text it refuses",
-                slot.field
-            )
+            let of = match rule {
+                "pattern" => "a pattern's message",
+                "format" => "a format's message",
+                _ => "a length's message",
+            };
+            let known = match counts {
+                false => format!("{{{refused}}} alone, the text it refuses"),
+                true => format!(
+                    "{{{refused}}}, the text it refuses, and {{{refused}.count}}, its number \
+                     of characters, alone"
+                ),
+            };
+            format!("names {{{}{count}}}, where {of} knows {known}", slot.field)
         }
     };
-    cx.malformed(site, label, &format!("the message of the pattern {reason}"));
+    let the = if counts { "" } else { "the " };
+    cx.malformed(site, label, &format!("the message of {the}{rule} {reason}"));
 }
 
 /// What a message on a child group or a children rule may name: it is
@@ -672,6 +700,9 @@ fn constraint(cx: &mut Cx<'_>, input: &ConstraintInput) -> Constraint {
         ConstraintInput::Excludes { field, pattern } => Constraint::Excludes {
             field: cx.names.intern(field),
             pattern: TextPattern::new(pattern.clone()),
+        },
+        ConstraintInput::Distinct { field } => Constraint::Distinct {
+            field: cx.names.intern(field),
         },
         ConstraintInput::When {
             constraint: inner,
@@ -2434,6 +2465,10 @@ fn reference(cx: &mut Cx<'_>, site: Site, input: &ReferenceInput) {
         qualify_from,
         qualifiers,
         open_world,
+        acyclic: (input.acyclic.as_ref()).map(|rule| match rule.severity.as_deref() {
+            Some("warning") => Severity::Warning,
+            _ => Severity::Error,
+        }),
         site,
     });
 }

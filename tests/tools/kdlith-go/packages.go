@@ -10,6 +10,7 @@ import (
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/handler"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/host"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/hoststale"
+	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/jobs"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/notes"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probe"
 	"github.com/ludvigalden/kdlith/tests/tools/kdlith-go/gen/probes"
@@ -78,6 +79,7 @@ var packages = map[string]pkg{
 	"handler":     entry(handler.SchemaDigest, handler.SchemaSource, handler.OpenSchema, handler.NewReader),
 	"host":        entry(host.SchemaDigest, host.SchemaSource, host.OpenSchema, host.NewReader),
 	"hoststale":   entry(hoststale.SchemaDigest, hoststale.SchemaSource, hoststale.OpenSchema, hoststale.NewReader),
+	"jobs":        entry(jobs.SchemaDigest, jobs.SchemaSource, jobs.OpenSchema, jobs.NewReader),
 	"notes":       entry(notes.SchemaDigest, notes.SchemaSource, notes.OpenSchema, notes.NewReader),
 	"probe":       entry(probe.SchemaDigest, probe.SchemaSource, probe.OpenSchema, probe.NewReader),
 	"probes":      entry(probes.SchemaDigest, probes.SchemaSource, probes.OpenSchema, probes.NewReader),

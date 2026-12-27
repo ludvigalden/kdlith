@@ -1,0 +1,20 @@
+error[KDLITH-BND004]: min-length is missing required characters
+  --> schema.kdl:4:13
+  help: Add the required field
+error[KDLITH-BND004]: max-length is missing required characters
+  --> schema.kdl:7:13
+  help: Add the required field
+error[KDLITH-BND005]: argument 1 of min-length is not bound
+  --> schema.kdl:10:26
+  help: Remove it or correct it; to allow it here, the schema must bind it
+error[KDLITH-BND005]: property severity of min-length is not bound
+  --> schema.kdl:13:26
+  help: Remove it or correct it; to allow it here, the schema must bind it
+error[KDLITH-BND003]: max-length.characters expects U64, found string "ten"
+  --> schema.kdl:16:24
+  help: Supply a value of the declared type
+error[KDLITH-BND003]: max-length.message expects String, found number 10
+  --> schema.kdl:16:28
+  note: a text is written in quotes: "10" (schema.kdl:16:28)
+  help: Supply a value of the declared type
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -303,8 +303,9 @@ schema schema version="0" {
         // registered syntax codec that parses its spelling, the lookup
         // domain, the qualification policy, the context slot an
         // unqualified reference takes its qualifier from, the declared
-        // qualifiers, and the open-world arm that admits unresolved
-        // references into declarations defined upstream.
+        // qualifiers, the open-world arm that admits unresolved
+        // references into declarations defined upstream, and the rule
+        // that the references lead no declaration back to itself.
         object ReferenceDef {
             field name TypeName
             field target TypeName
@@ -315,6 +316,14 @@ schema schema version="0" {
             field qualify-from "optional<SlotName>"
             field qualifiers "list<QualifierRule>"
             field open-world "optional<OpenWorldDef>"
+            field acyclic "optional<AcyclicRule>"
+        }
+
+        // The rule that no declaration reaches itself through references
+        // of the type: each leads from the innermost declaration of a
+        // target type it is written in to the one it resolves to.
+        object AcyclicRule {
+            field severity "optional<RuleSeverity>"
         }
 
         // The open-world arm of a reference type: when a reference the
@@ -692,8 +701,10 @@ schema schema version="0" {
             }
         }
         field open-world child=open-world
+        field acyclic child=acyclic
         children qualifier
         children open-world max-occurs=1
+        children acyclic max-occurs=1
     }
 
     node qualifier type=QualifierRule parent=reference {
@@ -709,6 +720,10 @@ schema schema version="0" {
     node open-world type=OpenWorldDef parent=reference {
         field system-member property=system-member
         field values property=values
+    }
+
+    node acyclic type=AcyclicRule parent=reference {
+        field severity property=severity
     }
 
     // Contribution resolution: the resolver the processor registers, and

@@ -1,0 +1,12 @@
+job build wait="1.5h" {
+    tags fast "Fast" fast
+    ports 80 80.5 0x51
+}
+job lint after=build
+job test {
+    needs build lint
+    step "go test" uses=lint
+}
+job deploy wait="PT2M" {
+    needs test build
+}

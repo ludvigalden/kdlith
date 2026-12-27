@@ -1,0 +1,72 @@
+schema shelves version="1" {
+    types {
+        codec NsFirst output=String {
+            match "(?<ns>[a-z]+)/(?<name>[a-z]+)"
+            capture ns String
+            capture name String
+        }
+        codec NameFirst output=String {
+            match "(?<name>[a-z]+)/(?<ns>[a-z]+)"
+            capture name String
+            capture ns String
+        }
+        object Book {
+            field ns String
+            field name String
+        }
+        object Take {
+            field books "list<BookRef>"
+        }
+        object Pick {
+            field books "list<PickRef>"
+        }
+        object Shelf {
+            field books "optional<list<BookRef>>"
+            constraints {
+                distinct books
+            }
+        }
+    }
+    context {
+        slot books "list<BookRef>" {
+            accumulate append
+        }
+    }
+    reference BookRef target=Book codec=NsFirst lookup=books qualification=explicit {
+        qualifier ns String required=#true
+    }
+    reference PickRef target=Book codec=NameFirst lookup=books qualification=explicit {
+        qualifier ns String required=#true
+    }
+    node book role=declaration type=Book root=#true {
+        field ns arg=0
+        field name arg=1
+        identity {
+            domain books
+            compose qualified-name ns name
+        }
+    }
+    node take role=context-control type=Take root=#true {
+        field books {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            set books field=books
+        }
+    }
+    node pick role=context-control type=Pick root=#true {
+        field books {
+            from {
+                args
+            }
+        }
+        effects target=following {
+            set books field=books
+        }
+    }
+    node shelf role=record type=Shelf root=#true {
+        field books context=books
+    }
+}
