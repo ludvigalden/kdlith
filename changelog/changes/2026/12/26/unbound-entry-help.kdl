@@ -1,0 +1,12 @@
+change unbound-entry-help {
+    summary "The help on an unbound entry fits who writes only documents"
+    category fixed
+    impact public
+    touches "input:fixtures" "pkg/rs/diagnostic"
+    commit "5726936a25395b93ee360f0c580c23404f504170"
+    detail """
+        KDLITH-BND005 said to bind the entry in the schema, which the writer of a \
+        document cannot do. It now says to remove or correct it, and that the schema \
+        must bind it to allow it.
+        """
+}

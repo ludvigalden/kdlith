@@ -1,0 +1,25 @@
+change string-rule-messages {
+    summary "A string type's format and lengths take the author's message"
+    category breaking
+    impact breaking
+    touches "context" "context.internal" "input:fixtures" "input:meta-schema" \
+            "pkg/rs/codegen" "pkg/rs/diagnostic" "pkg/rs/engine" "pkg/rs/schema-kdl" \
+            "tests/tools/kdlith-go" "tests/tools/kdlith-ts"
+    commit "1ce171855b57312a9ecbc40bfc0b02e28b0ef704"
+    detail """
+        format, min-length and max-length take message="…" as pattern does; {value} is \
+        the refused text and {value.count} how long it is. Of a secret neither the \
+        text, its length nor the rule it broke is told. They take no severity: a \
+        string type refuses, and a text-length, matches or excludes constraint can \
+        warn. What is wrong with such a message is told at its rule, no longer at the \
+        type, and inspect node lists all a child takes that several fields are read \
+        from, not the first field's part alone.
+        """
+    migration """
+        No schema and no document changes. inspect schema gives min-length and \
+        max-length of a string type as {"characters": N}, no longer as a number. In \
+        Rust, TypeKind::String holds a Box<StringType>, TypeInput::String, \
+        ReferenceInput and ConstraintInput have new members, and kdlith-schema-kdl's \
+        StringType has an Option<StringLength> for each length.
+        """
+}
