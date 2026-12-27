@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.14.0 (2026-12-27)
+
+Refuse repeats and cycles, word string rules
+
+Breaking: inspect schema shows a string type's lengths as objects, and some Rust
+types have new members; see Migration. New: lists can refuse repeats, references
+can refuse cycles, and a string type's format and length errors take a message.
+
+### Breaking
+
+- A string type's format and lengths take the author's message
+
+### Added
+
+- Schemas can refuse a repeat in a list and a cycle of references
+
+### Fixed
+
+- The help on an unbound entry fits who writes only documents
+- A failed write to standard error no longer panics
+
+### Migration
+
+- Schemas and documents stay as they are. Read min-length and max-length of a
+  string type from inspect schema as {"characters": N}, no longer as a number.
+  In Rust, box the StringType of a TypeKind::String, set the new members of
+  TypeInput::String and ReferenceInput to None, give a match on ConstraintInput
+  an arm for Distinct, and take a length of kdlith-schema-kdl's StringType from
+  the characters of its Option<StringLength>.
+
 ## 0.13.0 (2026-12-24)
 
 Schemas declare more rules, errors read shorter
@@ -81,36 +111,13 @@ compact=#true says so.
 
 One error a mistake; no secret in raw blocks
 
-vet schema refuses a raw block that would show a secret and a required field
-nothing binds. A mistake gives one error, where to mend it. Each case of a node
-binds as it says; before, a value could be refused or lost.
-
-### Breaking
-
 - Lose no value where cases bind arguments, children or ordinals
+- Let several cases read one argument, or bind one field
+- Vet schemas with many cases or many errors far faster
 - Refuse schemas no document fits; one mistake gives one error
 - A raw block may not show a secret, and Rust items print none
-
-### Fixed
-
-- Let several cases read one argument, or bind one field
 - Show where a pattern breaks, and blame no closed block
-
-### Performance
-
-- Vet schemas with many cases or many errors far faster
-
-### Security
-
 - Withhold a secret without quotes that starts with { or ;
-
-### Migration
-
-- Bind the field, make it optional or give it a fallback; correct or remove the
-  parent, the lookup domain, the prefix or the value that vet schema names.
-- Give a raw field sensitivity=secret where vet schema asks for it. Read a
-  contribution's values with contribution::<C>(), not from the JSON of a
-  TypedItem.
 
 ## 0.10.0 (2026-12-22)
 
@@ -184,14 +191,9 @@ Optional identity parts, typed reference targets
 - An absent optional identity component is left out of the name
 - A reference resolves only to a declaration of its target type
 
-## 0.6.1 (2026-12-10)
-
-serde pinned to 1.0.230, not the yanked 1.0.229
-
-- Pin serde 1.0.230, as 1.0.229 is yanked
-
 ## Older releases
 
+- 0.6.1 (2026-12-10): serde pinned to 1.0.230, not the yanked 1.0.229
 - 0.6.0 (2026-12-09): Uses rooted at their directory, commit in version
 - 0.5.0 (2026-12-08): Schema uses, raw subtrees, extern crates
 - 0.4.0 (2026-12-08): Sources through host filesystems, stdin and WASI
