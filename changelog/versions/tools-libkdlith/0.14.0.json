@@ -1,0 +1,79 @@
+{
+  "artifacts": [
+    "kdlith-core"
+  ],
+  "bump": "minor",
+  "changes": [
+    {
+      "commits": [
+        "b30c25738abdfdb3e2f563c74107bbd724141a89"
+      ],
+      "id": "repeats-and-cycles",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "b30c25738abdfdb3e2f563c74107bbd724141a89"
+      ],
+      "id": "string-rule-messages",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    },
+    {
+      "commits": [
+        "0554cb795083138e7cef074c343884c40762690f"
+      ],
+      "id": "unbound-entry-help",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/core",
+        "build",
+        "tools/libkdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-libkdlith",
+  "evidence": "blake3:dc6005a07191513dd4e3711d81d512c746bf81b8a901ee95c78866aa00b52773",
+  "heads": [
+    "b30c25738abdfdb3e2f563c74107bbd724141a89"
+  ],
+  "id": "libkdlith",
+  "identity": "blake3:9095e77d5ed4c3b815f626141e0ae61caa3684ad24ede93364b186f5a3de0bea",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/libkdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "b30c25738abdfdb3e2f563c74107bbd724141a89",
+  "release": "changelog/releases/2026/12/27/kdlith-0.14.0.kdl",
+  "schema": 2,
+  "version": "0.14.0"
+}

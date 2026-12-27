@@ -1,0 +1,12 @@
+release kdlith version="0.14.0" channel=stable {
+    summary "Refuse repeats and cycles, word string rules"
+    paragraph """
+        Breaking: inspect schema shows a string type's lengths as objects, and some \
+        Rust types have new members; see Migration. New: lists can refuse repeats, \
+        references can refuse cycles, and a string type's format and length errors \
+        take a message.
+        """
+    includes repeats-and-cycles stderr-write-panic string-rule-messages \
+            unbound-entry-help
+    sealed at="162bfc32c5d146e4a76ecba243ef0cf72d4d3db7"
+}

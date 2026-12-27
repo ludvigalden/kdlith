@@ -16,10 +16,11 @@ change string-rule-messages {
         from, not the first field's part alone.
         """
     migration """
-        No schema and no document changes. inspect schema gives min-length and \
-        max-length of a string type as {"characters": N}, no longer as a number. In \
-        Rust, TypeKind::String holds a Box<StringType>, TypeInput::String, \
-        ReferenceInput and ConstraintInput have new members, and kdlith-schema-kdl's \
-        StringType has an Option<StringLength> for each length.
+        Schemas and documents stay as they are. Read min-length and max-length of a \
+        string type from inspect schema as {"characters": N}, no longer as a number. \
+        In Rust, box the StringType of a TypeKind::String, set the new members of \
+        TypeInput::String and ReferenceInput to None, give a match on ConstraintInput \
+        an arm for Distinct, and take a length of kdlith-schema-kdl's StringType from \
+        the characters of its Option<StringLength>.
         """
 }

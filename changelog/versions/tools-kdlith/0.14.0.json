@@ -1,0 +1,90 @@
+{
+  "artifacts": [
+    "kdlith-archive"
+  ],
+  "bump": "minor",
+  "changes": [
+    {
+      "commits": [
+        "b30c25738abdfdb3e2f563c74107bbd724141a89"
+      ],
+      "id": "repeats-and-cycles",
+      "via": [
+        "pkg/rs/codegen",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "218ad3ddddf47b78001545e82b9da7d2ae5bee98"
+      ],
+      "id": "stderr-write-panic",
+      "via": [
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "b30c25738abdfdb3e2f563c74107bbd724141a89"
+      ],
+      "id": "string-rule-messages",
+      "via": [
+        "pkg/rs/codegen",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    },
+    {
+      "commits": [
+        "0554cb795083138e7cef074c343884c40762690f"
+      ],
+      "id": "unbound-entry-help",
+      "via": [
+        "pkg/rs/diagnostic",
+        "build",
+        "pkg/rs/cli",
+        "build",
+        "tools/kdlith"
+      ]
+    }
+  ],
+  "channel": "stable",
+  "component": "tools-kdlith",
+  "evidence": "blake3:7adfa4ba339042b9e2db998d1b0591009c1735d2c3944001bb68542ffee5356f",
+  "heads": [
+    "b30c25738abdfdb3e2f563c74107bbd724141a89"
+  ],
+  "id": "kdlith-bin",
+  "identity": "blake3:182d4ab35b3ba2bc0efef6ae51bb7f282f0f6ccda7e8ef679a1e6b99fd10860a",
+  "library": {
+    "core-changelog": "blake3:b8f525bac9ed09c5809b979d6596a7ab6c14240eb1acdfbd3a2ab4d2d8956f22"
+  },
+  "limits": {
+    "change-summary": {
+      "max": 72
+    },
+    "release-paragraph": {
+      "max": 249
+    },
+    "release-summary": {
+      "max": 49
+    },
+    "unit": "graphemes"
+  },
+  "line": "kdlith",
+  "notes": null,
+  "path": "tools/kdlith",
+  "promotes": null,
+  "reason": "affected",
+  "rebuilt_at": "b30c25738abdfdb3e2f563c74107bbd724141a89",
+  "release": "changelog/releases/2026/12/27/kdlith-0.14.0.kdl",
+  "schema": 2,
+  "version": "0.14.0"
+}
