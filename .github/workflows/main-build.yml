@@ -19,6 +19,7 @@ permissions: {}
 
 jobs:
   main:
+    # A commit of relmap's main after its 0.40.0: no release carries it yet.
     uses: ludvigalden/relmap/.github/workflows/main-build.yml@aabd449ac6f7e687ce0876e39cb0a0e2a4dda038
     permissions:
       contents: write # the prerelease, by the publish job alone
