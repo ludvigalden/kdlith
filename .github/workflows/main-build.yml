@@ -1,0 +1,34 @@
+# Builds main once and publishes the build on the prerelease main-build,
+# for the sessions that follow main: relmap's main-build workflow, whose
+# README (.github/actions/main-build there) says what a reader finds.
+name: main-build
+
+on:
+  push:
+    branches: [main]
+    # Each line takes out of, or puts back into, what those before it matched.
+    # The program embeds its changelog, which map/ and changelog/ decide.
+    paths:
+      - "**"
+      - "!**.md"
+      - "!tests/**"
+      - "!context/**"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  main:
+    uses: ludvigalden/relmap/.github/workflows/main-build.yml@aabd449ac6f7e687ce0876e39cb0a0e2a4dda038
+    permissions:
+      contents: write # the prerelease, by the publish job alone
+      actions: read # the minutes its runs have used
+    with:
+      runner-label: ${{ vars.RUNNER_LABEL }}
+      tool: kdlith
+      component: tools/kdlith
+      build: |
+        cargo build --release --locked -p kdlith-bin -p libkdlith
+        cp "$CARGO_TARGET_DIR/release/kdlith" "$CARGO_TARGET_DIR/release/libkdlith.so" tools/libkdlith/include/kdlith.h "$OUT/"
+      # The program finds the library unpacked beside it.
+      check: test "$(kdlith core path)" = "$(dirname "$(command -v kdlith)")/libkdlith.so"
