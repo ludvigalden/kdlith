@@ -1,0 +1,4 @@
+error[KDLITH-DLC005]: malformed type Pair: its fields qualify from each other, so none could be resolved first: left (read as LeftRef) from right, right (read as RightRef) from left
+  --> input.kdl:26:9
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors

@@ -1,0 +1,20 @@
+change sibling-cycles {
+    summary "Refuse fields that qualify from each other"
+    category breaking
+    impact breaking
+    touches "context" "input:fixtures" "pkg/rs/engine"
+    commit "38356263799bc0bafe88e9a3f0902fdc5de50fb6"
+    detail """
+        Where two or more fields of a type or node hold references that each qualify \
+        from the next and the last from the first, the order the fields are declared \
+        in decided which reference resolved and which was reported as missing. vet \
+        schema now refuses such a type or node with KDLITH-DLC005 and names the way \
+        round, also where a field holds its reference through a union, a list, a map, \
+        a codec, a nested object or a used schema's type.
+        """
+    migration """
+        Change one of the references vet schema names so that it takes nothing from \
+        the other fields: give it qualification=explicit, remove its from-field \
+        qualifier, and write its names in full in the data.
+        """
+}

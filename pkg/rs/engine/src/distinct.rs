@@ -73,9 +73,7 @@ fn file(asset: &Asset) -> String {
 /// its codec reads that, which another reference type may read otherwise, the
 /// domain it looks up, and the document and the context it stands in. Whether
 /// two that differ in these name one declaration only linking can tell, so
-/// they are taken to differ. Two that agree resolve alike, but where sibling
-/// fields qualify from each other: linking then resolves the one it comes to
-/// last without its sibling.
+/// they are taken to differ. Two that agree and resolve, resolve alike.
 fn named(reference: &Reference) -> String {
     let Reference {
         domain,

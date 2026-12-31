@@ -1,0 +1,13 @@
+{
+  "binary": "kdlith",
+  "description": "Fields of one type or node whose references qualify from each other are refused, there and back, through three fields, through unions, and through an object within a field, whichever field is declared first; one that qualifies one way alone is accepted",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

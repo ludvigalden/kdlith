@@ -389,6 +389,7 @@ that itself fails to resolve reports its own diagnostic beside the
 dependent's, and `KDLITH-REF001`/`KDLITH-REF002` behave on the
 qualified name exactly as before. Every declaration-time misuse — no
 `from-field` qualifier, one under another qualification, a qualifier
-naming a non-leading or unknown identity field, or a `from-field` the
-holding type does not declare as a reference field — fails schema
-compile with `KDLITH-DLC005`.
+naming a non-leading or unknown identity field, a `from-field` the
+holding type does not declare as a reference field, or fields of one
+type or node that qualify from each other, directly or through further
+fields — fails schema compile with `KDLITH-DLC005`.

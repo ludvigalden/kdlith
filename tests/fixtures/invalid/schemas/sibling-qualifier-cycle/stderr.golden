@@ -1,0 +1,28 @@
+error[KDLITH-DLC005]: malformed type Pair: its fields qualify from each other, so none could be resolved first: left (read as LeftRef) from right, right (read as RightRef) from left
+  --> input.kdl:37:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed type Trio: its fields qualify from each other, so none could be resolved first: first (read as FirstRef) from second, second (read as SecondRef) from third, third (read as ThirdRef) from first
+  --> input.kdl:41:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed type Ends: its fields qualify from each other, so none could be resolved first: part (read as PartEndRef) from tool, tool (read as ToolEndRef) from part
+  --> input.kdl:54:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed type Coded: its fields qualify from each other, so none could be resolved first: part (read as PartEndRef) from tool, tool (read as ToolEndRef) from part
+  --> input.kdl:66:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed type Boxed: its fields qualify from each other, so none could be resolved first: part (read as PartEndRef) from tool, tool (read as ToolEndRef) from part
+  --> input.kdl:73:9
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node loose: its fields qualify from each other, so none could be resolved first: tool (read as ToolEndRef) from part, part (read as PartEndRef) from tool
+  --> input.kdl:189:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node cased as Told: its fields qualify from each other, so none could be resolved first: part (read as PartEndRef) from tool, tool (read as ToolEndRef) from part
+  --> input.kdl:197:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node scalar as Slug: its fields qualify from each other, so none could be resolved first: tool (read as ToolEndRef) from part, part (read as PartEndRef) from tool
+  --> input.kdl:224:5
+  help: Change the construct as the message says
+error[KDLITH-DLC005]: malformed node bodied as Bare: its fields qualify from each other, so none could be resolved first: part (read as PartEndRef) from tool, tool (read as ToolEndRef) from part
+  --> input.kdl:233:5
+  help: Change the construct as the message says
+kdlith: not checked yet: the rest of the schema's rules, which wait until it has none of these errors
