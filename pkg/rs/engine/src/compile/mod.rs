@@ -22,6 +22,7 @@ mod raw;
 mod reader;
 mod scopes;
 pub(crate) mod secrets;
+mod siblings;
 mod supplied;
 mod types;
 mod uses;
@@ -530,6 +531,8 @@ fn finish<'d>(
             agree::run(&mut cx, &bindings);
         }
     }
+    // After the uses resolve: a field may hold a used schema's reference.
+    siblings::run(&mut cx, &bindings);
     if cx.diags.has_errors() {
         return Err(cx.diags.into_records());
     }

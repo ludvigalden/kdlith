@@ -1,0 +1,15 @@
+{
+  "binary": "kdlith",
+  "description": "Fields whose references qualify from each other are refused also where one holds its reference through a used schema's type",
+  "args": [
+    "vet",
+    "schema",
+    "input.kdl",
+    "--source",
+    "l=lib"
+  ],
+  "expect": {
+    "exit": 1,
+    "stderr-golden": "stderr.golden"
+  }
+}

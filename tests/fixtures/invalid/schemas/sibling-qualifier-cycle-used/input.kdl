@@ -1,0 +1,62 @@
+// `left` holds a part through the used schema's type, and linking reads a part
+// by `LeftRef`, which qualifies from `right`; `right` qualifies from `left`.
+schema tools version="1" {
+    use "$l/kit.kdl" as=kit version="1"
+    types {
+        string Slug {
+            format kebab-case
+        }
+        codec PartName output=String {
+            match #"(?:(?<work>[a-z][a-z0-9-]*)\.)?(?<name>[a-z][a-z0-9-]*)"#
+            capture work String
+            capture name String
+        }
+        object Part {
+            field work Slug
+            field id Slug
+        }
+        object Tool {
+            field work Slug
+            field id Slug
+        }
+        union ToolEnd {
+            variant tool RightRef
+            variant count U64
+        }
+        object Pair {
+            field left kit.End
+            field right ToolEnd
+        }
+        // Qualifies one way alone.
+        object Single {
+            field left kit.End
+            field right Slug
+        }
+    }
+    reference LeftRef target=Part codec=PartName lookup=parts qualification=explicit-or-sibling {
+        qualifier work from-field=right
+    }
+    reference RightRef target=Tool codec=PartName lookup=tools qualification=explicit-or-sibling {
+        qualifier work from-field=left
+    }
+    node part role=declaration type=Part root=#true {
+        field work arg=0
+        field id arg=1
+        identity {
+            domain parts
+            compose qualified-name work id
+        }
+    }
+    node tool role=declaration type=Tool root=#true {
+        field work arg=0
+        field id arg=1
+        identity {
+            domain tools
+            compose qualified-name work id
+        }
+    }
+    node pair role=record type=Pair root=#true {
+        field left property=left
+        field right property=right
+    }
+}

@@ -1,0 +1,242 @@
+// Fields that qualify from each other are refused, whichever is declared
+// first: of `left=w1.x right=x`, linking would resolve the field it comes
+// to first by its sibling and the other without one. The way round is told
+// once for each type: straight there and back (Pair), through three fields
+// (Trio), and through unions, whose references no other sibling rule sees
+// (Ends), also where a codec gives the reference (Coded) or an object within
+// the field holds it (Boxed). A node that types its own fields is told alike
+// (loose), and so is one whose case selects a type (cased): Told alone is
+// accepted, but a tool read by Read may spell what only ToolEndRef takes.
+// So may one read by a case's own binding (bodied), or where the case selects no
+// object, whose fields would say (scalar). The node turning is accepted: each
+// of its types qualifies one way, and a reference is linked by the type that
+// names its field, not by the one that read it. So is inline, whose case writes
+// its type in place: linking then goes by the node's own.
+// Chain and the node line qualify one way alone and are accepted, as
+// is Plain: its `tool` holds a PlainToolRef, and linking reads that by no later
+// reference type of the domain. (It reads a union's reference by the first that
+// fits, so PartEndRef stands before the other references to parts.)
+schema parts version="1" {
+    types {
+        string Slug {
+            format kebab-case
+        }
+        codec PartName output=String {
+            match #"(?:(?<work>[a-z][a-z0-9-]*)\.)?(?<name>[a-z][a-z0-9-]*)"#
+            capture work String
+            capture name String
+        }
+        object Part {
+            field work Slug
+            field id Slug
+        }
+        object Tool {
+            field work Slug
+            field id Slug
+        }
+        object Pair {
+            field left LeftRef
+            field right RightRef
+        }
+        object Trio {
+            field first FirstRef
+            field second SecondRef
+            field third ThirdRef
+        }
+        union PartEnd {
+            variant part PartEndRef
+            variant slug Slug
+        }
+        union ToolEnd {
+            variant tool ToolEndRef
+            variant slug Slug
+        }
+        object Ends {
+            field part "list<PartEnd>"
+            field tool ToolEnd
+        }
+        codec PartCode output=PartEndRef {
+            match "#(?<name>.+)"
+            capture name String
+        }
+        union CodedPart {
+            variant part PartCode
+            variant slug Slug
+        }
+        object Coded {
+            field part CodedPart
+            field tool ToolEnd
+        }
+        object ToolBox {
+            field end ToolEnd
+        }
+        object Boxed {
+            field part PartEnd
+            field tool ToolBox
+        }
+        union PlainTool {
+            variant tool PlainToolRef
+            variant slug Slug
+        }
+        object Plain {
+            field part PartEnd
+            field tool PlainTool
+        }
+        union SpelledTool {
+            variant tool SpelledToolRef
+            variant slug Slug
+        }
+        object Read {
+            field kind Slug
+            field part PlainRef
+            field tool SpelledTool
+        }
+        object Told {
+            field kind Slug
+            field part PartEnd
+            field tool PlainTool
+        }
+        object Turned {
+            field kind Slug
+            field part SpelledPartRef
+            field tool ToolEndRef
+        }
+        object Ahead {
+            field kind Slug
+            field part PartEndRef
+            field tool SpelledToolRef
+        }
+        union PlainPart {
+            variant part PlainRef
+            variant slug Slug
+        }
+        object Bare {
+            field kind Slug
+            field part PlainPart
+            field tool PlainTool
+        }
+        object Chain {
+            field from ChainRef
+            field to PlainRef
+        }
+    }
+    reference PlainToolRef target=Tool codec=PartName lookup=tools qualification=explicit
+    reference PartEndRef target=Part codec=PartName lookup=parts \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=tool
+    }
+    reference ToolEndRef target=Tool codec=PartName lookup=tools \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=part
+    }
+    reference SpelledToolRef target=Tool codec=PartName lookup=tools \
+            qualification=explicit {
+        qualifier work String
+    }
+    reference LeftRef target=Part codec=PartName lookup=parts \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=right
+    }
+    reference RightRef target=Part codec=PartName lookup=parts \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=left
+    }
+    reference FirstRef target=Part codec=PartName lookup=parts \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=second
+    }
+    reference SecondRef target=Part codec=PartName lookup=parts \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=third
+    }
+    reference ThirdRef target=Part codec=PartName lookup=parts \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=first
+    }
+    reference ChainRef target=Part codec=PartName lookup=parts \
+            qualification=explicit-or-sibling {
+        qualifier work from-field=to
+    }
+    reference PlainRef target=Part codec=PartName lookup=parts qualification=explicit
+    reference SpelledPartRef target=Part codec=PartName lookup=parts \
+            qualification=explicit {
+        qualifier work String
+    }
+    node part role=declaration type=Part root=#true {
+        field work arg=0
+        field id arg=1
+        identity {
+            domain parts
+            compose qualified-name work id
+        }
+    }
+    node tool role=declaration type=Tool root=#true {
+        field work arg=0
+        field id arg=1
+        identity {
+            domain tools
+            compose qualified-name work id
+        }
+    }
+    node pair role=record type=Pair root=#true {
+        field left property=left
+        field right property=right
+    }
+    node chain role=record type=Chain root=#true {
+        field from property=from
+        field to property=to
+    }
+    node loose role=record root=#true {
+        field part PartEndRef property=part
+        field tool ToolEndRef property=tool
+    }
+    node line role=record root=#true {
+        field part PartEndRef property=part
+        field tool PlainToolRef property=tool
+    }
+    node cased role=record type=Read root=#true {
+        field kind property=kind
+        field part property=part
+        field tool property=tool
+        cases {
+            case property=kind equals=told type=Told
+            otherwise type=Read
+        }
+    }
+    node turning role=record type=Ahead root=#true {
+        field kind property=kind
+        field part property=part
+        field tool property=tool
+        cases {
+            case property=kind equals=turned type=Turned
+            otherwise type=Ahead
+        }
+    }
+    node inline role=record type=Ahead root=#true {
+        field kind property=kind
+        field part property=part
+        field tool property=tool
+        cases {
+            case property=kind equals=either type="union<String,U64>"
+            otherwise type=Ahead
+        }
+    }
+    node scalar role=record type=Read root=#true {
+        field kind property=kind
+        field part property=part
+        field tool property=tool
+        cases {
+            case property=kind equals=told type=Slug
+            otherwise type=Read
+        }
+    }
+    node bodied role=record root=#true {
+        field kind Slug property=kind
+        cases {
+            case property=kind equals=bare type=Bare {
+                field part PartEnd property=part
+                field tool ToolEnd property=tool
+            }
+        }
+    }
+}
